@@ -143,10 +143,11 @@ public:
 
         float tx = bounds_.pos.x + offset_x;
         float ty = bounds_.pos.y;
-        if (pixel_snap_ && ui_theme().pixel_snap) {
-            tx = std::round(tx);
-            ty = std::round(ty);
-        }
+        // 对齐交给 append_text 内部的统一 snap（物理像素网格）；
+        // 这里只需把「控件级关闭」的命令下发给 DrawList。
+        const bool snap = pixel_snap_ && ui_theme().pixel_snap;
+        const bool previous_snap = list.snap_enabled();
+        if (!snap) list.set_snap(false);
 
         list.push_clip({bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y});
         if (wrap_) {
@@ -168,6 +169,7 @@ public:
             graphics::append_text_debug(list, *atlas, tx, ty, size, text_, options);
         }
         list.pop_clip();
+        if (!snap) list.set_snap(previous_snap);
     }
     bool hit_testable() const override { return false; }
 

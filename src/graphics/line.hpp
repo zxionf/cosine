@@ -16,8 +16,11 @@ public:
     {
         list.set_texture(TextureSlot::Texture);
         auto& batch = list.batch();
-        float dx = x2_ - x1_;
-        float dy = y2_ - y1_;
+        // 端点对齐物理像素网格（线宽不参与：法线方向保持原几何）。
+        const glm::vec2 a = list.snap({x1_, y1_});
+        const glm::vec2 b = list.snap({x2_, y2_});
+        float dx = b.x - a.x;
+        float dy = b.y - a.y;
         float len = std::sqrt(dx * dx + dy * dy);
         if (len < 1e-6f) return;  // 退化线段，跳过
 
@@ -28,20 +31,20 @@ public:
         float px = -uy * half_w;
         float py =  ux * half_w;
 
-        glm::vec2 a{x1_ + px, y1_ + py};
-        glm::vec2 b{x1_ - px, y1_ - py};
-        glm::vec2 c{x2_ - px, y2_ - py};
-        glm::vec2 d{x2_ + px, y2_ + py};
+        glm::vec2 pa{a.x + px, a.y + py};
+        glm::vec2 pb{a.x - px, a.y - py};
+        glm::vec2 pc{b.x - px, b.y - py};
+        glm::vec2 pd{b.x + px, b.y + py};
 
         uint32_t base = static_cast<uint32_t>(batch.vertices.size());
 
         const glm::vec2 uv = active_font_atlas() ? active_font_atlas()->white_uv() : glm::vec2{0.0f};
 
         // 4 个顶点，UV 随便填（用白纹理采样恒为 1）
-        batch.add_vertex({a.x, a.y}, color_, uv);
-        batch.add_vertex({b.x, b.y}, color_, uv);
-        batch.add_vertex({c.x, c.y}, color_, uv);
-        batch.add_vertex({d.x, d.y}, color_, uv);
+        batch.add_vertex({pa.x, pa.y}, color_, uv);
+        batch.add_vertex({pb.x, pb.y}, color_, uv);
+        batch.add_vertex({pc.x, pc.y}, color_, uv);
+        batch.add_vertex({pd.x, pd.y}, color_, uv);
 
         batch.indices.insert(batch.indices.end(), {
             base, static_cast<uint32_t>(base + 1), static_cast<uint32_t>(base + 2),

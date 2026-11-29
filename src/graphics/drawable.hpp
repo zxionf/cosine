@@ -3,6 +3,7 @@
 #include "vertex.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace xel::graphics
@@ -81,11 +82,46 @@ public:
         clips_.push_back(full_clip_);
         needs_new_batch_ = true;
     }
+
+    // ── 物理像素网格对齐 ──────────────────────────────────────────
+    //
+    // 后端在 append_to 之前注入：「1 逻辑像素 = pixel_scale 物理像素」。
+    // 图元与裁剪在提交时把边界对齐到物理像素网格：
+    //     snap(v) = round(v * ps) / ps
+    // 对齐的是**每条边**，不是「位置取整 + 尺寸取整」—— 相邻两个图元共享
+    // 同一个逻辑边界时得到同一个整数值，所以既不会重叠 1px 也不会留缝。
+    //
+    // 布局层不动（bounds 保持浮点）：这样同一份 UI 在任何缩放下结构一致，
+    // 只有绘制结果按当前 DPI 对齐。ps<=0 时等价于关闭对齐。
+    void set_pixel_scale(float scale) { pixel_scale_ = scale > 0.0f ? scale : 1.0f; }
+    float pixel_scale() const { return pixel_scale_; }
+
+    // 全局对齐开关（主题 Theme::pixel_snap）：关掉后完全保留浮点坐标（亚像素绘制）。
+    // 控件可在自己的 append_to 里临时关掉（见 Label::set_pixel_snap）。
+    void set_snap(bool enabled) { snap_enabled_ = enabled; }
+    bool snap_enabled() const { return snap_enabled_; }
+
+    float snap(float v) const
+    {
+        return snap_enabled_ ? std::round(v * pixel_scale_) / pixel_scale_ : v;
+    }
+    glm::vec2 snap(glm::vec2 v) const { return {snap(v.x), snap(v.y)}; }
+
+    // 矩形对齐：四条边各自对齐（x,y,w,h 输入，输出仍为 x,y,w,h）。
+    glm::vec4 snap_rect(glm::vec4 rect) const
+    {
+        const float x0 = snap(rect.x);
+        const float y0 = snap(rect.y);
+        const float x1 = snap(rect.x + rect.z);
+        const float y1 = snap(rect.y + rect.w);
+        return {x0, y0, x1 - x0, y1 - y0};
+    }
+
     void set_clip(glm::vec4 clip)
     {
-        // 裁剪边界对齐到像素网格：渲染层按整数 scissor 提交，
-        // 两边都取整才不会让控件顶部/底部多出一行像素。
-        clip = {std::round(clip.x), std::round(clip.y), std::round(clip.z), std::round(clip.w)};
+        // 裁剪边界与图元用同一套网格：否则 scissor 允许绘制的那一条带
+        // 可能超出图形覆盖范围，把下层内容漏出来。
+        clip = snap_rect(clip);
         if (clips_.empty()) clips_.push_back(clip);
         else clips_.back() = clip;
         needs_new_batch_ = true;
@@ -93,8 +129,7 @@ public:
 
     void push_clip(glm::vec4 clip)
     {
-        clip = {std::round(clip.x), std::round(clip.y), std::round(clip.z), std::round(clip.w)};
-        clips_.push_back(intersect(current_clip(), clip));
+        clips_.push_back(intersect(current_clip(), snap_rect(clip)));
         needs_new_batch_ = true;
     }
 
@@ -177,6 +212,8 @@ private:
     uint32_t texture_slot_ = static_cast<uint32_t>(TextureSlot::White);
     bool needs_new_batch_ = true;
     float opacity_ = 1.0f;
+    float pixel_scale_ = 1.0f;
+    bool snap_enabled_ = true;
     std::vector<float> opacity_stack_;
 };
 

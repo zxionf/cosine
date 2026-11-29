@@ -58,6 +58,20 @@ tools/          mtsdf_gen（开发期工具，不参与运行时；依赖 msdfge
 
 因此顶点数与半径、DPI 都无关（圆角矩形 4 顶点，旧几何细分路径已删除）。
 
+### 物理像素网格对齐
+
+布局用浮点逻辑坐标（跨 DPI 结构一致），但**提交时**把图元边界与裁剪对齐到
+物理像素网格：`DrawList::snap(v) = round(v * pixel_scale) / pixel_scale`。
+
+- 对齐的是**四条边**，不是「位置取整 + 尺寸取整」：相邻图元共享同一逻辑边界时
+  得到同一个整数值，既不留缝也不重叠。
+- 不对齐的后果是边缘像素覆盖率不足 1，下层内容会从这一列漏出来
+  （叠加面板上那条随移动跳变的亮边）。
+- 覆盖：`append_sdf_rect/ring/icon`、`Rectangle`、`Line` 端点、`Sprite`、
+  文字基准点（`FontAtlas::append_text`）、`DrawList` 的 clip。
+- 布局层（`Node::bounds`）不动，所以同一份 UI 在任何缩放下结构一致；
+  `Theme::pixel_snap=false` 可整体关掉（亚像素模式，用于对照）。
+
 ## 应用装配（Application）
 
 `xel::Application` 是**组合根**：只负责装配 + 一个标准主循环，不含业务。

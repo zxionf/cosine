@@ -18,6 +18,11 @@
 
 ---
 
+## 已完成
+
+- 物理像素网格对齐：`DrawList::snap`，图元四边 / 文字基准点 / clip 统一对齐；
+  布局层保持浮点，所以跨 DPI 结构一致。契约见 `test_ui_pixel_grid`。
+
 ## G1 · 编辑器接入图标（最高优先）
 
 `src/cosine/` 目前 **0 处**用 `ui::Icon`，MTSDF 管线只活 `examples/ui_demo` 里。

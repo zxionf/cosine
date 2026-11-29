@@ -836,6 +836,8 @@ void Renderer::update_uniform_buffer()
 void Renderer::draw(const graphics::Drawable& d)
 {
     draw_list_.set_texture(d.texture_slot());
+    // 图元与裁剪在提交时对齐物理像素网格（见 DrawList::snap_rect）。
+    draw_list_.set_pixel_scale(pixel_scale_);
     d.append_to(draw_list_);
 }
 
@@ -1205,6 +1207,7 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     draw_list_.clear();
     reset_scissor();
     draw_list_.set_texture(drawable.texture_slot());
+    draw_list_.set_pixel_scale(pixel_scale);
     drawable.append_to(draw_list_);
 
     update_font_atlas_texture();

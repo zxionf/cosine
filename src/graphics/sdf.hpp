@@ -16,9 +16,13 @@ namespace xel::graphics
 //
 // 顶点只写 4 个，抗锯齿在 fragment 里按 fwidth 收成 1 物理像素，
 // 因此不需要 fringe、不需要按 DPI 重新细分，也不需要纹理。
-inline void append_sdf_rect(DrawList& list, glm::vec4 rect, float radius, glm::vec4 color)
+inline void append_sdf_rect(DrawList& list, glm::vec4 rect_in, float radius, glm::vec4 color)
 {
-    if (rect.z <= 0.0f || rect.w <= 0.0f || color.a <= 0.0f) return;
+    if (rect_in.z <= 0.0f || rect_in.w <= 0.0f || color.a <= 0.0f) return;
+    // 四条边先对齐物理像素网格：否则边缘像素覆盖率不足 1，
+    // 下层内容会从这一列漏出来（叠加面板上的亮边）。
+    const glm::vec4 rect = list.snap_rect(rect_in);
+    if (rect.z <= 0.0f || rect.w <= 0.0f) return;
     list.set_texture(TextureSlot::Texture); // 不采样，但保持同槽以便与其它图元合批
 
     const glm::vec2 half{rect.z * 0.5f, rect.w * 0.5f};
@@ -44,10 +48,12 @@ inline void append_sdf_rect(DrawList& list, glm::vec4 rect, float radius, glm::v
 }
 
 // 圆角环：外框 rect + 外圆角 radius，厚度 thickness 向内收。
-inline void append_sdf_ring(DrawList& list, glm::vec4 rect, float radius, float thickness,
-                     glm::vec4 color)
+inline void append_sdf_ring(DrawList& list, glm::vec4 rect_in, float radius, float thickness,
+                            glm::vec4 color)
 {
-    if (rect.z <= 0.0f || rect.w <= 0.0f || color.a <= 0.0f) return;
+    if (rect_in.z <= 0.0f || rect_in.w <= 0.0f || color.a <= 0.0f) return;
+    const glm::vec4 rect = list.snap_rect(rect_in);
+    if (rect.z <= 0.0f || rect.w <= 0.0f) return;
     const glm::vec2 half{rect.z * 0.5f, rect.w * 0.5f};
     const float t = std::clamp(thickness, 0.0f, std::min(half.x, half.y));
     if (t <= 0.0f) return;
@@ -80,11 +86,13 @@ inline void append_sdf_ring(DrawList& list, glm::vec4 rect, float radius, float 
 // median(RGB) 重建距离、A 通道留作描边/发光。
 //
 // 建议 SDF 图集占最后一个图片槽（kMaxImageSlots-1），避免与业务图片抢号。
-inline void append_sdf_icon(DrawList& list, int image_slot_index, glm::vec4 uv, glm::vec4 rect,
+inline void append_sdf_icon(DrawList& list, int image_slot_index, glm::vec4 uv, glm::vec4 rect_in,
                             glm::vec4 color, float px_range = 0.0f)
 {
-    if (rect.z <= 0.0f || rect.w <= 0.0f || color.a <= 0.0f) return;
+    if (rect_in.z <= 0.0f || rect_in.w <= 0.0f || color.a <= 0.0f) return;
     if (image_slot_index < 0 || image_slot_index >= static_cast<int>(kMaxImageSlots)) return;
+    const glm::vec4 rect = list.snap_rect(rect_in);
+    if (rect.z <= 0.0f || rect.w <= 0.0f) return;
     list.set_texture_slot(image_slot(static_cast<uint32_t>(image_slot_index)));
 
     auto& batch = list.batch();

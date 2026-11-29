@@ -88,6 +88,9 @@ add_executable(test_graphics_sdf_icon test_graphics_sdf_icon.cpp)
 target_link_libraries(test_graphics_sdf_icon PRIVATE cosine_app)
 target_compile_definitions(test_graphics_sdf_icon PRIVATE COSINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
+add_executable(test_ui_pixel_grid test_ui_pixel_grid.cpp)
+target_link_libraries(test_ui_pixel_grid PRIVATE cosine_text)
+
 add_executable(test_graphics_sdf test_graphics_sdf.cpp)
 target_link_libraries(test_graphics_sdf PRIVATE cosine_text)
 
@@ -362,6 +365,7 @@ set(COSINE_TEST_TARGETS
     test_display_scale
     test_graphics_demo
     test_graphics_sdf
+    test_ui_pixel_grid
     test_graphics_sdf_icon
     test_ui_demo
     test_ui_transition
@@ -494,6 +498,7 @@ add_test(NAME ui_runtime COMMAND test_ui_runtime)
 add_test(NAME display_scale COMMAND test_display_scale)
 add_test(NAME graphics_demo COMMAND test_graphics_demo)
 add_test(NAME graphics_sdf COMMAND test_graphics_sdf)
+add_test(NAME ui_pixel_grid COMMAND test_ui_pixel_grid)
 add_test(NAME graphics_sdf_icon COMMAND test_graphics_sdf_icon)
 add_test(NAME ui_demo COMMAND test_ui_demo)
 add_test(NAME ui_transition COMMAND test_ui_transition)

@@ -399,6 +399,11 @@ void FontAtlas::append_text(DrawList& list, float x, float y, float size,
 
     list.set_texture(TextureSlot::Texture);
     auto& batch = list.batch();
+    // 文字基准点对齐物理像素网格：字形是位图，落在半像素上会整行发糊。
+    // 只在入口对齐一次，行内 advance 保持原值（否则字距会被吸成整数）。
+    const glm::vec2 origin = list.snap({x, y});
+    x = origin.x;
+    y = origin.y;
     float pen_x = x;
     float pen_y = y;
     const int glyph_px = glyph_pixel_size(size);
@@ -426,6 +431,10 @@ void FontAtlas::append_text_wrapped(DrawList& list, float x, float y, float size
 
     list.set_texture(TextureSlot::Texture);
     auto& batch = list.batch();
+    // 同 append_text：基准点对齐物理像素，行内 advance 不动。
+    const glm::vec2 origin = list.snap({x, y});
+    x = origin.x;
+    y = origin.y;
     float pen_x = x;
     float pen_y = y;
     float line_w = 0.0f;

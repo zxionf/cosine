@@ -81,6 +81,8 @@ void UIRoot::set_theme(const Theme& value)
 
 void UIRoot::append_to(graphics::DrawList& list) const
 {
+    // 主题级开关：关掉后所有图元保留浮点坐标（亚像素绘制，用于对照）。
+    list.set_snap(ui_theme().pixel_snap);
     // 统一按 layer 升序 → z 升序绘制；overlay 不再单独在 children 之上。
     for (Node* widget : layer_paint_order()) {
         if (widget->visible()) widget->append_to(list);
