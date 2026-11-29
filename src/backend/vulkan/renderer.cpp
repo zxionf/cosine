@@ -804,14 +804,14 @@ void Renderer::recreate_render_finished_semaphores()
 void Renderer::update_push_constants()
 {
     const vk::Extent2D extent = active_target_.valid() ? active_target_.extent : swap_chain_.extent();
-    // UI 逻辑坐标 → NDC；viewport 仍是物理像素，因此整体被放大 ui_scale_ 倍。
-    const float logical_w = static_cast<float>(extent.width) / ui_scale_;
-    const float logical_h = static_cast<float>(extent.height) / ui_scale_;
+    // 逻辑坐标 → NDC；viewport 仍是物理像素，因此整体被放大 pixel_scale_ 倍。
+    const float logical_w = static_cast<float>(extent.width) / pixel_scale_;
+    const float logical_h = static_cast<float>(extent.height) / pixel_scale_;
     PushConstant push_constant{
         .scale      = glm::vec2(2.0f / logical_w, 2.0f / logical_h),
         .translate  = glm::vec2(-1.0f,                -1.0f),
         .time = static_cast<float>(glfwGetTime()),
-        .inv_ui_scale = 1.0f / ui_scale_
+        .inv_pixel_scale = 1.0f / pixel_scale_
     };
     command_buffers_[frame_index_].pushConstants<PushConstant>(pipeline_layout_, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, push_constant);
 }
@@ -1010,7 +1010,7 @@ void Renderer::end()
     //     command_buffer.bindIndexBuffer(*device_index_buffers_[frame_index_], 0, vk::IndexTypeValue<decltype(draw_list_.batch().indices)::value_type>::value);
     //     command_buffer.drawIndexed(static_cast<uint32_t>(draw_list_.batch().indices.size()), 1, 0, 0, 0);
     // }
-    record_batches(command_buffer, target, ui_scale_);
+    record_batches(command_buffer, target, pixel_scale_);
 
     end_rendering(command_buffer, target);
     command_buffer.end();
@@ -1192,10 +1192,10 @@ void Renderer::create_dynamic_buffers()
 
 std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& drawable,
                                                       uint32_t width, uint32_t height,
-                                                      float ui_scale)
+                                                      float pixel_scale)
 {
     if (width == 0 || height == 0) return {};
-    if (!(ui_scale > 0.0f)) ui_scale = 1.0f;
+    if (!(pixel_scale > 0.0f)) pixel_scale = 1.0f;
 
     // 导出不是每帧操作：先等设备空闲，避免与在飞的帧共用 staging 缓冲。
     context_.graphics_queue().waitIdle();
@@ -1234,19 +1234,19 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     vk::raii::CommandBuffer command_buffer = begin_single_time_commands();
     upload_vertex_data(command_buffer);
 
-    const float logical_w = static_cast<float>(width) / ui_scale;
-    const float logical_h = static_cast<float>(height) / ui_scale;
+    const float logical_w = static_cast<float>(width) / pixel_scale;
+    const float logical_h = static_cast<float>(height) / pixel_scale;
     const PushConstant push_constant{
         .scale = glm::vec2(2.0f / logical_w, 2.0f / logical_h),
         .translate = glm::vec2(-1.0f, -1.0f),
         .time = static_cast<float>(glfwGetTime()),
-        .inv_ui_scale = 1.0f / ui_scale};
+        .inv_pixel_scale = 1.0f / pixel_scale};
     command_buffer.pushConstants<PushConstant>(
         pipeline_layout_, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
         push_constant);
 
     begin_rendering(command_buffer, target);
-    record_batches(command_buffer, target, ui_scale);
+    record_batches(command_buffer, target, pixel_scale);
     end_rendering(command_buffer, target);
 
     const vk::BufferImageCopy region{

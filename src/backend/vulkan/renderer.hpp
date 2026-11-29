@@ -32,8 +32,8 @@ struct PushConstant
     glm::vec2 scale;
     glm::vec2 translate;
     float time;
-    // 1 / ui_scale：SDF 的 AA 宽度需要「1 物理像素」对应的逻辑像素值。
-    float inv_ui_scale;
+    // 1 / pixel_scale：物理像素 → 逻辑像素，只用于 fwidth 退化时的 AA 兜底宽度。
+    float inv_pixel_scale;
 };
 
 class Renderer : public RenderBackend
@@ -67,14 +67,15 @@ public:
     void set_scissor(float x, float y, float w, float h);
     void reset_scissor();
 
-    // DPI：UI 使用逻辑像素坐标，投影与 scissor 按此比例换算到 framebuffer 像素。
-    void set_ui_scale(float scale) { ui_scale_ = scale > 0.0f ? scale : 1.0f; }
-    float ui_scale() const { return ui_scale_; }
+    // 逻辑像素 → framebuffer 像素的比例。后端不关心这是「UI 缩放」还是别的：
+    // 它只负责把收到的顶点坐标按这个比例映射到物理像素（投影 / scissor / 离屏尺寸）。
+    void set_pixel_scale(float scale) { pixel_scale_ = scale > 0.0f ? scale : 1.0f; }
+    float pixel_scale() const { return pixel_scale_; }
     void set_font_pixel_ratio(float ratio) { font_atlas_.set_pixel_ratio(ratio); }
     // RenderBackend：一个比例同时作用于渲染投影与字体栅格化。
     void set_scale(float scale) override
     {
-        set_ui_scale(scale);
+        set_pixel_scale(scale);
         set_font_pixel_ratio(scale);
     }
 
@@ -88,15 +89,15 @@ public:
     static constexpr uint32_t max_image_slots() { return graphics::kMaxImageSlots; }
 
     // 离屏渲染一帧到 RGBA8（sRGB 编码），返回像素（行优先，从顶部开始）。
-    // ui_scale 为 1 时逻辑坐标与像素一一对应；目标不参与 swapchain 生命周期。
+    // pixel_scale 为 1 时逻辑坐标与像素一一对应；目标不参与 swapchain 生命周期。
     std::vector<unsigned char> render_offscreen(const graphics::Drawable& drawable,
                                                uint32_t width, uint32_t height,
-                                               float ui_scale = 1.0f);
-    // RenderBackend：离屏读回（用当前 ui_scale_）。
+                                               float pixel_scale = 1.0f);
+    // RenderBackend：离屏读回（用当前 pixel_scale_）。
     std::vector<unsigned char> capture(const graphics::Drawable& drawable, std::uint32_t width,
                                        std::uint32_t height) override
     {
-        return render_offscreen(drawable, width, height, ui_scale_);
+        return render_offscreen(drawable, width, height, pixel_scale_);
     }
     // 旧入口：PNG 写出已移到 backend::write_png（不绑后端）。
     static bool write_png(const std::string& path, uint32_t width, uint32_t height,
@@ -238,7 +239,7 @@ private:
     std::vector<vk::raii::Semaphore> render_finished_semaphores_;
     std::vector<vk::raii::Fence>     in_flight_fences_;
     uint32_t frame_index_ = 0;
-    float ui_scale_ = 1.0f;
+    float pixel_scale_ = 1.0f;
     uint32_t image_index_ = 0;
     bool     frame_acquired_ = false;
 

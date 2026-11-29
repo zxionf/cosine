@@ -31,8 +31,8 @@ struct PushConstants
     float2 scale;
     float2 translate;
     float time;
-    // 1 / ui_scale：把 1 物理像素换成逻辑像素（SDF 的 AA 宽度下限）。
-    float inv_ui_scale;
+    // 1 / pixel_scale：物理像素 → 逻辑像素。只用于 fwidth 退化时的 AA 兜底宽度。
+    float inv_pixel_scale;
 };
 [[vk::push_constant]]
 ConstantBuffer<PushConstants> pc;
@@ -55,7 +55,13 @@ Sampler2D texture;
 //
 // 与 CPU 侧 box 几何一一对应：圆角矩形 / 圆角环 / MTSDF 图集。
 // 覆盖率都按「1 物理像素」过渡：fwidth 给的是每屏幕像素的距离变化，
-// 顶点已经是逻辑坐标，所以换 DPI 不需要额外参数（只有兜底用 inv_ui_scale）。
+// 顶点已经是逻辑坐标，投影会把逻辑像素放大到物理像素，所以换 DPI 不需要
+// 额外参数。
+//
+// 但 fwidth 在部分驱动上会退化为 0（quad 边缘的 helper invocation 被 mask 时），
+// 除以 0 会变成硬边。所以兜底一个「半个物理像素」：pc.inv_pixel_scale 把物理像素
+// 换算回逻辑像素（= 1 / pixel_scale），这样高 DPI 下兜底仍是半个物理像素而不是
+// 半个逻辑像素。实测：去掉兜底会改变 0.7% 的像素（最大 120 灰阶）。
 
 float sd_rounded_box(float2 p, float2 half, float r) {
     float2 q = abs(p) - half + r;
@@ -99,7 +105,7 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
         d = max(d, -inner);
     }
 
-    float width = max(fwidth(d), 0.5 * pc.inv_ui_scale);
+    float width = max(fwidth(d), 0.5 * pc.inv_pixel_scale);
     float coverage = saturate(0.5 - d / width);
     return premultiply_coverage(vertIn.fragColor, coverage);
 }

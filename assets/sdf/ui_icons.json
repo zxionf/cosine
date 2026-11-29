@@ -12,6 +12,7 @@
     {"name": "chevron", "col": 3, "row": 0},
     {"name": "arrow", "col": 4, "row": 0},
     {"name": "plus", "col": 0, "row": 1},
-    {"name": "gear", "col": 1, "row": 1}
+    {"name": "gear", "col": 1, "row": 1},
+    {"name": "oilk", "col": 2, "row": 1}
   ]
 }
