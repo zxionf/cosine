@@ -1,13 +1,13 @@
 #pragma once
 
-// ── 渲染后端接口 ──────────────────────────────────────────────────
+// ── 渲染后端接口 ──────────────────────────────────────────────
 //
-// 应用层只依赖这个接口，不依赖 Vulkan：
-//   一帧：begin(clear) → draw(drawable) → end()   （窗口目标在 end() 内 present）
-//   离屏：capture(drawable, w, h)                  （返回 RGBA8，行优先、顶部起）
+// 这是**离屏渲染 + 查询**的抽象，不包含窗口帧时序：
+// 交换链的 acquire/present 由后端的 `FrameLoop` 管，`Application` 直接驱动。
+// 这样接口不需要暴露 `RenderTarget`（Vulkan 类型），也就能被
+// 纯离屏消费者（测试、导出）单独使用。
 //
-// 消费方（examples / 快照测试）因此可以在不想碰窗口时只调 capture()；
-// 将来接 NullBackend / 软件光栅也只需实现本接口。
+// 将来接 NullBackend / 软件光栅只需实现本接口。
 
 #include "graphics/drawable.hpp"
 #include "graphics/frame_stats.hpp"
@@ -31,11 +31,6 @@ public:
 
     // DPI：逻辑坐标 → framebuffer 像素，同时决定字体栅格化比例。
     virtual void set_scale(float scale) = 0;
-
-    // 一帧。clear_color 通常取主题的 window_bg。
-    virtual void begin(glm::vec4 clear_color) = 0;
-    virtual void draw(const graphics::Drawable& drawable) = 0;
-    virtual void end() = 0;
 
     // 离屏渲染一帧并读回像素（RGBA8；失败返回空）。
     virtual std::vector<unsigned char> capture(const graphics::Drawable& drawable,

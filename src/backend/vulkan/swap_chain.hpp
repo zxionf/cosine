@@ -1,13 +1,14 @@
 #pragma once
 
 #include "vulkan_context.hpp"
+#include "surface.hpp"
 
 namespace xel::backend::vulkan
 {
 class SwapChain
 {
 public:
-    SwapChain(VulkanContext& context, Window& window);
+    SwapChain(VulkanContext& context, Surface& surface);
 
     vk::Extent2D extent() const { return swap_chain_extent_; }
     auto& surface_format()      { return swap_chain_surface_format_; }
@@ -17,6 +18,11 @@ public:
 
     void recreate();
     void cleanup();
+
+    // 帧时序用的窗口状态转发（`Renderer` 不再直接认识 Window）。
+    bool window_quit_requested() const { return surface_.window().quit_requested(); }
+    // 取走 resize 标记（取后复位）。
+    bool take_resize_flag();
 
 private:
     void create_swap_chain();
@@ -36,6 +42,6 @@ private:
     std::vector<vk::raii::ImageView> swap_chain_image_views_;
 
     VulkanContext& context_;
-    Window& window_;
+    Surface& surface_;
 };
 } // namespace xel::backend::vulkan

@@ -1,13 +1,13 @@
 #pragma once
 
 #include "vulkan_context.hpp"
-#include "swap_chain.hpp"
-#include "render_target.hpp"
+#include "vulkan_resources.hpp"
+#include "font_atlas_owner.hpp"
+#include "frame_loop.hpp"
 #include "vertex_layout.hpp"
 #include "../render_backend.hpp"
 #include "../../graphics/drawable.hpp"
 #include "../../graphics/font_atlas.hpp"
-#include "../../graphics/font_face.hpp"
 #include "../../graphics/frame_stats.hpp"
 
 #define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
@@ -15,6 +15,7 @@
 
 #include <chrono>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace xel::backend::vulkan
@@ -36,41 +37,41 @@ struct PushConstant
     float inv_pixel_scale;
 };
 
+// ── 渲染器：不持有交换链、不认识窗口 ────────────────────────────
+//
+// 它负责"把一份 DrawList 录成一帧并提交"，目标由调用方给的 `FrameContext`
+// 决定。因此同一个 Renderer 可以服务任意格式的 target（交换链 BGRA / 离屏 RGBA /
+// 将来 HDR），也可以同时被多个窗口的 FrameLoop 驱动。
 class Renderer : public RenderBackend
 {
 public:
-    constexpr static int MAX_FRAMES_IN_FLIGHT = 2;
+    constexpr static int MAX_FRAMES_IN_FLIGHT = FrameLoop::kFramesInFlight;
 
-    Renderer(VulkanContext& context, SwapChain& swap_chain);
+    Renderer(VulkanContext& context, VulkanResources& resources, FontAtlasOwner& fonts);
     ~Renderer() override;
 
-    graphics::FontAtlas& font_atlas() override { return font_atlas_; }
-    const graphics::FontAtlas& font_atlas() const { return font_atlas_; }
+    graphics::FontAtlas& font_atlas() override { return fonts_.atlas(); }
+    const graphics::FontAtlas& font_atlas() const { return fonts_.atlas(); }
     const graphics::FrameStats& stats() const override { return frame_stats_; }
     const graphics::FrameStats& frame_stats() const { return frame_stats_; }
 
-    // 窗口背景色（主题 window_bg），下一帧生效。
-    void set_clear_color(glm::vec4 color) { clear_color_ = color; }
-    glm::vec4 clear_color() const { return clear_color_; }
+    // 一帧：清空 DrawList → append → 录制 → 提交（不 present）。
+    // present 由 FrameLoop 做，因为交换链时序不属于"怎么画"。
+    void render(const FrameContext& frame, const graphics::Drawable& drawable,
+                glm::vec4 clear_color);
 
-    void begin();
-    void end() override;
+    // 增量接口（同一帧内多次提交不同 Drawable）。
+    void begin_frame(const FrameContext& frame, glm::vec4 clear_color);
+    void draw(const graphics::Drawable& d);
+    void end_frame(const FrameContext& frame);
 
-    // RenderBackend：一帧的入口/出口（窗口目标在 end() 内 present）。
-    void begin(glm::vec4 clear_color) override
-    {
-        set_clear_color(clear_color);
-        begin();
-    }
-
-    void draw(const graphics::Drawable& d) override;
     void set_scissor(float x, float y, float w, float h);
     void reset_scissor();
     // 逻辑像素 → framebuffer 像素的比例。后端不关心这是「UI 缩放」还是别的：
     // 它只负责把收到的顶点坐标按这个比例映射到物理像素（投影 / scissor / 离屏尺寸）。
     void set_pixel_scale(float scale) { pixel_scale_ = scale > 0.0f ? scale : 1.0f; }
     float pixel_scale() const { return pixel_scale_; }
-    void set_font_pixel_ratio(float ratio) { font_atlas_.set_pixel_ratio(ratio); }
+    void set_font_pixel_ratio(float ratio) { fonts_.set_pixel_ratio(ratio); }
     // RenderBackend：一个比例同时作用于渲染投影与字体栅格化。
     void set_scale(float scale) override
     {
@@ -100,7 +101,10 @@ public:
     }
 private:
     void create_descriptor_set_layout();
-    void create_pipeline();
+    // 每种输出格式一个 pipeline（交换链 BGRA / 离屏 RGBA / 将来 HDR）。
+    // 首次使用某格式时才创建。
+    const vk::raii::Pipeline& pipeline_for(vk::Format color_format);
+    vk::raii::Pipeline create_pipeline_for(vk::Format color_format);
     void create_command_pool();
     void create_white_texture();
     void create_placeholder_texture();
@@ -115,16 +119,15 @@ private:
     void create_sync_objects();
     void recreate_render_finished_semaphores();
 
-    void update_uniform_buffer();
-    void update_push_constants();
+    void update_uniform_buffer(uint32_t frame_index, vk::Extent2D extent);
+    void update_push_constants(uint32_t frame_index, const RenderTarget& target);
 
-    void upload_vertex_data(vk::raii::CommandBuffer& command_buffer);
+    void upload_vertex_data(vk::raii::CommandBuffer& command_buffer, uint32_t frame_index);
     void record_batches(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
-                        float scale);
+                        uint32_t frame_index, float scale);
 
-    void begin_frame();
-    void end_frame();
-    RenderTarget make_swapchain_target();
+    void begin_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
+                         glm::vec4 clear_color);
     void begin_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
     void end_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
 
@@ -144,20 +147,8 @@ private:
         return descriptor_sets_[index * graphics::kMaxTextureSlots + slot];
     }
 
-    std::pair<vk::raii::Image, vk::raii::DeviceMemory> create_image(uint32_t width, uint32_t height,  vk::Format format, vk::ImageTiling tiling, vk::ImageUsageFlags usage, vk::MemoryPropertyFlags properties);
-    vk::raii::ImageView create_image_view(const vk::Image& image, vk::Format format);
-    void copy_buffer_to_image(vk::raii::CommandBuffer& command_buffer, const vk::raii::Buffer& buffer, vk::raii::Image& image, uint32_t width, uint32_t height);
-
-    vk::raii::CommandBuffer begin_single_time_commands();
-    void end_single_time_commands(vk::raii::CommandBuffer&& command_buffer);
-
-    void transition_image_layout(vk::raii::CommandBuffer& command_buffer, const vk::raii::Image& image, vk::ImageLayout old_layout, vk::ImageLayout new_layout);
-
-    std::pair<vk::raii::Buffer, vk::raii::DeviceMemory> create_buffer(vk::DeviceSize size, vk::BufferUsageFlags usage, vk::MemoryPropertyFlags properties);
-    void copy_buffer(vk::raii::Buffer& src, vk::raii::Buffer& dst, vk::DeviceSize size);
-
-    uint32_t find_memory_type(uint32_t type_filter, vk::MemoryPropertyFlags properties);
-
+    // 资源工具（image / buffer / 单次命令）已抽到 VulkanResources。
+    // 这里只保留与 rendertarget 相关的 layout 转换。
     std::vector<char> read_file(const std::string& filename);
     vk::raii::ShaderModule create_shader_module(const std::vector<char>& code) const;
     void transition_image_layout(
@@ -172,30 +163,26 @@ private:
     );
 
     graphics::DrawList   draw_list_;
-    graphics::FontAtlas font_atlas_;
-    graphics::FontFace   font_face_;
-    uint64_t             font_atlas_revision_ = 0;
     RenderTarget         active_target_{};
+    // 当前正在录制的帧（begin_frame 设置，end_frame 使用）。
+    FrameContext         current_frame_{};
+    bool                 frame_open_ = false;
     graphics::FrameStats frame_stats_{};
     glm::vec4             clear_color_{0.0f, 0.0f, 0.0f, 0.0f};
     std::chrono::steady_clock::time_point last_frame_time_{};
     bool                 has_last_frame_ = false;
-    void update_font_atlas_texture();
-
 
 
     vk::raii::DescriptorSetLayout descriptor_set_layout_ = nullptr;
 
     vk::raii::PipelineLayout pipeline_layout_ = nullptr;
-    vk::raii::Pipeline       pipeline_        = nullptr;
+    // vk::Format → 已编译的 pipeline。不可变、可共享、创建昂贵，因此缓存。
+    std::unordered_map<vk::Format, vk::raii::Pipeline> pipelines_;
 
     vk::raii::CommandPool   command_pool_         = nullptr;
     std::vector<vk::raii::CommandBuffer> command_buffers_;
 
-    vk::raii::Image        texture_image_        = nullptr;
-    vk::raii::DeviceMemory texture_image_memory_ = nullptr;
-    vk::raii::ImageView    texture_image_view_   = nullptr;
-    vk::raii::Sampler      texture_sampler_      = nullptr;
+    // 字体纹理与 sampler 属于 FontAtlasOwner（设备级共享），这里不再持有。
 
     vk::raii::Image        white_image_        = nullptr;
     vk::raii::DeviceMemory white_image_memory_ = nullptr;
@@ -213,13 +200,8 @@ private:
     std::vector<vk::raii::DeviceMemory> uniform_buffers_memory_;
     std::vector<void*> uniform_buffers_mapped_;
 
-    std::vector<vk::raii::Semaphore> present_complete_semaphores_;
-    std::vector<vk::raii::Semaphore> render_finished_semaphores_;
-    std::vector<vk::raii::Fence>     in_flight_fences_;
-    uint32_t frame_index_ = 0;
+    // 同步对象与帧索引已移到 FrameLoop（交换链时序不属于"怎么画"）。
     float pixel_scale_ = 1.0f;
-    uint32_t image_index_ = 0;
-    bool     frame_acquired_ = false;
 
     // 顶点和索引
     std::vector<vk::raii::Buffer>       staging_vertex_buffers_;
@@ -239,6 +221,7 @@ private:
     static constexpr size_t MAX_INDICES_ = 65536 * 4 * 3 / 2;
 
     VulkanContext& context_;
-    SwapChain& swap_chain_;
+    VulkanResources& resources_;
+    FontAtlasOwner& fonts_;
 };
 } // namespace xel::backend::vulkan

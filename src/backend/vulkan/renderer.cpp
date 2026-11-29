@@ -11,27 +11,23 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
-#define STB_IMAGE_IMPLEMENTATION
-#include <stb_image.h>
 
 namespace xel::backend::vulkan
 {
-Renderer::Renderer(VulkanContext& context, SwapChain& swap_chain) : context_{context}, swap_chain_{swap_chain}
+Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlasOwner& fonts)
+: context_{context}, resources_{resources}, fonts_{fonts}
 {
     create_descriptor_set_layout();
-    create_pipeline();
+    // pipeline 不再在此处创建：它按输出格式懒创建（见 pipeline_for）。
     create_command_pool();
     create_white_texture();
-    create_texture_image();
-    create_texture_image_view();
     create_placeholder_texture();
-    create_texture_sampler();
     create_dynamic_buffers();
     create_uniform_buffers();
     create_descriptor_pool();
     create_descriptor_sets();
     create_command_buffers();
-    create_sync_objects();
+    // 同步对象与字体图集都属于外部：前者是 FrameLoop，后者是 FontAtlasOwner。
 }
 Renderer::~Renderer()
 {
@@ -62,7 +58,24 @@ void Renderer::create_descriptor_set_layout()
     descriptor_set_layout_ = vk::raii::DescriptorSetLayout{context_.device(), layout_info};
 }
 
-void Renderer::create_pipeline()
+// ── pipeline 按输出格式缓存 ────────────────────────────────────
+//
+// 交换链是 BGRA（surface 决定），离屏是 RGBA，将来 HDR 是 R16G16B16A16 ——
+// 每种输出格式在 Vulkan 里必须有一个单独的 pipeline（color attachment format
+// 是 pipeline 状态的一部分，不可动态改变）。
+//
+// 之前只有一个 `pipeline_`，照交换链格式建，导致离屏被迫也用 BGRA 并在读回后
+// 逐像素交换 R/B。缓存后两者各自自然。
+const vk::raii::Pipeline& Renderer::pipeline_for(vk::Format color_format)
+{
+    const auto it = pipelines_.find(color_format);
+    if (it != pipelines_.end()) return it->second;
+    auto [inserted, ok] = pipelines_.emplace(color_format, create_pipeline_for(color_format));
+    (void)ok;
+    return inserted->second;
+}
+
+vk::raii::Pipeline Renderer::create_pipeline_for(vk::Format color_format)
 {
     // 作色器
     vk::raii::ShaderModule shader_module = create_shader_module(read_file(require_asset("shaders/ui.slang.spv").string()));
@@ -111,19 +124,20 @@ void Renderer::create_pipeline()
         .topology = vk::PrimitiveTopology::eTriangleList
     };
 
-    // 视口 与 裁剪
+    // 视口与裁剪：viewerport/scissor 都是 dynamic state，每帧由命令缓冲覆盖，
+    // 这里的初值只是为了满足 pipeline 创建时的校验。
     vk::Viewport viewport{
         .x = 0.0f,
         .y = 0.0f,
-        .width = static_cast<float>(swap_chain_.extent().width),
-        .height = static_cast<float>(swap_chain_.extent().height),
+        .width = 1.0f,
+        .height = 1.0f,
         .minDepth = 0.0f,
         .maxDepth = 1.0f
     };
 
     vk::Rect2D scissor{
         .offset = vk::Offset2D{0, 0},
-        .extent = swap_chain_.extent()
+        .extent = vk::Extent2D{1, 1}
     };
 
     vk::PipelineViewportStateCreateInfo viewport_state{
@@ -180,12 +194,6 @@ void Renderer::create_pipeline()
 
     pipeline_layout_ = vk::raii::PipelineLayout{context_.device(), pipeline_layout_info};
 
-    // pipeline rendering
-    // vk::PipelineRenderingCreateInfo rendering_info{
-    //     .colorAttachmentCount = 1,
-    //     .pColorAttachmentFormats = &swap_chain_.surface_format().format
-    // };
-
     // 图形管线
     vk::StructureChain<vk::GraphicsPipelineCreateInfo, vk::PipelineRenderingCreateInfo> pipeline_create_info_chain = {
         {.stageCount          = 2,
@@ -199,11 +207,11 @@ void Renderer::create_pipeline()
         .pDynamicState       = &dynamic_state_info,
         .layout              = pipeline_layout_,
         .renderPass          = nullptr},
-        // pipeline rendering
-        {.colorAttachmentCount = 1, .pColorAttachmentFormats = &swap_chain_.surface_format().format}
+        // pipeline rendering：输出格式来自调用方（交换链 / 离屏 / 将来 HDR）
+        {.colorAttachmentCount = 1, .pColorAttachmentFormats = &color_format}
     };
 
-    pipeline_ = vk::raii::Pipeline{context_.device(), nullptr, pipeline_create_info_chain.get<vk::GraphicsPipelineCreateInfo>()};
+    return vk::raii::Pipeline{context_.device(), nullptr, pipeline_create_info_chain.get<vk::GraphicsPipelineCreateInfo>()};
 }
 
 void Renderer::create_command_pool()
@@ -221,18 +229,18 @@ void Renderer::create_white_texture()
     uint8_t white_pixel[4] = {255, 255, 255, 255};
     vk::DeviceSize image_size = 4;
 
-    auto [staging_buffer, staging_memory] = create_buffer(image_size, vk::BufferUsageFlagBits::eTransferSrc, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
+    auto [staging_buffer, staging_memory] = resources_.create_buffer(image_size, vk::BufferUsageFlagBits::eTransferSrc, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
     void* data = staging_memory.mapMemory(0, image_size);
     memcpy(data, white_pixel, (size_t)image_size);
     staging_memory.unmapMemory();
-    std::tie(white_image_, white_image_memory_) = create_image(1, 1, vk::Format::eR8G8B8A8Unorm, vk::ImageTiling::eOptimal, vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled, vk::MemoryPropertyFlagBits::eDeviceLocal);
+    std::tie(white_image_, white_image_memory_) = resources_.create_image(1, 1, vk::Format::eR8G8B8A8Unorm, vk::ImageTiling::eOptimal, vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled, vk::MemoryPropertyFlagBits::eDeviceLocal);
     // upload
-    vk::raii::CommandBuffer cmd = begin_single_time_commands();
-    transition_image_layout(cmd, white_image_, vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal);
-    copy_buffer_to_image(cmd, staging_buffer, white_image_, 1, 1);
-    transition_image_layout(cmd, white_image_, vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal);
-    end_single_time_commands(std::move(cmd));
-    white_image_view_ = create_image_view(*white_image_, vk::Format::eR8G8B8A8Unorm);
+    vk::raii::CommandBuffer cmd = resources_.begin_single_time_commands();
+    resources_.transition_image_layout(cmd, white_image_, vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal);
+    resources_.copy_buffer_to_image(cmd, staging_buffer, white_image_, 1, 1);
+    resources_.transition_image_layout(cmd, white_image_, vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal);
+    resources_.end_single_time_commands(std::move(cmd));
+    white_image_view_ = resources_.create_image_view(*white_image_, vk::Format::eR8G8B8A8Unorm);
 }
 
 void Renderer::create_placeholder_texture()
@@ -253,27 +261,27 @@ void Renderer::create_placeholder_texture()
     }
 
     const vk::DeviceSize image_size = static_cast<vk::DeviceSize>(pixels.size());
-    auto [staging_buffer, staging_memory] = create_buffer(
+    auto [staging_buffer, staging_memory] = resources_.create_buffer(
         image_size, vk::BufferUsageFlagBits::eTransferSrc,
         vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
     void* data = staging_memory.mapMemory(0, image_size);
     memcpy(data, pixels.data(), static_cast<std::size_t>(image_size));
     staging_memory.unmapMemory();
 
-    std::tie(placeholder_image_, placeholder_memory_) = create_image(
+    std::tie(placeholder_image_, placeholder_memory_) = resources_.create_image(
         kSize, kSize, vk::Format::eR8G8B8A8Srgb, vk::ImageTiling::eOptimal,
         vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
         vk::MemoryPropertyFlagBits::eDeviceLocal);
 
-    vk::raii::CommandBuffer cmd = begin_single_time_commands();
-    transition_image_layout(cmd, placeholder_image_, vk::ImageLayout::eUndefined,
+    vk::raii::CommandBuffer cmd = resources_.begin_single_time_commands();
+    resources_.transition_image_layout(cmd, placeholder_image_, vk::ImageLayout::eUndefined,
                             vk::ImageLayout::eTransferDstOptimal);
-    copy_buffer_to_image(cmd, staging_buffer, placeholder_image_, kSize, kSize);
-    transition_image_layout(cmd, placeholder_image_, vk::ImageLayout::eTransferDstOptimal,
+    resources_.copy_buffer_to_image(cmd, staging_buffer, placeholder_image_, kSize, kSize);
+    resources_.transition_image_layout(cmd, placeholder_image_, vk::ImageLayout::eTransferDstOptimal,
                             vk::ImageLayout::eShaderReadOnlyOptimal);
-    end_single_time_commands(std::move(cmd));
+    resources_.end_single_time_commands(std::move(cmd));
 
-    placeholder_view_ = create_image_view(*placeholder_image_, vk::Format::eR8G8B8A8Srgb);
+    placeholder_view_ = resources_.create_image_view(*placeholder_image_, vk::Format::eR8G8B8A8Srgb);
 }
 
 bool Renderer::upload_texture(uint32_t image_index, uint32_t width, uint32_t height,
@@ -287,7 +295,7 @@ bool Renderer::upload_texture(uint32_t image_index, uint32_t width, uint32_t hei
     }
 
     const vk::DeviceSize image_size = static_cast<vk::DeviceSize>(width) * height * 4;
-    auto [staging_buffer, staging_memory] = create_buffer(
+    auto [staging_buffer, staging_memory] = resources_.create_buffer(
         image_size, vk::BufferUsageFlagBits::eTransferSrc,
         vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
     void* data = staging_memory.mapMemory(0, image_size);
@@ -300,20 +308,20 @@ bool Renderer::upload_texture(uint32_t image_index, uint32_t width, uint32_t hei
     slot.image.clear();
     slot.memory.clear();
 
-    std::tie(slot.image, slot.memory) = create_image(
+    std::tie(slot.image, slot.memory) = resources_.create_image(
         width, height, vk::Format::eR8G8B8A8Srgb, vk::ImageTiling::eOptimal,
         vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
         vk::MemoryPropertyFlagBits::eDeviceLocal);
 
-    vk::raii::CommandBuffer cmd = begin_single_time_commands();
-    transition_image_layout(cmd, slot.image, vk::ImageLayout::eUndefined,
+    vk::raii::CommandBuffer cmd = resources_.begin_single_time_commands();
+    resources_.transition_image_layout(cmd, slot.image, vk::ImageLayout::eUndefined,
                             vk::ImageLayout::eTransferDstOptimal);
-    copy_buffer_to_image(cmd, staging_buffer, slot.image, width, height);
-    transition_image_layout(cmd, slot.image, vk::ImageLayout::eTransferDstOptimal,
+    resources_.copy_buffer_to_image(cmd, staging_buffer, slot.image, width, height);
+    resources_.transition_image_layout(cmd, slot.image, vk::ImageLayout::eTransferDstOptimal,
                             vk::ImageLayout::eShaderReadOnlyOptimal);
-    end_single_time_commands(std::move(cmd));
+    resources_.end_single_time_commands(std::move(cmd));
 
-    slot.view = create_image_view(*slot.image, vk::Format::eR8G8B8A8Srgb);
+    slot.view = resources_.create_image_view(*slot.image, vk::Format::eR8G8B8A8Srgb);
     slot.valid = true;
     update_image_slot_descriptors(image_index);
     return true;
@@ -339,7 +347,7 @@ void Renderer::update_image_slot_descriptors(uint32_t image_index)
     const ImageSlot& entry = image_slots_[image_index];
 
     vk::DescriptorImageInfo image_info{
-        .sampler = texture_sampler_,
+        .sampler = fonts_.sampler(),
         .imageView = entry.valid ? *entry.view : *placeholder_view_,
         .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal
     };
@@ -359,336 +367,13 @@ void Renderer::update_image_slot_descriptors(uint32_t image_index)
     context_.device().updateDescriptorSets(writes, {});
 }
 
-void Renderer::create_texture_image()
-{
-    std::string font_error;
-    const auto font = graphics::find_cjk_font();
-    const auto coverage = find_asset("fonts/gb2312_level1.txt");
-
-    if (!font.path.empty()) {
-        graphics::FontAtlasBuildOptions options;
-        options.font_path = font.path;
-        options.face_index = font.face_index;
-        options.pixel_size = 16;
-        options.atlas_size = 2048;
-        options.coverage_file = coverage.path.string();
-        if (!coverage.found) {
-            std::cerr << format_asset_error(coverage)
-                      << "\nwarning: continuing CJK atlas with ASCII + punctuation only\n";
-        }
-
-        if (!graphics::build_font_atlas(options, font_atlas_, &font_error)) {
-            std::cerr << "[Font] CJK atlas build failed: " << font_error
-                      << "\n  font: " << font.path
-                      << "\n  face: " << font.face_index
-                      << "\n  coverage: " << coverage.path
-                      << "\nwarning: falling back to default8.png\n";
-        }
-    }
-
-    if (!font_atlas_.valid()) {
-        const auto fallback = find_asset("fonts/default8.png");
-        if (!fallback.found) {
-            throw std::runtime_error(format_asset_error(fallback));
-        }
-
-        int tex_width = 0;
-        int tex_height = 0;
-        int tex_channels = 0;
-        stbi_uc* pixels = stbi_load(fallback.path.string().c_str(),
-                                    &tex_width, &tex_height, &tex_channels, STBI_rgb_alpha);
-        if (!pixels) {
-            throw std::runtime_error("[Font] failed to decode fallback atlas: " + fallback.path.string());
-        }
-        font_atlas_.load(tex_width, tex_height, pixels);
-        stbi_image_free(pixels);
-    }
-
-    if (font_atlas_.smooth() && !font.path.empty()) {
-        if (font_face_.load(font.path, font.face_index, 16)) {
-            font_atlas_.set_glyph_loader([this](graphics::FontAtlas& atlas, char32_t codepoint, int pixel_size) {
-                return font_face_.add_glyph(atlas, codepoint, pixel_size);
-            });
-        } else {
-            std::cerr << "[Font] dynamic glyph loading disabled: "
-                      << font.path << " (face " << font.face_index << ")\n";
-        }
-    }
-    const uint32_t tex_width = static_cast<uint32_t>(font_atlas_.width());
-    const uint32_t tex_height = static_cast<uint32_t>(font_atlas_.height());
-    const vk::DeviceSize image_size = static_cast<vk::DeviceSize>(tex_width) * tex_height * 4;
-
-    auto [staging_buffer, staging_buffer_memory] = create_buffer(image_size, vk::BufferUsageFlagBits::eTransferSrc, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
-    void* data = staging_buffer_memory.mapMemory(0, image_size);
-    memcpy(data, font_atlas_.pixels().data(), static_cast<size_t>(image_size));
-    staging_buffer_memory.unmapMemory();
-
-    std::tie(texture_image_, texture_image_memory_) = create_image(tex_width, tex_height, vk::Format::eR8G8B8A8Srgb, vk::ImageTiling::eOptimal, vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled, vk::MemoryPropertyFlagBits::eDeviceLocal);
-
-    vk::raii::CommandBuffer command_buffer = begin_single_time_commands();
-    transition_image_layout(command_buffer, texture_image_, vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal);
-    copy_buffer_to_image(command_buffer, staging_buffer, texture_image_, tex_width, tex_height);
-    transition_image_layout(command_buffer, texture_image_, vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal);
-    end_single_time_commands(std::move(command_buffer));
-
-    font_atlas_revision_ = font_atlas_.revision();
-    graphics::set_active_font_atlas(&font_atlas_);
-}
-
-void Renderer::update_font_atlas_texture()
-{
-    if (font_atlas_revision_ == font_atlas_.revision()) return;
-    font_atlas_revision_ = font_atlas_.revision();
-
-    // 只上传自上次同步以来变化的矩形。新增字形只改局部区域，不再整张重传。
-    int dx = 0;
-    int dy = 0;
-    int dw = 0;
-    int dh = 0;
-    if (!font_atlas_.take_dirty_rect(dx, dy, dw, dh)) return; // 只新增了无像素字形
-
-    const auto width = static_cast<uint32_t>(font_atlas_.width());
-    const auto row_bytes = static_cast<vk::DeviceSize>(dw) * 4;
-    const vk::DeviceSize image_size = row_bytes * static_cast<vk::DeviceSize>(dh);
-
-    auto [staging_buffer, staging_memory] = create_buffer(
-        image_size,
-        vk::BufferUsageFlagBits::eTransferSrc,
-        vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
-
-    auto* data = static_cast<unsigned char*>(staging_memory.mapMemory(0, image_size));
-    const auto& pixels = font_atlas_.pixels();
-    for (int row = 0; row < dh; ++row) {
-        const auto offset = (static_cast<std::size_t>(dy + row) * width + static_cast<std::size_t>(dx)) * 4;
-        memcpy(data + static_cast<std::size_t>(row) * static_cast<std::size_t>(row_bytes),
-               pixels.data() + offset,
-               static_cast<std::size_t>(row_bytes));
-    }
-    staging_memory.unmapMemory();
-
-    vk::raii::CommandBuffer command_buffer = begin_single_time_commands();
-    transition_image_layout(command_buffer, texture_image_, vk::ImageLayout::eShaderReadOnlyOptimal, vk::ImageLayout::eTransferDstOptimal);
-
-    const vk::BufferImageCopy region{
-        .bufferOffset = 0,
-        .bufferRowLength = 0,
-        .bufferImageHeight = 0,
-        .imageSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
-        .imageOffset = {dx, dy, 0},
-        .imageExtent = {static_cast<uint32_t>(dw), static_cast<uint32_t>(dh), 1},
-    };
-    command_buffer.copyBufferToImage(staging_buffer, texture_image_,
-                                     vk::ImageLayout::eTransferDstOptimal, region);
-
-    transition_image_layout(command_buffer, texture_image_, vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal);
-    end_single_time_commands(std::move(command_buffer));
-}
-
-void Renderer::create_texture_sampler()
-{
-    vk::PhysicalDeviceProperties properties = context_.physical_device().getProperties();
-    const vk::Filter filter = font_atlas_.smooth() ? vk::Filter::eLinear : vk::Filter::eNearest;
-    vk::SamplerCreateInfo sampler_info{
-        .magFilter = filter,
-        .minFilter = filter,
-        .mipmapMode = vk::SamplerMipmapMode::eNearest,
-        .addressModeU = vk::SamplerAddressMode::eClampToEdge,
-        .addressModeV = vk::SamplerAddressMode::eClampToEdge,
-        .addressModeW = vk::SamplerAddressMode::eClampToEdge,
-        .mipLodBias = 0.0f,
-        .anisotropyEnable = properties.limits.maxSamplerAnisotropy > 1.0f ? vk::True : vk::False,
-        .maxAnisotropy = properties.limits.maxSamplerAnisotropy,
-        .compareEnable = vk::False,
-        .compareOp = vk::CompareOp::eAlways,
-        .minLod = 0.0f,
-        .maxLod = 0.0f
-    };
-    texture_sampler_ = vk::raii::Sampler{context_.device(), sampler_info};
-}
-
-void Renderer::create_texture_image_view()
-{
-    texture_image_view_ = create_image_view(*texture_image_, vk::Format::eR8G8B8A8Srgb);
-}
-
-vk::raii::ImageView Renderer::create_image_view(const vk::Image& image, vk::Format format)
-{
-    // TODO
-    /* 这个函数可以用来化简swapchain中create_image_views()函数*/
-    vk::ImageViewCreateInfo view_info{
-        .image   = image,
-        .viewType = vk::ImageViewType::e2D,
-        .format   = format,
-        .subresourceRange = {.aspectMask = vk::ImageAspectFlagBits::eColor, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
-    };
-    return vk::raii::ImageView{context_.device(), view_info};
-}
-
-std::pair<vk::raii::Image, vk::raii::DeviceMemory> Renderer::create_image(uint32_t width, uint32_t height, vk::Format format, vk::ImageTiling tiling, vk::ImageUsageFlags usage, vk::MemoryPropertyFlags properties)
-{
-    vk::ImageCreateInfo image_info{
-        .imageType   = vk::ImageType::e2D,
-        .format      = format,
-        .extent      = vk::Extent3D{width, height, 1},
-        .mipLevels   = 1,
-        .arrayLayers = 1,
-        .tiling      = tiling,
-        .usage       = usage,
-        .sharingMode = vk::SharingMode::eExclusive
-    };
-    vk::raii::Image image = vk::raii::Image{context_.device(), image_info};
-
-    vk::MemoryRequirements mem_requirements = image.getMemoryRequirements();
-    vk::MemoryAllocateInfo alloc_info{
-        .allocationSize = mem_requirements.size,
-        .memoryTypeIndex = find_memory_type(mem_requirements.memoryTypeBits, properties)
-    };
-    vk::raii::DeviceMemory image_memory = vk::raii::DeviceMemory{context_.device(), alloc_info};
-    image.bindMemory(image_memory, 0);
-    return {std::move(image), std::move(image_memory)};
-}
-
-void Renderer::copy_buffer_to_image(vk::raii::CommandBuffer& command_buffer, const vk::raii::Buffer& buffer, vk::raii::Image& image, uint32_t width, uint32_t height)
-{
-    vk::BufferImageCopy region{
-        .bufferOffset      = 0,
-        .bufferRowLength   = 0,
-        .bufferImageHeight = 0,
-        .imageSubresource  = {.aspectMask = vk::ImageAspectFlagBits::eColor, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1},
-        .imageOffset       = vk::Offset3D{0, 0, 0},
-        .imageExtent       = vk::Extent3D{width, height, 1}
-    };
-    command_buffer.copyBufferToImage(buffer, image, vk::ImageLayout::eTransferDstOptimal, region);
-}
-
-void Renderer::transition_image_layout(vk::raii::CommandBuffer& command_buffer, const vk::raii::Image& image, vk::ImageLayout old_layout, vk::ImageLayout new_layout)
-{
-    vk::ImageMemoryBarrier barrier{
-        .oldLayout = old_layout,
-        .newLayout = new_layout,
-        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
-        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
-        .image = image,
-        .subresourceRange = {.aspectMask = vk::ImageAspectFlagBits::eColor, .levelCount = 1, .layerCount = 1}
-    };
-    vk::PipelineStageFlags source_stage;
-    vk::PipelineStageFlags destination_stage;
-
-    if (old_layout == vk::ImageLayout::eUndefined && new_layout == vk::ImageLayout::eTransferDstOptimal) {
-        barrier.srcAccessMask = {};
-        barrier.dstAccessMask = vk::AccessFlagBits::eTransferWrite;
-        source_stage      = vk::PipelineStageFlagBits::eTopOfPipe;
-        destination_stage = vk::PipelineStageFlagBits::eTransfer;
-    } else if (old_layout == vk::ImageLayout::eShaderReadOnlyOptimal && new_layout == vk::ImageLayout::eTransferDstOptimal) {
-        barrier.srcAccessMask = vk::AccessFlagBits::eShaderRead;
-        barrier.dstAccessMask = vk::AccessFlagBits::eTransferWrite;
-        source_stage      = vk::PipelineStageFlagBits::eFragmentShader;
-        destination_stage = vk::PipelineStageFlagBits::eTransfer;
-    } else if (old_layout == vk::ImageLayout::eTransferDstOptimal && new_layout == vk::ImageLayout::eShaderReadOnlyOptimal) {
-        barrier.srcAccessMask = vk::AccessFlagBits::eTransferWrite;
-        barrier.dstAccessMask = vk::AccessFlagBits::eShaderRead;
-        source_stage      = vk::PipelineStageFlagBits::eTransfer;
-        destination_stage = vk::PipelineStageFlagBits::eFragmentShader;
-    } else {
-        throw std::invalid_argument("[Frame] unsupported image layout transition");
-    }
-    command_buffer.pipelineBarrier(source_stage, destination_stage, {}, {}, nullptr, barrier);
-}
-
-vk::raii::CommandBuffer Renderer::begin_single_time_commands()
-{
-    vk::CommandBufferAllocateInfo alloc_info{
-        .commandPool = command_pool_,
-        .level = vk::CommandBufferLevel::ePrimary,
-        .commandBufferCount = 1
-    };
-    vk::raii::CommandBuffer command_buffer = std::move(vk::raii::CommandBuffers(context_.device(), alloc_info).front());
-
-    vk::CommandBufferBeginInfo begin_info{
-        .flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit
-    };
-    command_buffer.begin(begin_info);
-
-    return command_buffer;
-}
-
-void Renderer::end_single_time_commands(vk::raii::CommandBuffer&& command_buffer)
-{
-    command_buffer.end();
-
-    vk::SubmitInfo submit_info{
-        .commandBufferCount = 1,
-        .pCommandBuffers = &*command_buffer
-    };
-    context_.graphics_queue().submit(submit_info, nullptr);
-    context_.graphics_queue().waitIdle();
-}
-
-// void Renderer::create_vertex_buffer()
-// {
-    // vk::DeviceSize buffer_size = sizeof(vertices[0]) * vertices.size();
-    // auto [staging_buffer, staging_buffer_memory] = create_buffer(buffer_size, vk::BufferUsageFlagBits::eTransferSrc, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
-    // void* data_staging = staging_buffer_memory.mapMemory(0, buffer_size);
-    // memcpy(data_staging, vertices.data(), (size_t)buffer_size);
-    // staging_buffer_memory.unmapMemory();
-
-    // std::tie(vertex_buffer_, vertex_buffer_memory_) = create_buffer(buffer_size, vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst, vk::MemoryPropertyFlagBits::eDeviceLocal);
-    // copy_buffer(staging_buffer, vertex_buffer_, buffer_size);
-// }
-
-// void Renderer::create_index_buffer()
-// {
-    // vk::DeviceSize buffer_size = sizeof(indices[0]) * indices.size();
-    // auto [staging_buffer, staging_buffer_memory] = create_buffer(buffer_size, vk::BufferUsageFlagBits::eTransferSrc, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
-    // void* data_staging = staging_buffer_memory.mapMemory(0, buffer_size);
-    // memcpy(data_staging, indices.data(), (size_t)buffer_size);
-    // staging_buffer_memory.unmapMemory();
-
-    // std::tie(index_buffer_, index_buffer_memory_) = create_buffer(buffer_size, vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst, vk::MemoryPropertyFlagBits::eDeviceLocal);
-    // copy_buffer(staging_buffer, index_buffer_, buffer_size);
-// }
-
-void Renderer::copy_buffer(vk::raii::Buffer& src, vk::raii::Buffer& dst, vk::DeviceSize size)
-{
-    vk::raii::CommandBuffer command_copy_buffer = begin_single_time_commands();
-    command_copy_buffer.copyBuffer(*src, *dst, vk::BufferCopy{.size = size});
-    end_single_time_commands(std::move(command_copy_buffer));
-}
-
-uint32_t Renderer::find_memory_type(uint32_t type_filter, vk::MemoryPropertyFlags properties)
-{
-    vk::PhysicalDeviceMemoryProperties mem_properties = context_.physical_device().getMemoryProperties();
-    for (uint32_t i = 0; i < mem_properties.memoryTypeCount; i++) {
-        if ((type_filter & (1 << i)) && (mem_properties.memoryTypes[i].propertyFlags & properties) == properties) {
-            return i;
-        }
-    }
-    throw std::runtime_error("[Vulkan] failed to find a suitable memory type");
-}
-
-std::pair<vk::raii::Buffer, vk::raii::DeviceMemory> Renderer::create_buffer(vk::DeviceSize size, vk::BufferUsageFlags usage, vk::MemoryPropertyFlags properties)
-{
-    vk::BufferCreateInfo buffer_info{
-        .size = size,
-        .usage = usage,
-        .sharingMode = vk::SharingMode::eExclusive
-    };
-    vk::raii::Buffer buffer = vk::raii::Buffer(context_.device(), buffer_info);
-    vk::MemoryRequirements mem_requirements = buffer.getMemoryRequirements();
-    vk::MemoryAllocateInfo alloc_info{
-        .allocationSize = mem_requirements.size,
-        .memoryTypeIndex = find_memory_type(mem_requirements.memoryTypeBits, properties)
-    };
-    vk::raii::DeviceMemory buffer_memory = vk::raii::DeviceMemory(context_.device(), alloc_info);
-    buffer.bindMemory(*buffer_memory, 0);
-    return {std::move(buffer), std::move(buffer_memory)};
-}
-
 void Renderer::create_uniform_buffers()
 {
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
         vk::DeviceSize buffer_size = sizeof(UniformBufferObject);
-        auto [buffer, buffer_memory] = create_buffer(buffer_size, vk::BufferUsageFlagBits::eUniformBuffer, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
+        auto [buffer, buffer_memory] = resources_.create_buffer(
+            buffer_size, vk::BufferUsageFlagBits::eUniformBuffer,
+            vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
         uniform_buffers_.emplace_back(std::move(buffer));
         uniform_buffers_memory_.emplace_back(std::move(buffer_memory));
         uniform_buffers_mapped_.emplace_back(uniform_buffers_memory_.back().mapMemory(0, buffer_size));
@@ -737,13 +422,13 @@ void Renderer::create_descriptor_sets()
         for (uint32_t slot = 0; slot < slots; ++slot) {
             vk::ImageView view = *white_image_view_;
             if (slot == static_cast<uint32_t>(graphics::TextureSlot::Texture)) {
-                view = *texture_image_view_;
+                view = fonts_.view();
             } else if (slot >= graphics::kFirstImageSlot) {
                 view = *placeholder_view_;
             }
 
             vk::DescriptorImageInfo image_info{
-                .sampler = texture_sampler_,
+                .sampler = fonts_.sampler(),
                 .imageView = view,
                 .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal
             };
@@ -781,29 +466,9 @@ void Renderer::create_command_buffers()
     command_buffers_ = vk::raii::CommandBuffers(context_.device(), alloc_info);
 }
 
-void Renderer::create_sync_objects()
+void Renderer::update_push_constants(uint32_t frame_index, const RenderTarget& target)
 {
-    assert(present_complete_semaphores_.empty() && render_finished_semaphores_.empty() && in_flight_fences_.empty());
-    recreate_render_finished_semaphores();
-    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-        present_complete_semaphores_.emplace_back(context_.device(), vk::SemaphoreCreateInfo());
-        in_flight_fences_.emplace_back(context_.device(), vk::FenceCreateInfo{.flags = vk::FenceCreateFlagBits::eSignaled});
-    }
-}
-
-void Renderer::recreate_render_finished_semaphores()
-{
-    // 每个交换链图像对应一个信号量，交换链重建后图像数量可能变化，必须同步重建
-    render_finished_semaphores_.clear();
-    render_finished_semaphores_.reserve(swap_chain_.images().size());
-    for (size_t i = 0; i < swap_chain_.images().size(); i++) {
-        render_finished_semaphores_.emplace_back(context_.device(), vk::SemaphoreCreateInfo());
-    }
-}
-
-void Renderer::update_push_constants()
-{
-    const vk::Extent2D extent = active_target_.valid() ? active_target_.extent : swap_chain_.extent();
+    const vk::Extent2D extent = target.extent;
     // 逻辑坐标 → NDC；viewport 仍是物理像素，因此整体被放大 pixel_scale_ 倍。
     const float logical_w = static_cast<float>(extent.width) / pixel_scale_;
     const float logical_h = static_cast<float>(extent.height) / pixel_scale_;
@@ -813,10 +478,10 @@ void Renderer::update_push_constants()
         .time = static_cast<float>(glfwGetTime()),
         .inv_pixel_scale = 1.0f / pixel_scale_
     };
-    command_buffers_[frame_index_].pushConstants<PushConstant>(pipeline_layout_, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, push_constant);
+    command_buffers_[frame_index].pushConstants<PushConstant>(pipeline_layout_, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, push_constant);
 }
 
-void Renderer::update_uniform_buffer()
+void Renderer::update_uniform_buffer(uint32_t frame_index, vk::Extent2D extent)
 {
     static auto start_time = std::chrono::high_resolution_clock::now();
 
@@ -828,9 +493,8 @@ void Renderer::update_uniform_buffer()
     UniformBufferObject ubo;
     ubo.model = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
     ubo.view = glm::lookAt(glm::vec3(1.0f, 1.0f, 1.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    const vk::Extent2D extent = active_target_.valid() ? active_target_.extent : swap_chain_.extent();
     ubo.proj = glm::perspective(glm::radians(45.0f), static_cast<float>(extent.width) / static_cast<float>(extent.height), 0.1f, 10.0f);
-    memcpy(uniform_buffers_mapped_[frame_index_], &ubo, sizeof(ubo));
+    memcpy(uniform_buffers_mapped_[frame_index], &ubo, sizeof(ubo));
 }
 
 void Renderer::draw(const graphics::Drawable& d)
@@ -848,27 +512,35 @@ void Renderer::set_scissor(float x, float y, float w, float h)
 
 void Renderer::reset_scissor()
 {
-    const vk::Extent2D extent = active_target_.valid() ? active_target_.extent : swap_chain_.extent();
+    // active_target_ 由 begin_frame/render 设置；未开帧时给个空裁剪，避免读到交换链。
+    const vk::Extent2D extent = active_target_.extent;
     draw_list_.set_full_clip({0.0f, 0.0f,
                               static_cast<float>(extent.width),
                               static_cast<float>(extent.height)});
 }
-RenderTarget Renderer::make_swapchain_target()
+
+// ── 一帧：清空 → 收集 → 录制 → 提交 ─────────────────────────────
+//
+// `frame` 里的 target / 信号量 / fence 由 `FrameLoop::acquire()` 准备；
+// 本函数只负责"把 DrawList 画到这张图上并提交"，不 acquire、不 present。
+// 因此 Renderer 不需要知道交换链、窗口或帧索引的存在。
+void Renderer::render(const FrameContext& frame, const graphics::Drawable& drawable,
+                      glm::vec4 clear_color)
 {
-    RenderTarget target;
-    target.image = swap_chain_.images()[image_index_];
-    target.view = *swap_chain_.image_views()[image_index_];
-    target.extent = swap_chain_.extent();
-    target.format = swap_chain_.surface_format().format;
-    target.initial_layout = vk::ImageLayout::eUndefined;
-    target.final_layout = vk::ImageLayout::ePresentSrcKHR;
-    target.is_swapchain = true;
-    target.image_index = image_index_;
-    return target;
+    begin_frame(frame, clear_color);
+    draw(drawable);
+    end_frame(frame);
 }
 
-void Renderer::begin()
+void Renderer::begin_frame(const FrameContext& frame, glm::vec4 clear_color)
 {
+    current_frame_ = frame;
+    active_target_ = frame.target;
+    clear_color_ = clear_color;
+    frame_open_ = frame.valid();
+
+    if (!frame_open_) return;
+
     const auto now = std::chrono::steady_clock::now();
     if (has_last_frame_) {
         const double frame_ms = std::chrono::duration<double, std::milli>(now - last_frame_time_).count();
@@ -878,139 +550,54 @@ void Renderer::begin()
     last_frame_time_ = now;
     has_last_frame_ = true;
 
-    begin_frame();
-
-    // 当前只有 SwapChain 目标；离屏目标后续通过同一 RenderTarget 接口接入。
-    active_target_ = frame_acquired_ ? make_swapchain_target() : RenderTarget{};
     draw_list_.clear();
     reset_scissor();
 }
 
-void Renderer::end()
+void Renderer::end_frame(const FrameContext& frame)
 {
-    // 本帧没有成功获取交换链图像（例如交换链已过期），不能提交任何工作
-    if (!frame_acquired_) {
-        return;
-    }
+    if (!frame_open_) return;
+    frame_open_ = false;
 
     const RenderTarget& target = active_target_;
+    const uint32_t index = frame.frame_index;
 
     frame_stats_.draw = graphics::collect_draw_stats(
         draw_list_,
         static_cast<float>(target.extent.width),
         static_cast<float>(target.extent.height));
 
-    update_font_atlas_texture();
-    update_uniform_buffer();
+    fonts_.sync_texture();
+    update_uniform_buffer(index, target.extent);
 
-    command_buffers_[frame_index_].reset();
-    // record_command_buffer(current_image_index_);
-    auto& command_buffer = command_buffers_[frame_index_];
+    auto& command_buffer = command_buffers_[index];
+    command_buffer.reset();
     command_buffer.begin({});
-    update_push_constants();
-    upload_vertex_data(command_buffer);
-    begin_rendering(command_buffer, target);
-    // command_buffer.bindVertexBuffers(0, *vertex_buffer_, {0});
-    // command_buffer.bindIndexBuffer(*index_buffer_, 0, vk::IndexType::eUint16);
-    // command_buffer.drawIndexed(static_cast<uint32_t>(indices.size()), 1, 0, 0, 0);
-    // if (current_vertex_buffer_size_ > 0) {
-    //     command_buffer.bindVertexBuffers(0, *device_vertex_buffers_[frame_index_], {0});
-    //     command_buffer.bindIndexBuffer(*device_index_buffers_[frame_index_], 0, vk::IndexTypeValue<decltype(draw_list_.batch().indices)::value_type>::value);
-    //     command_buffer.drawIndexed(static_cast<uint32_t>(draw_list_.batch().indices.size()), 1, 0, 0, 0);
-    // }
-    record_batches(command_buffer, target, pixel_scale_);
-
+    update_push_constants(index, target);
+    upload_vertex_data(command_buffer, index);
+    begin_rendering(command_buffer, target, clear_color_);
+    record_batches(command_buffer, target, index, pixel_scale_);
     end_rendering(command_buffer, target);
     command_buffer.end();
-    end_frame();
-}
 
-void Renderer::begin_frame()
-{
-    frame_acquired_ = false;
-
-    auto fence_result = context_.device().waitForFences(*in_flight_fences_[frame_index_], vk::True, UINT64_MAX);
-    if (fence_result != vk::Result::eSuccess) {
-        throw std::runtime_error("[Frame] failed to wait for in-flight fence");
-    }
-
-    auto [result, index] = swap_chain_.handle().acquireNextImage(UINT64_MAX, *present_complete_semaphores_[frame_index_], nullptr);
-
-    // 注意：只有 eSuccess / eSuboptimalKHR 时 index 才是有效的；
-    // 其他结果（尤其是 eErrorOutOfDateKHR）下驱动不会写入 index，其值是未初始化的垃圾值，
-    // 必须在检查 result 之前避免使用它。
-    if (result == vk::Result::eErrorOutOfDateKHR) {
-        swap_chain_.recreate();
-        if (context_.window().quit_requested()) {
-            return;
-        }
-        // recreate() 内部已 waitIdle，此时重建每图像信号量是安全的
-        recreate_render_finished_semaphores();
-        return;
-    }
-    if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR) {
-        assert(result == vk::Result::eTimeout || result == vk::Result::eNotReady);
-        throw std::runtime_error("[Frame] failed to acquire swap chain image");
-    }
-
-    image_index_ = index;
-
-    // 防御性检查，确保后续按 image_index_ 访问的数组不会越界
-    if (image_index_ >= swap_chain_.images().size() ||
-        image_index_ >= swap_chain_.image_views().size() ||
-        image_index_ >= render_finished_semaphores_.size()) {
-        throw std::runtime_error("[Frame] acquired swap chain image index is out of range");
-    }
-
-    frame_acquired_ = true;
-
-    // Only reset the fence if we are submitting work
-    context_.device().resetFences(*in_flight_fences_[frame_index_]);
-}
-
-void Renderer::end_frame()
-{
-    vk::PipelineStageFlags wait_destination_stage_mask( vk::PipelineStageFlagBits::eColorAttachmentOutput );
-    const vk::SubmitInfo   submitInfo{
+    // 提交：等 image_available，signal render_finished，用 FrameLoop 给的 fence。
+    vk::PipelineStageFlags wait_stage{vk::PipelineStageFlagBits::eColorAttachmentOutput};
+    const vk::SubmitInfo submit_info{
         .waitSemaphoreCount   = 1,
-        .pWaitSemaphores      = &*present_complete_semaphores_[frame_index_],
-        .pWaitDstStageMask    = &wait_destination_stage_mask,
+        .pWaitSemaphores      = &frame.image_available,
+        .pWaitDstStageMask    = &wait_stage,
         .commandBufferCount   = 1,
-        .pCommandBuffers      = &*command_buffers_[frame_index_],
+        .pCommandBuffers      = &*command_buffer,
         .signalSemaphoreCount = 1,
-        .pSignalSemaphores    = &*render_finished_semaphores_[image_index_]
+        .pSignalSemaphores    = &frame.render_finished
     };
-
-    context_.graphics_queue().submit(submitInfo, *in_flight_fences_[frame_index_]);
-
-
-    const vk::PresentInfoKHR present_info_khr{
-        .waitSemaphoreCount = 1,
-        .pWaitSemaphores    = &*render_finished_semaphores_[image_index_],
-        .swapchainCount     = 1,
-        .pSwapchains        = &*swap_chain_.handle(),
-        .pImageIndices      = &image_index_
-    };
-    auto result = context_.graphics_queue().presentKHR(present_info_khr);
-    if ((result == vk::Result::eSuboptimalKHR) || (result == vk::Result::eErrorOutOfDateKHR || context_.window().was_window_resized())) {
-        context_.window().reset_window_resized_flag();
-        swap_chain_.recreate();
-        if (!context_.window().quit_requested()) {
-            recreate_render_finished_semaphores();
-        }
-    } else {
-        // There are no other success codes than eSuccess; on any error code, presentKHR already threw an exception.
-        assert(result == vk::Result::eSuccess);
-    }
-
-    frame_index_ = (frame_index_ + 1) % MAX_FRAMES_IN_FLIGHT;
+    context_.graphics_queue().submit(submit_info, frame.in_flight_fence);
 }
-
 void Renderer::end_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target)
 {
     command_buffer.endRendering();
 
-    // SwapChain 目标 present；离屏目标转成可采样或可拷贝布局。
+    // 交换链目标 present；离屏目标转成可采样或可拷贝布局。
     vk::AccessFlags2        dst_access{};
     vk::PipelineStageFlags2 dst_stage = vk::PipelineStageFlagBits2::eBottomOfPipe;
     if (target.final_layout == vk::ImageLayout::eShaderReadOnlyOptimal) {
@@ -1033,7 +620,8 @@ void Renderer::end_rendering(vk::raii::CommandBuffer& command_buffer, const Rend
     );
 }
 
-void Renderer::begin_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target)
+void Renderer::begin_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
+                               glm::vec4 clear_color)
 {
     transition_image_layout(
         command_buffer,
@@ -1045,13 +633,13 @@ void Renderer::begin_rendering(vk::raii::CommandBuffer& command_buffer, const Re
         vk::PipelineStageFlagBits2::eColorAttachmentOutput,        // srcStage
         vk::PipelineStageFlagBits2::eColorAttachmentOutput         // dstStage
     );
-    vk::ClearValue clear_color = vk::ClearColorValue(clear_color_.r, clear_color_.g, clear_color_.b, clear_color_.a);
+    vk::ClearValue clear_value = vk::ClearColorValue(clear_color.r, clear_color.g, clear_color.b, clear_color.a);
     vk::RenderingAttachmentInfo attachment_info = {
         .imageView   = target.view,
         .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
         .loadOp      = vk::AttachmentLoadOp::eClear,
         .storeOp     = vk::AttachmentStoreOp::eStore,
-        .clearValue  = clear_color};
+        .clearValue  = clear_value};
     vk::RenderingInfo rendering_info = {
         .renderArea           = {.offset = {0, 0}, .extent = target.extent},
         .layerCount           = 1,
@@ -1059,11 +647,11 @@ void Renderer::begin_rendering(vk::raii::CommandBuffer& command_buffer, const Re
         .pColorAttachments    = &attachment_info};
 
     command_buffer.beginRendering(rendering_info);
-    command_buffer.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_);
+    command_buffer.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_for(target.format));
 
-    float windowW = static_cast<float>(target.extent.width);
-    float windowH = static_cast<float>(target.extent.height);
-    command_buffer.setViewport(0, vk::Viewport(0, 0, windowW, windowH, 0.0f, 1.0f));
+    const float viewport_w = static_cast<float>(target.extent.width);
+    const float viewport_h = static_cast<float>(target.extent.height);
+    command_buffer.setViewport(0, vk::Viewport(0, 0, viewport_w, viewport_h, 0.0f, 1.0f));
     command_buffer.setScissor(0, vk::Rect2D(vk::Offset2D(0, 0), target.extent));
 }
 
@@ -1075,23 +663,23 @@ void Renderer::create_dynamic_buffers()
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
         {
             // vertex staging
-            auto [buf, mem] = create_buffer(vtx_size, vk::BufferUsageFlagBits::eTransferSrc, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
+            auto [buf, mem] = resources_.create_buffer(vtx_size, vk::BufferUsageFlagBits::eTransferSrc, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
             staging_vertex_buffers_.push_back(std::move(buf));
             staging_vertex_memories_.push_back(std::move(mem));
             staging_vertex_mapped_.push_back(staging_vertex_memories_.back().mapMemory(0, vtx_size));
         }{
             // vertex device-local
-            auto [buf, mem] = create_buffer(vtx_size, vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst, vk::MemoryPropertyFlagBits::eDeviceLocal);
+            auto [buf, mem] = resources_.create_buffer(vtx_size, vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst, vk::MemoryPropertyFlagBits::eDeviceLocal);
             device_vertex_buffers_.push_back(std::move(buf));
             device_vertex_memories_.push_back(std::move(mem));
         }{
             // index staging
-            auto [buf, mem] = create_buffer(idx_size, vk::BufferUsageFlagBits::eTransferSrc, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
+            auto [buf, mem] = resources_.create_buffer(idx_size, vk::BufferUsageFlagBits::eTransferSrc, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
             staging_index_buffers_.push_back(std::move(buf));
             staging_index_memories_.push_back(std::move(mem));
             staging_index_mapped_.push_back(staging_index_memories_.back().mapMemory(0, idx_size));
         }{
-            auto [buf, mem] = create_buffer(idx_size, vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst, vk::MemoryPropertyFlagBits::eDeviceLocal);
+            auto [buf, mem] = resources_.create_buffer(idx_size, vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst, vk::MemoryPropertyFlagBits::eDeviceLocal);
             device_index_buffers_.push_back(std::move(buf));
             device_index_memories_.push_back(std::move(mem));
         }
@@ -1111,20 +699,25 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     // 只在导出时同步一次，且必须在 append_to 之后：
     // append_to 会按需加载新字号字形（revision 变化），提前同步会用到旧纹理。
     draw_list_.clear();
-    reset_scissor();
+    // 离屏不能用 reset_scissor()：它读 active_target_，而离屏帧还没开始。
+    // 直接按目标尺寸铺满裁剪区域（坐标是逻辑像素，与 pixel_scale 无关）。
+    draw_list_.set_full_clip({0.0f, 0.0f,
+                              static_cast<float>(width) / pixel_scale,
+                              static_cast<float>(height) / pixel_scale});
     draw_list_.set_texture(drawable.texture_slot());
     draw_list_.set_pixel_scale(pixel_scale);
     drawable.append_to(draw_list_);
 
-    update_font_atlas_texture();
+    fonts_.sync_texture();
 
-    // 离屏目标必须与管线创建时的 color attachment 格式一致（swapchain 为 BGRA）。
-    const vk::Format format = vk::Format::eB8G8R8A8Srgb;
-    auto [image, image_memory] = create_image(
+    // 离屏目标用自己的输出格式（RGBA），与交换链（BGRA）无关：
+    // pipeline 按 format 缓存，不再需要为了复用管线而被迫用 BGRA 再逐像素交换。
+    const vk::Format format = vk::Format::eR8G8B8A8Srgb;
+    auto [image, image_memory] = resources_.create_image(
         width, height, format, vk::ImageTiling::eOptimal,
         vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferSrc,
         vk::MemoryPropertyFlagBits::eDeviceLocal);
-    vk::raii::ImageView view = create_image_view(*image, format);
+    vk::raii::ImageView view = resources_.create_image_view(*image, format);
 
     RenderTarget target;
     target.image = *image;
@@ -1136,12 +729,13 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     target.is_swapchain = false;
 
     const vk::DeviceSize image_size = static_cast<vk::DeviceSize>(width) * height * 4;
-    auto [staging_buffer, staging_memory] = create_buffer(
+    auto [staging_buffer, staging_memory] = resources_.create_buffer(
         image_size, vk::BufferUsageFlagBits::eTransferDst,
         vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
 
-    vk::raii::CommandBuffer command_buffer = begin_single_time_commands();
-    upload_vertex_data(command_buffer);
+    vk::raii::CommandBuffer command_buffer = resources_.begin_single_time_commands();
+    // 离屏是单次命令缓冲，且前面已 waitIdle：固定用第 0 组缓冲。
+    upload_vertex_data(command_buffer, 0);
 
     const float logical_w = static_cast<float>(width) / pixel_scale;
     const float logical_h = static_cast<float>(height) / pixel_scale;
@@ -1154,8 +748,8 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
         pipeline_layout_, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
         push_constant);
 
-    begin_rendering(command_buffer, target);
-    record_batches(command_buffer, target, pixel_scale);
+    begin_rendering(command_buffer, target, clear_color_);
+    record_batches(command_buffer, target, 0, pixel_scale);
     end_rendering(command_buffer, target);
 
     const vk::BufferImageCopy region{
@@ -1168,25 +762,21 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     };
     command_buffer.copyImageToBuffer(*image, vk::ImageLayout::eTransferSrcOptimal, *staging_buffer, region);
 
-    end_single_time_commands(std::move(command_buffer));
+    resources_.end_single_time_commands(std::move(command_buffer));
 
     std::vector<unsigned char> pixels(static_cast<std::size_t>(image_size));
     void* mapped = staging_memory.mapMemory(0, image_size);
     memcpy(pixels.data(), mapped, static_cast<std::size_t>(image_size));
     staging_memory.unmapMemory();
 
-    // BGRA → RGBA，供 PNG 写出。
-    for (std::size_t i = 0; i + 3 < pixels.size(); i += 4) {
-        std::swap(pixels[i], pixels[i + 2]);
-    }
+    // 目标就是 RGBA8，不需要再交换通道。
 
     draw_list_.clear();
-    reset_scissor();
     return pixels;
 }
 
 void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
-                              float scale)
+                              uint32_t frame_index, float scale)
 {
     for (const auto& batch : draw_list_.batches()) {
         if (batch.indices.empty()) continue;
@@ -1208,19 +798,19 @@ void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const Ren
         if (scissor_w == 0 || scissor_h == 0) continue;
 
         command_buffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipeline_layout_, 0,
-            *descriptor_sets_[frame_index_ * graphics::kMaxTextureSlots + batch.texture_slot], nullptr);
+            *descriptor_sets_[frame_index * graphics::kMaxTextureSlots + batch.texture_slot], nullptr);
         vk::Rect2D scissor{
             .offset = {x0, y0},
             .extent = {scissor_w, scissor_h}
         };
         command_buffer.setScissor(0, scissor);
-        command_buffer.bindVertexBuffers(0, *device_vertex_buffers_[frame_index_], {batch.vertex_offset});
-        command_buffer.bindIndexBuffer(*device_index_buffers_[frame_index_], batch.index_offset, vk::IndexType::eUint32);
+        command_buffer.bindVertexBuffers(0, *device_vertex_buffers_[frame_index], {batch.vertex_offset});
+        command_buffer.bindIndexBuffer(*device_index_buffers_[frame_index], batch.index_offset, vk::IndexType::eUint32);
         command_buffer.drawIndexed(static_cast<uint32_t>(batch.indices.size()), 1, 0, 0, 0);
     }
 }
 
-void Renderer::upload_vertex_data(vk::raii::CommandBuffer& command_buffer)
+void Renderer::upload_vertex_data(vk::raii::CommandBuffer& command_buffer, uint32_t frame_index)
 {
     if (draw_list_.batches().empty()) return;
     vk::DeviceSize total_vertex_bytes = 0;
@@ -1232,8 +822,8 @@ void Renderer::upload_vertex_data(vk::raii::CommandBuffer& command_buffer)
         total_index_bytes  += batch.indices.size()  * sizeof(uint32_t);
     }
     if (total_vertex_bytes == 0 || total_index_bytes == 0) return;
-    uint8_t* vtx_dst = static_cast<uint8_t*>(staging_vertex_mapped_[frame_index_]);
-    uint8_t* idx_dst = static_cast<uint8_t*>(staging_index_mapped_[frame_index_]);
+    uint8_t* vtx_dst = static_cast<uint8_t*>(staging_vertex_mapped_[frame_index]);
+    uint8_t* idx_dst = static_cast<uint8_t*>(staging_index_mapped_[frame_index]);
 
     for (const auto& batch : draw_list_.batches()) {
         size_t vtx_size = batch.vertices.size() * sizeof(graphics::Vertex);
@@ -1242,8 +832,8 @@ void Renderer::upload_vertex_data(vk::raii::CommandBuffer& command_buffer)
         memcpy(idx_dst + batch.index_offset,  batch.indices.data(),  idx_size);
     }
 
-    command_buffer.copyBuffer(*staging_vertex_buffers_[frame_index_], *device_vertex_buffers_[frame_index_], vk::BufferCopy{.size = total_vertex_bytes});
-    command_buffer.copyBuffer(*staging_index_buffers_[frame_index_], *device_index_buffers_[frame_index_], vk::BufferCopy{.size = total_index_bytes});
+    command_buffer.copyBuffer(*staging_vertex_buffers_[frame_index], *device_vertex_buffers_[frame_index], vk::BufferCopy{.size = total_vertex_bytes});
+    command_buffer.copyBuffer(*staging_index_buffers_[frame_index], *device_index_buffers_[frame_index], vk::BufferCopy{.size = total_index_bytes});
 
     vk::BufferMemoryBarrier2 barriers[2] = {
         {
@@ -1253,7 +843,7 @@ void Renderer::upload_vertex_data(vk::raii::CommandBuffer& command_buffer)
             .dstAccessMask = vk::AccessFlagBits2::eVertexAttributeRead,
             .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
             .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
-            .buffer = *device_vertex_buffers_[frame_index_],
+            .buffer = *device_vertex_buffers_[frame_index],
             .offset = 0,
             .size   = total_vertex_bytes
         },
@@ -1264,7 +854,7 @@ void Renderer::upload_vertex_data(vk::raii::CommandBuffer& command_buffer)
             .dstAccessMask = vk::AccessFlagBits2::eIndexRead,
             .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
             .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
-            .buffer = *device_index_buffers_[frame_index_],
+            .buffer = *device_index_buffers_[frame_index],
             .offset = 0,
             .size   = total_index_bytes
         }

@@ -2,13 +2,18 @@
 
 #include "backend/window.hpp"
 #include "backend/vulkan/vulkan_context.hpp"
+#include "backend/vulkan/vulkan_resources.hpp"
+#include "backend/vulkan/font_atlas_owner.hpp"
+#include "backend/vulkan/surface.hpp"
 #include "backend/vulkan/swap_chain.hpp"
+#include "backend/vulkan/frame_loop.hpp"
 #include "backend/vulkan/renderer.hpp"
 #include "graphics/display_scale.hpp"
 #include "ui/system/ui_runtime.hpp"
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace xel
@@ -40,10 +45,12 @@ public:
     ui::UiRuntime& ui() { return ui_; }
     const ui::UiRuntime& ui() const { return ui_; }
     // 渲染后端接口（examples / 测试只用它，不依赖 Vulkan）。
-    backend::RenderBackend& gfx() { return renderer_; }
-    const backend::RenderBackend& gfx() const { return renderer_; }
+    backend::RenderBackend& gfx() { return gfx_->renderer; }
+    const backend::RenderBackend& gfx() const { return gfx_->renderer; }
     // Vulkan 专用面：图片槽上传、设备等待等。
-    backend::vulkan::Renderer& renderer() { return renderer_; }
+    backend::vulkan::Renderer& renderer() { return gfx_->renderer; }
+    backend::vulkan::SwapChain& swap_chain() { return gfx_->swap_chain; }
+    backend::vulkan::FrameLoop& frame_loop() { return gfx_->frame_loop; }
     backend::Window& window() { return window_; }
     const backend::Window& window() const { return window_; }
 
@@ -73,9 +80,35 @@ private:
     float frame_dt() const;
 
     backend::Window window_;
+    // 设备级：instance / device / queue，不持有 surface（多窗口的前提）。
     backend::vulkan::VulkanContext vulkan_context_;
-    backend::vulkan::SwapChain swap_chain_;
-    backend::vulkan::Renderer renderer_;
+    // 本窗口的 surface（每窗口一套）。
+    backend::vulkan::Surface surface_;
+
+    // 设备级：资源工具（image/buffer/单次命令）与字体图集，多窗口共享一份。
+    // 必须在 initialize_device() 之后才能建 command pool，所以用指针延后。
+    std::unique_ptr<backend::vulkan::VulkanResources> resources_;
+    // 字体图集 16MB + FreeType face：绝不能每个窗口一份。
+    std::unique_ptr<backend::vulkan::FontAtlasOwner> fonts_;
+
+    // 交换链、渲染器与帧时序必须等 device 初始化后才能构造（不能在初始化列表里），
+    // 因此用一个可延后创建的持有者。P2-4 多窗口时它就是 WindowInstance。
+    struct Gfx
+    {
+        Gfx(backend::vulkan::VulkanContext& context,
+            backend::vulkan::VulkanResources& resources,
+            backend::vulkan::FontAtlasOwner& fonts,
+            backend::vulkan::Surface& surface)
+        : swap_chain{context, surface}
+        , renderer{context, resources, fonts}
+        , frame_loop{context, swap_chain}
+        {}
+        backend::vulkan::SwapChain swap_chain;
+        backend::vulkan::Renderer renderer;
+        backend::vulkan::FrameLoop frame_loop;
+    };
+    std::unique_ptr<Gfx> gfx_;
+
     ui::UiRuntime ui_;
     graphics::DisplayScale scale_{};
 };

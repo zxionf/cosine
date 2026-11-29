@@ -85,7 +85,11 @@ add_library(cosine_backend STATIC
     backend/png_writer.cpp
     backend/window.cpp
     backend/vulkan/vulkan_context.cpp
+    backend/vulkan/surface.cpp
     backend/vulkan/swap_chain.cpp
+    backend/vulkan/frame_loop.cpp
+    backend/vulkan/vulkan_resources.cpp
+    backend/vulkan/font_atlas_owner.cpp
     backend/vulkan/renderer.cpp
 )
 target_include_directories(cosine_backend PUBLIC

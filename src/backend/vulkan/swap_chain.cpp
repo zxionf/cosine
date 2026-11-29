@@ -5,10 +5,19 @@
 
 namespace xel::backend::vulkan
 {
-SwapChain::SwapChain(VulkanContext& context, Window& window) : context_{context}, window_{window}
+SwapChain::SwapChain(VulkanContext& context, Surface& surface)
+: context_{context}, surface_{surface}
 {
     create_swap_chain();
     create_image_views();
+}
+
+bool SwapChain::take_resize_flag()
+{
+    Window& window = surface_.window();
+    if (!window.was_window_resized()) return false;
+    window.reset_window_resized_flag();
+    return true;
 }
 
 void SwapChain::cleanup()
@@ -19,12 +28,9 @@ void SwapChain::cleanup()
 
 void SwapChain::recreate()
 {
-    int width = 0, height = 0;
-    while ((width == 0 || height == 0) && !window_.quit_requested()) {
-        glfwGetFramebufferSize(window_.get_glfw_window(), &width, &height);
-        glfwPollEvents();
-    }
-    if (window_.quit_requested()) {
+    // 等窗口恢复成非零尺寸（最小化时为 0）；窗口已请求退出则放弃重建。
+    vk::Extent2D framebuffer_extent{};
+    if (!surface_.wait_for_nonzero_extent(framebuffer_extent)) {
         return;
     }
 
@@ -38,18 +44,18 @@ void SwapChain::recreate()
 
 void SwapChain::create_swap_chain()
 {
-    vk::SurfaceCapabilitiesKHR surface_capabilities = context_.physical_device().getSurfaceCapabilitiesKHR(context_.surface());
+    vk::SurfaceCapabilitiesKHR surface_capabilities = context_.physical_device().getSurfaceCapabilitiesKHR(surface_.handle());
     swap_chain_extent_ = choose_swap_chain_extent(surface_capabilities);
     uint32_t min_image_count = choose_swap_min_image_count(surface_capabilities);
 
-    std::vector<vk::SurfaceFormatKHR> available_formats = context_.physical_device().getSurfaceFormatsKHR(context_.surface());
+    std::vector<vk::SurfaceFormatKHR> available_formats = context_.physical_device().getSurfaceFormatsKHR(surface_.handle());
     swap_chain_surface_format_ = choose_swap_surface_format(available_formats);
 
-    std::vector<vk::PresentModeKHR> available_present_modes = context_.physical_device().getSurfacePresentModesKHR(context_.surface());
+    std::vector<vk::PresentModeKHR> available_present_modes = context_.physical_device().getSurfacePresentModesKHR(surface_.handle());
     vk::PresentModeKHR present_mode = choose_swap_chain_present_mode(available_present_modes);
 
     vk::SwapchainCreateInfoKHR swapChainCreateInfo{
-        .surface       = context_.surface(),
+        .surface       = surface_.handle(),
         .minImageCount    = min_image_count,
         .imageFormat      = swap_chain_surface_format_.format,
         .imageColorSpace  = swap_chain_surface_format_.colorSpace,
@@ -123,11 +129,10 @@ vk::Extent2D SwapChain::choose_swap_chain_extent(const vk::SurfaceCapabilitiesKH
     if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
         return capabilities.currentExtent;
     }
-    int width, height;
-    glfwGetFramebufferSize(window_.get_glfw_window(), &width, &height);
+    const vk::Extent2D framebuffer = surface_.framebuffer_extent();
     return {
-        std::clamp<uint32_t>(width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width),
-        std::clamp<uint32_t>(height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height)
+        std::clamp<uint32_t>(framebuffer.width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width),
+        std::clamp<uint32_t>(framebuffer.height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height)
     };
 }
 

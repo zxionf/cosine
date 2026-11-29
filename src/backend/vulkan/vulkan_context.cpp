@@ -1,4 +1,5 @@
 #include "vulkan_context.hpp"
+#include "surface.hpp"
 
 #include <cstring>
 #include <iostream>
@@ -25,17 +26,23 @@ static VKAPI_ATTR vk::Bool32 VKAPI_CALL debug_callback(
     return vk::False;
 }
 
-VulkanContext::VulkanContext(Window& window) :window_{window}
+VulkanContext::VulkanContext()
 {
     create_instance();
     setup_debug_messenger();
-    create_surface(window.get_glfw_window());
-    pick_physical_device();
-    create_logical_device();
 }
 
 VulkanContext::~VulkanContext()
 {
+}
+
+void VulkanContext::initialize_device(Surface& probe)
+{
+    if (device_ready()) {
+        throw std::runtime_error("[Vulkan] initialize_device() called twice");
+    }
+    pick_physical_device(probe.handle());
+    create_logical_device(probe.handle());
 }
 
 void VulkanContext::create_instance()
@@ -99,17 +106,9 @@ void VulkanContext::setup_debug_messenger()
     debug_messenger_ = instance_.createDebugUtilsMessengerEXT( debugUtilsMessengerCreateInfoEXT );
 }
 
-void VulkanContext::create_surface(GLFWwindow* window)
+void VulkanContext::pick_physical_device(vk::SurfaceKHR probe)
 {
-    VkSurfaceKHR surface;
-    if (glfwCreateWindowSurface(*instance_, window, nullptr, &surface) != VK_SUCCESS) {
-        throw std::runtime_error("[Vulkan] failed to create window surface (GLFW VK_ERROR)");
-    }
-    surface_ = vk::raii::SurfaceKHR{instance_, surface};
-}
-
-void VulkanContext::pick_physical_device()
-{
+    (void)probe; // 设备筛选只看 features/扩展/图形队列，present 支持在建设备时再查
     auto physical_devices = instance_.enumeratePhysicalDevices();
     if (physical_devices.empty()) {
         throw std::runtime_error("[Vulkan] no physical devices with Vulkan support");
@@ -124,13 +123,13 @@ void VulkanContext::pick_physical_device()
     physical_device_ = *dev_iter;
 }
 
-void VulkanContext::create_logical_device()
+void VulkanContext::create_logical_device(vk::SurfaceKHR probe)
 {
     std::vector<vk::QueueFamilyProperties> queue_family_properties = physical_device_.getQueueFamilyProperties();
 
     uint32_t queue_index = ~0u;
     for (uint32_t i = 0; i < static_cast<uint32_t>(queue_family_properties.size()); i++) {
-        if ((queue_family_properties[i].queueFlags & vk::QueueFlagBits::eGraphics) && physical_device_.getSurfaceSupportKHR(i, *surface_)) {
+        if ((queue_family_properties[i].queueFlags & vk::QueueFlagBits::eGraphics) && physical_device_.getSurfaceSupportKHR(i, probe)) {
             queue_index = i;
             break;
         }

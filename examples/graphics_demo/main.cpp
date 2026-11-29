@@ -178,7 +178,8 @@ int main()
                                      stats.draw.draw_calls, stats.draw.vertices,
                                      app.ui_scale()});
         }
-        gfx.draw(canvas);
+        // 增量绘制：canvas 与 UI root 追加到同一帧的 DrawList（帧由 Application 提交）。
+        app.renderer().draw(canvas);
 
         // 离屏导出：尺寸按 ui_scale 换回物理像素，与窗口 DPI 无关。
         if (export_path != nullptr && !exported) {
