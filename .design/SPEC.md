@@ -30,11 +30,11 @@
 ## 分层与目录
 
 ```
-src/backend/    window（GLFW+EventSource）、vulkan_context、swap_chain、renderer、render_backend、png_writer
-src/graphics/   DrawList/DrawBatch/Vertex、图元、FontAtlas、SdfAtlas、FrameStats、DisplayScale
-src/ui/         Widget 树、布局、事件、焦点、控件、主题、UISystem、UiRuntime
-src/anim/       scene/property/timeline/easing/player、Command/CommandStack
-src/cosine/     编辑器（cosine_editor + cosine 可执行）
+src/backend/    window（GLFW+EventSource）、vulkan_context、swap_chain、renderer、render_backend、png_writer、vertex_layout
+src/graphics/   DrawList/DrawBatch/Vertex（零 GPU 依赖）、图元、FontAtlas、SdfAtlas、FrameStats、DisplayScale
+src/ui/         Widget 树、布局、事件、焦点、控件、主题、UISystem、UiRuntime（不依赖 model/backend）
+src/model/      scene/property/timeline/easing/player、Command/CommandStack、serialize
+src/cosine/     编辑器（cosine_editor + cosine 可执行），含 SceneView / TimelineView 等领域视图
 src/events/     InputEvent、KeyCode/Modifier
 interpreter/    XEL 解释器（与 UI 解耦，可嵌入）
 examples/       ui_demo / graphics_demo / font_lab / moss（UI 示例是「建树 + app.run()」，

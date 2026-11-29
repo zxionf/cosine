@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace xel::anim
+namespace xel::model
 {
 // 可撤销编辑操作。
 // 约定：CommandStack::push 会调用一次 apply；undo 调 revert，redo 再调 apply。
@@ -268,4 +268,4 @@ public:
 private:
     std::vector<std::unique_ptr<Command>> children_;
 };
-} // namespace xel::anim
+} // namespace xel::model

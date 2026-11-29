@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xel::anim
+namespace xel::model
 {
 // 缓动曲线：把归一化时间 t ∈ [0,1] 映射到进度 [0,1]。
 enum class Easing
@@ -35,4 +35,4 @@ float ease(Easing easing, float t);
 
 // CubicBezier 模式使用 custom；其它枚举忽略 custom。
 float ease(Easing easing, float t, const CubicBezier& custom);
-} // namespace xel::anim
+} // namespace xel::model

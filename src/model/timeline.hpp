@@ -6,7 +6,7 @@
 
 #include <vector>
 
-namespace xel::anim
+namespace xel::model
 {
 struct Keyframe
 {
@@ -93,4 +93,4 @@ private:
     float time_ = 0.0f;
     std::vector<Track> tracks_;
 };
-} // namespace xel::anim
+} // namespace xel::model

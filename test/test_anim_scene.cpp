@@ -1,4 +1,4 @@
-#include "anim/scene.hpp"
+#include "model/scene.hpp"
 
 #include <cassert>
 #include <cstdio>

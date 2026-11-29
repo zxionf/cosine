@@ -4,7 +4,7 @@
 #include "ui/style/style.hpp"
 #include "ui/system/uicontext.hpp"
 #include "ui/node/widget.hpp"
-#include "anim/timeline.hpp"
+#include "model/timeline.hpp"
 #include "events/event.hpp"
 #include "graphics/box.hpp"
 #include "graphics/font_atlas.hpp"
@@ -29,18 +29,18 @@ struct KeyMove
 };
 
 // 时间轴编辑视图（M6.3）：标尺 + 轨道行 + 关键帧菱形 + 播放头。
-// 只依赖 anim::Timeline；点击标尺 seek，拖动关键帧改时间。
+// 只依赖 model::Timeline；点击标尺 seek，拖动关键帧改时间。
 class TimelineView : public Widget
 {
 public:
-    explicit TimelineView(anim::Timeline* timeline = nullptr) : timeline_(timeline) {}
+    explicit TimelineView(model::Timeline* timeline = nullptr) : timeline_(timeline) {}
 
-    void set_timeline(anim::Timeline* timeline)
+    void set_timeline(model::Timeline* timeline)
     {
         timeline_ = timeline;
         mark_layout_dirty();
     }
-    anim::Timeline* timeline() const { return timeline_; }
+    model::Timeline* timeline() const { return timeline_; }
 
     void set_time(float seconds) { playhead_ = std::max(0.0f, seconds); }
     float time() const { return playhead_; }
@@ -70,7 +70,7 @@ public:
         remove_key_ = std::move(handler);
     }
     void set_on_cycle_easing(
-        std::function<void(int, float, anim::Easing, anim::Easing)> handler)
+        std::function<void(int, float, model::Easing, model::Easing)> handler)
     {
         cycle_easing_ = std::move(handler);
     }
@@ -145,7 +145,7 @@ public:
                                        small_size, label, t.text);
                 }
 
-                for (const anim::Keyframe& key : tracks[i].keys()) {
+                for (const model::Keyframe& key : tracks[i].keys()) {
                     const float x = x_at_time(key.time);
                     if (x < left - 8.0f || x > left + area + 8.0f) continue;
                     const bool selected = is_selected(static_cast<int>(i), key.time);
@@ -279,7 +279,7 @@ public:
         for (DragOrigin* entry : ordered) {
             if (entry->track < 0 || entry->track >= static_cast<int>(tracks.size())) continue;
             const float next = std::clamp(entry->origin + delta, 0.0f, duration);
-            anim::Track& track = tracks[static_cast<std::size_t>(entry->track)];
+            model::Track& track = tracks[static_cast<std::size_t>(entry->track)];
             if (track.set_key_time(entry->current, next)) entry->current = next;
         }
         // 同步选中状态：主关键帧时间 + 选择集里的时间（按 capture 顺序与 drag_origins 对应）。
@@ -339,8 +339,8 @@ public:
         auto& tracks = timeline_->tracks();
         auto& track = tracks[static_cast<std::size_t>(hit.track)];
 
-        const anim::Easing* current = nullptr;
-        for (const anim::Keyframe& key : track.keys()) {
+        const model::Easing* current = nullptr;
+        for (const model::Keyframe& key : track.keys()) {
             if (key.time == hit.time) {
                 current = &key.easing;
                 break;
@@ -348,8 +348,8 @@ public:
         }
         if (current == nullptr) return false;
 
-        const anim::Easing from = *current;
-        const anim::Easing to = next_easing(from);
+        const model::Easing from = *current;
+        const model::Easing to = next_easing(from);
         if (cycle_easing_) cycle_easing_(hit.track, hit.time, from, to);
         return true;
     }
@@ -417,7 +417,7 @@ private:
         const auto& tracks = timeline_->tracks();
         for (std::size_t i = 0; i < tracks.size(); ++i) {
             const float row_y = bounds_.pos.y + ruler_height() + static_cast<float>(i) * row_height();
-            for (const anim::Keyframe& key : tracks[i].keys()) {
+            for (const model::Keyframe& key : tracks[i].keys()) {
                 const float x = x_at_time(key.time);
                 const float y = row_y + row_height() * 0.5f;
                 if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
@@ -464,7 +464,7 @@ private:
             const float row_y = bounds_.pos.y + ruler_height() + static_cast<float>(i) * row_height();
             if (pos.y < row_y || pos.y > row_y + row_height()) continue;
 
-            for (const anim::Keyframe& key : tracks[i].keys()) {
+            for (const model::Keyframe& key : tracks[i].keys()) {
                 if (std::fabs(pos.x - x_at_time(key.time)) <= 8.0f) {
                     return {static_cast<int>(i), key.time};
                 }
@@ -476,11 +476,9 @@ private:
     static void append_diamond(graphics::DrawList& list, glm::vec2 center, float radius,
                               glm::vec4 color)
     {
-        list.set_texture(graphics::TextureSlot::Texture);
+        list.set_texture(graphics::TextureSlot::White);
         auto& batch = list.batch();
-        const glm::vec2 uv = graphics::active_font_atlas() != nullptr
-                                 ? graphics::active_font_atlas()->white_uv()
-                                 : glm::vec2{0.0f};
+        const glm::vec2 uv = graphics::kWhiteUv;
         const glm::vec4 premultiplied{color.r * color.a, color.g * color.a, color.b * color.a,
                                       color.a};
 
@@ -503,8 +501,8 @@ private:
         if (std::fabs(seconds - nearest_second) <= tolerance) return nearest_second;
 
         if (timeline_ != nullptr) {
-            for (const anim::Track& track : timeline_->tracks()) {
-                for (const anim::Keyframe& key : track.keys()) {
+            for (const model::Track& track : timeline_->tracks()) {
+                for (const model::Keyframe& key : track.keys()) {
                     if (std::fabs(seconds - key.time) <= tolerance) return key.time;
                 }
             }
@@ -512,19 +510,19 @@ private:
         return seconds;
     }
 
-    static anim::Easing next_easing(anim::Easing easing)
+    static model::Easing next_easing(model::Easing easing)
     {
         switch (easing) {
-            case anim::Easing::Linear: return anim::Easing::EaseIn;
-            case anim::Easing::EaseIn: return anim::Easing::EaseOut;
-            case anim::Easing::EaseOut: return anim::Easing::EaseInOut;
-            case anim::Easing::EaseInOut: return anim::Easing::CubicBezier;
-            case anim::Easing::CubicBezier: return anim::Easing::Linear;
+            case model::Easing::Linear: return model::Easing::EaseIn;
+            case model::Easing::EaseIn: return model::Easing::EaseOut;
+            case model::Easing::EaseOut: return model::Easing::EaseInOut;
+            case model::Easing::EaseInOut: return model::Easing::CubicBezier;
+            case model::Easing::CubicBezier: return model::Easing::Linear;
         }
-        return anim::Easing::Linear;
+        return model::Easing::Linear;
     }
 
-    anim::Timeline* timeline_ = nullptr;
+    model::Timeline* timeline_ = nullptr;
     float playhead_ = 0.0f;
     float pps_ = 120.0f;
     int selected_track_ = -1;
@@ -543,6 +541,6 @@ private:
     std::function<void()> on_changed_;
     std::function<void(const std::vector<KeyMove>&)> move_end_;
     std::function<void(int, float)> remove_key_;
-    std::function<void(int, float, anim::Easing, anim::Easing)> cycle_easing_;
+    std::function<void(int, float, model::Easing, model::Easing)> cycle_easing_;
 };
 } // namespace xel::ui

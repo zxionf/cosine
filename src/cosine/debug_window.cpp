@@ -10,8 +10,8 @@
 #include "ui/core/tab_bar.hpp"
 #include "ui/core/text_input.hpp"
 #include "ui/views/file_browser.hpp"
-#include "ui/views/scene_view.hpp"
-#include "ui/views/timeline_view.hpp"
+#include "scene_view.hpp"
+#include "timeline_view.hpp"
 #include "ui/views/tree_view.hpp"
 
 #include <algorithm>

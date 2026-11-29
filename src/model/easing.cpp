@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace xel::anim
+namespace xel::model
 {
 namespace
 {
@@ -57,4 +57,4 @@ float ease(Easing easing, float t, const CubicBezier& custom)
     if (easing == Easing::CubicBezier) return custom(std::clamp(t, 0.0f, 1.0f));
     return ease(easing, t);
 }
-} // namespace xel::anim
+} // namespace xel::model

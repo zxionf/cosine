@@ -45,12 +45,12 @@ cosine 是一个 C++20 + Vulkan 的 2D GUI 与动画引擎项目，XEL 是它的
 
 ```text
 src/
-├── anim/             缓动、场景图、属性、时间轴、播放器、命令栈（只依赖 glm）
+├── model/            项目模型：场景图、属性、时间轴、缓动、播放器、命令栈、序列化（只依赖 glm）
 ├── backend/          窗口、Vulkan 上下文、swapchain、renderer、资源路径
-│   └── vulkan/       RenderTarget、Renderer（DrawList 消费端）
+│   └── vulkan/       RenderTarget、Renderer、顶点布局（DrawList 消费端）
 ├── events/           InputEvent、KeyCode/Modifier
-├── graphics/         DrawList/Drawable、图元、FontAtlas、FrameStats
-├── ui/               UI 层（按职责分目录）
+├── graphics/         DrawList/Drawable、图元、FontAtlas、FrameStats（零 GPU 依赖）
+├── ui/               UI 层（按职责分目录；不依赖 model / backend）
 │   ├── geom/         纯几何与尺寸分配（Rect / Align / LayoutBudget）
 │   ├── layout/       布局意图 / 工具 / 测量缓存
 │   ├── style/        主题 / 样式角色 / 过渡槽 / 绘制部件
@@ -59,7 +59,7 @@ src/
 │   ├── node/         Node（含布局机制）/ Widget（别名）
 │   ├── system/       UIRoot / UISystem / UIContext
 │   └── core/ containers/ composites/ views/    控件（按复杂度分四级）
-├── cosine/           编辑器产品层（cosine_editor + cosine 可执行）
+├── cosine/           编辑器产品层（含 SceneView / TimelineView 等领域视图）
 └── xel_application.* 窗口 + Vulkan + UI 的装配与事件桥接
 
 examples/

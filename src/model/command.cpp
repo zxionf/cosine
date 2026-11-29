@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace xel::anim
+namespace xel::model
 {
 CommandStack::CommandStack(std::size_t limit) : limit_(limit == 0 ? 1 : limit) {}
 
@@ -227,4 +227,4 @@ void CompoundCommand::revert(Project& project)
     // 逆序回滚：后应用的要先撤销。
     for (auto it = children_.rbegin(); it != children_.rend(); ++it) (*it)->revert(project);
 }
-} // namespace xel::anim
+} // namespace xel::model

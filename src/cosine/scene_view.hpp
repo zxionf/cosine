@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/node/widget.hpp"
-#include "anim/scene.hpp"
+#include "model/scene.hpp"
 #include "graphics/box.hpp"
 #include "graphics/font_atlas.hpp"
 #include "graphics/rectangle.hpp"
@@ -61,15 +61,13 @@ private:
     static void append_rotated_rect(graphics::DrawList& list, glm::vec2 top_left, glm::vec2 size,
                                     float angle, glm::vec4 color)
     {
-        const glm::vec2 white = graphics::active_font_atlas()
-                                    ? graphics::active_font_atlas()->white_uv()
-                                    : glm::vec2{0.0f};
+        const glm::vec2 white = graphics::kWhiteUv;
         append_rotated_quad(list, top_left, size, angle, color,
-                            static_cast<uint32_t>(graphics::TextureSlot::Texture),
+                            static_cast<uint32_t>(graphics::TextureSlot::White),
                             glm::vec4{white.x, white.y, white.x, white.y});
     }
 
-    // 旋转四边形：槽与 UV 可指定，图片用它；纯色传字体图集的白 uv。
+    // 旋转四边形：槽与 UV 可指定，图片用它；纯色传白纹理的 UV。
     static void append_rotated_quad(graphics::DrawList& list, glm::vec2 top_left, glm::vec2 size,
                                     float angle, glm::vec4 color, uint32_t slot, glm::vec4 uv)
     {

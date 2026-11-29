@@ -15,11 +15,11 @@
 | **P0-1** ✅ | `graphics/vertex.hpp` 公开 `#include <vulkan/vulkan.hpp>` | **250 个 obj 里 117 个依赖 vulkan.hpp（47%）**；`ui/containers/vbox.cpp` 的 405 个依赖里就有它 | 2 文件 / ~30 行 | graphics 层零 GPU 依赖，近半编译单元减负 |
 | **P0-2** ✅ | 基础图元反向依赖字体 | `Rectangle`/`Line`/`Triangle` 为了一个白像素 UV `include "font_atlas.hpp"`，靠全局 `active_font_atlas()` | 4 文件 | 删掉一个全局可变状态；`TextureSlot::White` 本来就是为此存在的 |
 | **P0-3** ✅ | `Renderer` 有 6 个零引用 API + 注释掉的成员 | `draw_rect`/`draw_line`/`draw_char`/`draw_text`/`draw_rect_uv`/`vertices_count` 全 0 调用 | 删代码 | -80 行，少一条误导后来者的旧路径 |
-| **P1-1** | `anim/` 名不符实 | 2119 行里只有 ~206 行（`easing` + `player`）是动画；`scene`/`timeline`/`property`/`command`/`serialize` 是**领域模型 + 持久化** | 移动文件 | 名字即文档；`cosine_anim` 不再被 UI 拖着 |
-| **P1-2** | `ui/views/` 里混着应用业务 | `scene_view.hpp` → `anim/scene.hpp`，`timeline_view.hpp` → `anim/timeline.hpp`；`cosine_ui` PUBLIC 链 `cosine_anim` | 3 文件搬家 | UI 框架与编辑器领域模型解耦 |
+| **P1-1** ✅ | `anim/` 名不符实 | 2119 行里只有 ~206 行（`easing` + `player`）是动画；`scene`/`timeline`/`property`/`command`/`serialize` 是**领域模型 + 持久化** | 移动文件 | 名字即文档；`cosine_anim` 不再被 UI 拖着 |
+| **P1-2** ✅ | `ui/views/` 里混着应用业务 | `scene_view.hpp` → `anim/scene.hpp`，`timeline_view.hpp` → `anim/timeline.hpp`；`cosine_ui` PUBLIC 链 `cosine_anim` | 3 文件搬家 | UI 框架与编辑器领域模型解耦 |
 | **P2-1** | 渲染后端抽象名存实亡 | `render_backend.hpp` 说「应用层只依赖这个接口」，但 `xel_application.hpp` include 3 个 vulkan 头并持有 `VulkanContext`/`SwapChain`/`Renderer` | 接口或实现二选一 | 消除"假的抽象" |
 | **P2-2** | `Renderer` 是 1432 行的上帝类 | 8 类职责：Vulkan 资源、帧循环、字体后端、图片槽、离屏渲染、老绘制 API、帧统计、PNG 转发 | 拆 3–4 个类 | 可测试性 |
-| **P3** | `cosine_ui` 链了用不到的 `glfw` | `grep glfw src/ui/` 只有一行注释 | 1 行 CMake | 依赖图诚实 |
+| **P3** ✅ | `cosine_ui` 链了用不到的 `glfw` | `grep glfw src/ui/` 只有一行注释 | 1 行 CMake | 依赖图诚实 |
 
 ---
 
@@ -415,9 +415,9 @@ cosine_editor    STATIC      editor
 | 阶段 | 内容 | 风险 | 可独立验证 | 状态 |
 |---|---|---|---|---|
 | **P0** | vertex.hpp 去 vulkan、图元换 White 槽、删死代码与空目录 | 极低（纯编译期/等价替换） | 快照不变 | ✅ **完成**（见 §7） |
-| **P1** | 拆 `model/`、搬 3 个视图到 editor、`cosine_ui` 解依赖 | 低（只动文件位置） | `ctest` 全绿 | 待开始 |
+| **P1** | 拆 `model/`、搬领域视图到 editor、`cosine_ui` 解依赖 | 低（只动文件位置） | `ctest` 全绿 | ✅ **完成**（见 §8） |
 | **P2** | `RenderBackend` 补全 + 工厂；`Renderer` 抽 3 个类 | 中（碰 Vulkan 生命周期） | 快照不变 | 待开始 |
-| **P3** | `core/`、`platform/`、`graphics/` 再细分 target | 低（只动 CMake 路径） | `ctest` 全绿 | 待开始 |
+| **P3** | `core/`、`platform/`、`graphics/` 再细分 target | 低（只动 CMake 路径） | `ctest` 全绿 | 部分完成：`cosine_ui` 的幽灵依赖已清（见 §8）；目录归位待做 |
 
 每个阶段单独一个 commit，P2 之前的所有阶段**都不应改变任何像素**
 （`test_ui_style_snapshot` / `test_ui_render_snapshot` 基线不动）。
@@ -540,3 +540,84 @@ wc -l src/backend/vulkan/renderer.cpp                        # 1432 → ~700
 `TextureSlot::Texture` + `white_uv()` 画纯色块。功能正确（两者都采样纯白），
 但它们与 `Rectangle` 不同槽 → **不会合批**。P1 把这两个文件搬去 `editor/` 时
 一并改成 `TextureSlot::White` + `kWhiteUv`。
+
+---
+
+## 8. P1 实施记录
+
+### 与原计划的一处偏差
+
+文档 §6 待确认 2 在「`timeline` 归 `model/` 还是 `anim/`」上倾向拆两层
+（`model/` + `anim/`）。**实际执行时改成单层 `anim/` → `model/` 整体改名**，原因：
+
+| | 拆两层 | 单层改名（实际采用） |
+|---|---|---|
+| `model/` | scene/property/command/serialize/project | 全部 15 个文件 |
+| `anim/` | easing/player/timeline | —— |
+| `anim/` 剩余体量 | **108 行**（player） | —— |
+| namespace 改动 | 保留 `xel::anim` 会与目录名冲突 | 一次换干净 |
+| 认知成本 | 两个目录 + 一个「动画层只有 108 行」的怪现象 | 一个目录 |
+
+拆完后 `anim/` 只剩 `player`（49 行 + 59 行头），不构成一层。而 `timeline` 是
+`project`/`serialize`/`command`/`player` 的共同依赖，**必须在 `model/`**，所以
+「model 管数据、anim 管播放」这条边界实际上划不出来 —— 除 `player` 外的所有
+东西都必须是 `model`。
+
+**决定**：目录 `anim/` → `model/`，namespace `xel::anim` → `xel::model`，
+`xel::scene` 保持不变（它本来就叫 scene）。
+
+### 实测结果
+
+| 指标 | 之前 | 之后 |
+|---|---|---|
+| `src/ui/` 对 `model` 的依赖 | 2 处 include + CMake PUBLIC 边 | **0** |
+| `cosine_ui` 的链接项 | `cosine_text` + `cosine_anim` + `glm` + `glfw` + `Vulkan` | **`cosine_text` + `glm`** |
+| `src/ui/views/` | 6 个（含 2 个领域视图） | 4 个（file_browser / list_view / table / tree_view） |
+| `grep 'xel::anim' src/ test/ examples/` | 217 处使用 + 14 个声明 | **0** |
+| `ctest` | 87/87 | **87/87** |
+
+### 具体改动
+
+**P1-1 · `anim/` → `model/`**
+
+- `git mv src/anim src/model`（15 个文件，历史保留）
+- 31 处 `#include "anim/X.hpp"` → `"model/X.hpp"`
+- `namespace xel::anim` → `namespace xel::model`（13 个文件，含 `} // namespace` 注释）
+- 217 处 `anim::` → `model::`（editor.hpp/cpp、scene_view、timeline_view、7 个测试）
+- `editor.cpp` 的 TU 内别名：`namespace xel::model { namespace scene = ::xel::scene; }`
+- 序列化不受影响：`.cosine` 格式里没有 `"anim"` 字符串，只用字段名
+- CMake：`cosine_anim` → `cosine_model`（target 名、7 个测试的链接项）
+
+**P1-2 · 领域视图搬出 UI 层**
+
+- `git mv src/ui/views/scene_view.hpp src/cosine/scene_view.hpp`（184 行）
+- `git mv src/ui/views/timeline_view.hpp src/cosine/timeline_view.hpp`（548 行）
+- `cosine_ui` 去掉 `PUBLIC cosine_anim`
+- `test_ui_scene_view` 补链 `cosine_model`（它自己用了 `scene::Scene`，
+  之前是蹭 `cosine_ui` 的传递依赖 —— 依赖图现在诚实了）
+
+**`preview_ruler` 留在 `ui/core/`**（与文档 §1.3 的原判断相反）
+
+文档原本建议把 `ui/core/preview_ruler.hpp` 也搬走。实际发现它**不依赖 `model`**
+（是个通用标尺控件），且被 `examples/ui_demo/sections/overlay.cpp` 和
+`test_ui_preview_ruler` 使用 —— 搬走会让示例和测试拖上整个 `cosine_editor`
+（连带 backend/vulkan）。留在 UI 层是正确的。
+
+**顺带完成 P3**
+
+`cosine_ui` 的 `PRIVATE glfw` 是幽灵依赖（`grep glfw src/ui/` 只有一行注释
+提到「GLFW 窗口」这个词），`Vulkan::Vulkan` 在 P0-1 之后也不再需要。
+两项一并删掉，`cosine_ui` 现在只有 `cosine_text` + `glm::glm`。
+
+**P0 遗留的 white_uv 不一致已清理**
+
+`scene_view.hpp` / `timeline_view.hpp` 里用 `active_font_atlas()->white_uv()`
+画纯色块的两处，改成 `graphics::kWhiteUv` + `TextureSlot::White`。
+现在全项目的纯色图元统一走白纹理槽，可以合批。
+
+### 剩余 P2 / P3
+
+- **P2-1**：`RenderBackend` 补全（`upload_texture`/`clear_texture`/`wait_idle`/工厂）
+- **P2-2**：`Renderer` 抽 `VulkanResources` / `FontTexture` / `ImageSlots`
+- **P3**：`core/`（`display_scale`、`utf8`）、`platform/`（`window`、`asset_path`、`png_writer`）
+  的目录归位与 target 细分；`src/cosine/` → `src/editor/` 改名

@@ -15,20 +15,22 @@ target_include_directories(cosine_text PRIVATE ${STB_INCLUDE_DIR})
 # backend/vulkan/vertex_layout.hpp，只被 cosine_backend 的 renderer 使用。
 target_link_libraries(cosine_text PUBLIC glm::glm freetype)
 
-# 动画内核：缓动、属性、时间轴；只依赖 glm，不依赖 UI。
-add_library(cosine_anim STATIC
-    anim/easing.cpp
-    anim/scene.cpp
-    anim/property.cpp
-    anim/timeline.cpp
-    anim/player.cpp
-    anim/serialize.cpp
-    anim/command.cpp
+# 项目模型：场景 / 属性 / 时间轴 / 撤销栈 / 序列化 / 播放。
+# 只依赖 glm —— 不认识 UI、渲染和后端，因此可以被 UI/编辑器/测试各自使用。
+# （历史上叫 anim/，但 2119 行里只有 ~280 行是动画语义，其余是领域模型与持久化。）
+add_library(cosine_model STATIC
+    model/easing.cpp
+    model/scene.cpp
+    model/property.cpp
+    model/timeline.cpp
+    model/player.cpp
+    model/serialize.cpp
+    model/command.cpp
 )
-target_include_directories(cosine_anim PUBLIC
+target_include_directories(cosine_model PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
-target_link_libraries(cosine_anim PUBLIC glm::glm)
+target_link_libraries(cosine_model PUBLIC glm::glm)
 
 # UI 库：布局、控件、事件、DrawList 消费端；测试和 ex4 不再各自重复编译。
 add_library(cosine_ui STATIC
@@ -51,11 +53,7 @@ target_include_directories(cosine_ui PUBLIC
 target_link_libraries(cosine_ui
     PUBLIC
         cosine_text
-        cosine_anim
         glm::glm
-    PRIVATE
-        glfw
-        Vulkan::Vulkan
 )
 
 # PCH：UI 库的源反复解析标准库、glm 与核心头；先只在库内启用并测量。
@@ -75,11 +73,11 @@ target_precompile_headers(cosine_ui PRIVATE
 if(MSVC)
     target_compile_options(cosine_text PRIVATE /W4)
     target_compile_options(cosine_ui PRIVATE /W4)
-    target_compile_options(cosine_anim PRIVATE /W4)
+    target_compile_options(cosine_model PRIVATE /W4)
 else()
     target_compile_options(cosine_text PRIVATE -Wall -Wextra -Wshadow)
     target_compile_options(cosine_ui PRIVATE -Wall -Wextra -Wshadow)
-    target_compile_options(cosine_anim PRIVATE -Wall -Wextra -Wshadow)
+    target_compile_options(cosine_model PRIVATE -Wall -Wextra -Wshadow)
 endif()
 
 add_library(cosine_backend STATIC

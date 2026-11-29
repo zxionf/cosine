@@ -10,7 +10,7 @@ target_include_directories(cosine_editor PUBLIC
 )
 target_link_libraries(cosine_editor PUBLIC
     cosine_app
-    cosine_anim
+    cosine_model
 )
 
 if(MSVC)

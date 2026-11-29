@@ -1,10 +1,10 @@
-#include "ui/views/timeline_view.hpp"
+#include "cosine/timeline_view.hpp"
 #include "ui/system/uicontext.hpp"
 
-#include "anim/easing.hpp"
-#include "anim/property.hpp"
-#include "anim/serialize.hpp"
-#include "anim/timeline.hpp"
+#include "model/easing.hpp"
+#include "model/property.hpp"
+#include "model/serialize.hpp"
+#include "model/timeline.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -12,13 +12,13 @@
 
 namespace
 {
-namespace prop = xel::anim::prop;
-using xel::anim::deserialize;
-using xel::anim::Easing;
-using xel::anim::Keyframe;
-using xel::anim::Project;
-using xel::anim::serialize;
-using xel::anim::Timeline;
+namespace prop = xel::model::prop;
+using xel::model::deserialize;
+using xel::model::Easing;
+using xel::model::Keyframe;
+using xel::model::Project;
+using xel::model::serialize;
+using xel::model::Timeline;
 using xel::ui::TimelineView;
 
 constexpr float kEps = 1.0e-3f;

@@ -48,7 +48,7 @@ M4.6 文本/图集打磨进行中，下一步是 M5 XEL 绑定。路线见 `.des
 
 - DrawList 批处理、scissor 裁剪栈（两端对齐像素网格）、overlay 图层、`RenderTarget` 抽象。
 - 帧统计（frame time / draw call / 顶点与索引数）、`DebugOverlay`、F11 截图。
-- 静态库分层（`cosine_ui` / `cosine_anim` / `cosine_text` / backend）、51 个 CTest 用例、ASAN 构建、
+- 静态库分层（`cosine_ui` / `cosine_model` / `cosine_text` / backend）、51 个 CTest 用例、ASAN 构建、
   lavapipe 冒烟、Linux/Windows 打包脚本。
 
 ## 示例

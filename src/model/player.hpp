@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace xel::anim
+namespace xel::model
 {
 // 播放器：把 Timeline 与 Scene 绑在一起，负责推进、应用与时间点事件。
 // seek 是确定性的：只同步状态，不触发事件。
@@ -56,4 +56,4 @@ private:
     Timeline& timeline_;
     std::vector<Event> events_;
 };
-} // namespace xel::anim
+} // namespace xel::model

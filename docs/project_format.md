@@ -2,7 +2,7 @@
 
 > 状态：**已定**（2026-10-27），实现见 M6.1。
 > 本文是写入/读取实现的唯一依据；实现偏差必须先改本文。
-> 相关：`src/anim/scene.hpp`、`src/anim/property.hpp`、`src/anim/timeline.hpp`、`src/anim/easing.hpp`。
+> 相关：`src/model/scene.hpp`、`src/model/property.hpp`、`src/model/timeline.hpp`、`src/model/easing.hpp`。
 
 ## 1. 设计目标
 
@@ -133,7 +133,7 @@ time_scale  f32
 track_count u32
 每条轨道:
   node_id       u64
-  property_id   u32       见 src/anim/property.hpp（1=Position … 10=TextureId）
+  property_id   u32       见 src/model/property.hpp（1=Position … 10=TextureId）
   key_count     u32
   每个关键帧:
     time        f32

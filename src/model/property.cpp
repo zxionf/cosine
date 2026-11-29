@@ -1,6 +1,6 @@
 #include "property.hpp"
 
-namespace xel::anim
+namespace xel::model
 {
 PropertyRegistry::PropertyRegistry()
 {
@@ -60,4 +60,4 @@ const char* to_string(PropertyKind kind)
     }
     return "unknown";
 }
-} // namespace xel::anim
+} // namespace xel::model

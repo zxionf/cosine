@@ -4,7 +4,7 @@
 #include <cmath>
 #include <utility>
 
-namespace xel::anim
+namespace xel::model
 {
 PropertyValue lerp_property(const PropertyValue& a, const PropertyValue& b, float t)
 {
@@ -168,4 +168,4 @@ void Timeline::apply(scene::Scene& scene, float time) const
         scene.set_property(track.node(), track.property(), track.sample(time));
     }
 }
-} // namespace xel::anim
+} // namespace xel::model

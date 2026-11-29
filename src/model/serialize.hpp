@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace xel::anim
+namespace xel::model
 {
 // 文件格式版本，见 docs/project_format.md。
 inline constexpr std::uint8_t kFormatMajor = 1;
@@ -26,4 +26,4 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
 // 读写项目文件（M6.5）。错误同样通过 error 返回可读原因。
 bool save_project_file(const std::string& path, const Project& project, std::string* error);
 bool load_project_file(const std::string& path, Project& out, std::string* error);
-} // namespace xel::anim
+} // namespace xel::model

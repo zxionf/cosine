@@ -1,5 +1,5 @@
-#include "anim/player.hpp"
-#include "anim/scene.hpp"
+#include "model/player.hpp"
+#include "model/scene.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -15,14 +15,14 @@ bool nearly(float a, float b, float eps = 1e-3f)
 }
 
 // 构造一个 0→100 的位置轨道。
-anim::Timeline make_timeline(scene::Scene& scene, scene::NodeId node, float duration, bool loop)
+model::Timeline make_timeline(scene::Scene& scene, scene::NodeId node, float duration, bool loop)
 {
-    anim::Timeline timeline;
+    model::Timeline timeline;
     timeline.set_duration(duration);
     timeline.set_loop(loop);
-    auto& track = timeline.add_track(node, anim::prop::Position);
-    track.add_key({0.0f, glm::vec2{0.0f, 0.0f}, anim::Easing::Linear});
-    track.add_key({duration, glm::vec2{100.0f, 0.0f}, anim::Easing::Linear});
+    auto& track = timeline.add_track(node, model::prop::Position);
+    track.add_key({0.0f, glm::vec2{0.0f, 0.0f}, model::Easing::Linear});
+    track.add_key({duration, glm::vec2{100.0f, 0.0f}, model::Easing::Linear});
     return timeline;
 }
 
@@ -32,7 +32,7 @@ void test_tick_applies_and_fires_once()
     const auto node = scene.create(scene::NodeType::Shape, "n");
     auto timeline = make_timeline(scene, node, 2.0f, true);
 
-    anim::Player player(scene, timeline);
+    model::Player player(scene, timeline);
     int fired = 0;
     player.add_event(1.0f, [&fired] { ++fired; });
 
@@ -47,7 +47,7 @@ void test_tick_applies_and_fires_once()
     assert(fired == 1);
 
     // 场景已按时间应用。
-    const auto pos = std::get<glm::vec2>(*scene.get_property(node, anim::prop::Position));
+    const auto pos = std::get<glm::vec2>(*scene.get_property(node, model::prop::Position));
     assert(pos.x > 0.0f);
 }
 
@@ -56,7 +56,7 @@ void test_paused_does_not_advance()
     scene::Scene scene;
     const auto node = scene.create(scene::NodeType::Shape);
     auto timeline = make_timeline(scene, node, 2.0f, true);
-    anim::Player player(scene, timeline);
+    model::Player player(scene, timeline);
 
     // 默认未播放。
     player.tick(1.0f);
@@ -77,7 +77,7 @@ void test_loop_rearms_events()
     const auto node = scene.create(scene::NodeType::Shape);
     auto timeline = make_timeline(scene, node, 1.0f, true);
 
-    anim::Player player(scene, timeline);
+    model::Player player(scene, timeline);
     int fired = 0;
     player.add_event(0.5f, [&fired] { ++fired; });
 
@@ -95,7 +95,7 @@ void test_seek_does_not_fire_events()
     scene::Scene scene;
     const auto node = scene.create(scene::NodeType::Shape);
     auto timeline = make_timeline(scene, node, 2.0f, false);
-    anim::Player player(scene, timeline);
+    model::Player player(scene, timeline);
 
     int fired = 0;
     player.add_event(1.0f, [&fired] { ++fired; });
@@ -105,7 +105,7 @@ void test_seek_does_not_fire_events()
     assert(nearly(player.time(), 1.5f));
 
     // seek 也会应用场景。
-    const auto pos = std::get<glm::vec2>(*scene.get_property(node, anim::prop::Position));
+    const auto pos = std::get<glm::vec2>(*scene.get_property(node, model::prop::Position));
     assert(nearly(pos.x, 75.0f));
 }
 
@@ -114,7 +114,7 @@ void test_multiple_events_in_one_tick()
     scene::Scene scene;
     const auto node = scene.create(scene::NodeType::Shape);
     auto timeline = make_timeline(scene, node, 4.0f, true);
-    anim::Player player(scene, timeline);
+    model::Player player(scene, timeline);
 
     int a = 0;
     int b = 0;
@@ -132,7 +132,7 @@ void test_clear_events()
     scene::Scene scene;
     const auto node = scene.create(scene::NodeType::Shape);
     auto timeline = make_timeline(scene, node, 1.0f, true);
-    anim::Player player(scene, timeline);
+    model::Player player(scene, timeline);
 
     int fired = 0;
     player.add_event(0.5f, [&fired] { ++fired; });

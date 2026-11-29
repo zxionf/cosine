@@ -1,6 +1,6 @@
 #include "player.hpp"
 
-namespace xel::anim
+namespace xel::model
 {
 void Player::tick(float dt)
 {
@@ -46,4 +46,4 @@ void Player::fire_events(float before, float after)
         if (crossed && event.callback) event.callback();
     }
 }
-} // namespace xel::anim
+} // namespace xel::model

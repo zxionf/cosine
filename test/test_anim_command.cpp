@@ -1,9 +1,9 @@
-#include "anim/command.hpp"
+#include "model/command.hpp"
 
-#include "anim/easing.hpp"
-#include "anim/project.hpp"
-#include "anim/property.hpp"
-#include "anim/scene.hpp"
+#include "model/easing.hpp"
+#include "model/project.hpp"
+#include "model/property.hpp"
+#include "model/scene.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -13,22 +13,22 @@
 namespace
 {
 namespace ns = xel::scene;
-namespace prop = xel::anim::prop;
-using xel::anim::AddKeyCommand;
-using xel::anim::AddNodeCommand;
-using xel::anim::Command;
-using xel::anim::CommandStack;
-using xel::anim::CompoundCommand;
-using xel::anim::Easing;
-using xel::anim::Keyframe;
-using xel::anim::MoveKeyCommand;
-using xel::anim::Project;
-using xel::anim::RemoveKeyCommand;
-using xel::anim::RemoveNodeCommand;
-using xel::anim::SetNodeColorCommand;
-using xel::anim::SetNodeFieldCommand;
-using xel::anim::SetPropertyCommand;
-using xel::anim::Track;
+namespace prop = xel::model::prop;
+using xel::model::AddKeyCommand;
+using xel::model::AddNodeCommand;
+using xel::model::Command;
+using xel::model::CommandStack;
+using xel::model::CompoundCommand;
+using xel::model::Easing;
+using xel::model::Keyframe;
+using xel::model::MoveKeyCommand;
+using xel::model::Project;
+using xel::model::RemoveKeyCommand;
+using xel::model::RemoveNodeCommand;
+using xel::model::SetNodeColorCommand;
+using xel::model::SetNodeFieldCommand;
+using xel::model::SetPropertyCommand;
+using xel::model::Track;
 
 constexpr float kEps = 1.0e-6f;
 
@@ -268,7 +268,7 @@ void test_compound_command()
     p.timeline.add_track(node, prop::Position).add_key({1.0f, glm::vec2{0.0f, 0.0f}, Easing::Linear});
     p.timeline.add_track(node, prop::Scale).add_key({1.0f, glm::vec2{1.0f, 1.0f}, Easing::Linear});
 
-    auto key_time = [&p, node](xel::anim::PropertyId property) {
+    auto key_time = [&p, node](xel::model::PropertyId property) {
         const Track* track = p.timeline.find_track(node, property);
         assert(track != nullptr && !track->keys().empty());
         return track->keys().front().time;

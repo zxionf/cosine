@@ -167,31 +167,31 @@ add_executable(test_ui_image test_ui_image.cpp)
 target_link_libraries(test_ui_image PRIVATE cosine_ui)
 
 add_executable(test_ui_scene_view test_ui_scene_view.cpp)
-target_link_libraries(test_ui_scene_view PRIVATE cosine_ui)
+target_link_libraries(test_ui_scene_view PRIVATE cosine_ui cosine_model)
 
 add_executable(test_ui_smooth_scroll test_ui_smooth_scroll.cpp)
 target_link_libraries(test_ui_smooth_scroll PRIVATE cosine_ui)
 
 add_executable(test_anim_easing test_anim_easing.cpp)
-target_link_libraries(test_anim_easing PRIVATE cosine_anim)
+target_link_libraries(test_anim_easing PRIVATE cosine_model)
 
 add_executable(test_anim_scene test_anim_scene.cpp)
-target_link_libraries(test_anim_scene PRIVATE cosine_anim)
+target_link_libraries(test_anim_scene PRIVATE cosine_model)
 
 add_executable(test_anim_property test_anim_property.cpp)
-target_link_libraries(test_anim_property PRIVATE cosine_anim)
+target_link_libraries(test_anim_property PRIVATE cosine_model)
 
 add_executable(test_anim_timeline test_anim_timeline.cpp)
-target_link_libraries(test_anim_timeline PRIVATE cosine_anim)
+target_link_libraries(test_anim_timeline PRIVATE cosine_model)
 
 add_executable(test_anim_player test_anim_player.cpp)
-target_link_libraries(test_anim_player PRIVATE cosine_anim)
+target_link_libraries(test_anim_player PRIVATE cosine_model)
 
 add_executable(test_anim_serialize test_anim_serialize.cpp)
-target_link_libraries(test_anim_serialize PRIVATE cosine_anim)
+target_link_libraries(test_anim_serialize PRIVATE cosine_model)
 
 add_executable(test_anim_command test_anim_command.cpp)
-target_link_libraries(test_anim_command PRIVATE cosine_anim)
+target_link_libraries(test_anim_command PRIVATE cosine_model)
 
 add_executable(test_font_atlas_space test_font_atlas_space.cpp)
 target_link_libraries(test_font_atlas_space PRIVATE cosine_text)
@@ -206,7 +206,7 @@ add_executable(test_ui_color_input test_ui_color_input.cpp)
 target_link_libraries(test_ui_color_input PRIVATE cosine_ui cosine_text)
 
 add_executable(test_ui_timeline_view test_ui_timeline_view.cpp)
-target_link_libraries(test_ui_timeline_view PRIVATE cosine_ui cosine_anim cosine_text)
+target_link_libraries(test_ui_timeline_view PRIVATE cosine_ui cosine_model cosine_text)
 
 add_executable(test_ui_splitter test_ui_splitter.cpp)
 target_link_libraries(test_ui_splitter PRIVATE cosine_ui cosine_text)

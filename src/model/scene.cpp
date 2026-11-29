@@ -5,7 +5,7 @@
 
 namespace xel::scene
 {
-using namespace anim;
+using namespace model;
 
 Scene::Scene()
 {

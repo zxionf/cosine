@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <variant>
 
-namespace xel::anim
+namespace xel::model
 {
 namespace
 {
@@ -609,4 +609,4 @@ bool load_project_file(const std::string& path, Project& out, std::string* error
     if (error != nullptr) error->clear();
     return true;
 }
-} // namespace xel::anim
+} // namespace xel::model

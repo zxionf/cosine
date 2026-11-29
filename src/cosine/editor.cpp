@@ -2,13 +2,13 @@
 
 #include "preview_pane.hpp"
 
-// Scene 类型位于 `xel::scene`（不是 `xel::anim::scene`）。
-// 这里在本 TU 内提供 `anim::scene` 别名，避免编辑器代码逐处写长名字。
-namespace xel::anim { namespace scene = ::xel::scene; }
+// Scene 类型位于 `xel::scene`（不是 `xel::model::scene`）。
+// 这里在本 TU 内提供 `model::scene` 别名，避免编辑器代码逐处写长名字。
+namespace xel::model { namespace scene = ::xel::scene; }
 
-#include "anim/easing.hpp"
-#include "anim/property.hpp"
-#include "anim/serialize.hpp"
+#include "model/easing.hpp"
+#include "model/property.hpp"
+#include "model/serialize.hpp"
 #include "ui/core/button.hpp"
 #include "ui/views/file_browser.hpp"
 #include "ui/containers/hbox.hpp"
@@ -30,7 +30,7 @@ namespace xel::editor
 namespace
 {
 namespace ns = xel::scene;
-namespace prop = xel::anim::prop;
+namespace prop = xel::model::prop;
 
 constexpr float kMenuHeight = 24.0f;
 constexpr float kToolbarHeight = 32.0f;
@@ -60,7 +60,7 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::vulkan::Renderer&
 
     build_demo_content();
     // Player 只持引用，Project 先于它存在且生命周期更长。
-    player_ = std::make_unique<anim::Player>(project_.scene, project_.timeline);
+    player_ = std::make_unique<model::Player>(project_.scene, project_.timeline);
     player_->play();
     build();
     apply_theme();
@@ -313,18 +313,18 @@ void Editor::build_panels()
     // 时间轴编辑上报 → 命令栈（可撤销）。多选拖动合成一条复合命令。
     timeline->set_on_move_end([this](const std::vector<ui::KeyMove>& moves) {
         const auto& tracks = project_.timeline.tracks();
-        std::vector<std::unique_ptr<anim::Command>> children;
+        std::vector<std::unique_ptr<model::Command>> children;
         for (const ui::KeyMove& move : moves) {
             if (move.track < 0 || move.track >= static_cast<int>(tracks.size())) continue;
             const auto& entry = tracks[static_cast<std::size_t>(move.track)];
-            children.push_back(std::make_unique<anim::MoveKeyCommand>(
+            children.push_back(std::make_unique<model::MoveKeyCommand>(
                 entry.node(), entry.property(), move.from, move.to));
         }
         if (children.empty()) return;
         if (children.size() == 1) {
             stack_.push(std::move(children.front()), project_);
         } else {
-            stack_.push(std::make_unique<anim::CompoundCommand>(std::move(children)), project_);
+            stack_.push(std::make_unique<model::CompoundCommand>(std::move(children)), project_);
         }
         set_status("keyframe moved");
     });
@@ -333,15 +333,15 @@ void Editor::build_panels()
         if (track < 0 || track >= static_cast<int>(tracks.size())) return;
         const auto& entry = tracks[static_cast<std::size_t>(track)];
         stack_.push(
-            std::make_unique<anim::RemoveKeyCommand>(entry.node(), entry.property(), time), project_);
+            std::make_unique<model::RemoveKeyCommand>(entry.node(), entry.property(), time), project_);
         set_status("keyframe removed");
     });
     timeline->set_on_cycle_easing(
-        [this](int track, float time, anim::Easing from, anim::Easing to) {
+        [this](int track, float time, model::Easing from, model::Easing to) {
             const auto& tracks = project_.timeline.tracks();
             if (track < 0 || track >= static_cast<int>(tracks.size())) return;
             const auto& entry = tracks[static_cast<std::size_t>(track)];
-            stack_.push(std::make_unique<anim::SetKeyEasingCommand>(
+            stack_.push(std::make_unique<model::SetKeyEasingCommand>(
                             entry.node(), entry.property(), time, from, to),
                         project_);
             set_status("easing changed");
@@ -421,8 +421,8 @@ void Editor::build_demo_content()
     }
 
     auto& track = project_.timeline.add_track(card, prop::Position);
-    track.add_key({0.0f, glm::vec2{120.0f, 150.0f}, xel::anim::Easing::Linear});
-    track.add_key({2.0f, glm::vec2{420.0f, 150.0f}, xel::anim::Easing::EaseInOut});
+    track.add_key({0.0f, glm::vec2{120.0f, 150.0f}, xel::model::Easing::Linear});
+    track.add_key({2.0f, glm::vec2{420.0f, 150.0f}, xel::model::Easing::EaseInOut});
     project_.timeline.set_duration(2.0f);
     project_.timeline.set_loop(true);
 }
@@ -465,8 +465,8 @@ std::unique_ptr<ui::Widget> Editor::build_property_panel()
 
     auto add = [this, &panel](ui::DragFloat*& slot, std::string label, float lo, float hi,
                               int precision, std::string suffix,
-                              std::function<float(const anim::scene::Node&)> read,
-                              std::function<void(anim::scene::Node&, float)> write) {
+                              std::function<float(const model::scene::Node&)> read,
+                              std::function<void(model::scene::Node&, float)> write) {
         const std::string row_label = label;
         auto drag = std::make_unique<ui::DragFloat>(std::move(label), kPropertyWidth - 36.0f);
         drag->set_range(lo, hi);
@@ -476,11 +476,11 @@ std::unique_ptr<ui::Widget> Editor::build_property_panel()
 
         // 拖动开始记 before，结束后把整次拖动合成一条命令。
         drag->set_on_drag_begin([this, read] {
-            if (selected_ == anim::scene::kInvalidNode) return;
+            if (selected_ == model::scene::kInvalidNode) return;
             if (const auto* node = project_.scene.find(selected_)) pending_before_ = read(*node);
         });
         drag->set_on_change([this, write](float value) {
-            if (selected_ == anim::scene::kInvalidNode) return;
+            if (selected_ == model::scene::kInvalidNode) return;
             if (auto* target = project_.scene.find(selected_)) {
                 write(*target, value);
                 if (preview_ != nullptr) preview_->mark_layout_dirty();
@@ -490,16 +490,16 @@ std::unique_ptr<ui::Widget> Editor::build_property_panel()
         slot = drag.get();
         ui::DragFloat* self = drag.get();
         drag->set_on_drag_end([this, write, self, row_label] {
-            if (selected_ == anim::scene::kInvalidNode) return;
-            stack_.push(std::make_unique<anim::SetNodeFieldCommand>(
+            if (selected_ == model::scene::kInvalidNode) return;
+            stack_.push(std::make_unique<model::SetNodeFieldCommand>(
                             selected_, row_label, write, pending_before_, self->value()),
                         project_);
             set_status("edited " + row_label);
         });
         // 键盘微调：每次按键一条命令。
         drag->set_on_commit([this, write, row_label](float before, float after) {
-            if (selected_ == anim::scene::kInvalidNode) return;
-            stack_.push(std::make_unique<anim::SetNodeFieldCommand>(
+            if (selected_ == model::scene::kInvalidNode) return;
+            stack_.push(std::make_unique<model::SetNodeFieldCommand>(
                             selected_, row_label, write, before, after),
                         project_);
             set_status("edited " + row_label);
@@ -510,69 +510,69 @@ std::unique_ptr<ui::Widget> Editor::build_property_panel()
 
     constexpr float kLimit = 4000.0f;
     add(pos_x_, "Pos X", -kLimit, kLimit, 1, "",
-        [](const anim::scene::Node& n) { return n.transform.position.x; },
-        [](anim::scene::Node& n, float v) { n.transform.position.x = v; });
+        [](const model::scene::Node& n) { return n.transform.position.x; },
+        [](model::scene::Node& n, float v) { n.transform.position.x = v; });
     add(pos_y_, "Pos Y", -kLimit, kLimit, 1, "",
-        [](const anim::scene::Node& n) { return n.transform.position.y; },
-        [](anim::scene::Node& n, float v) { n.transform.position.y = v; });
+        [](const model::scene::Node& n) { return n.transform.position.y; },
+        [](model::scene::Node& n, float v) { n.transform.position.y = v; });
     add(rotation_, "Rotation", -360.0f, 360.0f, 1, "deg",
-        [](const anim::scene::Node& n) { return n.transform.rotation * kRadToDeg; },
-        [](anim::scene::Node& n, float v) { n.transform.rotation = v * kDegToRad; });
+        [](const model::scene::Node& n) { return n.transform.rotation * kRadToDeg; },
+        [](model::scene::Node& n, float v) { n.transform.rotation = v * kDegToRad; });
     add(scale_x_, "Scale X", 0.01f, 100.0f, 2, "",
-        [](const anim::scene::Node& n) { return n.transform.scale.x; },
-        [](anim::scene::Node& n, float v) { n.transform.scale.x = v; });
+        [](const model::scene::Node& n) { return n.transform.scale.x; },
+        [](model::scene::Node& n, float v) { n.transform.scale.x = v; });
     add(scale_y_, "Scale Y", 0.01f, 100.0f, 2, "",
-        [](const anim::scene::Node& n) { return n.transform.scale.y; },
-        [](anim::scene::Node& n, float v) { n.transform.scale.y = v; });
+        [](const model::scene::Node& n) { return n.transform.scale.y; },
+        [](model::scene::Node& n, float v) { n.transform.scale.y = v; });
     add(size_w_, "Size W", 0.0f, kLimit, 1, "",
-        [](const anim::scene::Node& n) { return n.size.x; },
-        [](anim::scene::Node& n, float v) { n.size.x = v; });
+        [](const model::scene::Node& n) { return n.size.x; },
+        [](model::scene::Node& n, float v) { n.size.x = v; });
     add(size_h_, "Size H", 0.0f, kLimit, 1, "",
-        [](const anim::scene::Node& n) { return n.size.y; },
-        [](anim::scene::Node& n, float v) { n.size.y = v; });
+        [](const model::scene::Node& n) { return n.size.y; },
+        [](model::scene::Node& n, float v) { n.size.y = v; });
 
     // 颜色：一行预设色板（保留原 alpha）+ 独立的 alpha 行。
     auto color = std::make_unique<ui::ColorInput>("Color", kPropertyWidth - 36.0f);
     color_ = color.get();
     color->set_enabled(false);
     color->set_on_change([this](glm::vec4 value) {
-        if (selected_ == anim::scene::kInvalidNode) return;
+        if (selected_ == model::scene::kInvalidNode) return;
         if (auto* target = project_.scene.find(selected_)) {
             target->color = glm::vec4{value.r, value.g, value.b, target->color.a};
             if (preview_ != nullptr) preview_->mark_layout_dirty();
         }
     });
     color->set_on_commit([this](glm::vec4 before, glm::vec4 after) {
-        if (selected_ == anim::scene::kInvalidNode) return;
+        if (selected_ == model::scene::kInvalidNode) return;
         if (const auto* node = project_.scene.find(selected_)) {
             // 色板不改 alpha，保留节点原值（before.a 即当前 alpha）。
             before.a = node->color.a;
             after.a = node->color.a;
         }
-        stack_.push(std::make_unique<anim::SetNodeColorCommand>(selected_, before, after), project_);
+        stack_.push(std::make_unique<model::SetNodeColorCommand>(selected_, before, after), project_);
         set_status("edited Color");
     });
     panel->add(std::move(color));
 
     add(color_a_, "Color A", 0.0f, 1.0f, 2, "",
-        [](const anim::scene::Node& n) { return n.color.a; },
-        [](anim::scene::Node& n, float v) { n.color.a = v; });
+        [](const model::scene::Node& n) { return n.color.a; },
+        [](model::scene::Node& n, float v) { n.color.a = v; });
 
     // 交给 Splitter 分配宽高，只限制下限。
     panel->set_min_size({240.0f, 200.0f});
     return panel;
 }
 
-std::optional<anim::scene::NodeId> Editor::node_from_path(const std::vector<int>& path) const
+std::optional<model::scene::NodeId> Editor::node_from_path(const std::vector<int>& path) const
 {
     if (path.empty()) return std::nullopt;
 
     // roots 只有一个（场景 root），path[0] 恒为 0；从 path[1] 开始逐层下钻。
-    anim::scene::NodeId id = project_.scene.root();
-    if (id == anim::scene::kInvalidNode) return std::nullopt;
+    model::scene::NodeId id = project_.scene.root();
+    if (id == model::scene::kInvalidNode) return std::nullopt;
 
     for (std::size_t i = 1; i < path.size(); ++i) {
-        const anim::scene::Node* node = project_.scene.find(id);
+        const model::scene::Node* node = project_.scene.find(id);
         if (node == nullptr) return std::nullopt;
         const auto index = static_cast<std::size_t>(path[i]);
         if (index >= node->children.size()) return std::nullopt;
@@ -583,17 +583,17 @@ std::optional<anim::scene::NodeId> Editor::node_from_path(const std::vector<int>
 
 void Editor::on_scene_selected(const std::vector<int>& path)
 {
-    selected_ = node_from_path(path).value_or(anim::scene::kInvalidNode);
+    selected_ = node_from_path(path).value_or(model::scene::kInvalidNode);
     if (timeline_view_ != nullptr) timeline_view_->set_selected_node(selected_);
     sync_property_panel();
-    set_status(selected_ == anim::scene::kInvalidNode ? "scene: no selection"
+    set_status(selected_ == model::scene::kInvalidNode ? "scene: no selection"
                                                       : "scene: node " + std::to_string(selected_));
 }
 
 void Editor::sync_property_panel()
 {
-    const anim::scene::Node* node =
-        selected_ == anim::scene::kInvalidNode ? nullptr : project_.scene.find(selected_);
+    const model::scene::Node* node =
+        selected_ == model::scene::kInvalidNode ? nullptr : project_.scene.find(selected_);
 
     ui::DragFloat* const rows[] = {pos_x_,  pos_y_, rotation_, scale_x_, scale_y_,
                                    size_w_, size_h_, color_a_};
@@ -647,7 +647,7 @@ void Editor::add_shape_node()
 
 void Editor::new_project()
 {
-    project_ = anim::Project{};
+    project_ = model::Project{};
     stack_.clear();
     project_path_.clear();
     selected_ = scene::kInvalidNode;
@@ -724,9 +724,9 @@ void Editor::open_project_dialog()
 
 void Editor::load_project(const std::string& path)
 {
-    anim::Project loaded;
+    model::Project loaded;
     std::string error;
-    if (!anim::load_project_file(path, loaded, &error)) {
+    if (!model::load_project_file(path, loaded, &error)) {
         set_status("open failed: " + error);
         return;
     }
@@ -762,7 +762,7 @@ void Editor::save_project()
 void Editor::write_project(const std::string& path)
 {
     std::string error;
-    if (!anim::save_project_file(path, project_, &error)) {
+    if (!model::save_project_file(path, project_, &error)) {
         set_status("save failed: " + error);
         return;
     }

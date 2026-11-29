@@ -1,8 +1,8 @@
 #pragma once
 
-#include "anim/command.hpp"
-#include "anim/player.hpp"
-#include "anim/project.hpp"
+#include "model/command.hpp"
+#include "model/player.hpp"
+#include "model/project.hpp"
 #include "backend/vulkan/renderer.hpp"
 #include "editor_settings.hpp"
 #include "resource_browser.hpp"
@@ -19,9 +19,9 @@
 #include "ui/containers/vbox.hpp"
 #include "ui/core/preview_ruler.hpp"
 #include "ui/system/root.hpp"
-#include "ui/views/scene_view.hpp"
+#include "scene_view.hpp"
 #include "ui/core/splitter.hpp"
-#include "ui/views/timeline_view.hpp"
+#include "timeline_view.hpp"
 #include "ui/views/tree_view.hpp"
 #include "ui/system/ui_system.hpp"
 #include "ui/node/widget.hpp"
@@ -52,8 +52,8 @@ public:
     // 每帧调用：跟踪窗口尺寸变化并重排。
     void tick(float dt);
 
-    anim::Project& project() { return project_; }
-    const anim::Project& project() const { return project_; }
+    model::Project& project() { return project_; }
+    const model::Project& project() const { return project_; }
     bool experimental_rounded() const { return settings_.rounded_style; }
 
     EditorSettings& settings() { return settings_; }
@@ -102,13 +102,13 @@ private:
 
     ui::UIRoot* root_ = nullptr;
     ui::UISystem* uisys_ = nullptr;
-    anim::Project project_;
+    model::Project project_;
     std::string project_path_;
-    std::unique_ptr<anim::Player> player_;
+    std::unique_ptr<model::Player> player_;
     ui::DialogHost* file_dialog_ = nullptr;
     backend::vulkan::Renderer* renderer_ = nullptr;
     TextureCache texture_cache_;
-    anim::CommandStack stack_{256};
+    model::CommandStack stack_{256};
     float pending_before_ = 0.0f;
 
     ui::MenuBar* menu_ = nullptr;

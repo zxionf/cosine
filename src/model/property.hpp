@@ -9,7 +9,7 @@
 #include <unordered_map>
 #include <variant>
 
-namespace xel::anim
+namespace xel::model
 {
 using PropertyId = std::uint32_t;
 inline constexpr PropertyId kInvalidProperty = 0;
@@ -68,4 +68,4 @@ const PropertyRegistry& builtin_properties();
 
 // 类型名（调试与序列化用）。
 const char* to_string(PropertyKind kind);
-} // namespace xel::anim
+} // namespace xel::model

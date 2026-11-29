@@ -1,9 +1,9 @@
-#include "anim/serialize.hpp"
+#include "model/serialize.hpp"
 
-#include "anim/easing.hpp"
-#include "anim/property.hpp"
-#include "anim/scene.hpp"
-#include "anim/timeline.hpp"
+#include "model/easing.hpp"
+#include "model/property.hpp"
+#include "model/scene.hpp"
+#include "model/timeline.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -18,12 +18,12 @@
 namespace
 {
 namespace ns = xel::scene;
-namespace prop = xel::anim::prop;
-using xel::anim::deserialize;
-using xel::anim::Easing;
-using xel::anim::Keyframe;
-using xel::anim::Project;
-using xel::anim::serialize;
+namespace prop = xel::model::prop;
+using xel::model::deserialize;
+using xel::model::Easing;
+using xel::model::Keyframe;
+using xel::model::Project;
+using xel::model::serialize;
 
 constexpr float kEps = 1.0e-6f;
 
@@ -85,7 +85,7 @@ void test_round_trip()
     const std::vector<std::uint8_t> bytes = serialize(source);
     assert(bytes.size() > 16);
     assert(std::memcmp(bytes.data(), "CSNP", 4) == 0);
-    assert(bytes[8] == xel::anim::kFormatMajor && bytes[9] == xel::anim::kFormatMinor);
+    assert(bytes[8] == xel::model::kFormatMajor && bytes[9] == xel::model::kFormatMinor);
 
     Project restored;
     std::string error;
@@ -311,7 +311,7 @@ void test_error_paths()
     // 次版本比当前新。
     {
         auto bytes = valid;
-        bytes[9] = static_cast<std::uint8_t>(xel::anim::kFormatMinor + 1);
+        bytes[9] = static_cast<std::uint8_t>(xel::model::kFormatMinor + 1);
         EXPECT_FAIL(bytes, "newer than this build");
     }
 
@@ -369,11 +369,11 @@ void test_file_round_trip()
     const std::filesystem::path path =
         std::filesystem::temp_directory_path() / "cosine_serialize_test.cos";
     std::string error;
-    assert(xel::anim::save_project_file(path.string(), source, &error));
+    assert(xel::model::save_project_file(path.string(), source, &error));
     assert(error.empty());
 
     Project loaded;
-    assert(xel::anim::load_project_file(path.string(), loaded, &error));
+    assert(xel::model::load_project_file(path.string(), loaded, &error));
     assert(error.empty());
     assert(loaded.scene.size() == source.scene.size());
     const auto* restored = loaded.timeline.find_track(node, prop::Position);
@@ -386,7 +386,7 @@ void test_file_round_trip()
         std::ifstream in(path, std::ios::binary);
         const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)),
                                               std::istreambuf_iterator<char>());
-        assert(bytes == xel::anim::serialize(source));
+        assert(bytes == xel::model::serialize(source));
     }
 
     std::error_code ec;
@@ -399,11 +399,11 @@ void test_file_error_paths()
 {
     Project p;
     std::string error;
-    assert(!xel::anim::save_project_file("/nonexistent-dir-xyz/a.cos", p, &error));
+    assert(!xel::model::save_project_file("/nonexistent-dir-xyz/a.cos", p, &error));
     assert(!error.empty());
 
     error.clear();
-    assert(!xel::anim::load_project_file("/nonexistent-file-xyz.cos", p, &error));
+    assert(!xel::model::load_project_file("/nonexistent-file-xyz.cos", p, &error));
     assert(!error.empty());
 }
 } // namespace
