@@ -3,6 +3,7 @@
 #include "vulkan_context.hpp"
 #include "swap_chain.hpp"
 #include "render_target.hpp"
+#include "vertex_layout.hpp"
 #include "../render_backend.hpp"
 #include "../../graphics/drawable.hpp"
 #include "../../graphics/font_atlas.hpp"
@@ -18,7 +19,6 @@
 
 namespace xel::backend::vulkan
 {
-using Vertex = graphics::Vertex;
 
 struct UniformBufferObject
 {
@@ -66,7 +66,6 @@ public:
     void draw(const graphics::Drawable& d) override;
     void set_scissor(float x, float y, float w, float h);
     void reset_scissor();
-
     // 逻辑像素 → framebuffer 像素的比例。后端不关心这是「UI 缩放」还是别的：
     // 它只负责把收到的顶点坐标按这个比例映射到物理像素（投影 / scissor / 离屏尺寸）。
     void set_pixel_scale(float scale) { pixel_scale_ = scale > 0.0f ? scale : 1.0f; }
@@ -99,21 +98,6 @@ public:
     {
         return render_offscreen(drawable, width, height, pixel_scale_);
     }
-    // 旧入口：PNG 写出已移到 backend::write_png（不绑后端）。
-    static bool write_png(const std::string& path, uint32_t width, uint32_t height,
-                          const std::vector<unsigned char>& rgba);
-
-    void draw_line(float x1, float y1, float x2, float y2, float width, glm::vec4 color);
-    void draw_triangle(float x1, float y1, float x2, float y2, float x3, float y3, glm::vec4 color);
-    void draw_rect(float x, float y, float width, float height, glm::vec4 color);
-    void draw_rect_uv(float x, float y, float width, float height, glm::vec4 color, float u0, float v0, float u1, float v1);
-    void draw_char(float x, float y, float width, char ch, glm::vec4 color);
-    void draw_text(float x, float y, float width, const std::string& text, glm::vec4 color);
-
-    // 大概统计
-    uint32_t vertices_count() const { uint32_t ret=0; for(const auto& batch : draw_list_.batches()){ret += batch.vertices.size();} return ret; }
-    uint32_t indices_count() const { uint32_t ret=0; for(const auto& batch : draw_list_.batches()){ret += batch.indices.size();} return ret; }
-
 private:
     void create_descriptor_set_layout();
     void create_pipeline();
@@ -124,8 +108,6 @@ private:
     void create_texture_image_view();
     void create_texture_sampler();
     void create_dynamic_buffers();
-    // void create_vertex_buffer();
-    // void create_index_buffer();
     void create_uniform_buffers();
     void create_descriptor_pool();
     void create_descriptor_sets();
@@ -209,10 +191,6 @@ private:
 
     vk::raii::CommandPool   command_pool_         = nullptr;
     std::vector<vk::raii::CommandBuffer> command_buffers_;
-    // vk::raii::Buffer        vertex_buffer_        = nullptr;
-    // vk::raii::DeviceMemory  vertex_buffer_memory_ = nullptr;
-    // vk::raii::Buffer        index_buffer_         = nullptr;
-    // vk::raii::DeviceMemory  index_buffer_memory_  = nullptr;
 
     vk::raii::Image        texture_image_        = nullptr;
     vk::raii::DeviceMemory texture_image_memory_ = nullptr;

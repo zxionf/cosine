@@ -6,6 +6,7 @@
 #include "graphics/drawable.hpp"
 #include "graphics/box.hpp"
 #include "graphics/vertex.hpp"
+#include "backend/vulkan/vertex_layout.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -29,12 +30,12 @@ void test_layout()
     static_assert(offsetof(Vertex, extra) == 40);
     static_assert(offsetof(Vertex, kind) == 48);
 
-    const auto binding = Vertex::get_binding_description();
+    const auto binding = xel::backend::vulkan::vertex_binding_description();
     assert(binding.binding == 0);
     assert(binding.stride == sizeof(Vertex));
     assert(binding.inputRate == vk::VertexInputRate::eVertex);
 
-    const auto attributes = Vertex::get_attribute_description();
+    const auto attributes = xel::backend::vulkan::vertex_attribute_descriptions();
     assert(attributes.size() == 6);
 
     // location 必须连续从 0 开始：shader 的 VSInput 字段顺序与之一一对应。

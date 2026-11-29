@@ -1,7 +1,6 @@
 #pragma once
 
 #include "drawable.hpp"
-#include "font_atlas.hpp"
 
 #include <glm/glm.hpp>
 
@@ -16,9 +15,10 @@ public:
 
     void append_to(DrawList& list) const override
     {
-        list.set_texture(TextureSlot::Texture);
+        // 纯色用 1×1 白纹理槽，与 Rectangle / Line 一致。
+        list.set_texture(TextureSlot::White);
         auto& batch = list.batch();
-        const glm::vec2 uv = active_font_atlas() ? active_font_atlas()->white_uv() : glm::vec2{0.0f};
+        const glm::vec2 uv = kWhiteUv;
         const uint32_t base = static_cast<uint32_t>(batch.vertices.size());
         batch.add_vertex(p0_, color_, uv);
         batch.add_vertex(p1_, color_, uv);
@@ -29,7 +29,7 @@ public:
         batch.indices.push_back(base + 2);
     }
 
-    TextureSlot texture_slot() const override { return TextureSlot::Texture; }
+    TextureSlot texture_slot() const override { return TextureSlot::White; }
 
 private:
     glm::vec2 p0_, p1_, p2_;

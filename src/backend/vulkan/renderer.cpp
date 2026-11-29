@@ -99,13 +99,13 @@ void Renderer::create_pipeline()
     };
 
     // 顶点输入
-    auto vertex_binding_description = Vertex::get_binding_description();
-    auto vertex_attribute_description = Vertex::get_attribute_description();
+    auto vertex_binding = vertex_binding_description();
+    auto vertex_attributes = vertex_attribute_descriptions();
     vk::PipelineVertexInputStateCreateInfo vertex_input_info{
         .vertexBindingDescriptionCount = 1,
-        .pVertexBindingDescriptions = &vertex_binding_description,
-        .vertexAttributeDescriptionCount = static_cast<uint32_t>(vertex_attribute_description.size()),
-        .pVertexAttributeDescriptions = vertex_attribute_description.data()
+        .pVertexBindingDescriptions = &vertex_binding,
+        .vertexAttributeDescriptionCount = static_cast<uint32_t>(vertex_attributes.size()),
+        .pVertexAttributeDescriptions = vertex_attributes.data()
     };
     vk::PipelineInputAssemblyStateCreateInfo input_assembly_info{
         .topology = vk::PrimitiveTopology::eTriangleList
@@ -853,100 +853,6 @@ void Renderer::reset_scissor()
                               static_cast<float>(extent.width),
                               static_cast<float>(extent.height)});
 }
-void Renderer::draw_line(float x1, float y1, float x2, float y2, float width, glm::vec4 color)
-{
-    draw_list_.set_texture(graphics::TextureSlot::White);
-    // 方向
-    float dx = x2 - x1;
-    float dy = y2 - y1;
-    float len = std::sqrt(dx * dx + dy * dy);
-    if (len < 1e-6f) return;  // 退化线段，跳过
-
-    // 单位方向 + 垂直方向（乘以半宽）
-    float ux = dx / len;
-    float uy = dy / len;
-    float half_w = width * 0.5f;
-    float px = -uy * half_w;
-    float py =  ux * half_w;
-
-    // 四个角点
-    glm::vec2 a{x1 + px, y1 + py};
-    glm::vec2 b{x1 - px, y1 - py};
-    glm::vec2 c{x2 - px, y2 - py};
-    glm::vec2 d{x2 + px, y2 + py};
-
-    uint32_t base = static_cast<uint32_t>(draw_list_.batch().vertices.size());
-
-    // 4 个顶点，UV 随便填（用白纹理采样恒为 1）
-    draw_list_.batch().vertices.push_back({{a.x, a.y}, color, {0.0f, 0.0f}});
-    draw_list_.batch().vertices.push_back({{b.x, b.y}, color, {0.0f, 0.0f}});
-    draw_list_.batch().vertices.push_back({{c.x, c.y}, color, {0.0f, 0.0f}});
-    draw_list_.batch().vertices.push_back({{d.x, d.y}, color, {0.0f, 0.0f}});
-
-    // 两个三角形
-    draw_list_.batch().indices.insert(draw_list_.batch().indices.end(), {
-        base, static_cast<uint32_t>(base + 1), static_cast<uint32_t>(base + 2),
-        base, static_cast<uint32_t>(base + 2), static_cast<uint32_t>(base + 3)
-    });
-}
-
-void Renderer::draw_rect(float x, float y, float w, float h, glm::vec4 color)
-{
-    draw_list_.set_texture(graphics::TextureSlot::White);
-    uint32_t base = static_cast<uint32_t>(draw_list_.batch().vertices.size());
-    // 0  3
-    // 1  2
-    draw_list_.batch().vertices.push_back({{x,         y}, color, {0.0f, 0.0f}});
-    draw_list_.batch().vertices.push_back({{x + w,     y}, color, {0.0f, 0.0f}});
-    draw_list_.batch().vertices.push_back({{x + w, y + h}, color, {0.0f, 0.0f}});
-    draw_list_.batch().vertices.push_back({{x,     y + h}, color, {0.0f, 0.0f}});
-    draw_list_.batch().indices.insert(draw_list_.batch().indices.end(), {
-        base, static_cast<uint32_t>(base + 1), static_cast<uint32_t>(base + 2),
-        static_cast<uint32_t>(base + 2), static_cast<uint32_t>(base + 3), base
-    });
-}
-
-void Renderer::draw_rect_uv(float x, float y, float w, float h, glm::vec4 color, float u0, float v0, float u1, float v1)
-{
-    draw_list_.set_texture(graphics::TextureSlot::Texture);
-    uint32_t base = static_cast<uint32_t>(draw_list_.batch().vertices.size());
-    // 0  3
-    // 1  2
-    draw_list_.batch().vertices.push_back({{x,         y}, color, {u0, v0}});
-    draw_list_.batch().vertices.push_back({{x + w,     y}, color, {u1, v0}});
-    draw_list_.batch().vertices.push_back({{x + w, y + h}, color, {u1, v1}});
-    draw_list_.batch().vertices.push_back({{x,     y + h}, color, {u0, v1}});
-    draw_list_.batch().indices.insert(draw_list_.batch().indices.end(), {
-        base, static_cast<uint32_t>(base + 1), static_cast<uint32_t>(base + 2),
-        static_cast<uint32_t>(base + 2), static_cast<uint32_t>(base + 3), base
-    });
-}
-
-void Renderer::draw_triangle(float x1, float y1, float x2, float y2, float x3, float y3, glm::vec4 color)
-{
-    draw_list_.set_texture(graphics::TextureSlot::White);
-    uint32_t base = static_cast<uint32_t>(draw_list_.batch().vertices.size());
-    draw_list_.batch().vertices.push_back({{x1, y1}, color, {0.0f, 0.0f}});
-    draw_list_.batch().vertices.push_back({{x2, y2}, color, {0.0f, 0.0f}});
-    draw_list_.batch().vertices.push_back({{x3, y3}, color, {0.0f, 0.0f}});
-    draw_list_.batch().indices.insert(draw_list_.batch().indices.end(), {
-        base, static_cast<uint32_t>(base + 1), static_cast<uint32_t>(base + 2)
-    });
-}
-
-void Renderer::draw_char(float x, float y, float size, char ch, glm::vec4 color)
-{
-    draw_list_.set_texture(graphics::TextureSlot::Texture);
-    const char text[2] = {ch, '\0'};
-    font_atlas_.append_text(draw_list_, x, y, size, std::string_view{text, 1}, color);
-}
-
-void Renderer::draw_text(float x, float y, float size, const std::string& text, glm::vec4 color)
-{
-    draw_list_.set_texture(graphics::TextureSlot::Texture);
-    font_atlas_.append_text(draw_list_, x, y, size, text, color);
-}
-
 RenderTarget Renderer::make_swapchain_target()
 {
     RenderTarget target;
@@ -1163,7 +1069,7 @@ void Renderer::begin_rendering(vk::raii::CommandBuffer& command_buffer, const Re
 
 void Renderer::create_dynamic_buffers()
 {
-    vk::DeviceSize vtx_size = sizeof(Vertex) * MAX_VERTICES_;
+    vk::DeviceSize vtx_size = sizeof(graphics::Vertex) * MAX_VERTICES_;
     vk::DeviceSize idx_size = sizeof(uint32_t) * MAX_INDICES_;
 
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
@@ -1279,12 +1185,6 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     return pixels;
 }
 
-bool Renderer::write_png(const std::string& path, uint32_t width, uint32_t height,
-                         const std::vector<unsigned char>& rgba)
-{
-    return backend::write_png(path, width, height, rgba);
-}
-
 void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
                               float scale)
 {
@@ -1328,7 +1228,7 @@ void Renderer::upload_vertex_data(vk::raii::CommandBuffer& command_buffer)
     for (auto& batch : draw_list_.batches()) {
         batch.vertex_offset = static_cast<uint32_t>(total_vertex_bytes);
         batch.index_offset  = static_cast<uint32_t>(total_index_bytes);
-        total_vertex_bytes += batch.vertices.size() * sizeof(Vertex);
+        total_vertex_bytes += batch.vertices.size() * sizeof(graphics::Vertex);
         total_index_bytes  += batch.indices.size()  * sizeof(uint32_t);
     }
     if (total_vertex_bytes == 0 || total_index_bytes == 0) return;
@@ -1336,7 +1236,7 @@ void Renderer::upload_vertex_data(vk::raii::CommandBuffer& command_buffer)
     uint8_t* idx_dst = static_cast<uint8_t*>(staging_index_mapped_[frame_index_]);
 
     for (const auto& batch : draw_list_.batches()) {
-        size_t vtx_size = batch.vertices.size() * sizeof(Vertex);
+        size_t vtx_size = batch.vertices.size() * sizeof(graphics::Vertex);
         size_t idx_size = batch.indices.size()  * sizeof(uint32_t);
         memcpy(vtx_dst + batch.vertex_offset, batch.vertices.data(), vtx_size);
         memcpy(idx_dst + batch.index_offset,  batch.indices.data(),  idx_size);

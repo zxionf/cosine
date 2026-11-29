@@ -182,9 +182,9 @@ void test_texture_background_and_border_flags()
     list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
     image.append_to(list);
     assert(!list.batches().empty());
-    // 底板使用字体图集槽（圆角矩形图元），纹理使用 image slot。
+    // 底板是纯色圆角矩形 → 白纹理槽；纹理本身走 image slot。
     assert(list.batches().front().texture_slot ==
-           static_cast<std::uint32_t>(xel::graphics::TextureSlot::Texture));
+           static_cast<std::uint32_t>(xel::graphics::TextureSlot::White));
 
     image.set_border_visible(false);
     assert(!image.border_visible());

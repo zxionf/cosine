@@ -1,7 +1,6 @@
 #pragma once
 
 #include "drawable.hpp"
-#include "font_atlas.hpp"
 
 namespace xel::graphics
 {
@@ -14,7 +13,7 @@ public:
 
     void append_to(DrawList& list) const override
     {
-        list.set_texture(TextureSlot::Texture);
+        list.set_texture(TextureSlot::White);
         auto& batch = list.batch();
         // 端点对齐物理像素网格（线宽不参与：法线方向保持原几何）。
         const glm::vec2 a = list.snap({x1_, y1_});
@@ -38,9 +37,9 @@ public:
 
         uint32_t base = static_cast<uint32_t>(batch.vertices.size());
 
-        const glm::vec2 uv = active_font_atlas() ? active_font_atlas()->white_uv() : glm::vec2{0.0f};
+        const glm::vec2 uv = kWhiteUv;
 
-        // 4 个顶点，UV 随便填（用白纹理采样恒为 1）
+        // 4 个顶点，UV 都取 1×1 白纹理中心（采样恒为 1）
         batch.add_vertex({pa.x, pa.y}, color_, uv);
         batch.add_vertex({pb.x, pb.y}, color_, uv);
         batch.add_vertex({pc.x, pc.y}, color_, uv);
@@ -52,7 +51,7 @@ public:
         });
     }
 
-    TextureSlot texture_slot() const override { return TextureSlot::Texture; }
+    TextureSlot texture_slot() const override { return TextureSlot::White; }
 private:
     float x1_, y1_, x2_, y2_, width_;
     glm::vec4 color_;

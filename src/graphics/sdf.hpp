@@ -23,7 +23,7 @@ inline void append_sdf_rect(DrawList& list, glm::vec4 rect_in, float radius, glm
     // 下层内容会从这一列漏出来（叠加面板上的亮边）。
     const glm::vec4 rect = list.snap_rect(rect_in);
     if (rect.z <= 0.0f || rect.w <= 0.0f) return;
-    list.set_texture(TextureSlot::Texture); // 不采样，但保持同槽以便与其它图元合批
+    list.set_texture(TextureSlot::White); // 纯色：不采样纹理，与 Rectangle 同槽以合批
 
     const glm::vec2 half{rect.z * 0.5f, rect.w * 0.5f};
     const glm::vec2 center{rect.x + half.x, rect.y + half.y};
@@ -57,7 +57,7 @@ inline void append_sdf_ring(DrawList& list, glm::vec4 rect_in, float radius, flo
     const glm::vec2 half{rect.z * 0.5f, rect.w * 0.5f};
     const float t = std::clamp(thickness, 0.0f, std::min(half.x, half.y));
     if (t <= 0.0f) return;
-    list.set_texture(TextureSlot::Texture);
+    list.set_texture(TextureSlot::White); // 同 append_sdf_rect：纯色，走白纹理槽
 
     const glm::vec2 center{rect.x + half.x, rect.y + half.y};
     const float r = std::clamp(radius, 0.0f, std::min(half.x, half.y));

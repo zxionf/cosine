@@ -34,6 +34,10 @@ constexpr bool is_image_slot(uint32_t slot)
     return slot >= kFirstImageSlot && slot < kMaxTextureSlots;
 }
 
+// 1×1 白纹理的中心 UV：纯色图元（Rectangle / Line / Triangle / 解析 SDF 形状）
+// 一律采这个点，任何滤波下都是纯白，也不会采到相邻像素。
+inline constexpr glm::vec2 kWhiteUv{0.5f, 0.5f};
+
 struct DrawBatch
 {
     std::vector<Vertex> vertices;

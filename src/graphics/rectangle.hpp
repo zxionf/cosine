@@ -1,7 +1,6 @@
 #pragma once
 
 #include "drawable.hpp"
-#include "font_atlas.hpp"
 
 #include <functional>
 
@@ -18,9 +17,13 @@ public:
 
     void append_to(DrawList& list) const override
     {
-        list.set_texture(TextureSlot::Texture);
+        // 纯色用 1×1 白纹理槽（slot 0）：不依赖字体图集，也就不需要在
+        // 全局 set_active_font_atlas() 之后才能画对。矩形是最底层图元，
+        // 不应该与 FreeType 有任何关系。
+        list.set_texture(TextureSlot::White);
         auto& batch = list.batch();
-        const glm::vec2 uv = active_font_atlas() ? active_font_atlas()->white_uv() : glm::vec2{0.0f};
+        // 1×1 纹理的中心：任何滤波下都是纯白，不会采到邻居像素。
+        const glm::vec2 uv = kWhiteUv;
         // 四条边对齐物理像素网格：否则边缘像素覆盖率不足 1，
         // 与相邻图元之间会露出下层内容。
         const glm::vec4 r = list.snap_rect({x_, y_, w_, h_});
@@ -53,7 +56,7 @@ public:
         return x >= x_ && x <= x_ + w_ && y >= y_ && y <= y_ + h_;
     }
 
-    TextureSlot texture_slot() const override { return TextureSlot::Texture; }
+    TextureSlot texture_slot() const override { return TextureSlot::White; }
 
     std::function<void()> on_click_;
 private:

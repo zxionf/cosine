@@ -11,8 +11,9 @@ target_include_directories(cosine_text PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_include_directories(cosine_text PRIVATE ${STB_INCLUDE_DIR})
-# vertex.hpp 公开包含 <vulkan/vulkan.hpp>，因此头文件路径要传递给所有消费者。
-target_link_libraries(cosine_text PUBLIC glm::glm freetype Vulkan::Headers)
+# 纯 CPU 层：不再向外传播 Vulkan 头。GPU 侧顶点布局描述在
+# backend/vulkan/vertex_layout.hpp，只被 cosine_backend 的 renderer 使用。
+target_link_libraries(cosine_text PUBLIC glm::glm freetype)
 
 # 动画内核：缓动、属性、时间轴；只依赖 glm，不依赖 UI。
 add_library(cosine_anim STATIC
@@ -142,9 +143,6 @@ add_custom_target(copy_assets ALL
 # 最终产品（编辑器）默认构建；-DCOSINE_BUILD_EDITOR=OFF 可只构建库与测试。
 option(COSINE_BUILD_EDITOR "Build the cosine editor executable" ON)
 add_subdirectory(cosine)
-
-# add_executable(ex3 ex3.cpp)
-# target_link_libraries(ex3 PRIVATE glfw OpenGL::GL)
 
 cosine_apply_sanitizers(cosine_text)
 cosine_apply_sanitizers(cosine_ui)
