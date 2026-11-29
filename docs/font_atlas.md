@@ -123,6 +123,8 @@
   - 逐字号栅格化已能保证清晰度
   - SDF 需要额外生成管线、边缘/字重调优
   - 在需要任意缩放动画或高 DPI 混合时再评估
+  - 已有完整方案（混合模式：ASCII 走 MSDF、CJK 与 ≤12px 保持位图）见 `todo-fntmsdf.md`，
+    尚未实现；本文其余部分描述的是当前的纯位图行为
 
 ## 8. DPI 与像素比例（M4.6 T8）
 
@@ -140,7 +142,7 @@
 - 没有 HarfBuzz shaping：Latin kerning/ligature、BiDi、Indic 不处理
 - 没有 emoji/彩色字体支持
 - 没有 IME preedit / 候选框：只处理提交后的 UTF-8 codepoint
-- 没有 SDF/MSDF
+- 没有 SDF/MSDF（方案见 `todo-fntmsdf.md`）
 - 脏矩形是单一包围盒；一帧内多处新增会合并，未做多矩形拆分
 - 多字号共存会占用图集空间，暂无字形淘汰；不足时回退基准字号缩放
 - 运行中切换 DPI 不自动重算，需重启
