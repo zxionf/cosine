@@ -67,6 +67,9 @@ public:
     glm::vec2 take_viewport() override;
     bool quit_requested() const override;
     void request_quit() override;
+    // 用户点了关闭按钮 / `Application::close_window()` 后调用：
+    // 窗口从屏幕移除，但句柄与回调状态保留到本次帧结束（避免 UI 树指针悬空）。
+    void hide();
     bool key_down(event::KeyCode key) const override;
 
     // 系统光标形状（UI 层用，避免把 GLFW 常量泄漏到 ui）。

@@ -127,11 +127,18 @@ event::Modifier map_mods(int mods)
     if ((mods & GLFW_MOD_SUPER) != 0)   result = result | event::Modifier::Super;
     return result;
 }
+
+// GLFW 是进程级会话：多窗口时必须共享一次 init/terminate。
+// 每个 Window 只增减引用计数，最后一个窗口析构时才真正终止 GLFW。
+int g_glfw_sessions = 0;
 } // namespace
 
 Window::Window(int width, int height, std::string name)
 : width_{width}, height_{height}, window_name_{name}
 {
+    if (g_glfw_sessions++ == 0) {
+        glfwInit();
+    }
     init_window();
     init_callbacks();
 }
@@ -142,13 +149,28 @@ Window::~Window()
         glfwDestroyCursor(cursor);
     }
     cursor_cache_.clear();
-    glfwDestroyWindow(window_);
-    glfwTerminate();
+    if (window_ != nullptr) {
+        glfwDestroyWindow(window_);
+        window_ = nullptr;
+    }
+    // 多窗口：只有最后一个窗口析构时才终止 GLFW，否则会连带销毁
+    // 其他窗口的句柄与回调状态。
+    if (--g_glfw_sessions == 0) {
+        glfwTerminate();
+    }
+}
+
+void Window::hide()
+{
+    // 用户点了关闭按钮：把窗口从屏幕移除，但**不销毁**句柄。
+    // 销毁会让 UI 树里缓存的节点指针悬空，而本帧其他窗口仍在跑。
+    if (window_ != nullptr) {
+        glfwHideWindow(window_);
+    }
 }
 
 void Window::init_window()
 {
-    glfwInit();
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
     glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);

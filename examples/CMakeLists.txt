@@ -67,3 +67,15 @@ cosine_apply_sanitizers(ui_demo)
 cosine_apply_sanitizers(graphics_demo)
 cosine_apply_sanitizers(font_lab)
 cosine_apply_sanitizers(moss)
+
+# 多窗口验证（P2）：一个 device 驱动 N 个窗口，各自独立 UI 树。
+# 存在的意义是目视验证 Window/Renderer/FrameLoop 的 per-window 归属，
+# 以及 FontAtlasOwner / pipeline 缓存 / VulkanResources 的设备级共享。
+add_executable(multi_window
+    multi_window/main.cpp
+)
+target_link_libraries(multi_window PRIVATE cosine_app)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(multi_window PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(multi_window shaders copy_assets)

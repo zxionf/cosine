@@ -251,6 +251,27 @@ COSINE_EXPORT_PNG=font_lab.png ./build/examples/font_lab
 
 ---
 
+## multi_window — 多窗口验证（P2）
+
+一个 `VkDevice` 驱动 N 个窗口，每个窗口一棵独立 UI 树（标题 + 进度条）。
+
+存在的意义是目视验证渲染层的归属边界：
+
+- **设备级共享**：`VulkanContext` / `VulkanResources` / `FontAtlasOwner`（16MB 字体图集只有一份）
+- **每窗口独立**：`Surface` / `SwapChain` / `FrameLoop` / `Renderer` / `UIRoot` / `DisplayScale`
+
+各窗口的进度条相位独立推进 —— 如果隔离破了，两条会同步；如果字体没共享，显存会涨 N 倍。
+
+```bash
+./build/examples/multi_window                     # 2 个窗口
+COSINE_WINDOWS=3 ./build/examples/multi_window    # 3 个（上限 8）
+COSINE_EXIT_AFTER=3 ./build/examples/multi_window # 冒烟
+```
+
+契约由 `test_multi_window` 锁住（断言地址相同/不同）。
+
+---
+
 ## moss — 手写冒烟用例
 
 最小手工验证程序（约 50 行）：一个 `Window` → `Panel` → `ScrollView` → `ColorRect` 的嵌套，
@@ -272,7 +293,7 @@ COSINE_EXIT_AFTER=2 ./build/examples/moss
 cmake --build build -j
 
 # 逐个冒烟（正常退出 + 校验错误计数）
-for ex in ui_demo graphics_demo font_lab moss; do
+for ex in ui_demo graphics_demo font_lab multi_window moss; do
   (cd build/examples && COSINE_EXIT_AFTER=2 ./$ex 2>&1 \
      | grep -Ei 'VUID-|validation (error|warning)' && echo "$ex: 有校验问题" || echo "$ex: ok")
 done
