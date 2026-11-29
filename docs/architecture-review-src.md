@@ -479,7 +479,6 @@ wc -l src/backend/vulkan/renderer.cpp                        # 1432 → ~700
 参考：
 - `.design/SPEC.md`（当前的包结构与分层事实）
 - `docs/ui_architecture.md`（UI 层的五步分层，本轮不动）
-- `docs/todo-graphics.md`（图形子系统待办）
 - `docs/todo-fntmsdf.md`（文字 MSDF，会影响 `graphics/text/` 的 target 划分）
 
 ---

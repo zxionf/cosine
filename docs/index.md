@@ -20,7 +20,6 @@ cosine 是一个 C++20 + Vulkan 的 2D GUI 与动画引擎项目，XEL 是它的
 |---|---|
 | `index.md` | 本页：入口与索引 |
 | `todo.md` | 待办：欠账（R/D）、暂停池、风险、未决问题、有意不做的决策 |
-| `todo-graphics.md` | 图形与抗锯齿专题待办：SDF 现状、G1–G4 任务、已决策项、验证命令 |
 | `todo-fntmsdf.md` | 文字 MSDF 方案：现状盘点、方案对比、P0–P3 分阶段任务、预算与回退 |
 | `architecture-review-src.md` | `src/`（UI 之外）架构复评：分层诊断、P0–P3 重组计划、验证硬指标 |
 | `../.design/uml/` | UI 层架构图：包依赖、`Node`、控件分类、层叠、布局流水线、事件派发、模态、主题（PlantUML） |
