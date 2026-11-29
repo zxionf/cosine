@@ -8,6 +8,7 @@
 #include "xel_application.hpp"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
@@ -35,12 +36,21 @@ int main()
             });
 
         // 离屏导出：定格一帧后写 PNG（用于文档截图与回归对比）。
+        // COSINE_EXPORT_SIZE=WxH 可导出比窗口更高的画面，便于截下一屏之外的分区内容。
         if (const char* png = std::getenv("COSINE_EXPORT_PNG")) {
-            constexpr std::uint32_t kWidth = 1360;
-            constexpr std::uint32_t kHeight = 880;
+            std::uint32_t width = 1360;
+            std::uint32_t height = 880;
+            if (const char* size = std::getenv("COSINE_EXPORT_SIZE")) {
+                std::uint32_t w = 0;
+                std::uint32_t h = 0;
+                if (std::sscanf(size, "%ux%u", &w, &h) == 2 && w > 0 && h > 0) {
+                    width = w;
+                    height = h;
+                }
+            }
             app.ui().tick(1.0f / 60.0f);
             demo->update(1.0f / 60.0f, app.gfx().stats(), nullptr, nullptr);
-            const bool ok = app.save_png(png, kWidth, kHeight);
+            const bool ok = app.save_png(png, width, height);
             std::cout << (ok ? "exported " : "export failed ") << png << '\n';
             return ok ? 0 : 1;
         }

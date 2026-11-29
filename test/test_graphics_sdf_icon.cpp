@@ -39,14 +39,14 @@ void check(bool condition, const std::string& name, const std::string& detail = 
 class IconDrawable final : public xel::graphics::Drawable
 {
 public:
-    IconDrawable(int slot, glm::vec4 uv, glm::vec4 rect, float px_range)
-    : slot_{slot}, uv_{uv}, rect_{rect}, px_range_{px_range}
+    IconDrawable(int slot, glm::vec4 uv, glm::vec4 rect, float px_range, float outline_px = 0.0f)
+    : slot_{slot}, uv_{uv}, rect_{rect}, px_range_{px_range}, outline_px_{outline_px}
     {}
 
     void append_to(xel::graphics::DrawList& list) const override
     {
         xel::graphics::append_sdf_icon(list, slot_, uv_, rect_, {1.0f, 1.0f, 1.0f, 1.0f},
-                                       px_range_);
+                                       px_range_, outline_px_);
     }
 
     xel::graphics::TextureSlot texture_slot() const override
@@ -59,6 +59,7 @@ private:
     glm::vec4 uv_;
     glm::vec4 rect_;
     float px_range_;
+    float outline_px_;
 };
 
 float alpha_at(const std::vector<unsigned char>& rgba, int width, int x, int y)
@@ -155,6 +156,32 @@ int main()
     const double ratio = static_cast<double>(large_opaque) / std::max(1, small_opaque);
     check(ratio > 10.0 && ratio < 22.0, "icon area scales proportionally",
           "ratio=" + std::to_string(ratio));
+
+    // ── MTSDF 的 A 通道：描边必须真的把形状向外扩 ────────────────
+    // outline_px 是像素量，所以同一尺寸下描边越宽、不透明像素越多；
+    // 且不能出现「整个 quad 都被填满」（那说明 A 通道饱和了）。
+    {
+        const auto render_outline = [&](float outline) {
+            IconDrawable drawable(slot, uv, {0.0f, 0.0f, 64.0f, 64.0f}, atlas.px_range(), outline);
+            return app.gfx().capture(drawable, 64, 64);
+        };
+        const auto plain = render_outline(0.0f);
+        const auto thick = render_outline(2.0f);
+        if (plain.empty() || thick.empty()) {
+            check(false, "outline captures return pixels");
+        } else {
+            const int plain_area = opaque_count(plain, 64, 64);
+            const int thick_area = opaque_count(thick, 64, 64);
+            check(thick_area > plain_area, "outline grows the shape",
+                  std::to_string(plain_area) + " -> " + std::to_string(thick_area));
+            // 外扩后仍然不能铺满整个 quad（否则就是 A 通道饱和导致方形光晕）。
+            check(thick_area < 64 * 64 * 9 / 10, "outline does not saturate the quad",
+                  "area=" + std::to_string(thick_area));
+            // 四角仍应透明（外扩是沿轮廓，不是方形）。
+            check(alpha_at(thick, 64, 0, 0) < 0.05f && alpha_at(thick, 64, 63, 63) < 0.05f,
+                  "outline keeps corners transparent");
+        }
+    }
 
     if (failures != 0) {
         std::printf("sdf icon: %d failed\n", failures);

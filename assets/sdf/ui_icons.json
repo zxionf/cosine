@@ -3,8 +3,8 @@
   "size": 512,
   "cell": 96,
   "padding": 8,
-  "margin": 14,
-  "px_range": 6,
+  "margin": 16,
+  "px_range": 8,
   "icons": [
     {"name": "rounded_rect", "col": 0, "row": 0},
     {"name": "circle", "col": 1, "row": 0},

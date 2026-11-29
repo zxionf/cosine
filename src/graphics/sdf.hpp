@@ -82,12 +82,16 @@ inline void append_sdf_ring(DrawList& list, glm::vec4 rect_in, float radius, flo
 // ── MTSDF 图集图标 ────────────────────────────────────────────────
 //
 // uv 来自 SdfAtlas::icon_uv（整张图集里的一个 cell），slot 是图片槽下标
-// （0 基，后端把它映射成纹理槽 2+index）。shader 在 kind=Atlas 时用
-// median(RGB) 重建距离、A 通道留作描边/发光。
+// （0 基，后端把它映射成纹理槽 2+index）。
+//
+// fragment 里用 median(RGB) 重建填充距离、A 通道（真 SDF）做外扩：
+//   outline_px = 0 → 只画图标本体；
+//   outline_px > 0 → 形状向外扩 N 像素（做描边/加粗）。
+// 双色描边就调两次：先描边色 + outline_px，再填充色 + 0。
 //
 // 建议 SDF 图集占最后一个图片槽（kMaxImageSlots-1），避免与业务图片抢号。
 inline void append_sdf_icon(DrawList& list, int image_slot_index, glm::vec4 uv, glm::vec4 rect_in,
-                            glm::vec4 color, float px_range = 0.0f)
+                            glm::vec4 color, float px_range = 0.0f, float outline_px = 0.0f)
 {
     if (rect_in.z <= 0.0f || rect_in.w <= 0.0f || color.a <= 0.0f) return;
     if (image_slot_index < 0 || image_slot_index >= static_cast<int>(kMaxImageSlots)) return;
@@ -99,7 +103,8 @@ inline void append_sdf_icon(DrawList& list, int image_slot_index, glm::vec4 uv, 
     const auto base = static_cast<uint32_t>(batch.vertices.size());
     const auto kind = static_cast<uint32_t>(VertexKind::Atlas);
     const glm::vec2 half{rect.z * 0.5f, rect.w * 0.5f};
-    const glm::vec2 sdf_extra{px_range, 0.0f};
+    // extra = (px_range, outline_px)：shader 用前者把 A 通道换成像素距离。
+    const glm::vec2 sdf_extra{px_range, std::max(outline_px, 0.0f)};
 
     // uv 四角与屏幕四角一一对应（左上、右上、右下、左下）。
     batch.add_vertex({rect.x, rect.y}, color, {uv.x, uv.y}, half, sdf_extra, kind);

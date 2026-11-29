@@ -84,13 +84,26 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
         return vertIn.fragColor * texture.Sample(vertIn.fragTexCoord);
     }
 
-    // MTSDF 图集：uv 采样 → median 重建距离 → 1px 过渡。
+    // MTSDF 图集：RGB 是 MSDF（保尖角），A 是真 SDF（像素单位，用于描边/发光）。
     if (vertIn.fragKind == 3u) {
         float4 tex = texture.Sample(vertIn.fragTexCoord);
+
+        // 填充：三通道取中位数重建距离，0.5 = 边界。
         float sd = msdf_median(tex.rgb);
         float w = max(fwidth(sd), 1e-5);
-        // sd < 0.5 = 内部（距离场越小越靠里），所以覆盖率要取反。
         float coverage = 1.0 - smoothstep(0.5 - w, 0.5 + w, sd);
+
+        // 描边 / 外扩：用 A 通道的真 SDF。
+        // 烘培时 A = 0.5 + d_px / px_range，所以 (A - 0.5) * px_range 就是
+        // 像素单位的带符号距离（负 = 内部）。outline_px 直接是目标外扩量。
+        // 内部用 MSDF（尖角不圆）、外扩用真 SDF（轮廓平滑）——这就是 MTSDF。
+        float outline_px = vertIn.fragExtra.y;
+        if (outline_px > 0.0) {
+            float sd_px = (tex.a - 0.5) * vertIn.fragExtra.x;
+            float ow = max(fwidth(sd_px), 1e-5);
+            float outline = 1.0 - smoothstep(outline_px - ow, outline_px + ow, sd_px);
+            coverage = max(coverage, outline);
+        }
         return premultiply_coverage(vertIn.fragColor, coverage);
     }
 

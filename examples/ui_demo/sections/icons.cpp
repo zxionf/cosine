@@ -16,7 +16,7 @@ namespace
 {
 // 图集里烘焙的全部图标名（与 tools/mtsdf_gen 的 kIcons 一致）。
 const char* const kIconNames[] = {"rounded_rect", "circle", "play", "chevron",
-                                 "arrow", "plus", "gear"};
+                                 "arrow", "plus", "gear", "oilk"};
 constexpr float kSizes[] = {16.0f, 24.0f, 32.0f, 48.0f, 64.0f};
 
 ui::Icon* add_icon(ui::Widget& parent, Demo& demo, const std::string& name, float size,
@@ -47,7 +47,46 @@ void build_icons(Demo& demo, ui::Vbox& column)
                   atlas.valid() ? "" : "（未加载：显示占位）");
     hint(intro, summary);
 
-    // 1) 尺寸阶梯：把「分辨率无关」直接摆出来。
+    // 1) 描边与发光：MTSDF 的 A 通道（真 SDF）在这里才真正用上。
+    auto& bordered = group(column, "描边与发光（MTSDF 的 A 通道）");
+    hint(bordered,
+         "MSDF 的 RGB 保尖角，A 通道存真 SDF 供像素级外扩：所以描边宽度与目标尺寸无关，"
+         "16px 和 64px 下都是「向外 2 个像素」。");
+
+    // 单色加粗：本体直接外扩。
+    auto& thick_row = row(bordered, 16.0f);
+    for (const float outline : {0.0f, 1.0f, 2.0f, 3.0f}) {
+        auto icon = std::make_unique<ui::Icon>(&atlas, demo.sdf_slot(), "circle", 40.0f);
+        icon->set_color(thick_row.ui_theme().text);
+        icon->set_outline(outline);
+        thick_row.add(std::move(icon));
+    }
+    hint(bordered, "单色加粗：outline = 0 / 1 / 2 / 3 像素。");
+
+    // 双色描边：先画外扩后的描边色，再画本体。
+    auto& two_tone_row = row(bordered, 16.0f);
+    for (const float outline : {1.0f, 2.0f, 3.0f}) {
+        auto icon = std::make_unique<ui::Icon>(&atlas, demo.sdf_slot(), "plus", 40.0f);
+        icon->set_color({0.36f, 0.62f, 1.00f, 1.0f});
+        icon->set_outline_color({0.98f, 0.84f, 0.36f, 1.0f});
+        icon->set_outline(outline);
+        two_tone_row.add(std::move(icon));
+    }
+    hint(bordered, "双色描边：蓝底 + 黄边，outline = 1 / 2 / 3 像素。");
+
+    // 同一图标三档尺寸下的描边：宽度不随尺寸缩放（像素单位）。
+    auto& scale_row = row(bordered, 16.0f);
+    for (const float size : {16.0f, 32.0f, 64.0f}) {
+        auto icon = std::make_unique<ui::Icon>(&atlas, demo.sdf_slot(), "chevron", size);
+        icon->set_color({0.16f, 0.45f, 0.30f, 1.0f});
+        icon->set_outline_color({0.55f, 0.95f, 0.70f, 1.0f});
+        icon->set_outline(2.0f);
+        scale_row.add(std::move(icon));
+    }
+    hint(bordered,
+         "同样 2px 描边在 16 / 32 / 64px 下的表现 —— 描边是像素量，不是图集像素比例。");
+
+    // 2) 尺寸阶梯：把「分辨率无关」直接摆出来。
     auto& ladder = group(column, "同一图标 × 5 种目标尺寸");
     hint(ladder, "16 / 24 / 32 / 48 / 64px。字形位图在这个跨度内会糊，SDF 不会。");
     for (const char* name : kIconNames) {
@@ -60,7 +99,7 @@ void build_icons(Demo& demo, ui::Vbox& column)
         }
     }
 
-    // 2) 颜色与语义：图标颜色只取顶点色，同一个 cell 可以染成任意颜色。
+    // 3) 颜色与语义：图标颜色只取顶点色，同一个 cell 可以染成任意颜色。
     auto& tinted = group(column, "染色：同一 cell × 不同颜色");
     hint(tinted, "MTSDF 的覆盖率乘在顶点色上，所以图标没有「固有色」的限制。");
     auto& tint_row = row(tinted, 12.0f);
@@ -81,7 +120,7 @@ void build_icons(Demo& demo, ui::Vbox& column)
         add_icon(alpha_row, demo, "play", 40.0f, {0.88f, 0.90f, 0.94f, alpha});
     }
 
-    // 3) 组合：图标 + 文字，就是按钮内部最常见的形态。
+    // 4) 组合：图标 + 文字，就是按钮内部最常见的形态。
     auto& composed = group(column, "组合：图标 + 文字");
     hint(composed, "图标不参与命中与焦点（hit_testable=false），点击交给宿主控件。");
     auto& combo = row(composed, 8.0f);
@@ -93,7 +132,7 @@ void build_icons(Demo& demo, ui::Vbox& column)
     add_icon(combo2, demo, "arrow", 20.0f, combo2.ui_theme().text);
     combo2.add(std::make_unique<ui::Label>("Next", 14.0f));
 
-    // 4) 降级：图集未加载 / 名字不存在时画占位方块。
+    // 5) 降级：图集未加载 / 名字不存在时画占位方块。
     auto& fallback = group(column, "降级路径");
     hint(fallback,
          "图集缺失、槽未上传或名字拼错时画描边方块 —— UI 不会崩，也不会出错位的黑块。");

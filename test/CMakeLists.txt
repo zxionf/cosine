@@ -232,7 +232,8 @@ target_link_libraries(test_ui_modal PRIVATE cosine_ui)
 add_executable(test_ui_scale test_ui_scale.cpp)
 target_link_libraries(test_ui_scale PRIVATE cosine_ui)
 
-# 渲染快照工具（不进 ctest）：需要 Vulkan，用于 Table/TreeView 迁移的像素对比。
+# 整页像素快照（Table）：与 test_ui_style_snapshot 分工——
+# 那个测控件矩阵的样式回归，这个测一整页（含滚动行、斑马纹）的像素漂移。
 add_executable(test_ui_render_snapshot test_ui_render_snapshot.cpp)
 target_link_libraries(test_ui_render_snapshot PRIVATE cosine_app)
 
@@ -370,6 +371,7 @@ set(COSINE_TEST_TARGETS
     test_ui_demo
     test_ui_transition
     test_ui_style_snapshot
+    test_ui_render_snapshot
     test_ui_pointer_events
     test_ui_scroll_snap
     test_ui_focus_order
@@ -503,6 +505,7 @@ add_test(NAME graphics_sdf_icon COMMAND test_graphics_sdf_icon)
 add_test(NAME ui_demo COMMAND test_ui_demo)
 add_test(NAME ui_transition COMMAND test_ui_transition)
 add_test(NAME ui_style_snapshot COMMAND test_ui_style_snapshot)
+add_test(NAME ui_render_snapshot COMMAND test_ui_render_snapshot)
 add_test(NAME ui_pointer_events COMMAND test_ui_pointer_events)
 add_test(NAME ui_scroll_snap COMMAND test_ui_scroll_snap)
 add_test(NAME ui_focus_order COMMAND test_ui_focus_order)

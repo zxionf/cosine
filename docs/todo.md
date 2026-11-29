@@ -26,7 +26,7 @@
 | 排版（kerning / 避头尾 / justify） | 中文排版够用 | 有排版质量硬需求 |
 | 亚像素策略 | 需与 pixel_snap 做矩阵实验 | 有实测数据后 |
 | TextSpan 文本片段 | 无富文本需求 | 编辑器行内多色 |
-| SDF / MSDF | 圆角与图标已走 SDF；字体仍逐字号栅格化 | 超大字号 / 描边字体（见 docs/todo-graphics.md G5） |
+| SDF / MSDF | 圆角与图标已走 SDF；字体仍逐字号栅格化 | 超大字号 / 描边字体（见 docs/todo-graphics.md G2） |
 | IME preedit | 无中文输入实测 | 真实输入法场景 |
 | TreeView 可见行缓存（UI-4） | 节点规模远未到瓶颈 | 节点上千 |
 | 弹层出现/消失过渡 | 需 alpha 合成 + 生命周期改造 | 有动画资源时 |

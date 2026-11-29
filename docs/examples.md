@@ -45,6 +45,8 @@ COSINE_EXIT_AFTER=3 ./font_lab 2>&1 | grep -Ei 'VUID-|validation (error|warning)
 ./build/examples/ui_demo
 COSINE_DEMO_SECTION=layout ./build/examples/ui_demo          # 直接打开某个分区
 COSINE_EXPORT_PNG=shot.png COSINE_DEMO_SECTION=data ./build/examples/ui_demo
+# 分区内容超过一屏时，导出比窗口更大的画面（便于截图归档）
+COSINE_EXPORT_SIZE=1360x1400 COSINE_EXPORT_PNG=tall.png COSINE_DEMO_SECTION=icons ./build/examples/ui_demo
 ```
 
 ### 文件结构（可扩展点）
@@ -80,7 +82,7 @@ examples/ui_demo/
 | 数据视图 | Table（弹性列/斑马纹/选中/滚动）、TreeView（展开/选中/键盘）、FileBrowser（只读目录） |
 | 浮层与模态 | Window（拖动/8 向 resize/自带折叠按钮）、模态 Window、Dialog + show_dialog、下拉与 Tooltip 的层叠 |
 | 媒体与时间 | Image 占位与 Fit 三态、PreviewRuler 拖动定位、色板随主题变化 |
-| 图标（MTSDF） | 同一份距离场图集在 16/24/32/48/64px 下的清晰度、顶点色染色与半透明、图标+文字组合、图集缺失时的降级方块 |
+| 图标（MTSDF） | 同一份距离场图集在 16/24/32/48/64px 下的清晰度；**A 通道描边**（单色加粗 / 双色描边，宽度是像素量）；顶点色染色与半透明；图标+文字组合；图集缺失时的降级方块 |
 
 > 图标走 `kind=3`（MTSDF 采样），不是位图拉伸：`SdfAtlas` 加载
 > `assets/sdf/ui_icons.{png,json}`，上传到**最后一个图片槽**（kMaxImageSlots-1），
@@ -211,6 +213,9 @@ COSINE_EXPORT_SCALE=2 COSINE_EXPORT_PNG=shot2x.png ./build/examples/graphics_dem
 ```
 
 - **格式必须是 UNORM**，不能是 sRGB：距离是数据，走 sRGB 解码会被 gamma 扭曲。
+- `px_range` 决定 **A 通道的有效范围（±px_range/2 像素）**，也就是描边/发光的最大宽度；
+  当前 8（±4px）。要更粗的描边就加大 `--px-range` 重新烘焙。
+- RGB = MSDF（保尖角），A = 真 SDF（平滑外扩）。`Icon::set_outline(N)` 走 A。
 - `margin = padding + px_range` 会写进 JSON；`SdfAtlas::icon_uv()` 用它只取内容区，
   否则图标会按「cell 含空环」的比例被画小一圈。
 - 生成器带方向自检（中心应在内、四角应在外），不一致就反向轮廓重烘。

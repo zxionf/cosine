@@ -58,6 +58,27 @@ public:
     }
     glm::vec4 color() const { return color_; }
 
+    // 描边：形状向外扩 N 像素（走 MTSDF 的 A 通道真 SDF）。
+    // 上限受图集 px_range 限制：A 通道只有 ±px_range/2 的有效距离，
+    // 超出这个范围会饱和成“整个 quad 都是描边”（见到方形光晕）。
+    // 这里在两端都夹一下：既避免调用方写错，也让 set_outline 后必然可渲染。
+    void set_outline(float px)
+    {
+        const float limit = atlas_ != nullptr && atlas_->valid()
+                                ? atlas_->px_range() * 0.5f - 0.5f
+                                : px;
+        outline_px_ = std::clamp(px, 0.0f, limit > 0.0f ? limit : 0.0f);
+        mark_layout_dirty();
+    }
+    float outline_px() const { return outline_px_; }
+    // 描边颜色（仅 outline_px > 0 时使用）；alpha 为 0 表示用填充色。
+    void set_outline_color(glm::vec4 color)
+    {
+        outline_color_ = color;
+        mark_layout_dirty();
+    }
+    glm::vec4 outline_color() const { return outline_color_; }
+
     glm::vec2 measure(glm::vec2 /*constraints*/) override { return {size_, size_}; }
 
     void append_to(graphics::DrawList& list) const override
@@ -74,8 +95,17 @@ public:
             append_placeholder(list, {x, y, side, side});
             return;
         }
-        graphics::append_sdf_icon(list, slot_, uv, {x, y, side, side}, color_,
-                                  atlas_->px_range());
+        const glm::vec4 rect{x, y, side, side};
+        // 两种描边语义（都由 MTSDF 的 A 通道实现）：
+        //   双色（给了 outline_color）→ 先画外扩后的描边色，再画本体；
+        //   单色（没给）→ 本体直接向外扩，等于加粗。
+        const bool two_tone = outline_px_ > 0.0f && outline_color_.a > 0.0f;
+        if (two_tone) {
+            graphics::append_sdf_icon(list, slot_, uv, rect, outline_color_, atlas_->px_range(),
+                                      outline_px_);
+        }
+        const float body_outline = outline_px_ > 0.0f && !two_tone ? outline_px_ : 0.0f;
+        graphics::append_sdf_icon(list, slot_, uv, rect, color_, atlas_->px_range(), body_outline);
     }
 
     // 图标是装饰性叶子，本身不参与点击/焦点命中（交给宿主按钮）。
@@ -98,6 +128,8 @@ private:
     std::string name_;
     float size_ = 20.0f;
     glm::vec4 color_{1.0f, 1.0f, 1.0f, 1.0f};
+    float outline_px_ = 0.0f;
+    glm::vec4 outline_color_{0.0f};
     int index_ = -1;
 };
 } // namespace xel::ui

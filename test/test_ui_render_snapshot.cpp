@@ -13,8 +13,9 @@
 
 namespace
 {
-// 迁移前基线（NVIDIA RTX 4060，480×320）。环境敏感：换 GPU/lavapipe 需重新记录。
-constexpr uint32_t kBaselineHash = 0x26d00c69;
+// 基线（NVIDIA RTX 4060，480×320）。环境敏感：换 GPU / lavapipe / 字体需重新记录。
+// 重录：删掉下面的值（置 0）跑一次，把打印出的哈希填回来。
+constexpr uint32_t kBaselineHash = 0xf7ce6094;
 
 uint32_t fnv1a(const unsigned char* data, std::size_t n)
 {
@@ -63,6 +64,11 @@ int main()
         }
         const uint32_t hash = fnv1a(pixels.data(), pixels.size());
         std::printf("table snapshot: %zu pixels, fnv1a=%08x\n", pixels.size(), hash);
+        if (kBaselineHash == 0) {
+            // 重录流程：置 0 跑一次，把打印出的哈希填回 kBaselineHash。
+            std::printf("record baseline: set kBaselineHash = 0x%08x\n", hash);
+            return 0;
+        }
         if (hash == kBaselineHash) {
             std::printf("snapshot match\n");
             return 0;

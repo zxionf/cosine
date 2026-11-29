@@ -28,7 +28,9 @@ namespace
 {
 constexpr int kDefaultCell = 96;
 constexpr int kDefaultPadding = 8;
-constexpr double kDefaultRange = 6.0;
+// 描边/发光的上限受它限制：A 通道的有效范围是 ±range/2 像素。
+// 默认 8 能容纳 3px 描边（留 1px 余量），更粗的描边需要重新烘焙更大的 range。
+constexpr double kDefaultRange = 8.0;
 constexpr int kColumns = 5;
 // 折线逼近圆弧的段数：96px cell 下远超所需（弦高 << 0.1px）。
 constexpr int kArcSegments = 48;
@@ -110,10 +112,10 @@ void build_chevron(msdfgen::Shape& shape)
     });
 }
 
+// 双折角（双层 chevron / 折叠箭头）：8 点简单多边形，外轮廓 + 内轮廓。
+// 名称沿用手写时的 "oilk"，如果这是笔误可以改。
 void build_oilk(msdfgen::Shape& shape)
 {
-    // 朝右的 V 形箭头：两条粗线段的并集，靠折线描述外轮廓。
-    const double t = 0.22; // 线宽
     add_edges(shape.addContour(), Points{
         {-0.7, 0.8}, {-0.2, 0.8}, {0.35, 0.2}, {0.1, 0.2},
         {0.35, -0.2}, {-0.2, -0.8}, {-0.7, -0.8}, {0.0, 0.0},
