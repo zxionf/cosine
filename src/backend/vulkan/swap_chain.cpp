@@ -28,7 +28,7 @@ void SwapChain::cleanup()
 
 void SwapChain::recreate()
 {
-    // 等窗口恢复成非零尺寸（最小化时为 0）；窗口已请求退出则放弃重建。
+    // 等窗口恢复成非零尺寸 窗口已请求退出则放弃重建
     vk::Extent2D framebuffer_extent{};
     if (!surface_.wait_for_nonzero_extent(framebuffer_extent)) {
         return;

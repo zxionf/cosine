@@ -41,7 +41,7 @@ void VulkanContext::initialize_device(Surface& probe)
     if (device_ready()) {
         throw std::runtime_error("[Vulkan] initialize_device() called twice");
     }
-    pick_physical_device(probe.handle());
+    pick_physical_device();
     create_logical_device(probe.handle());
 }
 
@@ -106,9 +106,8 @@ void VulkanContext::setup_debug_messenger()
     debug_messenger_ = instance_.createDebugUtilsMessengerEXT( debugUtilsMessengerCreateInfoEXT );
 }
 
-void VulkanContext::pick_physical_device(vk::SurfaceKHR probe)
+void VulkanContext::pick_physical_device()
 {
-    (void)probe; // 设备筛选只看 features/扩展/图形队列，present 支持在建设备时再查
     auto physical_devices = instance_.enumeratePhysicalDevices();
     if (physical_devices.empty()) {
         throw std::runtime_error("[Vulkan] no physical devices with Vulkan support");
@@ -135,10 +134,7 @@ void VulkanContext::create_logical_device(vk::SurfaceKHR probe)
         }
     }
     if (queue_index == ~0u) {
-        // deviceName 是 vk::ArrayWrapper1D<char, N>，MSVC 下不能直接构造 std::string
-        // （拷贝/移动构造与 const char* 构造产生歧义），必须显式取 data()。
-        throw std::runtime_error("[Vulkan] no queue family supports graphics + present on " +
-                                 std::string(physical_device_.getProperties().deviceName.data()));
+        throw std::runtime_error("[Vulkan] no queue family supports graphics + present on " + std::string(physical_device_.getProperties().deviceName.data()));
     }
 
     queue_index_ = queue_index;

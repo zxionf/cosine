@@ -23,7 +23,6 @@ public:
     int pixel_size() const { return pixel_size_; }
     FontAtlas::Metrics metrics() const;
 
-    // pixel_size = 0 表示沿用 load() 时的基准字号；否则按目标像素尺寸栅格化。
     bool add_glyph(FontAtlas& atlas, char32_t codepoint, int pixel_size = 0) const;
     int set_pixel_size(int pixel_size) const;
 

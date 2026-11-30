@@ -119,7 +119,6 @@ bool build_font_atlas(const FontAtlasBuildOptions& options, FontAtlas& out, std:
 
     const auto coverage = build_coverage(options);
     for (char32_t codepoint : coverage) {
-        // 缺失字形（例如字体不包含某个标点）不是致命错误。
         (void)face.add_glyph(out, codepoint);
     }
 

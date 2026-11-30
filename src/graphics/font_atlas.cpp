@@ -14,7 +14,6 @@ namespace xel::graphics
 {
 FontAtlas::Metrics FontAtlas::normalize_metrics(Metrics metrics)
 {
-    // descent_ratio 为负（FreeType 约定），字形实际纵向范围是 ascent - descent。
     const float glyph_extent = metrics.ascent_ratio - metrics.descent_ratio;
     if (metrics.line_height_ratio < glyph_extent) metrics.line_height_ratio = glyph_extent;
     if (metrics.line_height_ratio < 1.0f) metrics.line_height_ratio = 1.0f;
@@ -112,7 +111,7 @@ void FontAtlas::begin_generated(int tex_size, Metrics metrics, bool smooth, int 
     glyph_loader_ = nullptr;
     pixels_.assign(static_cast<std::size_t>(tex_size) * tex_size * 4, 0);
 
-    // 左上角保留一个纯白像素，供矩形/线段采样。
+    // 左上角保留一个纯白像素，供矩形/线段采样
     pixels_[0] = 255;
     pixels_[1] = 255;
     pixels_[2] = 255;
@@ -158,7 +157,7 @@ bool FontAtlas::add_glyph(char32_t codepoint,
         unsigned char* dst = pixels_.data() + (static_cast<std::size_t>(dst_y + y) * tex_width_ + dst_x) * 4;
         for (int x = 0; x < width; ++x) {
             const unsigned char alpha = src[x];
-            // 预乘 alpha：与当前 One / OneMinusSrcAlpha 的混合状态匹配。
+            // 预乘 alpha：与当前 One / OneMinusSrcAlpha 的混合状态匹配
             dst[x * 4 + 0] = alpha;
             dst[x * 4 + 1] = alpha;
             dst[x * 4 + 2] = alpha;
@@ -240,7 +239,7 @@ bool FontAtlas::ensure_glyph(char32_t codepoint, int pixel_size)
     if (!glyph_loader_) return false;
 
     if (glyph_loader_(*this, codepoint, pixel_size)) return true;
-    // 空间不足可重试（图集腾出空间后）；只有真正的缺字才永久记录。
+    // 空间不足可重试（图集腾出空间后）；只有真正的缺字才永久记录
     if (!last_add_out_of_space_) missing_.insert(key);
     return false;
 }
@@ -255,7 +254,7 @@ const FontAtlas::Glyph* FontAtlas::glyph(char32_t codepoint, int pixel_size) con
     const auto it = glyphs_.find(glyph_key(codepoint, pixel_size));
     if (it != glyphs_.end()) return &it->second;
 
-    // 图集空间不足或尚未生成该字号时，退回基准字号缩放绘制。
+    // 图集空间不足或尚未生成该字号时，退回基准字号缩放绘制
     if (pixel_size != base_pixel_size_) {
         const auto base = glyphs_.find(glyph_key(codepoint, base_pixel_size_));
         if (base != glyphs_.end()) return &base->second;
@@ -399,8 +398,6 @@ void FontAtlas::append_text(DrawList& list, float x, float y, float size,
 
     list.set_texture(TextureSlot::Texture);
     auto& batch = list.batch();
-    // 文字基准点对齐物理像素网格：字形是位图，落在半像素上会整行发糊。
-    // 只在入口对齐一次，行内 advance 保持原值（否则字距会被吸成整数）。
     const glm::vec2 origin = list.snap({x, y});
     x = origin.x;
     y = origin.y;
@@ -431,7 +428,7 @@ void FontAtlas::append_text_wrapped(DrawList& list, float x, float y, float size
 
     list.set_texture(TextureSlot::Texture);
     auto& batch = list.batch();
-    // 同 append_text：基准点对齐物理像素，行内 advance 不动。
+    // 同 append_text：基准点对齐物理像素，行内 advance 不动
     const glm::vec2 origin = list.snap({x, y});
     x = origin.x;
     y = origin.y;

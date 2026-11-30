@@ -15,7 +15,6 @@ public:
 
     void append_to(DrawList& list) const override
     {
-        // 纯色用 1×1 白纹理槽，与 Rectangle / Line 一致。
         list.set_texture(TextureSlot::White);
         auto& batch = list.batch();
         const glm::vec2 uv = kWhiteUv;

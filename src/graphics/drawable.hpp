@@ -18,12 +18,11 @@ enum class TextureSlot : uint32_t
 //   0        White（1×1 白）
 //   1        字体图集
 //   2..15    用户图片，最多 14 张同时在屏
-// 槽号是绘制时的离散维度：同一槽 + 同一裁剪 → 同一批。
+// 槽号是绘制时的离散维度：同一槽 + 同一裁剪 → 同一批
 constexpr uint32_t kMaxTextureSlots = 16;
 constexpr uint32_t kFirstImageSlot = 2;
 constexpr uint32_t kMaxImageSlots = kMaxTextureSlots - kFirstImageSlot;
 
-// 图片索引（0 基）→ 纹理槽号。
 constexpr uint32_t image_slot(uint32_t index)
 {
     return kFirstImageSlot + (index < kMaxImageSlots ? index : kMaxImageSlots - 1);
@@ -34,8 +33,6 @@ constexpr bool is_image_slot(uint32_t slot)
     return slot >= kFirstImageSlot && slot < kMaxTextureSlots;
 }
 
-// 1×1 白纹理的中心 UV：纯色图元（Rectangle / Line / Triangle / 解析 SDF 形状）
-// 一律采这个点，任何滤波下都是纯白，也不会采到相邻像素。
 inline constexpr glm::vec2 kWhiteUv{0.5f, 0.5f};
 
 struct DrawBatch
@@ -46,7 +43,6 @@ struct DrawBatch
     uint32_t index_offset = 0;
     uint32_t texture_slot = static_cast<uint32_t>(TextureSlot::White);
     glm::vec4 scissor{0.0f, 0.0f, 0.0f, 0.0f};
-    // 建立时的累积透明度。预乘 alpha 下四个通道同乘，就是整棵子树淡出的正确结果。
     float opacity = 1.0f;
 
     void add_vertex(glm::vec2 pos, glm::vec4 color, glm::vec2 uv = {0.0f, 0.0f},
@@ -87,21 +83,9 @@ public:
         needs_new_batch_ = true;
     }
 
-    // ── 物理像素网格对齐 ──────────────────────────────────────────
-    //
-    // 后端在 append_to 之前注入：「1 逻辑像素 = pixel_scale 物理像素」。
-    // 图元与裁剪在提交时把边界对齐到物理像素网格：
-    //     snap(v) = round(v * ps) / ps
-    // 对齐的是**每条边**，不是「位置取整 + 尺寸取整」—— 相邻两个图元共享
-    // 同一个逻辑边界时得到同一个整数值，所以既不会重叠 1px 也不会留缝。
-    //
-    // 布局层不动（bounds 保持浮点）：这样同一份 UI 在任何缩放下结构一致，
-    // 只有绘制结果按当前 DPI 对齐。ps<=0 时等价于关闭对齐。
     void set_pixel_scale(float scale) { pixel_scale_ = scale > 0.0f ? scale : 1.0f; }
     float pixel_scale() const { return pixel_scale_; }
 
-    // 全局对齐开关（主题 Theme::pixel_snap）：关掉后完全保留浮点坐标（亚像素绘制）。
-    // 控件可在自己的 append_to 里临时关掉（见 Label::set_pixel_snap）。
     void set_snap(bool enabled) { snap_enabled_ = enabled; }
     bool snap_enabled() const { return snap_enabled_; }
 
@@ -111,7 +95,6 @@ public:
     }
     glm::vec2 snap(glm::vec2 v) const { return {snap(v.x), snap(v.y)}; }
 
-    // 矩形对齐：四条边各自对齐（x,y,w,h 输入，输出仍为 x,y,w,h）。
     glm::vec4 snap_rect(glm::vec4 rect) const
     {
         const float x0 = snap(rect.x);
@@ -123,8 +106,6 @@ public:
 
     void set_clip(glm::vec4 clip)
     {
-        // 裁剪边界与图元用同一套网格：否则 scissor 允许绘制的那一条带
-        // 可能超出图形覆盖范围，把下层内容漏出来。
         clip = snap_rect(clip);
         if (clips_.empty()) clips_.push_back(clip);
         else clips_.back() = clip;
@@ -143,8 +124,6 @@ public:
         needs_new_batch_ = true;
     }
 
-    // 透明度乘子：影响此后写入的所有顶点（文字、色块、贴图、线段都走顶点色）。
-    // 支持嵌套，内层与外层相乘。
     void push_opacity(float value)
     {
         opacity_stack_.push_back(opacity_);
@@ -167,7 +146,6 @@ public:
 
     void set_texture(TextureSlot slot) { set_texture_slot(static_cast<uint32_t>(slot)); }
 
-    // 图片槽用槽号直接指定（见 kFirstImageSlot）。
     void set_texture_slot(uint32_t slot)
     {
         if (texture_slot_ != slot) {

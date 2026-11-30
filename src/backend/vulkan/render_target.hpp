@@ -10,8 +10,6 @@ import vulkan_hpp;
 
 namespace xel::backend::vulkan
 {
-// 渲染目标描述：只描述“画到哪里”，不拥有 image/view。
-// 当前只构造 SwapChain 目标；离屏目标后续复用同一接口。
 struct RenderTarget
 {
     vk::Image       image{};

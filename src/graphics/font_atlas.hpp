@@ -46,8 +46,6 @@ public:
 
     using GlyphLoader = std::function<bool(FontAtlas&, char32_t, int pixel_size)>;
 
-    // 保证 line_height 至少覆盖 ascender 到 descender 的完整字形高度。
-    // descent_ratio 按 FreeType 约定为负值。
     static Metrics normalize_metrics(Metrics metrics);
 
     void load(int tex_width, int tex_height, const unsigned char* rgba);
@@ -61,14 +59,12 @@ public:
 
     void set_glyph_loader(GlyphLoader loader) { glyph_loader_ = std::move(loader); }
 
-    // 按整数像素量化字号：字形按绘制尺寸栅格化，避免放大 16px 基准图集导致模糊。
     static int quantize_size(float size);
 
     bool ensure_glyph(char32_t codepoint, int pixel_size);
     bool ensure_glyph(char32_t codepoint) { return ensure_glyph(codepoint, base_pixel_size_); }
     int base_pixel_size() const { return base_pixel_size_; }
 
-    // DPI：字形按「逻辑字号 × pixel_ratio」栅格化，绘制仍用逻辑字号（由投影放大）。
     void set_pixel_ratio(float ratio) { pixel_ratio_ = ratio > 0.0f ? ratio : 1.0f; }
     float pixel_ratio() const { return pixel_ratio_; }
     int glyph_pixel_size(float size) const { return quantize_size(size * pixel_ratio_); }
@@ -83,24 +79,17 @@ public:
     glm::vec2 white_uv() const { return white_uv_; }
     uint64_t revision() const { return revision_; }
 
-    // 已用高度占比（shelf packing 进度），供监控与测试。
     float used_ratio() const;
-    // 最近一次 add_glyph 是否因图集空间不足失败（区别于「字符不存在」）。
     bool last_add_out_of_space() const { return last_add_out_of_space_; }
 
-    // 取出自上次调用以来的脏矩形（含端点）；无像素变化返回 false 并清零。
     bool take_dirty_rect(int& x, int& y, int& w, int& h);
 
     float line_height(float size) const { return metrics_.line_height_ratio * size; }
 
-    // 行框在 [top, top + box_height) 内垂直居中时的文字顶部 y。
-    // 多处自绘文字（标题、表格行、列表条目）都要做这件事，抽成一处。
     float centered_text_y(float size, float top, float box_height) const
     {
         return top + std::max(0.0f, (box_height - line_height(size)) * 0.5f);
     }
-    // 粗略估算文本宽度（无需 atlas 或只需近似）：字符数 × 字号 × 平均宽比 0.5。
-    // 精确测量用 measure_width；多处控件用它做无 atlas 回退与布局预估算。
     static float estimate_text_width(std::string_view text, float size)
     {
         return static_cast<float>(utf8_codepoint_count(text)) * size * 0.5f;

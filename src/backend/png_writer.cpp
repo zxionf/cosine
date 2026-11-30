@@ -1,5 +1,3 @@
-// PNG 写出：与渲染后端无关，只依赖 stb_image_write。
-// 放在这里而不是 Renderer 里，是为了让「导出图片」不绑死某个后端实现。
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 

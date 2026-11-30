@@ -40,12 +40,9 @@ bool FrameLoop::acquire(FrameContext& out)
     auto [result, index] = swap_chain_.handle().acquireNextImage(
         UINT64_MAX, *image_available_[frame_index_], nullptr);
 
-    // 只有 eSuccess / eSuboptimalKHR 时 index 才是有效的；其他结果（尤其是
-    // eErrorOutOfDateKHR）下驱动不会写入 index，其值是未初始化的垃圾值。
     if (result == vk::Result::eErrorOutOfDateKHR) {
         swap_chain_.recreate();
         if (swap_chain_.window_quit_requested()) return false;
-        // recreate() 内部已 waitIdle，此时重建每图像信号量是安全的。
         recreate_render_finished_semaphores();
         return false;
     }
@@ -54,7 +51,7 @@ bool FrameLoop::acquire(FrameContext& out)
         throw std::runtime_error("[Frame] failed to acquire swap chain image");
     }
 
-    // 防御性检查，确保后续按 image_index 访问的数组不会越界。
+    // 防御性检查，确保后续按 image_index 访问的数组不会越界
     if (index >= swap_chain_.images().size() ||
         index >= swap_chain_.image_views().size() ||
         index >= render_finished_.size()) {
@@ -76,7 +73,6 @@ bool FrameLoop::acquire(FrameContext& out)
     out.render_finished = *render_finished_[index];
     out.in_flight_fence = *in_flight_fences_[frame_index_];
 
-    // 只在本帧一定提交时才 reset fence。
     context_.device().resetFences(*in_flight_fences_[frame_index_]);
     return true;
 }
@@ -99,7 +95,7 @@ void FrameLoop::present(FrameContext& frame)
             recreate_render_finished_semaphores();
         }
     } else {
-        // presentKHR 除了 eSuccess 外只会抛异常，不会返回其他成功码。
+        // presentKHR 除了 eSuccess 外只会抛异常，不会返回其他成功码
         assert(result == vk::Result::eSuccess);
     }
 

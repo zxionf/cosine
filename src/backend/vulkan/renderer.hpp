@@ -37,11 +37,6 @@ struct PushConstant
     float inv_pixel_scale;
 };
 
-// ── 渲染器：不持有交换链、不认识窗口 ────────────────────────────
-//
-// 它负责"把一份 DrawList 录成一帧并提交"，目标由调用方给的 `FrameContext`
-// 决定。因此同一个 Renderer 可以服务任意格式的 target（交换链 BGRA / 离屏 RGBA /
-// 将来 HDR），也可以同时被多个窗口的 FrameLoop 驱动。
 class Renderer : public RenderBackend
 {
 public:
@@ -55,20 +50,17 @@ public:
     const graphics::FrameStats& stats() const override { return frame_stats_; }
     const graphics::FrameStats& frame_stats() const { return frame_stats_; }
 
-    // 一帧：清空 DrawList → append → 录制 → 提交（不 present）。
-    // present 由 FrameLoop 做，因为交换链时序不属于"怎么画"。
+    // 一帧：清空 DrawList → append → 录制 → 提交
+    // present 由 FrameLoop 做
     void render(const FrameContext& frame, const graphics::Drawable& drawable,
                 glm::vec4 clear_color);
 
-    // 增量接口（同一帧内多次提交不同 Drawable）。
     void begin_frame(const FrameContext& frame, glm::vec4 clear_color);
     void draw(const graphics::Drawable& d);
     void end_frame(const FrameContext& frame);
 
     void set_scissor(float x, float y, float w, float h);
     void reset_scissor();
-    // 逻辑像素 → framebuffer 像素的比例。后端不关心这是「UI 缩放」还是别的：
-    // 它只负责把收到的顶点坐标按这个比例映射到物理像素（投影 / scissor / 离屏尺寸）。
     void set_pixel_scale(float scale) { pixel_scale_ = scale > 0.0f ? scale : 1.0f; }
     float pixel_scale() const { return pixel_scale_; }
     void set_font_pixel_ratio(float ratio) { fonts_.set_pixel_ratio(ratio); }
@@ -79,21 +71,15 @@ public:
         set_font_pixel_ratio(scale);
     }
 
-    // 图片槽（CO-2）：RGBA8 上传到第 index 个图片槽（0 基，最多 kMaxImageSlots 张）。
-    // 槽位重建 image/view 后，会把它写回所有帧的 descriptor set，下一帧生效。
-    // 返回 false 表示 index 越界、尺寸为 0 或像素为空。
     bool upload_texture(uint32_t image_index, uint32_t width, uint32_t height,
                         const unsigned char* rgba);
-    // 把槽恢复为占位纹理（棋盘格），不释放槽位。
     void clear_texture(uint32_t image_index);
     static constexpr uint32_t max_image_slots() { return graphics::kMaxImageSlots; }
 
-    // 离屏渲染一帧到 RGBA8（sRGB 编码），返回像素（行优先，从顶部开始）。
-    // pixel_scale 为 1 时逻辑坐标与像素一一对应；目标不参与 swapchain 生命周期。
     std::vector<unsigned char> render_offscreen(const graphics::Drawable& drawable,
                                                uint32_t width, uint32_t height,
                                                float pixel_scale = 1.0f);
-    // RenderBackend：离屏读回（用当前 pixel_scale_）。
+
     std::vector<unsigned char> capture(const graphics::Drawable& drawable, std::uint32_t width,
                                        std::uint32_t height) override
     {
@@ -101,8 +87,6 @@ public:
     }
 private:
     void create_descriptor_set_layout();
-    // 每种输出格式一个 pipeline（交换链 BGRA / 离屏 RGBA / 将来 HDR）。
-    // 首次使用某格式时才创建。
     const vk::raii::Pipeline& pipeline_for(vk::Format color_format);
     vk::raii::Pipeline create_pipeline_for(vk::Format color_format);
     void create_command_pool();
@@ -131,7 +115,6 @@ private:
     void begin_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
     void end_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
 
-    // 图片槽的 GPU 资源。尺寸可变，重建时整个替换。
     struct ImageSlot
     {
         vk::raii::Image image = nullptr;
@@ -147,8 +130,6 @@ private:
         return descriptor_sets_[index * graphics::kMaxTextureSlots + slot];
     }
 
-    // 资源工具（image / buffer / 单次命令）已抽到 VulkanResources。
-    // 这里只保留与 rendertarget 相关的 layout 转换。
     std::vector<char> read_file(const std::string& filename);
     vk::raii::ShaderModule create_shader_module(const std::vector<char>& code) const;
     void transition_image_layout(
@@ -164,7 +145,6 @@ private:
 
     graphics::DrawList   draw_list_;
     RenderTarget         active_target_{};
-    // 当前正在录制的帧（begin_frame 设置，end_frame 使用）。
     FrameContext         current_frame_{};
     bool                 frame_open_ = false;
     graphics::FrameStats frame_stats_{};
@@ -176,18 +156,14 @@ private:
     vk::raii::DescriptorSetLayout descriptor_set_layout_ = nullptr;
 
     vk::raii::PipelineLayout pipeline_layout_ = nullptr;
-    // vk::Format → 已编译的 pipeline。不可变、可共享、创建昂贵，因此缓存。
     std::unordered_map<vk::Format, vk::raii::Pipeline> pipelines_;
 
     vk::raii::CommandPool   command_pool_         = nullptr;
     std::vector<vk::raii::CommandBuffer> command_buffers_;
 
-    // 字体纹理与 sampler 属于 FontAtlasOwner（设备级共享），这里不再持有。
-
     vk::raii::Image        white_image_        = nullptr;
     vk::raii::DeviceMemory white_image_memory_ = nullptr;
     vk::raii::ImageView    white_image_view_   = nullptr;
-    // 未加载的图片槽共用的占位视图（棋盘格），避免显示成纯白或字体片段。
     vk::raii::Image        placeholder_image_  = nullptr;
     vk::raii::DeviceMemory placeholder_memory_ = nullptr;
     vk::raii::ImageView    placeholder_view_   = nullptr;
@@ -200,7 +176,6 @@ private:
     std::vector<vk::raii::DeviceMemory> uniform_buffers_memory_;
     std::vector<void*> uniform_buffers_mapped_;
 
-    // 同步对象与帧索引已移到 FrameLoop（交换链时序不属于"怎么画"）。
     float pixel_scale_ = 1.0f;
 
     // 顶点和索引

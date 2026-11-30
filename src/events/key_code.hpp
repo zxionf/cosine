@@ -4,7 +4,6 @@
 
 namespace xel::event
 {
-// UI 层稳定键码；应用层负责把 GLFW/平台键码映射到这里。
 enum class KeyCode : int
 {
     Unknown = 0,

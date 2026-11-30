@@ -7,18 +7,7 @@
 
 namespace xel::graphics
 {
-// ── 显示比例：UI 逻辑像素 ↔ framebuffer 物理像素的唯一事实 ────────────
-//
-// 两个互相正交的比例，之前散落在 Window / UiRuntime / Renderer / Application 四处，
-// 这里合成一个值对象，谁需要换算就持有它的一份副本：
-//
-//   dpr        framebuffer / window（系统缩放、跨屏移动时变化）
-//   ui_scale   用户比例（COSINE_UI_SCALE），逻辑像素 = 物理像素 / ui_scale
-//
-// 换算关系：
-//   逻辑尺寸  = framebuffer 尺寸 / ui_scale
-//   逻辑坐标  = 窗口坐标 × dpr / ui_scale        （输入）
-//   物理像素  = 逻辑坐标 × ui_scale              （投影 / scissor）
+
 struct DisplayScale
 {
     static constexpr float kMinUiScale = 0.25f;
@@ -44,13 +33,11 @@ struct DisplayScale
     DisplayScale with_ui_scale(float ui_value) const { return make(dpr, ui_value); }
     DisplayScale with_dpr(float dpr_value) const { return make(dpr_value, ui_scale); }
 
-    // 窗口坐标 → UI 逻辑坐标（输入事件用）。
     glm::vec2 window_to_logical(glm::vec2 window_pos) const
     {
         return window_pos * (dpr / ui_scale);
     }
 
-    // framebuffer 物理像素 → UI 逻辑尺寸（root 尺寸用）。
     glm::vec2 framebuffer_to_logical(glm::vec2 framebuffer_size) const
     {
         return framebuffer_size / ui_scale;

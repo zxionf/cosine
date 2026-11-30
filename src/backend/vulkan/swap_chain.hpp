@@ -19,9 +19,9 @@ public:
     void recreate();
     void cleanup();
 
-    // 帧时序用的窗口状态转发（`Renderer` 不再直接认识 Window）。
+    // 帧时序用的窗口状态转发
     bool window_quit_requested() const { return surface_.window().quit_requested(); }
-    // 取走 resize 标记（取后复位）。
+    // 取走 resize 标记，取后复位
     bool take_resize_flag();
 
 private:

@@ -18,8 +18,6 @@ FontAtlasOwner::FontAtlasOwner(VulkanContext& context, VulkanResources& resource
     create_atlas();
     create_texture();
     create_sampler();
-    // 字体图集是全局单例的历史入口（`ui::Node::font_atlas()` 的兜底）。
-    // 单窗口下正确；多窗口请用 `UiRuntime::set_font_atlas()` 显式注入。
     graphics::set_active_font_atlas(&atlas_);
 }
 
@@ -68,7 +66,7 @@ void FontAtlasOwner::create_atlas()
         stbi_image_free(pixels);
     }
 
-    // 动态字形加载：图集满了或遇到新 codepoint 时按目标字号现场栅格化。
+    // 动态字形加载：图集满了或遇到新 codepoint 时按目标字号现场栅格化
     if (atlas_.smooth() && !font.path.empty()) {
         if (face_.load(font.path, font.face_index, 16)) {
             atlas_.set_glyph_loader([this](graphics::FontAtlas& target, char32_t codepoint,
@@ -139,7 +137,7 @@ void FontAtlasOwner::sync_texture()
     if (revision_ == atlas_.revision()) return;
     revision_ = atlas_.revision();
 
-    // 只上传自上次同步以来变化的矩形。新增字形只改局部区域，不再整张重传。
+    // 只上传自上次同步以来变化的矩形 新增字形只改局部区域 不再整张重传
     int dx = 0;
     int dy = 0;
     int dw = 0;

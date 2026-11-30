@@ -8,8 +8,6 @@
 
 namespace xel::graphics
 {
-// 带 UV 与纹理槽的矩形图元。
-// 纯色图元用 Rectangle（采样字体图集里的 white_uv）；图片用这里，槽号由调用方给。
 class Sprite : public Drawable
 {
 public:
@@ -24,15 +22,12 @@ public:
         list.set_texture_slot(slot_);
         auto& batch = list.batch();
 
-        // 四条边对齐物理像素网格：位图按像素对齐采样才不会发糊，
-        // 与相邻图元之间也不会出缝。
         const glm::vec4 r = list.snap_rect({x_, y_, w_, h_});
         const float x0 = r.x;
         const float y0 = r.y;
         const float x1 = r.x + r.z;
         const float y1 = r.y + r.w;
 
-        // 管线是预乘 alpha（One / OneMinusSrcAlpha），与 Rectangle 保持一致。
         const glm::vec4 color{color_.r * color_.a, color_.g * color_.a,
                               color_.b * color_.a, color_.a};
 
@@ -52,7 +47,6 @@ public:
         });
     }
 
-    // 图片槽号（不是 Drawable::texture_slot() 的 TextureSlot 语义）。
     uint32_t slot() const { return slot_; }
 
 private:

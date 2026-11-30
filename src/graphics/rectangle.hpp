@@ -17,22 +17,15 @@ public:
 
     void append_to(DrawList& list) const override
     {
-        // 纯色用 1×1 白纹理槽（slot 0）：不依赖字体图集，也就不需要在
-        // 全局 set_active_font_atlas() 之后才能画对。矩形是最底层图元，
-        // 不应该与 FreeType 有任何关系。
         list.set_texture(TextureSlot::White);
         auto& batch = list.batch();
-        // 1×1 纹理的中心：任何滤波下都是纯白，不会采到邻居像素。
         const glm::vec2 uv = kWhiteUv;
-        // 四条边对齐物理像素网格：否则边缘像素覆盖率不足 1，
-        // 与相邻图元之间会露出下层内容。
+
         const glm::vec4 r = list.snap_rect({x_, y_, w_, h_});
         const float x0 = r.x;
         const float y0 = r.y;
         const float x1 = r.x + r.z;
         const float y1 = r.y + r.w;
-        // 管线使用预乘 alpha 混合（One / OneMinusSrcAlpha）；
-        // 半透明矩形必须先把 rgb 乘以 alpha，否则会显得过亮。
         const glm::vec4 color{color_.r * color_.a, color_.g * color_.a,
                               color_.b * color_.a, color_.a};
         const uint32_t base = static_cast<uint32_t>(batch.vertices.size());

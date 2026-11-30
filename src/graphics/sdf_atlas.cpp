@@ -1,7 +1,5 @@
 #include "sdf_atlas.hpp"
 
-// stb_image 在 renderer.cpp 里已有一份实现；这里用 STB_IMAGE_STATIC 让函数
-// 只在本编译单元可见，避免与后端重复定义符号。
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_STATIC
 #include <stb_image.h>
@@ -15,8 +13,6 @@ namespace xel::graphics
 {
 namespace
 {
-// 极简 JSON 读取：图集元数据是我们自己的生成器写的固定结构，
-// 不值得为它引一个 JSON 库。只支持 "key": number / "key": "string"。
 bool find_number(const std::string& json, const std::string& key, double& out)
 {
     const std::string needle = "\"" + key + "\"";
@@ -47,7 +43,6 @@ std::string find_string(const std::string& json, const std::string& key)
     return json.substr(pos + 1, end - pos - 1);
 }
 
-// 解析 "icons": [ {"name": "...", "col": n, "row": n}, ... ]
 bool parse_icons(const std::string& json, std::vector<SdfAtlas::Icon>& icons)
 {
     const std::size_t list_start = json.find("\"icons\"");
@@ -67,7 +62,7 @@ bool parse_icons(const std::string& json, std::vector<SdfAtlas::Icon>& icons)
         const std::size_t name_end = body.find('"', quote + 1);
         if (quote == std::string::npos || name_end == std::string::npos) return false;
         icon.name = body.substr(quote + 1, name_end - quote - 1);
-        // col / row（在同一个花括号内）
+        // col / row
         const std::size_t brace_end = body.find('}', name_end);
         const std::string entry_body = body.substr(name_end, brace_end - name_end);
         double col = 0.0;
@@ -98,7 +93,6 @@ bool SdfAtlas::load(const std::string& png_path, const std::string& json_path, s
     double size = 0.0;
     double cell = 0.0;
     double px_range = 0.0;
-    // margin 在旧图集里可能不存在：缺省 0（等价于「uv 就是整个 cell」）。
     double margin = 0.0;
     find_number(json, "margin", margin);
     if (!find_number(json, "size", size) || !find_number(json, "cell", cell) ||
@@ -164,8 +158,6 @@ bool SdfAtlas::icon_uv(int index, glm::vec4& uv) const
     const Icon& icon = icons_[static_cast<std::size_t>(index)];
     const float inv_w = 1.0f / static_cast<float>(width_);
     const float inv_h = 1.0f / static_cast<float>(height_);
-    // 只取内容区：cell 内的 margin 环留给 px_range（描边/AA 富余），
-    // 否则图标会按「cell 含空环」的比例被画小一圈。
     const float x0 = static_cast<float>(icon.col * cell_ + margin_);
     const float y0 = static_cast<float>(icon.row * cell_ + margin_);
     const float x1 = static_cast<float>((icon.col + 1) * cell_ - margin_);

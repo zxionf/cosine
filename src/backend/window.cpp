@@ -62,7 +62,6 @@ event::KeyCode map_key(int key)
     }
 }
 
-// KeyCode → GLFW 键码（按键电平查询用，与 map_key 互为逆映射）。
 int glfw_key_of(event::KeyCode key)
 {
     switch (key) {
@@ -128,8 +127,6 @@ event::Modifier map_mods(int mods)
     return result;
 }
 
-// GLFW 是进程级会话：多窗口时必须共享一次 init/terminate。
-// 每个 Window 只增减引用计数，最后一个窗口析构时才真正终止 GLFW。
 int g_glfw_sessions = 0;
 } // namespace
 
@@ -153,8 +150,6 @@ Window::~Window()
         glfwDestroyWindow(window_);
         window_ = nullptr;
     }
-    // 多窗口：只有最后一个窗口析构时才终止 GLFW，否则会连带销毁
-    // 其他窗口的句柄与回调状态。
     if (--g_glfw_sessions == 0) {
         glfwTerminate();
     }
@@ -162,8 +157,6 @@ Window::~Window()
 
 void Window::hide()
 {
-    // 用户点了关闭按钮：把窗口从屏幕移除，但**不销毁**句柄。
-    // 销毁会让 UI 树里缓存的节点指针悬空，而本帧其他窗口仍在跑。
     if (window_ != nullptr) {
         glfwHideWindow(window_);
     }
@@ -177,7 +170,6 @@ void Window::init_window()
     window_ = glfwCreateWindow(width_, height_, window_name_.c_str(), nullptr, nullptr);
 }
 
-// ── 回调桥：user pointer 指向 Window 自己 ──────────────────────────
 Window* Window::from_glfw(GLFWwindow* window)
 {
     return static_cast<Window*>(glfwGetWindowUserPointer(window));
@@ -207,7 +199,6 @@ void Window::init_callbacks()
     });
 }
 
-// ── 平台事件 → InputEvent（坐标在翻译期就换成 UI 逻辑坐标）───────────
 void Window::on_framebuffer_size(int width, int height)
 {
     set_framebuffer_size(width, height);
@@ -221,7 +212,7 @@ void Window::on_mouse_button(int button, int action, int mods)
         ? event::InputEvent::Type::MouseButtonDown
         : event::InputEvent::Type::MouseButtonUp;
     event.mouse_button = button;
-    event.mods = map_mods(mods); // 鼠标事件也带修饰键：Shift/Ctrl 追加选择靠它。
+    event.mods = map_mods(mods); // 鼠标事件也带修饰键：Shift/Ctrl 追加选择靠它
     event.mouse_pos = window_to_logical(cursor_pos());
     pending_events_.push_back(event);
 }
@@ -265,7 +256,6 @@ void Window::on_scroll(double xoffset, double yoffset)
     pending_events_.push_back(event);
 }
 
-// ── EventSource ───────────────────────────────────────────────────
 void Window::poll()
 {
     pending_events_.clear();
@@ -295,7 +285,6 @@ bool Window::key_down(event::KeyCode key) const
     return glfwGetKey(window_, glfw_key) == GLFW_PRESS;
 }
 
-// ── 尺寸 / 坐标 ───────────────────────────────────────────────────
 void Window::set_framebuffer_size(int width, int height)
 {
     width_ = width;

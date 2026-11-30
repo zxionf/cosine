@@ -41,7 +41,6 @@ inline void append_outline(DrawList& list, float x, float y, float w, float h,
 }
 } // namespace detail
 
-// 在已绘制文本之上叠加调试几何；绘制数学与 FontAtlas::append_glyph 保持同源。
 inline void append_text_debug(DrawList& list, FontAtlas& atlas,
                               float x, float y, float size,
                               std::string_view text,
@@ -94,7 +93,6 @@ inline void append_text_debug(DrawList& list, FontAtlas& atlas,
         const FontAtlas::Glyph* glyph = atlas.glyph(codepoint, atlas.glyph_pixel_size(size));
         const float advance = (glyph ? glyph->advance_ratio : 0.5f) * size;
 
-        // 换行规则与 append_text_wrapped 一致：行内已有内容且放不下时折行。
         if (options.wrap_width > 0.0f && pen_x > line_begin_x
             && pen_x + advance > x + options.wrap_width) {
             if (options.max_lines > 0 && lines_used >= options.max_lines) break;

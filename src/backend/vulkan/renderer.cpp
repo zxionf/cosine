@@ -18,7 +18,6 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
 : context_{context}, resources_{resources}, fonts_{fonts}
 {
     create_descriptor_set_layout();
-    // pipeline 不再在此处创建：它按输出格式懒创建（见 pipeline_for）。
     create_command_pool();
     create_white_texture();
     create_placeholder_texture();
@@ -27,12 +26,9 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
     create_descriptor_pool();
     create_descriptor_sets();
     create_command_buffers();
-    // 同步对象与字体图集都属于外部：前者是 FrameLoop，后者是 FontAtlasOwner。
 }
 Renderer::~Renderer()
 {
-    // 成员（swapchain / buffer / 同步对象）在本体之后析构；
-    // 必须先等 GPU 完成，否则校验层会报 "in use by VkQueue / VkCommandBuffer"。
     context_.graphics_queue().waitIdle();
 }
 
@@ -58,14 +54,6 @@ void Renderer::create_descriptor_set_layout()
     descriptor_set_layout_ = vk::raii::DescriptorSetLayout{context_.device(), layout_info};
 }
 
-// ── pipeline 按输出格式缓存 ────────────────────────────────────
-//
-// 交换链是 BGRA（surface 决定），离屏是 RGBA，将来 HDR 是 R16G16B16A16 ——
-// 每种输出格式在 Vulkan 里必须有一个单独的 pipeline（color attachment format
-// 是 pipeline 状态的一部分，不可动态改变）。
-//
-// 之前只有一个 `pipeline_`，照交换链格式建，导致离屏被迫也用 BGRA 并在读回后
-// 逐像素交换 R/B。缓存后两者各自自然。
 const vk::raii::Pipeline& Renderer::pipeline_for(vk::Format color_format)
 {
     const auto it = pipelines_.find(color_format);
@@ -207,7 +195,7 @@ vk::raii::Pipeline Renderer::create_pipeline_for(vk::Format color_format)
         .pDynamicState       = &dynamic_state_info,
         .layout              = pipeline_layout_,
         .renderPass          = nullptr},
-        // pipeline rendering：输出格式来自调用方（交换链 / 离屏 / 将来 HDR）
+        // pipeline rendering：输出格式来自调用方
         {.colorAttachmentCount = 1, .pColorAttachmentFormats = &color_format}
     };
 
@@ -245,7 +233,7 @@ void Renderer::create_white_texture()
 
 void Renderer::create_placeholder_texture()
 {
-    // 8×8 棋盘格：未加载的图片槽显示它，与「纯白纯色」区分开。
+    // 8×8 棋盘格：未加载的图片槽显示它，与「纯白纯色」区分开
     constexpr uint32_t kSize = 8;
     std::array<uint8_t, kSize * kSize * 4> pixels{};
     for (uint32_t y = 0; y < kSize; ++y) {
@@ -303,7 +291,7 @@ bool Renderer::upload_texture(uint32_t image_index, uint32_t width, uint32_t hei
     staging_memory.unmapMemory();
 
     ImageSlot& slot = image_slots_[image_index];
-    // 尺寸可变：先丢掉旧的 view/image，再重建（Vulkan 不支持原地改尺寸）。
+    // 尺寸可变：先丢掉旧的 view/image 再重建 Vulkan不支持原地改尺寸
     slot.view.clear();
     slot.image.clear();
     slot.memory.clear();
@@ -411,7 +399,6 @@ void Renderer::create_descriptor_sets()
     };
     descriptor_sets_ = context_.device().allocateDescriptorSets(alloc_info);
 
-    // 槽 0 = White，槽 1 = 字体图集，槽 2.. = 图片（未加载时用占位棋盘格）。
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
         vk::DescriptorBufferInfo buffer_info{
             .buffer = uniform_buffers_[i],
@@ -469,7 +456,7 @@ void Renderer::create_command_buffers()
 void Renderer::update_push_constants(uint32_t frame_index, const RenderTarget& target)
 {
     const vk::Extent2D extent = target.extent;
-    // 逻辑坐标 → NDC；viewport 仍是物理像素，因此整体被放大 pixel_scale_ 倍。
+    // 逻辑坐标 → NDC；viewport 仍是物理像素，因此整体被放大 pixel_scale_ 倍
     const float logical_w = static_cast<float>(extent.width) / pixel_scale_;
     const float logical_h = static_cast<float>(extent.height) / pixel_scale_;
     PushConstant push_constant{
@@ -500,7 +487,6 @@ void Renderer::update_uniform_buffer(uint32_t frame_index, vk::Extent2D extent)
 void Renderer::draw(const graphics::Drawable& d)
 {
     draw_list_.set_texture(d.texture_slot());
-    // 图元与裁剪在提交时对齐物理像素网格（见 DrawList::snap_rect）。
     draw_list_.set_pixel_scale(pixel_scale_);
     d.append_to(draw_list_);
 }
@@ -512,18 +498,12 @@ void Renderer::set_scissor(float x, float y, float w, float h)
 
 void Renderer::reset_scissor()
 {
-    // active_target_ 由 begin_frame/render 设置；未开帧时给个空裁剪，避免读到交换链。
     const vk::Extent2D extent = active_target_.extent;
     draw_list_.set_full_clip({0.0f, 0.0f,
                               static_cast<float>(extent.width),
                               static_cast<float>(extent.height)});
 }
 
-// ── 一帧：清空 → 收集 → 录制 → 提交 ─────────────────────────────
-//
-// `frame` 里的 target / 信号量 / fence 由 `FrameLoop::acquire()` 准备；
-// 本函数只负责"把 DrawList 画到这张图上并提交"，不 acquire、不 present。
-// 因此 Renderer 不需要知道交换链、窗口或帧索引的存在。
 void Renderer::render(const FrameContext& frame, const graphics::Drawable& drawable,
                       glm::vec4 clear_color)
 {
@@ -580,7 +560,6 @@ void Renderer::end_frame(const FrameContext& frame)
     end_rendering(command_buffer, target);
     command_buffer.end();
 
-    // 提交：等 image_available，signal render_finished，用 FrameLoop 给的 fence。
     vk::PipelineStageFlags wait_stage{vk::PipelineStageFlagBits::eColorAttachmentOutput};
     const vk::SubmitInfo submit_info{
         .waitSemaphoreCount   = 1,
@@ -597,7 +576,6 @@ void Renderer::end_rendering(vk::raii::CommandBuffer& command_buffer, const Rend
 {
     command_buffer.endRendering();
 
-    // 交换链目标 present；离屏目标转成可采样或可拷贝布局。
     vk::AccessFlags2        dst_access{};
     vk::PipelineStageFlags2 dst_stage = vk::PipelineStageFlagBits2::eBottomOfPipe;
     if (target.final_layout == vk::ImageLayout::eShaderReadOnlyOptimal) {
@@ -693,14 +671,13 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     if (width == 0 || height == 0) return {};
     if (!(pixel_scale > 0.0f)) pixel_scale = 1.0f;
 
-    // 导出不是每帧操作：先等设备空闲，避免与在飞的帧共用 staging 缓冲。
     context_.graphics_queue().waitIdle();
 
     // 只在导出时同步一次，且必须在 append_to 之后：
-    // append_to 会按需加载新字号字形（revision 变化），提前同步会用到旧纹理。
+    // append_to 会按需加载新字号字形（revision 变化），提前同步会用到旧纹理
     draw_list_.clear();
-    // 离屏不能用 reset_scissor()：它读 active_target_，而离屏帧还没开始。
-    // 直接按目标尺寸铺满裁剪区域（坐标是逻辑像素，与 pixel_scale 无关）。
+    // 离屏不能用 reset_scissor()：它读 active_target_，而离屏帧还没开始
+    // 直接按目标尺寸铺满裁剪区域 坐标是逻辑像素与 pixel_scale 无关
     draw_list_.set_full_clip({0.0f, 0.0f,
                               static_cast<float>(width) / pixel_scale,
                               static_cast<float>(height) / pixel_scale});
@@ -711,7 +688,7 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     fonts_.sync_texture();
 
     // 离屏目标用自己的输出格式（RGBA），与交换链（BGRA）无关：
-    // pipeline 按 format 缓存，不再需要为了复用管线而被迫用 BGRA 再逐像素交换。
+    // pipeline 按 format 缓存，不再需要为了复用管线而被迫用 BGRA 再逐像素交换
     const vk::Format format = vk::Format::eR8G8B8A8Srgb;
     auto [image, image_memory] = resources_.create_image(
         width, height, format, vk::ImageTiling::eOptimal,
@@ -734,7 +711,7 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
         vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
 
     vk::raii::CommandBuffer command_buffer = resources_.begin_single_time_commands();
-    // 离屏是单次命令缓冲，且前面已 waitIdle：固定用第 0 组缓冲。
+    // 离屏是单次命令缓冲，且前面已 waitIdle：固定用第 0 组缓冲
     upload_vertex_data(command_buffer, 0);
 
     const float logical_w = static_cast<float>(width) / pixel_scale;
@@ -769,8 +746,6 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     memcpy(pixels.data(), mapped, static_cast<std::size_t>(image_size));
     staging_memory.unmapMemory();
 
-    // 目标就是 RGBA8，不需要再交换通道。
-
     draw_list_.clear();
     return pixels;
 }
@@ -780,9 +755,6 @@ void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const Ren
 {
     for (const auto& batch : draw_list_.batches()) {
         if (batch.indices.empty()) continue;
-        // UI 层已把裁剪矩形对齐到像素网格，这里取最近整数即可：
-        // 向外取整（floor/ceil）会让 scissor 比控件大最多 1px，
-        // 表现在屏幕上就是控件顶部/底部多出一条像素。
         const float sx0 = batch.scissor.x;
         const float sy0 = batch.scissor.y;
         const float sx1 = sx0 + std::max(0.0f, batch.scissor.z);
@@ -793,8 +765,6 @@ void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const Ren
         const int y1 = std::min(static_cast<int>(target.extent.height), static_cast<int>(std::lround(sy1 * scale)));
         const uint32_t scissor_w = static_cast<uint32_t>(std::max(0, x1 - x0));
         const uint32_t scissor_h = static_cast<uint32_t>(std::max(0, y1 - y0));
-        // 空裁剪区不提交绘制：某些驱动对 extent=0 的 scissor 行为不一致，
-        // 可能沿用上一个 scissor 而导致已滚出视区的内容露出。
         if (scissor_w == 0 || scissor_h == 0) continue;
 
         command_buffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipeline_layout_, 0,
