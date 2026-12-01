@@ -117,19 +117,34 @@ COSINE_EXPORT_PNG=shot.png ./build/examples/graphics_demo      # 离屏导出
 COSINE_EXPORT_SCALE=2 COSINE_EXPORT_PNG=shot2x.png ./build/examples/graphics_demo  # 2× 超采样
 ```
 
-### 结构（三层，都在 `examples/graphics_demo/`）
+### 结构（都在 `examples/graphics_demo/`）
 
 | 文件 | 职责 |
 |---|---|
 | `camera.hpp` | 纯数学：`screen = world * zoom + pan`；`zoom_at(anchor)` 锚点不动；`fit()` 适配内容 |
 | `canvas.{hpp,cpp}` | 立即模式画布：世界坐标图元 → 顶点，实现 `graphics::Drawable`（窗口帧与 `capture()` 都能用） |
-| `scene.{hpp,cpp}` | 页注册表 + 各页内容 + 屏幕空间 HUD |
-| `main.cpp` | 只做输入与 `app.run()` 回调 |
+| `scene.{hpp,cpp}` | 页注册表 + 当前页绘制（背景 / 参考线 / 选中页）+ 屏幕空间 HUD |
+| `pages/` | 每页一个 `.cpp`（`shapes` / `lines` / `curves` / `text` / `batching` / `sdf` / `gpu_resources` / `font_atlas`） |
+| `util.hpp` | 各页共用的色板、格式化文本、曲线采样 |
+| `sdf.{hpp,cpp}` | 距离场数学（圆 / 圆角矩形 / 覆盖率），与绘制无关，可单独测试 |
+| `demo.{hpp,cpp}` | 交互外壳：相机、输入、每帧只画当前页、离屏导出 |
+| `main.cpp` | 建窗口 + 跑 `Demo` |
 
 依赖边界（`test_graphics_demo` 里有断言）：
-`examples/graphics_demo` 不 `#include "ui/..."`，也不 `#include "backend/vulkan/..."`。
+`examples/graphics_demo` 及其子目录不 `#include "ui/..."`，也不 `#include "backend/vulkan/..."`。
 
-### 六个页
+### 新增一页
+
+1. 在 `pages/` 下加一个 `.cpp`，实现 `void build_xxx(Canvas&, const SceneOptions&, float time)`；
+2. 在 `pages/pages.hpp` 里声明它；
+3. 在 `scene.cpp` 的 `registry()` 里加一条 `Page`（id / title / 可选 hint / 内容包围盒 / build）。
+
+`pages/` 用 CMake glob，不需要改 CMake 文件；`demo` 外壳和画布也不用改。
+
+一帧只构建**当前页**：`draw_scene()` 先画背景与参考线，再调用 `page_at(options.page).build()`，
+其它页既不构建也不进 `DrawList`（`test_graphics_demo` 断言了「非当前页不产生顶点」）。
+
+### 八个页
 
 | 页 | id | 覆盖内容 |
 |---|---|---|
@@ -139,6 +154,28 @@ COSINE_EXPORT_SCALE=2 COSINE_EXPORT_PNG=shot2x.png ./build/examples/graphics_dem
 | 文字 | `text` | 字号阶梯、`text_width()` 右对齐、多行、96px 特写 |
 | 批处理与裁剪 | `batching` | N×N 方块（顶点变多而 draw call 不变）、三张带 clip 的卡片、不裁剪对照组 |
 | SDF 对照 | `sdf` | 同一圆角矩形 / 圆：几何细分 vs 逐格 SDF 覆盖率；距离场热图（蓝内/红外/白等值线）；CSG 并/交/差；半径参数化 |
+| GPU 图像资源 | `gpu` | 后端当前绑定的 16 个纹理槽：尺寸 / 显存占用 / 用途，并把每个槽的图像本身画出来 |
+| 字体图集 | `font` | 图集实时状态、整张预览、左上角 10×10 texel 放大、单字形 UV 放大、行框/基线度量、字号 → 栅格对照 |
+
+### GPU 图像资源页
+
+数据来自 `RenderBackend::texture_resources()`（后端无关的 `graphics::TextureResource`）：
+
+| 槽 | 内容 |
+|---|---|
+| 0 | 1×1 白（UNORM），纯色图元与 HUD 底板共用 |
+| 1 | 字体图集（2048×2048 RGBA8），字形覆盖率 |
+| 2..15 | 用户图片：`Renderer::upload_texture(i, w, h, RGBA8)`；空槽绑定 8×8 棋盘占位 |
+
+示例启动时把 `assets/sdf/ui_icons.png`（MTSDF 图标图集）传到图片槽 0（即纹理槽 2），
+所以这页能看到一张真正由程序上传的图。画图用的是新增的 `Canvas::image(pos, size, slot, uv0, uv1)`：
+换槽就是换批次键，因此列表 / 每张预览都对应真实的 descriptor 绑定。
+
+### 字体图集页
+
+槽 1 的内容单独一页（数据来自 `PageContext::atlas`）：状态表（尺寸 / 字形数 / 用量 / `pixel_ratio` /
+度量 / `revision`）、行框与基线示意、字号阶梯、整张预览、texel 放大、单字形 UV 放大。
+页内用到的字号会真的把字形栅格化进图集，所以数字会随首次打开上升（同一页内用一份快照）。
 
 ### 页 6 的结论（SDF 对照）
 
@@ -171,7 +208,8 @@ COSINE_EXPORT_SCALE=2 COSINE_EXPORT_PNG=shot2x.png ./build/examples/graphics_dem
 | 左键拖动 | 平移 |
 | `0` | 适配内容（`Camera::fit`） |
 | `+` / `-` | 以视口中心缩放 |
-| `1`–`6` | 切页 |
+| `1`–`8` | 切页 |
+| `←` / `→` | 上一页 / 下一页（循环） |
 | `G` / `H` | 网格 / HUD 开关 |
 | `[` / `]` | batching 页的网格密度（4–24） |
 | `Esc` | 退出 |

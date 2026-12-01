@@ -3,6 +3,7 @@
 #include "graphics/drawable.hpp"
 #include "graphics/frame_stats.hpp"
 #include "graphics/font_atlas.hpp"
+#include "graphics/texture_resource.hpp"
 
 #include <glm/glm.hpp>
 
@@ -19,6 +20,8 @@ public:
 
     virtual graphics::FontAtlas& font_atlas() = 0;
     virtual const graphics::FrameStats& stats() const = 0;
+
+    virtual std::vector<graphics::TextureResource> texture_resources() const = 0;
 
     virtual void set_scale(float scale) = 0;
 

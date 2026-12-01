@@ -19,7 +19,6 @@ constexpr float kMinScreenWidth = 0.75f;
 constexpr float kMaxScreenWidth = 256.0f;
 } // namespace
 
-// ── 帧开始 ────────────────────────────────────────────────────────
 void Canvas::begin(graphics::FontAtlas* atlas, const Camera& camera, glm::vec2 viewport)
 {
     atlas_ = atlas;
@@ -39,7 +38,6 @@ float Canvas::screen_length(float world_length) const
     return std::clamp(camera_.length_to_screen(world_length), kMinScreenWidth, kMaxScreenWidth);
 }
 
-// ── 顶点写入 ──────────────────────────────────────────────────────
 void Canvas::quad(glm::vec2 a, glm::vec2 b, glm::vec2 c, glm::vec2 d, glm::vec4 color)
 {
     const glm::vec4 rgb = premultiply(color);
@@ -137,7 +135,6 @@ void Canvas::strip(glm::vec2 a, glm::vec2 b, float screen_width, glm::vec4 color
          {b.x - nx, b.y - ny}, {b.x + nx, b.y + ny}, color);
 }
 
-// ── 世界空间图元 ──────────────────────────────────────────────────
 void Canvas::rect(glm::vec2 pos, glm::vec2 size, glm::vec4 color)
 {
     if (size.x <= 0.0f || size.y <= 0.0f) return;
@@ -295,12 +292,28 @@ void Canvas::grid(glm::vec2 min, glm::vec2 max, float step, glm::vec4 color)
     }
 }
 
+void Canvas::image(glm::vec2 pos, glm::vec2 size, uint32_t texture_slot, glm::vec2 uv0,
+                   glm::vec2 uv1, glm::vec4 tint)
+{
+    if (size.x <= 0.0f || size.y <= 0.0f) return;
+    const uint32_t previous_slot = list_.texture_slot();
+    list_.set_texture_slot(texture_slot);
+    auto& batch = list_.batch();
+    const glm::vec4 rgba = premultiply(tint);
+    const auto base = static_cast<uint32_t>(batch.vertices.size());
+    batch.add_vertex(screen_of(pos), rgba, {uv0.x, uv0.y});
+    batch.add_vertex(screen_of(pos + glm::vec2{size.x, 0.0f}), rgba, {uv1.x, uv0.y});
+    batch.add_vertex(screen_of(pos + size), rgba, {uv1.x, uv1.y});
+    batch.add_vertex(screen_of(pos + glm::vec2{0.0f, size.y}), rgba, {uv0.x, uv1.y});
+    batch.indices.insert(batch.indices.end(), {base, base + 1, base + 2, base + 2, base + 3, base});
+    list_.set_texture_slot(previous_slot);
+}
+
 void Canvas::text(glm::vec2 pos, float size, std::string_view text_value, glm::vec4 color)
 {
     if (atlas_ == nullptr || text_value.empty()) return;
     const float screen_size = std::clamp(camera_.length_to_screen(size), 4.0f, 480.0f);
     const glm::vec2 at = screen_of(pos);
-    // 与图元一致：文字也走预乘 alpha。
     atlas_->append_text(list_, at.x, at.y, screen_size, text_value, premultiply(color));
 }
 
@@ -311,7 +324,6 @@ float Canvas::text_width(std::string_view text_value, float size) const
     return atlas_->measure_width(text_value, size);
 }
 
-// ── 裁剪 ──────────────────────────────────────────────────────────
 void Canvas::push_clip(glm::vec2 pos, glm::vec2 size)
 {
     const glm::vec4 bounds = camera_.screen_bounds(pos, size);
@@ -323,7 +335,6 @@ void Canvas::pop_clip()
     list_.pop_clip();
 }
 
-// ── 屏幕空间 ──────────────────────────────────────────────────────
 void Canvas::screen_rect(glm::vec2 pos, glm::vec2 size, glm::vec4 color)
 {
     if (size.x <= 0.0f || size.y <= 0.0f) return;
@@ -336,7 +347,6 @@ void Canvas::screen_text(glm::vec2 pos, float size, std::string_view text_value,
     atlas_->append_text(list_, pos.x, pos.y, size, text_value, premultiply(color));
 }
 
-// ── 统计 / 输出 ───────────────────────────────────────────────────
 std::size_t Canvas::vertex_count() const
 {
     std::size_t total = 0;

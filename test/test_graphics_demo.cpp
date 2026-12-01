@@ -4,6 +4,7 @@
 #include "camera.hpp"
 #include "canvas.hpp"
 #include "scene.hpp"
+#include "sdf.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -365,7 +366,7 @@ void test_canvas_append_to_deep_copies()
 // ── 场景 ──────────────────────────────────────────────────────────
 void test_scene_registry()
 {
-    const auto& list = gdemo::pages();
+    const auto& list = gdemo::page_list();
     check(!list.empty(), "scene: registry is not empty");
     std::set<std::string> ids;
     int incomplete = 0;
@@ -387,14 +388,138 @@ void test_scene_pages_draw_something()
     camera.fit({1280.0f, 840.0f}, gdemo::kContentSize);
 
     gdemo::SceneOptions options;
-    const auto& list = gdemo::pages();
+    const auto& list = gdemo::page_list();
     for (std::size_t i = 0; i < list.size(); ++i) {
         options.page = static_cast<int>(i);
         canvas.begin(nullptr, camera, {1280.0f, 840.0f});
-        gdemo::build_scene(canvas, options, 0.0f);
+        gdemo::draw_scene(canvas, options, 0.0f);
         check(canvas.vertex_count() > 0, "scene: page draws geometry",
               std::string{list[i].id} + " verts=" + std::to_string(canvas.vertex_count()));
     }
+}
+
+// GPU 资源页：把传入的纹理清单列出来并逐槽取样（无 GPU 也能构建）。
+void test_scene_gpu_resource_page()
+{
+    const int index = gdemo::page_index("gpu");
+    check(index >= 0, "gpu page: registered by id");
+    if (index < 0) return;
+
+    gdemo::Camera camera = centered({1280.0f, 840.0f});
+    camera.fit({1280.0f, 840.0f}, gdemo::kContentSize);
+
+    const std::vector<xel::graphics::TextureResource> textures{
+        {.slot = 0, .name = "白", .width = 1, .height = 1, .resident = true},
+        {.slot = 1, .name = "字体图集", .width = 1024, .height = 1024, .resident = true},
+        {.slot = 2, .name = "image 0", .width = 512, .height = 512, .resident = true},
+    };
+
+    gdemo::SceneOptions options;
+    options.page = index;
+    options.grid = false;
+    options.axes = false;
+
+    gdemo::Canvas canvas;
+    canvas.begin(nullptr, camera, {1280.0f, 840.0f});
+    gdemo::PageContext ctx{canvas, options, textures, nullptr, 0.0f};
+    gdemo::draw_scene(ctx);
+    check(canvas.vertex_count() > 0, "gpu page: draws the resource table and previews");
+
+    std::set<uint32_t> slots;
+    for (const auto& batch : canvas.batches()) slots.insert(batch.texture_slot);
+    check(slots.count(0) > 0 && slots.count(1) > 0 && slots.count(2) > 0,
+          "gpu page: previews sample the slots they describe");
+
+    // 没后端资源时仍能构建（只画说明），不会崩。
+    gdemo::Canvas fallback;
+    fallback.begin(nullptr, camera, {1280.0f, 840.0f});
+    gdemo::PageContext empty_ctx{fallback, options, {}, nullptr, 0.0f};
+    gdemo::draw_scene(empty_ctx);
+    check(fallback.vertex_count() > 0, "gpu page: degrades gracefully without resources");
+}
+
+// 字体图集页：有图集时列状态 + 采样图集，没图集时至少画出底板。
+void test_scene_font_atlas_page()
+{
+    const int index = gdemo::page_index("font");
+    check(index >= 0, "font page: registered by id");
+    if (index < 0) return;
+
+    gdemo::Camera camera = centered({1280.0f, 840.0f});
+    camera.fit({1280.0f, 840.0f}, gdemo::kContentSize);
+
+    gdemo::SceneOptions options;
+    options.page = index;
+    options.grid = false;
+    options.axes = false;
+
+    // 手工造一个小图集：不依赖字体文件与 GPU。
+    xel::graphics::FontAtlas atlas;
+    atlas.begin_generated(256, {}, true, 16);
+    std::vector<unsigned char> bitmap(16 * 16, 255);
+    for (const char32_t codepoint : {U'0', U'X', U'字'}) {
+        atlas.add_glyph(codepoint, bitmap.data(), 16, 16, 16, 0.8f, 0.1f, 0.8f, 16.0f);
+    }
+    check(atlas.valid() && atlas.glyph_count() == 3, "font page: test atlas has three glyphs");
+
+    gdemo::Canvas canvas;
+    canvas.begin(nullptr, camera, {1280.0f, 840.0f});
+    gdemo::PageContext ctx{canvas, options, {}, &atlas, 0.0f};
+    gdemo::draw_scene(ctx);
+    check(canvas.vertex_count() > 0, "font page: draws with a font atlas");
+
+    bool samples_atlas = false;
+    for (const auto& batch : canvas.batches()) {
+        const auto slot = static_cast<uint32_t>(xel::graphics::TextureSlot::Texture);
+        if (batch.texture_slot == slot) samples_atlas = true;
+    }
+    check(samples_atlas, "font page: previews sample the font atlas slot");
+
+    // 无图集时仍然画出底板，不崩也不留空白。
+    gdemo::Canvas bare;
+    bare.begin(nullptr, camera, {1280.0f, 840.0f});
+    gdemo::PageContext bare_ctx{bare, options, {}, nullptr, 0.0f};
+    gdemo::draw_scene(bare_ctx);
+    check(bare.vertex_count() > 0, "font page: draws a panel even without an atlas");
+}
+
+// 一帧只画当前页：每帧比单独构建该页多出来的顶点只来自背景与参考线。
+void test_scene_draws_only_active_page()
+{
+    gdemo::Camera camera = centered({1280.0f, 840.0f});
+    camera.fit({1280.0f, 840.0f}, gdemo::kContentSize);
+
+    gdemo::SceneOptions options;
+    options.grid = true;
+    options.axes = true;
+
+    const auto& list = gdemo::page_list();
+    std::size_t overlay = 0;
+    bool same_overlay = true;
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        options.page = static_cast<int>(i);
+
+        gdemo::Canvas page_only;
+        page_only.begin(nullptr, camera, {1280.0f, 840.0f});
+        gdemo::PageContext ctx{page_only, options, {}, nullptr, 0.0f};
+        list[i].build(ctx);
+
+        gdemo::Canvas scene;
+        scene.begin(nullptr, camera, {1280.0f, 840.0f});
+        gdemo::draw_scene(scene, options, 0.0f);
+
+        check(scene.vertex_count() > page_only.vertex_count(),
+              "scene: a frame is backdrop + guides + one page", std::string{list[i].id});
+
+        const std::size_t extra = scene.vertex_count() - page_only.vertex_count();
+        if (i == 0) {
+            overlay = extra;
+        } else if (extra != overlay) {
+            same_overlay = false;
+        }
+    }
+    check(same_overlay, "scene: pages other than the active one contribute nothing",
+          "overlay=" + std::to_string(overlay));
 }
 
 void test_scene_grid_toggle()
@@ -409,13 +534,13 @@ void test_scene_grid_toggle()
     options.grid = false;
     options.axes = false;
     canvas.begin(nullptr, camera, {1280.0f, 840.0f});
-    gdemo::build_scene(canvas, options, 0.0f);
+    gdemo::draw_scene(canvas, options, 0.0f);
     const std::size_t plain = canvas.vertex_count();
 
     options.grid = true;
     options.axes = true;
     canvas.begin(nullptr, camera, {1280.0f, 840.0f});
-    gdemo::build_scene(canvas, options, 0.0f);
+    gdemo::draw_scene(canvas, options, 0.0f);
     check(canvas.vertex_count() > plain, "scene: grid/axes add geometry",
           std::to_string(plain) + " -> " + std::to_string(canvas.vertex_count()));
 }
@@ -433,13 +558,13 @@ void test_scene_density_grows_vertices()
 
     options.density = 4;
     canvas.begin(nullptr, camera, {1280.0f, 840.0f});
-    gdemo::build_scene(canvas, options, 0.0f);
+    gdemo::draw_scene(canvas, options, 0.0f);
     const std::size_t sparse = canvas.vertex_count();
     const std::size_t sparse_batches = canvas.batch_count();
 
     options.density = 16;
     canvas.begin(nullptr, camera, {1280.0f, 840.0f});
-    gdemo::build_scene(canvas, options, 0.0f);
+    gdemo::draw_scene(canvas, options, 0.0f);
     check(canvas.vertex_count() > sparse, "scene: higher density => more vertices",
           std::to_string(sparse) + " -> " + std::to_string(canvas.vertex_count()));
     check(canvas.batch_count() == sparse_batches,
@@ -455,7 +580,7 @@ void test_scene_hud()
     gdemo::SceneOptions options;
     gdemo::HudInfo info;
     info.fps = 60.0f;
-    gdemo::build_hud(canvas, options, info);
+    gdemo::draw_hud(canvas, options, info);
     // 无 atlas 时文字不画，但 HUD 的底板矩形必须还在（否则导出图会缺条）。
     check(canvas.vertex_count() >= 8, "scene: hud draws panels even without a font atlas",
           "verts=" + std::to_string(canvas.vertex_count()));
@@ -502,13 +627,13 @@ void test_scene_sdf_sampling_budget()
     gdemo::Camera camera = centered({1280.0f, 840.0f});
     camera.fit({1280.0f, 840.0f}, gdemo::kContentSize);
     canvas.begin(nullptr, camera, {1280.0f, 840.0f});
-    gdemo::build_scene(canvas, options, 0.0f);
+    gdemo::draw_scene(canvas, options, 0.0f);
     const std::size_t fitted = canvas.vertex_count();
 
     // 缩得很小：格子变粗 → 几何版不变，SDF 部分变少。
     camera.zoom = 0.1f;
     canvas.begin(nullptr, camera, {1280.0f, 840.0f});
-    gdemo::build_scene(canvas, options, 0.0f);
+    gdemo::draw_scene(canvas, options, 0.0f);
     const std::size_t zoomed_out = canvas.vertex_count();
     check(zoomed_out < fitted, "sdf: zooming out makes the sampling grid coarser",
           std::to_string(fitted) + " -> " + std::to_string(zoomed_out));
@@ -522,7 +647,8 @@ void test_dependency_boundary()
     check(fs::exists(root), "boundary: graphics_demo source directory exists");
 
     std::vector<fs::path> sources;
-    for (const auto& entry : fs::directory_iterator(root)) {
+    for (const auto& entry : fs::recursive_directory_iterator(root)) {
+        if (!entry.is_regular_file()) continue;
         if (entry.path().extension() == ".cpp" || entry.path().extension() == ".hpp") {
             sources.push_back(entry.path());
         }
@@ -566,6 +692,9 @@ int main()
 
     test_scene_registry();
     test_scene_pages_draw_something();
+    test_scene_draws_only_active_page();
+    test_scene_gpu_resource_page();
+    test_scene_font_atlas_page();
     test_scene_grid_toggle();
     test_scene_density_grows_vertices();
     test_scene_hud();

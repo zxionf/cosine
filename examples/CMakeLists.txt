@@ -22,15 +22,21 @@ endif()
 add_dependencies(ui_demo shaders copy_assets)
 
 # 图形实验台：不依赖 UI，只通过 RenderBackend + FontAtlas 画图元与 HUD。
-# 重点实验缩放：相机变换、线宽/字号随 zoom、圆的段数自适应、批处理与裁剪。
+# 新增一页 = 在 pages/ 下加一个 .cpp + 在 pages.hpp 声明 + 在 scene.cpp 注册。
+file(GLOB GRAPHICS_DEMO_PAGES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/graphics_demo/pages/*.cpp)
 add_executable(graphics_demo
     graphics_demo/main.cpp
+    graphics_demo/demo.cpp
     graphics_demo/canvas.cpp
     graphics_demo/scene.cpp
+    graphics_demo/sdf.cpp
+    ${GRAPHICS_DEMO_PAGES}
 )
 target_link_libraries(graphics_demo PRIVATE cosine_app)
 target_include_directories(graphics_demo PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/graphics_demo
+    ${CMAKE_CURRENT_SOURCE_DIR}/graphics_demo/pages
 )
 if(COSINE_CXX_MODULE_SCAN)
     set_target_properties(graphics_demo PROPERTIES CXX_SCAN_FOR_MODULES ON)

@@ -310,6 +310,8 @@ bool Renderer::upload_texture(uint32_t image_index, uint32_t width, uint32_t hei
     resources_.end_single_time_commands(std::move(cmd));
 
     slot.view = resources_.create_image_view(*slot.image, vk::Format::eR8G8B8A8Srgb);
+    slot.width = width;
+    slot.height = height;
     slot.valid = true;
     update_image_slot_descriptors(image_index);
     return true;
@@ -322,8 +324,65 @@ void Renderer::clear_texture(uint32_t image_index)
     slot.view.clear();
     slot.image.clear();
     slot.memory.clear();
+    slot.width = 0;
+    slot.height = 0;
     slot.valid = false;
     update_image_slot_descriptors(image_index);
+}
+
+void Renderer::set_image_name(uint32_t image_index, std::string name)
+{
+    if (image_index >= graphics::kMaxImageSlots) return;
+    if (image_slots_.size() < graphics::kMaxImageSlots) {
+        image_slots_.resize(graphics::kMaxImageSlots);
+    }
+    image_slots_[image_index].name = std::move(name);
+}
+
+std::vector<graphics::TextureResource> Renderer::texture_resources() const
+{
+    std::vector<graphics::TextureResource> out;
+    out.reserve(graphics::kMaxTextureSlots);
+
+    const auto& atlas = fonts_.atlas();
+    out.push_back(graphics::TextureResource{
+        .slot = 0,
+        .name = "1×1 白",
+        .width = 1,
+        .height = 1,
+        .resident = true,
+        .detail = "纯色图元 / HUD 底板（UNORM）",
+    });
+    out.push_back(graphics::TextureResource{
+        .slot = 1,
+        .name = "字体图集",
+        .width = static_cast<uint32_t>(std::max(atlas.width(), 0)),
+        .height = static_cast<uint32_t>(std::max(atlas.height(), 0)),
+        .resident = atlas.valid(),
+        .detail = "基准字号 " + std::to_string(atlas.base_pixel_size()) + "px · 用量 " +
+                  std::to_string(static_cast<int>(atlas.used_ratio() * 100.0f + 0.5f)) + "%",
+    });
+
+    for (uint32_t i = 0; i < graphics::kMaxImageSlots; ++i) {
+        const bool uploaded = i < image_slots_.size() && image_slots_[i].valid;
+        graphics::TextureResource resource;
+        resource.slot = graphics::image_slot(i);
+        resource.detail = "image_index " + std::to_string(i);
+        if (uploaded) {
+            const ImageSlot& slot = image_slots_[i];
+            resource.name = slot.name.empty() ? "image " + std::to_string(i) : slot.name;
+            resource.width = slot.width;
+            resource.height = slot.height;
+            resource.resident = true;
+        } else {
+            resource.name = "空图片槽";
+            resource.width = 8;
+            resource.height = 8;
+            resource.detail += " · 采样 8×8 棋盘占位";
+        }
+        out.push_back(std::move(resource));
+    }
+    return out;
 }
 
 void Renderer::update_image_slot_descriptors(uint32_t image_index)

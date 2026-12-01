@@ -80,6 +80,9 @@ public:
     uint64_t revision() const { return revision_; }
 
     float used_ratio() const;
+    // 已入图集的字形数（含各种量化字号）；missing = 请求过但上游字体没有的码位。
+    std::size_t glyph_count() const { return glyphs_.size(); }
+    std::size_t missing_count() const { return missing_.size(); }
     bool last_add_out_of_space() const { return last_add_out_of_space_; }
 
     bool take_dirty_rect(int& x, int& y, int& w, int& h);

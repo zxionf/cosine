@@ -95,12 +95,19 @@ add_executable(test_graphics_sdf test_graphics_sdf.cpp)
 target_link_libraries(test_graphics_sdf PRIVATE cosine_text)
 
 # graphics_demo 的纯逻辑测试（相机/画布/场景），无窗口无 GPU。
+file(GLOB GRAPHICS_DEMO_PAGES CONFIGURE_DEPENDS
+    ${PROJECT_SOURCE_DIR}/examples/graphics_demo/pages/*.cpp)
 add_executable(test_graphics_demo
     test_graphics_demo.cpp
     ${PROJECT_SOURCE_DIR}/examples/graphics_demo/canvas.cpp
     ${PROJECT_SOURCE_DIR}/examples/graphics_demo/scene.cpp
+    ${PROJECT_SOURCE_DIR}/examples/graphics_demo/sdf.cpp
+    ${GRAPHICS_DEMO_PAGES}
 )
-target_include_directories(test_graphics_demo PRIVATE ${PROJECT_SOURCE_DIR}/examples/graphics_demo)
+target_include_directories(test_graphics_demo PRIVATE
+    ${PROJECT_SOURCE_DIR}/examples/graphics_demo
+    ${PROJECT_SOURCE_DIR}/examples/graphics_demo/pages
+)
 target_compile_definitions(test_graphics_demo PRIVATE COSINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(test_graphics_demo PRIVATE cosine_text)
 
