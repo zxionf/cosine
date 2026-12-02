@@ -1,18 +1,19 @@
 // UI-48：部件化就位的契约测试。
 //
-// R2 只做「字段搬家」（22 个平铺字段 → LayoutParams / BoxMetrics / Interaction / VisualState），
+// R2 只做「字段搬家」（22 个平铺字段 → LayoutParams / BoxMetrics / Interaction / StyleState），
 // 行为必须零变化。本测试锁四件事：
 //   1. 部件按值内嵌，不是堆分配（sizeof 与指针相等性）；
 //   2. Interaction::state() 与旧的自由函数 control_state() 在全部 16 种组合下等价；
 //   3. 访问器仍然写/读同一份存储（部件是唯一真相，方法只是转发）；
 //   4. 布局部件与测量契约一致（min/max/pct/fill/aspect 的 clamp 行为不变）。
 #include "ui/style/box_metrics.hpp"
-#include "ui/core/progress.hpp"
+#include "ui/widgets/primitives/progress.hpp"
 #include "ui/input/interaction.hpp"
+#include "ui/layout/layout_box.hpp"
 #include "ui/layout/layout_params.hpp"
 #include "ui/style/style.hpp"
-#include "ui/style/visual_state.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/style/style_state.hpp"
+#include "ui/element/widget.hpp"
 
 #include <cstdio>
 #include <string>
@@ -38,8 +39,7 @@ void check(bool ok, const char* name, const std::string& detail = std::string())
 // 部件是 protected：测试用派生探针暴露只读视图，不改变封装。
 struct Exposed : ui::Progress
 {
-    const ui::LayoutParams& layout_part() const { return layout_; }
-    const ui::BoxMetrics& box_part() const { return box; }
+    const ui::LayoutBox& layout_box_part() const { return layout_box_; }
     const ui::Interaction& input_part() const { return input; }
 };
 } // namespace
@@ -57,8 +57,8 @@ void test_parts_are_inline()
     check(sizeof(ui::LayoutParams) == 68, "LayoutParams holds layout intent only (Display moved to Node)");
     // 布局机制已合并进 Node：Widget 是同一个类型。
     check(sizeof(ui::Node) == sizeof(ui::Widget), "Widget is Node (single class, no layout layer)");
-    // UI-50 后 VisualState 内嵌 12 个 8 B 槽 + revision，总大小 ≤ 128 B。
-    check(sizeof(ui::VisualState) <= 128, "VisualState stays under 128 bytes (inline, no heap)");
+    // UI-50 后 StyleState 内嵌 12 个 8 B 槽 + revision，总大小 ≤ 128 B。
+    check(sizeof(ui::StyleState) <= 128, "StyleState stays under 128 bytes (inline, no heap)");
     check(sizeof(ui::Widget) <= 440, "Widget stays under 440 bytes after inline transition state");
 }
 
@@ -106,11 +106,13 @@ void test_accessors_share_storage()
     Exposed widget;
 
     widget.set_padding(7.0f);
-    check(widget.box_part().padding.left == 7.0f && widget.box_part().padding_override,
-          "set_padding writes BoxMetrics and locks the override");
+    check(widget.layout_box_part().padding().left == 7.0f &&
+              widget.layout_box_part().padding_override(),
+          "set_padding writes the LayoutBox and locks the override");
     widget.set_margin(ui::Edges{1.0f, 2.0f, 3.0f, 4.0f});
-    check(widget.box_part().margin.left == 1.0f && widget.box_part().margin.bottom == 4.0f,
-          "set_margin writes BoxMetrics");
+    check(widget.layout_box_part().margin().left == 1.0f &&
+              widget.layout_box_part().margin().bottom == 4.0f,
+          "set_margin writes the LayoutBox");
 
     widget.set_min_size({20.0f, 10.0f});
     widget.set_max_size({200.0f, 100.0f});
@@ -118,12 +120,15 @@ void test_accessors_share_storage()
     widget.set_size_percent(0.5f, 0.25f);
     widget.set_aspect_ratio(2.0f);
     widget.set_flex_grow(3.0f);
-    check(widget.layout_part().min_size.x == 20.0f && widget.layout_part().max_size.y == 100.0f,
-          "min/max size live in LayoutParams");
-    check(widget.layout_part().fill_x && !widget.layout_part().fill_y, "fill lives in LayoutParams");
-    check(widget.layout_part().size_percent.x == 0.5f && widget.layout_part().aspect_ratio == 2.0f,
-          "pct/aspect live in LayoutParams");
-    check(widget.layout_part().flex_grow == 3.0f, "flex_grow lives in LayoutParams");
+    check(widget.layout_box_part().min_size().x == 20.0f &&
+              widget.layout_box_part().max_size().y == 100.0f,
+          "min/max size live in LayoutBox");
+    check(widget.layout_box_part().fill_x() && !widget.layout_box_part().fill_y(),
+          "fill lives in LayoutBox");
+    check(widget.layout_box_part().size_percent().x == 0.5f &&
+              widget.layout_box_part().aspect_ratio() == 2.0f,
+          "pct/aspect live in LayoutBox");
+    check(widget.layout_box_part().flex_grow() == 3.0f, "flex_grow lives in LayoutBox");
 
     widget.set_hovered(true);
     widget.set_focused(true);

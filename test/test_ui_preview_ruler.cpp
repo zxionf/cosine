@@ -1,4 +1,4 @@
-#include "ui/core/preview_ruler.hpp"
+#include "ui/widgets/primitives/preview_ruler.hpp"
 
 #include <cassert>
 #include <cmath>

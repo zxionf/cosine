@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 
 #include <limits>
+#include <optional>
 
 namespace xel::ui
 {
@@ -43,5 +44,20 @@ struct LayoutParams
     Align align_self = Align::top_left();
     bool has_align = false;
     // 占位模式（Positioned/Hidden）由 Node 持有；这里只剩布局意图。
+};
+
+// 布局意图快照：align/flex/pct/aspect/fill/min/max/preferred 的只读形态。
+// 写入走 LayoutBox::set_layout_spec（归一化 + 一次性回写），避免散落 setter 各写各的。
+struct LayoutSpec
+{
+    std::optional<Align> align;
+    float flex_grow = 0.0f;
+    glm::vec2 size_percent{-1.0f, -1.0f};
+    float aspect_ratio = 0.0f;
+    bool fill_x = false;
+    bool fill_y = false;
+    glm::vec2 min_size{0.0f, 0.0f};
+    glm::vec2 max_size{0.0f, 0.0f};
+    glm::vec2 preferred{0.0f, 0.0f};
 };
 } // namespace xel::ui

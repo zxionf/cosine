@@ -5,12 +5,12 @@
 //   2. 稳定态输出与 Theme::style(role, state) 逐字段一致（12 角色 × 5 状态）；
 //   3. 过渡语义不变：首帧吸附、中途反向不跳变、主题 revision 变化时逐槽重建；
 //      并锁住 UI-46 的教训——同一帧同一 role 只能一种状态（不同 role 互不影响）。
-#include "ui/core/button.hpp"
-#include "ui/core/slider.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/slider.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/style/visual_state.hpp"
+#include "ui/style/style_state.hpp"
 #include "ui/style/widget_style.hpp"
 
 #include <cmath>
@@ -82,13 +82,13 @@ struct Fixture
 void test_slot_is_compact()
 {
     static_assert(sizeof(ui::StyleSlot) == 8, "StyleSlot 必须是 8 B（状态对 + 进度）");
-    static_assert(sizeof(ui::VisualState) <= 128, "VisualState 必须 ≤128 B");
-    static_assert(std::is_trivially_destructible_v<ui::VisualState>,
-                  "VisualState 不得持有堆对象（UI-50 去堆分配）");
+    static_assert(sizeof(ui::StyleState) <= 128, "StyleState 必须 ≤128 B");
+    static_assert(std::is_trivially_destructible_v<ui::StyleState>,
+                  "StyleState 不得持有堆对象（UI-50 去堆分配）");
 
     check(sizeof(ui::StyleSlot) == 8, "StyleSlot is 8 bytes");
-    check(sizeof(ui::VisualState) <= 128, "VisualState fits in 128 bytes");
-    check(std::is_trivially_destructible_v<ui::VisualState>, "VisualState has no heap ownership");
+    check(sizeof(ui::StyleState) <= 128, "StyleState fits in 128 bytes");
+    check(std::is_trivially_destructible_v<ui::StyleState>, "StyleState has no heap ownership");
 }
 
 // 2) 稳定态：12 角色 × 5 状态，输出与 Theme::style() 逐字段一致。

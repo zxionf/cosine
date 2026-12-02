@@ -1,5 +1,5 @@
-#include "ui/core/splitter.hpp"
-#include "ui/core/label.hpp"
+#include "ui/widgets/primitives/splitter.hpp"
+#include "ui/widgets/primitives/label.hpp"
 
 #include <cassert>
 #include <cmath>

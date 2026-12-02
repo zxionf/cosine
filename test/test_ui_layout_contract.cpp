@@ -3,11 +3,11 @@
 // 已知偏差不再用 [KNOWN] 放行；未修复的行为在 test_ui_layout_probe 里以 DEBT 用例显式锁定，
 // 修好后由对应任务把断言翻转过来。
 #include "graphics/drawable.hpp"
-#include "ui/views/file_browser.hpp"
-#include "ui/core/label.hpp"
-#include "ui/composites/section.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/widgets/views/file_browser.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/composites/section.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/element/widget.hpp"
 
 #include <cmath>
 #include <cstdio>

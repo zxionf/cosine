@@ -3,7 +3,7 @@
 // 与硬编码基线对比。需要 Vulkan 环境（本地 GPU 或 lavapipe）；无 Vulkan 时 skip。
 // 注意：基线哈希对环境敏感（字体光栅化/GPU 差异），只在同一环境内做「迁移前后对比」。
 #include "xel_application.hpp"
-#include "ui/views/table.hpp"
+#include "ui/widgets/views/table.hpp"
 
 #include <cstdint>
 #include <cstdio>

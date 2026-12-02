@@ -1,9 +1,9 @@
 // ScrollView 在父容器中的尺寸契约回归。
 // 历史 bug：measure() 返回 viewport_（已扣滚动条），父级按窄尺寸摆放，
 // arrange() 里又扣一次 → 控件变窄 + 内容区扣两次。
-#include "ui/containers/scroll_view.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/core/color_rect.hpp"
+#include "ui/widgets/containers/scroll_view.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
 #include "ui/system/root.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/ui_system.hpp"

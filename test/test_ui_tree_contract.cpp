@@ -6,15 +6,15 @@
 //      都覆盖 overlays（旧实现里 debug_recursive 漏掉 overlays）；
 //   3. 脏标记链不断：Section 的 content 现在是真正的子节点，内部变更能传到 root。
 #include "graphics/drawable.hpp"
-#include "ui/composites/section.hpp"
-#include "ui/composites/tab_view.hpp"
-#include "ui/containers/linear_layout.hpp"
-#include "ui/core/label.hpp"
-#include "ui/core/splitter.hpp"
+#include "ui/widgets/composites/section.hpp"
+#include "ui/widgets/composites/tab_view.hpp"
+#include "ui/widgets/containers/linear_layout.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/splitter.hpp"
 #include "ui/system/root.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/element/widget.hpp"
 
 #include <cstdio>
 #include <memory>
@@ -71,7 +71,7 @@ public:
 
     glm::vec2 measure(glm::vec2) override { return {100.0f, 40.0f}; }
     void arrange(ui::Rect slot) override { set_geometry(slot); }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
 
     ui::Widget* child_ = nullptr;
     ui::Widget* floating_ = nullptr;
@@ -84,7 +84,7 @@ public:
     int visited = 0;
     glm::vec2 measure(glm::vec2) override { return {10.0f, 10.0f}; }
     void arrange(ui::Rect slot) override { set_geometry(slot); }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
     void walk() const
     {
         TraversalProbe* self = const_cast<TraversalProbe*>(this);

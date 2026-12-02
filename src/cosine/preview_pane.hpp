@@ -1,7 +1,8 @@
 #pragma once
 
 #include "ui/geom/rect.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/element/widget.hpp"
+#include "ui/paint/paint_context.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -62,8 +63,9 @@ public:
             {{slot.pos.x, slot.pos.y + main_h}, {slot.size.x, footer_h}});
     }
 
-    void append_to(xel::graphics::DrawList& list) const override
+    void paint(ui::PaintContext& ctx) const override
     {
+        graphics::DrawList& list = ctx.list;
         main_->append_to(list);
         footer_->append_to(list);
     }

@@ -1,8 +1,8 @@
 // Layer 排序契约测试：layer 是子项的主排序键，z 仅在层内生效。
 // 覆盖：layer_paint_order 顺序、命中优先级、模态盖浮层、嵌套模态 z、悬空帧清理。
 #include "events/event.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/composites/window.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/composites/window.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
 
@@ -33,7 +33,7 @@ struct Layered : ui::Widget
     {
         set_geometry(slot);
     }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
     bool on_click(glm::vec2, int) override
     {
         ++clicks;

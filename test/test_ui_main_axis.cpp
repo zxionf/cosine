@@ -10,17 +10,17 @@
 //   - Hbox 的 flex 主轴规则与 Vbox 对偶
 //   - 组合：pct+margin / stretch+max / shrink+min / 拉伸后回缩
 #include "graphics/drawable.hpp"
-#include "ui/containers/grid.hpp"
-#include "ui/containers/hbox.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/containers/wrap.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/color_rect.hpp"
-#include "ui/core/image.hpp"
-#include "ui/core/label.hpp"
+#include "ui/widgets/containers/grid.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/containers/wrap.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/primitives/image.hpp"
+#include "ui/widgets/primitives/label.hpp"
 #include "ui/geom/layout_budget.hpp"
 #include "ui/geom/layout_metrics.hpp"
-#include "ui/views/tree_view.hpp"
+#include "ui/widgets/views/tree_view.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -60,7 +60,7 @@ struct Counted : ui::Widget
 
     glm::vec2 measure(glm::vec2) override { return clamp_size(preferred_size()); }
     void arrange(ui::Rect slot) override { set_geometry(slot); }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
 };
 
 // ------------------------------------------------------------------ 预算

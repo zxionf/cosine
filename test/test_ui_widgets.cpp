@@ -1,8 +1,8 @@
-#include "ui/core/progress.hpp"
-#include "ui/core/radio.hpp"
-#include "ui/composites/radio_group.hpp"
+#include "ui/widgets/primitives/progress.hpp"
+#include "ui/widgets/primitives/radio.hpp"
+#include "ui/widgets/composites/radio_group.hpp"
 #include "ui/system/root.hpp"
-#include "ui/core/tab_bar.hpp"
+#include "ui/widgets/primitives/tab_bar.hpp"
 #include "ui/system/ui_system.hpp"
 
 #include <cassert>

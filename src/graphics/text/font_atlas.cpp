@@ -5,11 +5,6 @@
 #include <cstring>
 #include <string>
 
-namespace
-{
-xel::graphics::FontAtlas* g_active_font_atlas = nullptr;
-}
-
 namespace xel::graphics
 {
 FontAtlas::Metrics FontAtlas::normalize_metrics(Metrics metrics)
@@ -486,15 +481,5 @@ void FontAtlas::append_text_wrapped(DrawList& list, float x, float y, float size
         append_glyph(batch, pen_x, pen_y, size, codepoint, color, clip);
         line_w += advance;
     }
-}
-
-FontAtlas* active_font_atlas()
-{
-    return g_active_font_atlas;
-}
-
-void set_active_font_atlas(FontAtlas* atlas)
-{
-    g_active_font_atlas = atlas;
 }
 } // namespace xel::graphics

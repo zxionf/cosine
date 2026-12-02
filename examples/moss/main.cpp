@@ -1,11 +1,11 @@
 #include "xel/version.hpp"
 #include "xel_application.hpp"
 
-#include "ui/containers/vbox.hpp"
-#include "ui/containers/panel.hpp"
-#include "ui/containers/scroll_view.hpp"
-#include "ui/composites/window.hpp"
-#include "ui/core/color_rect.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/containers/panel.hpp"
+#include "ui/widgets/containers/scroll_view.hpp"
+#include "ui/widgets/composites/window.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
 
 #include "graphics/text/text_debug.hpp"
 

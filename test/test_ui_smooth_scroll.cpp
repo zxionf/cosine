@@ -1,7 +1,7 @@
-#include "ui/core/color_rect.hpp"
-#include "ui/containers/scroll_view.hpp"
-#include "ui/views/table.hpp"
-#include "ui/containers/vbox.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/containers/scroll_view.hpp"
+#include "ui/widgets/views/table.hpp"
+#include "ui/widgets/containers/vbox.hpp"
 
 #include <cassert>
 #include <cmath>

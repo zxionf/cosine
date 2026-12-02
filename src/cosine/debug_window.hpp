@@ -1,15 +1,15 @@
 #pragma once
 
-#include "ui/composites/scroll_panel.hpp"
-#include "ui/composites/tab_view.hpp"
-#include "ui/composites/window.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/core/checkbox.hpp"
-#include "ui/core/drag_float.hpp"
-#include "ui/core/label.hpp"
+#include "ui/widgets/composites/scroll_panel.hpp"
+#include "ui/widgets/composites/tab_view.hpp"
+#include "ui/widgets/composites/window.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/primitives/checkbox.hpp"
+#include "ui/widgets/primitives/drag_float.hpp"
+#include "ui/widgets/primitives/label.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/element/widget.hpp"
 
 #include <memory>
 

@@ -1,5 +1,5 @@
 #include "graphics/frame_stats.hpp"
-#include "ui/composites/debug_overlay.hpp"
+#include "ui/widgets/composites/debug_overlay.hpp"
 
 #include <cassert>
 #include <iostream>

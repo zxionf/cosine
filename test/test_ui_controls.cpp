@@ -1,11 +1,11 @@
-#include "ui/core/button.hpp"
-#include "ui/core/color_rect.hpp"
-#include "ui/core/splitter.hpp"
-#include "ui/core/text_input.hpp"
-#include "ui/core/tooltip.hpp"
-#include "ui/core/checkbox.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/primitives/splitter.hpp"
+#include "ui/widgets/primitives/text_input.hpp"
+#include "ui/widgets/primitives/tooltip.hpp"
+#include "ui/widgets/primitives/checkbox.hpp"
 #include "ui/system/root.hpp"
-#include "ui/core/slider.hpp"
+#include "ui/widgets/primitives/slider.hpp"
 #include "ui/system/ui_system.hpp"
 
 #include <cassert>

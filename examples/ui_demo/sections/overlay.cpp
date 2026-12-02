@@ -1,18 +1,18 @@
 // 浮层与模态 / 媒体与时间 两个分区。
 #include "sections/sections.hpp"
 
-#include "ui/composites/dialog.hpp"
-#include "ui/composites/dropdown.hpp"
-#include "ui/composites/window.hpp"
-#include "ui/containers/grid.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/color_rect.hpp"
-#include "ui/core/image.hpp"
-#include "ui/core/label.hpp"
-#include "ui/core/preview_ruler.hpp"
-#include "ui/core/tag.hpp"
-#include "ui/core/tooltip.hpp"
-#include "ui/core/typography.hpp"
+#include "ui/widgets/composites/dialog.hpp"
+#include "ui/widgets/composites/dropdown.hpp"
+#include "ui/widgets/composites/window.hpp"
+#include "ui/widgets/containers/grid.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/primitives/image.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/preview_ruler.hpp"
+#include "ui/widgets/primitives/tag.hpp"
+#include "ui/widgets/primitives/tooltip.hpp"
+#include "ui/widgets/primitives/typography.hpp"
 
 #include <memory>
 #include <string>

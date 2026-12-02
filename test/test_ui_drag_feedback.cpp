@@ -1,7 +1,7 @@
 #include "graphics/drawable.hpp"
-#include "ui/core/color_rect.hpp"
-#include "ui/core/slider.hpp"
-#include "ui/core/splitter.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/primitives/slider.hpp"
+#include "ui/widgets/primitives/splitter.hpp"
 
 #include <cassert>
 #include <cmath>

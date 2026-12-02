@@ -1,8 +1,8 @@
-#include "ui/composites/dropdown.hpp"
-#include "ui/core/color_rect.hpp"
+#include "ui/widgets/composites/dropdown.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/containers/vbox.hpp"
+#include "ui/widgets/containers/vbox.hpp"
 
 #include <cassert>
 #include <cmath>

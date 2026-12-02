@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/geom/layout_metrics.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/element/widget.hpp"
 
 #include <algorithm>
 

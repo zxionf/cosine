@@ -159,7 +159,4 @@ private:
     int pack_y_ = 1;
     int pack_row_height_ = 0;
 };
-
-FontAtlas* active_font_atlas();
-void set_active_font_atlas(FontAtlas* atlas);
 } // namespace xel::graphics

@@ -5,17 +5,17 @@
 //   DEBT     —— 当前实现的已知缺陷，显式断言"现在就是这样"，并在注释里标明由哪个任务翻转。
 //               修好后把对应断言改成期望值（任务 step 里会点名本文件）。
 #include "graphics/drawable.hpp"
-#include "ui/composites/section.hpp"
-#include "ui/composites/scroll_panel.hpp"
-#include "ui/containers/grid.hpp"
-#include "ui/containers/hbox.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/containers/wrap.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/color_rect.hpp"
-#include "ui/core/label.hpp"
-#include "ui/containers/panel.hpp"
-#include "ui/core/splitter.hpp"
+#include "ui/widgets/composites/section.hpp"
+#include "ui/widgets/composites/scroll_panel.hpp"
+#include "ui/widgets/containers/grid.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/containers/wrap.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/containers/panel.hpp"
+#include "ui/widgets/primitives/splitter.hpp"
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/system/root.hpp"
 
@@ -62,7 +62,7 @@ struct Counted : ui::Widget
     {
         set_geometry(slot);
     }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
 };
 
 Counted* add_counted(ui::Widget& parent, glm::vec2 natural = {10.0f, 10.0f})

@@ -4,12 +4,12 @@
 #include "editor_settings.hpp"
 #include "xel/version.hpp"
 
-#include "ui/core/checkbox.hpp"
-#include "ui/core/color_input.hpp"
-#include "ui/core/drag_float.hpp"
-#include "ui/core/spacer.hpp"
-#include "ui/core/text_input.hpp"
-#include "ui/composites/dropdown.hpp"
+#include "ui/widgets/primitives/checkbox.hpp"
+#include "ui/widgets/primitives/color_input.hpp"
+#include "ui/widgets/primitives/drag_float.hpp"
+#include "ui/widgets/primitives/spacer.hpp"
+#include "ui/widgets/primitives/text_input.hpp"
+#include "ui/widgets/composites/dropdown.hpp"
 
 #include <algorithm>
 #include <format>

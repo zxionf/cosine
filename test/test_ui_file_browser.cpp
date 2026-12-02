@@ -1,6 +1,6 @@
-#include "ui/views/file_browser.hpp"
-#include "ui/containers/hbox.hpp"
-#include "ui/core/color_rect.hpp"
+#include "ui/widgets/views/file_browser.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
 
 #include <cassert>
 #include <cmath>

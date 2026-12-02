@@ -1,5 +1,5 @@
-#include "ui/core/image.hpp"
-#include "ui/containers/vbox.hpp"
+#include "ui/widgets/primitives/image.hpp"
+#include "ui/widgets/containers/vbox.hpp"
 #include "graphics/drawable.hpp"
 
 #include <cassert>

@@ -16,9 +16,9 @@
 
 #include "xel_application.hpp"
 
-#include "ui/containers/vbox.hpp"
-#include "ui/core/label.hpp"
-#include "ui/core/progress.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/progress.hpp"
 
 #include <cmath>
 #include <cstdint>

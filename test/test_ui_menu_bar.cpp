@@ -1,5 +1,5 @@
-#include "ui/core/label.hpp"
-#include "ui/composites/menu_bar.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/composites/menu_bar.hpp"
 #include "ui/system/ui_system.hpp"
 
 #include <cassert>

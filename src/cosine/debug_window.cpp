@@ -1,18 +1,18 @@
 #include "debug_window.hpp"
 
 #include "graphics/text/text_debug.hpp"
-#include "ui/composites/dropdown.hpp"
-#include "ui/containers/hbox.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/color_rect.hpp"
-#include "ui/core/slider.hpp"
-#include "ui/core/spacer.hpp"
-#include "ui/core/tab_bar.hpp"
-#include "ui/core/text_input.hpp"
-#include "ui/views/file_browser.hpp"
+#include "ui/widgets/composites/dropdown.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/primitives/slider.hpp"
+#include "ui/widgets/primitives/spacer.hpp"
+#include "ui/widgets/primitives/tab_bar.hpp"
+#include "ui/widgets/primitives/text_input.hpp"
+#include "ui/widgets/views/file_browser.hpp"
 #include "scene_view.hpp"
 #include "timeline_view.hpp"
-#include "ui/views/tree_view.hpp"
+#include "ui/widgets/views/tree_view.hpp"
 
 #include <algorithm>
 #include <cmath>

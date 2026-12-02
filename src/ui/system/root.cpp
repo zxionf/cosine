@@ -1,32 +1,8 @@
 #include "ui/system/root.hpp"
-#include "ui/core/scrim.hpp"
+#include "ui/input/hit_test.hpp"
+#include "ui/widgets/primitives/scrim.hpp"
 
 #include <algorithm>
-
-namespace
-{
-// 只做地址比较，不解引用 target：target 可能是已销毁的悬空指针。
-bool widget_in_tree(xel::ui::Node* root, xel::ui::Node* target)
-{
-    if (!root || !target) return false;
-    if (root == target) return true;
-    for (const auto& child : root->children()) {
-        if (widget_in_tree(child.get(), target)) return true;
-    }
-    return false;
-}
-
-// 树序第一个可聚焦的子孙控件（不含 root 自身）。
-xel::ui::Widget* first_focusable(xel::ui::Widget* root)
-{
-    if (!root) return nullptr;
-    for (xel::ui::Node* child : root->layer_paint_order()) {
-        if (child->focusable()) return child;
-        if (xel::ui::Widget* w = first_focusable(child)) return w;
-    }
-    return nullptr;
-}
-} // namespace
 
 namespace xel::ui
 {
@@ -35,6 +11,23 @@ UIRoot::UIRoot(float x, float y, float width, float height)
     set_pos(x, y);
     set_size(width, height);
     set_context(&context_storage_);
+    install_modal_hooks();
+}
+
+void UIRoot::install_modal_hooks()
+{
+    modal_.set_hooks(ModalStack::Hooks{
+        .create_scrim = [this]() -> Node* {
+            auto scrim = std::make_unique<Scrim>();
+            Scrim* raw = scrim.get();
+            add(std::move(scrim));
+            mark_layout_dirty();
+            return raw;
+        },
+        .remove_node = [this](Node* node) { remove(node); },
+        .get_focus = [this]() -> Node* { return focus_getter_ ? focus_getter_() : nullptr; },
+        .set_focus = [this](Node* node) { if (focus_setter_) focus_setter_(node); },
+    });
 }
 
 void UIRoot::remove(Node* child)
@@ -79,10 +72,11 @@ void UIRoot::set_theme(const Theme& value)
     mark_layout_dirty();
 }
 
-void UIRoot::append_to(graphics::DrawList& list) const
+void UIRoot::paint(PaintContext& ctx) const
 {
+    graphics::DrawList& list = ctx.list;
     // 主题级开关：关掉后所有图元保留浮点坐标（亚像素绘制，用于对照）。
-    list.set_snap(ui_theme().pixel_snap);
+    list.set_snap(ctx.snap);
     // 统一按 layer 升序 → z 升序绘制；overlay 不再单独在 children 之上。
     for (Node* widget : layer_paint_order()) {
         if (widget->visible()) widget->append_to(list);
@@ -93,7 +87,8 @@ void UIRoot::append_to(graphics::DrawList& list) const
 void UIRoot::layout_child(Widget& child)
 {
     // 隐藏子项完全不参与布局（仍保留已有几何，重新可见时会被重排）。
-    if (child.display() == Widget::Display::Hidden) return;    // 铺满父容器的控件（如模态遮罩）不做测量协商。
+    if (child.display() == Widget::Display::Hidden) return;
+    // 铺满父容器的控件（如模态遮罩）不做测量协商。
     if (child.fills_parent()) {
         child.arrange({bounds_.pos, bounds_.size});
         return;
@@ -114,31 +109,9 @@ void UIRoot::layout_child(Widget& child)
 void UIRoot::layout()
 {
     purge_trash();
-    // 剔除悬空帧：模态窗口被父容器直接销毁（未走 release_modal）时，modal_frames_ 里会留野指针；
-    // 同时清掉残留 scrim，避免界面被透明遮罩永久挡住。
-    std::size_t keep = 0;
-    for (std::size_t i = 0; i < modal_frames_.size(); ++i) {
-        if (!widget_in_tree(this, modal_frames_[i].window)) {
-            if (Widget* scrim = modal_frames_[i].scrim) {
-                remove(scrim); // 延迟销毁：与事件回调期间的移除同语义
-            }
-            continue;
-        }
-        modal_frames_[keep] = modal_frames_[i];
-        ++keep;
-    }
-    modal_frames_.resize(keep);
+    // 剔除悬空帧并归一化模态 z（窗口可能被父容器直接销毁，没走 pop_modal）。
+    modal_.tidy([this](const Node* node) { return input::contains(this, node); });
 
-    // 模态帧的 z 在 Modal 层内确定性分配：frame i → scrim 2i+1 / window 2i+2。
-    // 这样 scrim 永远压在自己窗口之下、前一个模态窗口之上，嵌套模态不再靠插入顺序或 kOnTopZ 撞 z。
-    for (std::size_t i = 0; i < modal_frames_.size(); ++i) {
-        if (modal_frames_[i].scrim != nullptr) {
-            modal_frames_[i].scrim->set_z_index(static_cast<int>(2 * i + 1));
-        }
-        if (modal_frames_[i].window != nullptr) {
-            modal_frames_[i].window->set_z_index(static_cast<int>(2 * i + 2));
-        }
-    }
     // 整轮布局都在 LayoutPassScope 内：arrange 里的几何写入只失效缓存，不重新标记脏。
     // 轮次推进：measure 缓存以它为键，保证只在本轮内命中。
     advance_layout_epoch();
@@ -150,62 +123,14 @@ void UIRoot::layout()
 
 void UIRoot::push_modal(Widget* window, bool with_scrim)
 {
-    if (window == nullptr || is_modal(window)) return;
-
-    ModalFrame frame;
-    frame.window = window;
-    // 记录打开前的焦点快照，pop 时恢复。
-    frame.prev_focus = focus_getter_ ? focus_getter_() : nullptr;
-
-    if (with_scrim) {
-        auto raw_scrim = std::make_unique<Scrim>();
-        frame.scrim = raw_scrim.get();
-        raw_scrim->set_z_index(window->z_index() - 1);
-        add(std::move(raw_scrim));
-    }
-    modal_frames_.push_back(frame);
+    modal_.push(window, with_scrim);
     mark_layout_dirty();
-
-    // 初始焦点：焦点已在模态子树内则保留；否则 preferred_focus → 首个可聚焦 → 窗口自身。
-    if (!focus_setter_) return;
-    Widget* current = focus_getter_ ? focus_getter_() : nullptr;
-    if (current != nullptr && widget_in_tree(window, current)) {
-        return; // 已在子树内
-    }
-    Widget* target = window->preferred_focus();
-    if (target == nullptr || !widget_in_tree(window, target)) {
-        target = first_focusable(window);
-    }
-    if (target == nullptr) target = window;
-    focus_setter_(target);
 }
 
 void UIRoot::pop_modal(Widget* window)
 {
-    const auto it = std::find_if(modal_frames_.begin(), modal_frames_.end(),
-                                 [window](const ModalFrame& f) { return f.window == window; });
-    if (it == modal_frames_.end()) return;
-    Widget* scrim = it->scrim;
-    Widget* restore = it->prev_focus;
-    modal_frames_.erase(it);
-    if (scrim != nullptr) {
-        remove(scrim);
-    }
+    modal_.pop(window);
     mark_layout_dirty();
-
-    // 恢复焦点：快照仍在树中且不在被弹出子树内才恢复，否则清空。
-    if (!focus_setter_) return;
-    if (restore != nullptr && widget_in_tree(this, restore) && !widget_in_tree(window, restore)) {
-        focus_setter_(restore);
-    } else {
-        focus_setter_(nullptr);
-    }
-}
-
-bool UIRoot::is_modal(Widget* window) const
-{
-    return std::any_of(modal_frames_.begin(), modal_frames_.end(),
-                       [window](const ModalFrame& f) { return f.window == window; });
 }
 
 glm::vec2 UIRoot::measure(glm::vec2 constraints)

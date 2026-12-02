@@ -2,8 +2,9 @@
 #include "graphics/text/font_atlas_builder.hpp"
 #include "graphics/text/font_face.hpp"
 #include "core/utf8.hpp"
-#include "ui/core/label.hpp"
-#include "ui/core/text_input.hpp"
+#include "ui/system/environment.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/text_input.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -86,7 +87,7 @@ void test_font_atlas_and_wrap()
                               glm::vec4{1.0f}, 48.0f, 2, true);
     assert(!wrapped_list.batches().empty());
 
-    xel::graphics::set_active_font_atlas(&atlas);
+     xel::ui::set_default_font_atlas(&atlas);
 
     xel::ui::Label label("Hello World Hello World");
     label.set_wrap(true);
@@ -112,7 +113,7 @@ void test_font_atlas_and_wrap()
     input.on_char(U'B');
     assert(input.text().back() == 'B');
 
-    xel::graphics::set_active_font_atlas(nullptr);
+     xel::ui::set_default_font_atlas(nullptr);
 }
 
 void test_font_builder()

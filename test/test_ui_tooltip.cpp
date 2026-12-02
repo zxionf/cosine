@@ -1,4 +1,4 @@
-#include "ui/core/tooltip.hpp"
+#include "ui/widgets/primitives/tooltip.hpp"
 #include "ui/system/root.hpp"
 
 #include <cassert>

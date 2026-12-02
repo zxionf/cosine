@@ -3,11 +3,11 @@
 // 目标：切换 theme 之后，容器的 measure 与内容保持一致，且多次切换回到原档位时尺寸可回到原值
 // （不漂移、不缓存旧度量）。
 #include "graphics/drawable.hpp"
-#include "ui/composites/scroll_panel.hpp"
-#include "ui/containers/hbox.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/label.hpp"
+#include "ui/widgets/composites/scroll_panel.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/label.hpp"
 #include "ui/system/root.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/ui_system.hpp"

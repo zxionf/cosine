@@ -1,5 +1,5 @@
-#include "ui/core/label.hpp"
-#include "ui/containers/panel.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/containers/panel.hpp"
 #include "ui/system/root.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/ui_system.hpp"

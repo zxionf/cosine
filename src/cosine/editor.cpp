@@ -9,11 +9,11 @@ namespace xel::model { namespace scene = ::xel::scene; }
 #include "model/easing.hpp"
 #include "model/property.hpp"
 #include "model/serialize.hpp"
-#include "ui/core/button.hpp"
-#include "ui/views/file_browser.hpp"
-#include "ui/containers/hbox.hpp"
-#include "ui/composites/scroll_panel.hpp"
-#include "ui/core/text_input.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/views/file_browser.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/composites/scroll_panel.hpp"
+#include "ui/widgets/primitives/text_input.hpp"
 #include "ui/style/theme.hpp"
 
 #include <algorithm>

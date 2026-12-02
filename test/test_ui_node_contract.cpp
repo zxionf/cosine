@@ -6,12 +6,12 @@
 //   2. 叶子默认 measure/arrange 与旧样板等价（首选取 clamp、arrange 只写几何），
 //      二者现在是 Node 的默认实现（不再有 LeafNode / LayoutNode 中间基类）；
 //   3. clips_children() 由 overflow() 派生（不再是可覆写的独立开关）。
-#include "ui/core/button.hpp"
-#include "ui/core/label.hpp"
-#include "ui/core/progress.hpp"
-#include "ui/core/slider.hpp"
-#include "ui/core/spacer.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/progress.hpp"
+#include "ui/widgets/primitives/slider.hpp"
+#include "ui/widgets/primitives/spacer.hpp"
+#include "ui/element/widget.hpp"
 #include "ui/style/theme.hpp"
 
 #include <cmath>
@@ -50,7 +50,7 @@ class Probe : public ui::Widget
 public:
     glm::vec2 measure(glm::vec2) override { return {10.0f, 10.0f}; }
     void arrange(ui::Rect slot) override { set_geometry(slot); }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
 
     // 这些在 UI-47 前是 virtual；现在必须是普通函数（写同名函数只遮蔽、不多态）。
     void set_pos(glm::vec2 pos) { shadowed_pos = pos; }
@@ -71,7 +71,7 @@ public:
         set_min_size({10.0f, 5.0f});
         set_max_size({100.0f, 40.0f});
     }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
 };
 } // namespace
 

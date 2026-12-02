@@ -16,8 +16,8 @@
 #include <utility>
 #include <vector>
 
-#include "ui/node/node.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/element/node.hpp"
+#include "ui/element/widget.hpp"
 
 namespace fs = std::filesystem;
 
@@ -137,7 +137,7 @@ void test_geometry_does_not_depend_on_nodes()
             continue;
         }
         const std::string text = read_file(p);
-        check(!contains(text, "#include \"ui/node/widget.hpp\"")
+        check(!contains(text, "#include \"ui/element/widget.hpp\"")
                   && !contains(text, "#include \"ui/widget.hpp\""),
               std::string("D1: geom/") + file + " does not include the widget tree");
     }
@@ -145,7 +145,7 @@ void test_geometry_does_not_depend_on_nodes()
     check(fs::exists(cache), "D1: layout/measure_cache.hpp exists");
     if (fs::exists(cache)) {
         const std::string text = read_file(cache);
-        check(!contains(text, "#include \"ui/node/widget.hpp\""),
+        check(!contains(text, "#include \"ui/element/widget.hpp\""),
               "D1: layout/measure_cache.hpp does not include the widget tree");
     }
 }
@@ -164,13 +164,77 @@ void test_style_does_not_depend_on_widgets()
         const auto ext = entry.path().extension().string();
         if (ext != ".hpp" && ext != ".cpp") continue;
         const std::string text = read_file(entry.path());
-        const bool bad = contains(text, "#include \"ui/core/")
-            || contains(text, "#include \"ui/containers/")
-            || contains(text, "#include \"ui/composites/")
-            || contains(text, "#include \"ui/views/");
+        const bool bad = contains(text, "#include \"ui/widgets/primitives/")
+            || contains(text, "#include \"ui/widgets/containers/")
+            || contains(text, "#include \"ui/widgets/composites/")
+            || contains(text, "#include \"ui/widgets/views/");
         check(!bad, "D3: style/" + entry.path().filename().string()
                         + " does not include concrete widgets");
     }
+}
+
+// D10：graphics 层不得持有可变全局状态（主题 / 图集指针）。
+// 曾经的 `active_font_atlas()` 是个进程级裸指针，谁在什么时候设的不可推理；
+// 现在回退集中在 ui/system/environment（有名字、可枚举、由 ui 拥有）。
+void test_graphics_has_no_mutable_globals()
+{
+    const std::vector<std::string> exts{".hpp", ".cpp"};
+    const int hits = count_occurrences(src_root() / "graphics", "active_font_atlas", exts);
+    check(hits == 0, "D10: graphics/ has no active_font_atlas global",
+          "hits=" + std::to_string(hits));
+
+    // 回退只能出现在 environment() 与 Node 的两个 getter 里。
+    const int env = count_code_lines_with(ui_root(), "environment()", exts);
+    check(env > 0 && env <= 6, "D10: environment() is the single fallback seam",
+          "lines=" + std::to_string(env));
+}
+
+// D9：绘制入口唯一——`append_to` 只在 Node 覆写（final），控件只实现 paint(PaintContext&)。
+// 否则每个控件都能绕过上下文，重新去查全局主题 / 全局字体图集。
+void test_paint_entry_is_unique()
+{
+    const std::vector<std::string> exts{".hpp", ".cpp"};
+    int outside = 0;
+    for (const auto& entry : fs::recursive_directory_iterator(ui_root())) {
+        if (!entry.is_regular_file()) continue;
+        const auto ext = entry.path().extension().string();
+        if (ext != ".hpp" && ext != ".cpp") continue;
+        if (entry.path().filename() == "node.hpp") continue;
+        std::istringstream in(read_file(entry.path()));
+        std::string line;
+        while (std::getline(in, line)) {
+            const std::string code = strip_line_comment(line);
+            if (code.find("append_to(") == std::string::npos) continue;
+            // 允许调用 append_to（画图元 / 递归子项），只禁「重写它」。
+            if (code.find(" const override") != std::string::npos ||
+                code.find(" const final") != std::string::npos) {
+                ++outside;
+            }
+        }
+    }
+    check(outside == 0, "D9: append_to is final on Node; widgets override paint() only",
+          "hits=" + std::to_string(outside));
+}
+
+// D8：style/ 是纯样式（主题 + 角色解析），不碰绘制；绘制只能住在 paint/。
+// 反向依赖（style → graphics/DrawList）会让“解析样式”与“写入顶点”又混在一起。
+void test_style_does_not_draw()
+{
+    const fs::path style = ui_root() / "style";
+    if (!fs::exists(style)) return;
+    int hits = 0;
+    for (const auto& entry : fs::recursive_directory_iterator(style)) {
+        if (!entry.is_regular_file()) continue;
+        const auto ext = entry.path().extension().string();
+        if (ext != ".hpp" && ext != ".cpp") continue;
+        const std::string text = read_file(entry.path());
+        if (contains(text, "#include \"graphics/") ||
+            contains(text, "#include \"ui/paint/")) {
+            ++hits;
+        }
+    }
+    check(hits == 0, "D8: ui/style does not include graphics/* or ui/paint/*",
+          "hits=" + std::to_string(hits));
 }
 
 // D6：UI 层不得依赖平台后端。
@@ -185,9 +249,9 @@ void test_ui_does_not_depend_on_backend()
           "hits=" + std::to_string(hits));
 
     // ui/system 也不得认识具体控件（调度器只认识 Node）。
-    const int concrete = count_occurrences(ui_root() / "system", "#include \"ui/composites/", exts)
-        + count_occurrences(ui_root() / "system", "#include \"ui/views/", exts)
-        + count_occurrences(ui_root() / "system", "#include \"ui/containers/", exts);
+    const int concrete = count_occurrences(ui_root() / "system", "#include \"ui/widgets/composites/", exts)
+        + count_occurrences(ui_root() / "system", "#include \"ui/widgets/views/", exts)
+        + count_occurrences(ui_root() / "system", "#include \"ui/widgets/containers/", exts);
     check(concrete == 0, "D6: ui/system does not include concrete widgets",
           "hits=" + std::to_string(concrete));
 }
@@ -237,13 +301,13 @@ void test_shims_are_gone()
 void test_lower_layers_do_not_include_upper_layers()
 {
     const std::vector<std::string> exts{".hpp", ".cpp"};
-    const int core_up = count_occurrences(ui_root() / "core", "#include \"ui/composites/", exts)
-        + count_occurrences(ui_root() / "core", "#include \"ui/views/", exts);
+    const int core_up = count_occurrences(ui_root() / "widgets" / "primitives", "#include \"ui/widgets/composites/", exts)
+        + count_occurrences(ui_root() / "widgets" / "primitives", "#include \"ui/widgets/views/", exts);
     check(core_up == 0, "D2: ui/core does not include composites/views",
           "hits=" + std::to_string(core_up));
 
-    const int containers_up = count_occurrences(ui_root() / "containers", "#include \"ui/composites/", exts)
-        + count_occurrences(ui_root() / "containers", "#include \"ui/views/", exts);
+    const int containers_up = count_occurrences(ui_root() / "widgets" / "containers", "#include \"ui/widgets/composites/", exts)
+        + count_occurrences(ui_root() / "widgets" / "containers", "#include \"ui/widgets/views/", exts);
     check(containers_up == 0, "D2: ui/containers does not include composites/views",
           "hits=" + std::to_string(containers_up));
 }
@@ -258,7 +322,7 @@ void test_tree_storage_is_private()
         const auto ext = entry.path().extension().string();
         if (ext != ".hpp" && ext != ".cpp") continue;
         const std::string name = entry.path().filename().string();
-        const bool is_node_module = entry.path().parent_path().filename() == "node"
+        const bool is_node_module = entry.path().parent_path().filename() == "element"
             && (name == "node.hpp" || name == "node.cpp");
         std::istringstream in(read_file(entry.path()));
         std::string line;
@@ -296,11 +360,13 @@ void test_geometry_single_write_entry()
 }
 
 // K5：基类虚函数数量上限（布局机制已合并进 Node）。
+// on_event 是唯一的事件入口，17 个钩子是它的默认实现（保留以兼容 33 个控件）。
 void test_base_virtual_budget()
 {
     int virtuals = 0;
     int on_hooks = 0;
-    for (const char* file : {"node/node.hpp"}) {
+    bool has_entry = false;
+    for (const char* file : {"element/node.hpp"}) {
         std::istringstream in(read_file(ui_root() / file));
         std::string line;
         while (std::getline(in, line)) {
@@ -309,11 +375,13 @@ void test_base_virtual_budget()
             if (line.compare(first, 8, "virtual ") != 0) continue;
             ++virtuals;
             if (line.find(" on_") != std::string::npos) ++on_hooks;
+            if (line.find("on_event(") != std::string::npos) has_entry = true;
         }
     }
-    check(virtuals <= 45, "K5: Node virtual budget (<= 45)",
+    check(virtuals <= 46, "K5: Node virtual budget (<= 46)",
           "virtuals=" + std::to_string(virtuals));
-    check(on_hooks == 17, "K5: the 17 event hooks still live in Node",
+    check(has_entry, "K5: on_event is the single event entry point");
+    check(on_hooks == 18, "K5: the 17 hooks + on_event live in Node",
           "hooks=" + std::to_string(on_hooks));
 }
 
@@ -334,13 +402,13 @@ void test_state_and_cache_ownership()
 }
 
 // K7（UI-37/UI-56）：布局意图的写入点收敛——`layout_.` 的直接赋值只能出现在
-// set_layout_spec()（批量）与两处 absolute_pos 写入（set_absolute / set_absolute_pos）。
-// 头文件 11 处 + 实现文件 1 处 = 12；新增第三个写入者时这个数字会变。
+// LayoutBox（layout/layout_box.hpp）里：set_layout_spec 批量 10 处 + set_absolute_pos 1 处。
+// node.hpp/node.cpp 只转发，不再直接写字段。
 void test_layout_single_writer()
 {
-    int writes = 0;
-    for (const char* file : {"node/node.hpp", "node/node.cpp"}) {
-        const std::string text = read_file(ui_root() / file);
+    const auto count_in = [&](const fs::path& rel) {
+        int writes = 0;
+        const std::string text = read_file(ui_root() / rel);
         for (const char* field : {"align_self", "has_align", "flex_grow", "size_percent",
                                   "aspect_ratio", "fill_x", "fill_y", "min_size", "max_size",
                                   "preferred", "absolute_pos"}) {
@@ -348,14 +416,17 @@ void test_layout_single_writer()
             std::size_t pos = 0;
             while ((pos = text.find(needle, pos)) != std::string::npos) {
                 const std::size_t after = pos + needle.size();
-                // 排除 `layout_.display == …` 这类比较表达式。
                 if (after < text.size() && text[after] != '=') ++writes;
                 pos = after;
             }
         }
-    }
-    check(writes == 12, "K7: layout_ is written by exactly two functions (12 assignments)",
-          "found=" + std::to_string(writes));
+        return writes;
+    };
+
+    check(count_in("layout/layout_box.hpp") == 11,
+          "K7: layout_ is written only in LayoutBox (set_layout_spec + absolute_pos)");
+    check(count_in("element/node.hpp") + count_in("element/node.cpp") == 0,
+          "K7: Node only forwards to LayoutBox, never writes layout_ directly");
 }
 
 // K8：单类结构——Widget 是 Node 的别名；布局机制不再有第二个类。
@@ -371,13 +442,13 @@ void test_node_single_class()
     check(sizeof(decltype(std::declval<const xel::ui::Node&>().children()))
               == sizeof(std::vector<std::unique_ptr<xel::ui::Node>>),
           "children() stores Node");
-    check(fs::exists(ui_root() / "node" / "node.hpp")
-              && !fs::exists(ui_root() / "node" / "layout_node.hpp"),
+    check(fs::exists(ui_root() / "element" / "node.hpp")
+              && !fs::exists(ui_root() / "element" / "layout_node.hpp"),
           "K8: node.hpp is the only node header (layout_node.hpp is gone)");
 
     // 中间基类不许复活：头文件不存在，源码里也没有引用。
-    check(!fs::exists(ui_root() / "node" / "leaf_node.hpp")
-              && !fs::exists(ui_root() / "node" / "container_node.hpp"),
+    check(!fs::exists(ui_root() / "element" / "leaf_node.hpp")
+              && !fs::exists(ui_root() / "element" / "container_node.hpp"),
           "K8: leaf_node.hpp / container_node.hpp are gone");
     const std::vector<std::string> exts{".hpp", ".cpp"};
     const int legacy = count_occurrences(ui_root(), "LeafNode", exts)
@@ -389,7 +460,7 @@ void test_node_single_class()
           "hits=" + std::to_string(classes));
 
     // 容纳子节点的能力在 Node：add() 默认转发到 adopt()。
-    const std::string node_text = read_file(ui_root() / "node" / "node.hpp");
+    const std::string node_text = read_file(ui_root() / "element" / "node.hpp");
     check(contains(node_text, "void add(std::unique_ptr<Node> child) { adopt(std::move(child)); }"),
           "K8: Node::add defaults to adopt() (containment lives on Node)");
 }
@@ -398,6 +469,9 @@ int main()
 {
     test_geometry_does_not_depend_on_nodes();
     test_style_does_not_depend_on_widgets();
+    test_style_does_not_draw();
+    test_paint_entry_is_unique();
+    test_graphics_has_no_mutable_globals();
     test_ui_does_not_depend_on_backend();
     test_glfw_is_confined_to_backend();
     test_shims_are_gone();

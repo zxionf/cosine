@@ -1,11 +1,11 @@
 // 模态键盘与焦点隔离测试：按键/字符不穿透、初始焦点、关闭恢复、嵌套模态、
 // 对话框作用域、遮罩手势吞掉、悬空模态清理。
 #include "events/event.hpp"
-#include "ui/composites/dialog.hpp"
-#include "ui/composites/window.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/scrim.hpp"
+#include "ui/widgets/composites/dialog.hpp"
+#include "ui/widgets/composites/window.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/scrim.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
 
@@ -30,7 +30,7 @@ struct KeyCounter : ui::Widget
     {
         set_geometry(slot);
     }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
     bool on_key_down(event::KeyCode, event::Modifier) override { ++key_down; return true; }
     bool on_char(char32_t) override { ++chars; return true; }
 };
@@ -49,7 +49,7 @@ struct GestureCounter : ui::Widget
     {
         set_geometry(slot);
     }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
     bool on_click(glm::vec2, int) override { ++clicks; return true; }
     bool on_right_click(glm::vec2) override { ++right_clicks; return true; }
     bool on_double_click(glm::vec2, int) override { ++double_clicks; return true; }

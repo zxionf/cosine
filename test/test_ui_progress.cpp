@@ -1,5 +1,5 @@
 #include "graphics/drawable.hpp"
-#include "ui/core/progress.hpp"
+#include "ui/widgets/primitives/progress.hpp"
 
 #include <cassert>
 #include <cmath>

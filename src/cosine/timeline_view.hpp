@@ -3,7 +3,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/system/uicontext.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/element/widget.hpp"
 #include "model/timeline.hpp"
 #include "events/event.hpp"
 #include "graphics/shapes/box.hpp"
@@ -78,8 +78,9 @@ public:
     glm::vec2 measure(glm::vec2) override { return clamp_size(preferred_size()); }
 
 
-    void append_to(graphics::DrawList& list) const override
+    void paint(PaintContext& ctx) const override
     {
+        graphics::DrawList& list = ctx.list;
         const auto& t = ui_theme();
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
 

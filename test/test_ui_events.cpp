@@ -9,6 +9,7 @@
 namespace
 {
 using xel::ui::Rect;
+using xel::ui::PaintContext;
 using xel::ui::Widget;
 
 class TestWidget : public Widget
@@ -25,7 +26,7 @@ public:
     {
         set_geometry(slot);
     }
-    void append_to(xel::graphics::DrawList&) const override
+    void paint(PaintContext&) const override
     {
         if (draw_log) draw_log->push_back(draw_id);
     }
@@ -85,7 +86,7 @@ public:
             child.arrange({{slot.pos.x + child.x(), slot.pos.y + child.y()}, child.measure(slot.size)});
         });
     }
-    void append_to(xel::graphics::DrawList&) const override {}
+    void paint(PaintContext&) const override {}
 
     bool on_mouse_down(glm::vec2, int) override { ++down; return consume_down; }
     bool on_mouse_up(glm::vec2, int) override { ++up; return false; }

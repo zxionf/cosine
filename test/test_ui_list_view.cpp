@@ -1,4 +1,4 @@
-#include "ui/views/list_view.hpp"
+#include "ui/widgets/views/list_view.hpp"
 
 #include <cassert>
 #include <cmath>

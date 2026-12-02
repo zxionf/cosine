@@ -1,8 +1,8 @@
 // 图标：MTSDF 图集（tools/mtsdf_gen 烘焙）在不同目标尺寸下的表现。
 #include "sections/sections.hpp"
 
-#include "ui/core/icon.hpp"
-#include "ui/core/label.hpp"
+#include "ui/widgets/primitives/icon.hpp"
+#include "ui/widgets/primitives/label.hpp"
 
 #include <cstdio>
 

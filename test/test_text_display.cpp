@@ -1,7 +1,8 @@
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/text/text_debug.hpp"
-#include "ui/core/label.hpp"
-#include "ui/core/typography.hpp"
+#include "ui/system/environment.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/typography.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -162,7 +163,7 @@ void test_line_spacing_measure()
 void test_label_alignment_and_snap()
 {
     FontAtlas atlas = make_atlas();
-    xel::graphics::set_active_font_atlas(&atlas);
+     xel::ui::set_default_font_atlas(&atlas);
 
     const float advance = 6.0f; // 单字 'A' 的宽度
 
@@ -210,7 +211,7 @@ void test_label_alignment_and_snap()
     assert(std::fabs(raw_x - (101.4f)) < kEps);
     assert(std::fabs(raw_x - snapped_x) > 0.2f);
 
-    xel::graphics::set_active_font_atlas(nullptr);
+     xel::ui::set_default_font_atlas(nullptr);
 }
 
 void test_text_role_sizes()

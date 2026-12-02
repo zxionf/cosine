@@ -1,13 +1,16 @@
 #pragma once
 
-#include "ui/node/widget.hpp"
+#include "ui/element/widget.hpp"
+#include "ui/system/modal_stack.hpp"
 #include "ui/system/uicontext.hpp"
 
 #include <functional>
 #include <memory>
+#include <vector>
 
 namespace xel::ui
 {
+// 根节点：树 + 布局入口 + 主题上下文。模态栈是独立部件（ModalStack）。
 class UIRoot : public Widget
 {
 public:
@@ -18,12 +21,12 @@ public:
     // 延迟移除子项：事件派发期间仍可能持有指针，实际析构发生在下一次 layout() 的 purge_trash()。
     void remove(Node* child);
 
-    // 模态栈：窗口进入模态时撑一个全屏 Scrim（z = 窗口 z - 1），支持嵌套。
+    // 模态栈（转发到 ModalStack）：窗口进入模态时撑一个全屏 Scrim（z = 窗口 z - 1），支持嵌套。
     // with_scrim=false 用于自带遮罩的模态宿主（如 DialogHost）。
     void push_modal(Widget* window, bool with_scrim = true);
     void pop_modal(Widget* window);
-    Widget* modal_top() const { return modal_frames_.empty() ? nullptr : modal_frames_.back().window; }
-    bool is_modal(Widget* window) const;
+    Widget* modal_top() const { return modal_.top(); }
+    bool is_modal(Widget* window) const { return modal_.contains(window); }
 
     // 焦点钩子：由 UISystem 注入 getter/setter（UIRoot 不依赖 UISystem，避免循环）。
     using FocusGetter = std::function<Widget*()>;
@@ -36,7 +39,7 @@ public:
     const Theme& ui_theme() const { return context_storage_.theme(); }
 
     bool hit_testable() const override { return false; }
-    void append_to(graphics::DrawList& list) const override;
+    void paint(PaintContext& ctx) const override;
     void layout() override;
     glm::vec2 measure(glm::vec2 constraints) override;
     void arrange(Rect slot) override;
@@ -44,16 +47,10 @@ public:
 private:
     void layout_child(Widget& child);
     void purge_trash();
+    void install_modal_hooks();
 
     UIContext context_storage_;
-    // 模态帧：window / scrim / prev_focus 三份状态合并为一个元素，避免三数组错位。
-    struct ModalFrame
-    {
-        Widget* window = nullptr;
-        Widget* scrim = nullptr;      // scrim 同时也在 children_ 里（参与命中与绘制）
-        Widget* prev_focus = nullptr; // 打开该层前的焦点快照（pop 时恢复）
-    };
-    std::vector<ModalFrame> modal_frames_;
+    ModalStack modal_;
     FocusGetter focus_getter_;
     FocusSetter focus_setter_;
     std::vector<std::unique_ptr<Node>> trash_;

@@ -1,7 +1,7 @@
-#include "ui/core/color_rect.hpp"
-#include "ui/core/label.hpp"
-#include "ui/containers/panel.hpp"
-#include "ui/composites/tab_view.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/containers/panel.hpp"
+#include "ui/widgets/composites/tab_view.hpp"
 #include "ui/system/ui_system.hpp"
 
 #include <cassert>

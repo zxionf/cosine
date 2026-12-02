@@ -1,5 +1,5 @@
 #include "graphics/drawable.hpp"
-#include "ui/core/button.hpp"
+#include "ui/widgets/primitives/button.hpp"
 #include "ui/system/root.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"

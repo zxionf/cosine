@@ -1,4 +1,4 @@
-#include "ui/views/table.hpp"
+#include "ui/widgets/views/table.hpp"
 #include "ui/system/ui_system.hpp"
 
 #include <cassert>

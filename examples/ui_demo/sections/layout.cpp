@@ -1,18 +1,18 @@
 // 布局 / 容器与视图 两个分区。
 #include "sections/sections.hpp"
 
-#include "ui/composites/tab_view.hpp"
-#include "ui/containers/grid.hpp"
-#include "ui/containers/hbox.hpp"
-#include "ui/containers/panel.hpp"
-#include "ui/core/splitter.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/containers/wrap.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/color_rect.hpp"
-#include "ui/core/label.hpp"
-#include "ui/core/spacer.hpp"
-#include "ui/core/typography.hpp"
+#include "ui/widgets/composites/tab_view.hpp"
+#include "ui/widgets/containers/grid.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/containers/panel.hpp"
+#include "ui/widgets/primitives/splitter.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/containers/wrap.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/spacer.hpp"
+#include "ui/widgets/primitives/typography.hpp"
 
 #include <memory>
 #include <string>

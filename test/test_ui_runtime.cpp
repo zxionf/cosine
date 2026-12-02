@@ -2,7 +2,7 @@
 //
 // 这个测试**只链接 cosine_ui**（不含 backend/vulkan），本身就是约束的证明：
 // 如果 UiRuntime 哪天又开始 include 平台头，这里会连编译都过不去。
-#include "ui/core/button.hpp"
+#include "ui/widgets/primitives/button.hpp"
 #include "ui/input/cursor.hpp"
 #include "ui/system/ui_runtime.hpp"
 

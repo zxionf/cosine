@@ -1,11 +1,11 @@
 // 数据视图：Table 与 TreeView。
 #include "sections/sections.hpp"
 
-#include "ui/core/label.hpp"
-#include "ui/core/typography.hpp"
-#include "ui/views/file_browser.hpp"
-#include "ui/views/table.hpp"
-#include "ui/views/tree_view.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/typography.hpp"
+#include "ui/widgets/views/file_browser.hpp"
+#include "ui/widgets/views/table.hpp"
+#include "ui/widgets/views/tree_view.hpp"
 
 #include <memory>
 #include <string>

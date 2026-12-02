@@ -6,12 +6,13 @@
 //   2. 单一存储：invalidate_measure() 能清掉派生类（Label）的缓存；
 //   3. 控件的派生输入变化（改文本）必须 miss，相同输入必须 hit；
 //   4. TreeView 的行缓存挂在同一失效路径上。
-#include "ui/core/label.hpp"
+#include "ui/system/environment.hpp"
+#include "ui/widgets/primitives/label.hpp"
 #include "ui/layout/measure_cache.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/views/tree_view.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/widgets/views/tree_view.hpp"
+#include "ui/element/widget.hpp"
 
 #include "graphics/text/font_atlas.hpp"
 
@@ -44,7 +45,7 @@ class CacheProbe : public ui::Widget
 public:
     glm::vec2 measure(glm::vec2) override { return {10.0f, 10.0f}; }
     void arrange(ui::Rect slot) override { set_geometry(slot); }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
 
     bool hit(const ui::MeasureKey& key) const { return measure_cache_hit(key); }
     void store(const ui::MeasureKey& key, glm::vec2 value) { store_measure(key, value); }
@@ -83,9 +84,9 @@ struct AtlasRig
         atlas.load(64, 64, pixels.data());
         std::vector<unsigned char> bitmap(8 * 10, 200);
         atlas.add_glyph(U'a', bitmap.data(), 8, 10, 8, 0.6f, 0.1f, 0.7f, 16.0f);
-        graphics::set_active_font_atlas(&atlas);
+        xel::ui::set_default_font_atlas(&atlas);
     }
-    ~AtlasRig() { graphics::set_active_font_atlas(nullptr); }
+    ~AtlasRig() { xel::ui::set_default_font_atlas(nullptr); }
 };
 } // namespace
 

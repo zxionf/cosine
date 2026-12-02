@@ -5,9 +5,9 @@
 //   2. revision 挂在 context 上（不是进程全局）——多个 root 交替 tick 不互相打断样式过渡缓存；
 //   3. 依赖主题的派生量（样式过渡、测量）在 set_theme 后立刻反映新值。
 #include "graphics/drawable.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/label.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/label.hpp"
 #include "ui/system/root.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/ui_system.hpp"

@@ -2,16 +2,16 @@
 
 #include "backend/vulkan/renderer.hpp"
 #include "texture_cache.hpp"
-#include "ui/containers/hbox.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/composites/window.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/image.hpp"
-#include "ui/core/label.hpp"
-#include "ui/core/spacer.hpp"
-#include "ui/core/text_input.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/composites/window.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/image.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/spacer.hpp"
+#include "ui/widgets/primitives/text_input.hpp"
 #include "ui/system/root.hpp"
-#include "ui/views/file_browser.hpp"
+#include "ui/widgets/views/file_browser.hpp"
 
 #include <cstdint>
 #include <functional>

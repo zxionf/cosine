@@ -1,9 +1,9 @@
 #include "graphics/text/font_atlas.hpp"
-#include "ui/core/label.hpp"
-#include "ui/containers/panel.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/containers/panel.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/uicontext.hpp"
-#include "ui/containers/vbox.hpp"
+#include "ui/widgets/containers/vbox.hpp"
 
 #include <cassert>
 #include <iostream>

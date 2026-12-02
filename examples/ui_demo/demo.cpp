@@ -2,11 +2,11 @@
 #include "sections/sections.hpp"
 
 #include "platform/asset_path.hpp"
-#include "ui/composites/menu_bar.hpp"
-#include "ui/composites/scroll_panel.hpp"
-#include "ui/containers/panel.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/spacer.hpp"
+#include "ui/widgets/composites/menu_bar.hpp"
+#include "ui/widgets/composites/scroll_panel.hpp"
+#include "ui/widgets/containers/panel.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/spacer.hpp"
 
 #include <algorithm>
 #include <cstdlib>

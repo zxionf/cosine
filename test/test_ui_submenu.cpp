@@ -1,5 +1,5 @@
 #include "events/key_code.hpp"
-#include "ui/composites/menu_bar.hpp"
+#include "ui/widgets/composites/menu_bar.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
 

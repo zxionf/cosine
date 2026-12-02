@@ -2,12 +2,12 @@
 // 与 test_ui_window 互补：那边直接调 on_mouse_*，绕过了派发链。
 #include "events/event.hpp"
 #include "graphics/drawable.hpp"
-#include "ui/core/button.hpp"
-#include "ui/core/label.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/label.hpp"
 #include "ui/system/root.hpp"
-#include "ui/composites/section.hpp"
+#include "ui/widgets/composites/section.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/composites/window.hpp"
+#include "ui/widgets/composites/window.hpp"
 
 #include <cassert>
 #include <cmath>

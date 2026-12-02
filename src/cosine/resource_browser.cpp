@@ -1,6 +1,6 @@
 #include "resource_browser.hpp"
 
-#include "ui/views/file_browser.hpp"
+#include "ui/widgets/views/file_browser.hpp"
 
 #include <stb_image.h>
 

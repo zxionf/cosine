@@ -1,7 +1,7 @@
-#include "ui/core/color_rect.hpp"
-#include "ui/containers/grid.hpp"
-#include "ui/containers/vbox.hpp"
-#include "ui/containers/wrap.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/containers/grid.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/containers/wrap.hpp"
 
 #include <cassert>
 #include <cmath>

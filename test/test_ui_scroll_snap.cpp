@@ -1,10 +1,10 @@
 #include "graphics/drawable.hpp"
-#include "ui/core/label.hpp"
+#include "ui/widgets/primitives/label.hpp"
 #include "ui/system/root.hpp"
-#include "ui/containers/scroll_view.hpp"
-#include "ui/views/table.hpp"
-#include "ui/views/tree_view.hpp"
-#include "ui/containers/vbox.hpp"
+#include "ui/widgets/containers/scroll_view.hpp"
+#include "ui/widgets/views/table.hpp"
+#include "ui/widgets/views/tree_view.hpp"
+#include "ui/widgets/containers/vbox.hpp"
 
 #include <cassert>
 #include <cmath>

@@ -1,4 +1,4 @@
-#include "ui/composites/dialog.hpp"
+#include "ui/widgets/composites/dialog.hpp"
 #include "ui/system/ui_system.hpp"
 
 #include <cassert>

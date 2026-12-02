@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/node/widget.hpp"
+#include "ui/element/widget.hpp"
 #include "model/scene.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
@@ -42,8 +42,9 @@ public:
     }
 
 
-    void append_to(graphics::DrawList& list) const override
+    void paint(PaintContext& ctx) const override
     {
+        graphics::DrawList& list = ctx.list;
         if (scene_ == nullptr) return;
         list.push_clip({bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y});
         if (background_.a > 0.0f) {

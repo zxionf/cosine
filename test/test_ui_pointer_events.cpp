@@ -2,7 +2,7 @@
 #include "graphics/drawable.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/node/widget.hpp"
+#include "ui/element/widget.hpp"
 
 #include <cassert>
 #include <iostream>
@@ -22,7 +22,7 @@ struct Probe : ui::Widget
 
     glm::vec2 measure(glm::vec2) override { return {200.0f, 60.0f}; }
     void arrange(ui::Rect) override { set_geometry({fixed_origin, {200.0f, 60.0f}}); }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
     bool hit_testable() const override { return true; }
     bool focusable() const override { return true; }
 
@@ -55,7 +55,7 @@ struct Parent : ui::Widget
         set_geometry(slot);
         for_each_child([&](ui::Node& node) { node.arrange(slot); });
     }
-    void append_to(graphics::DrawList&) const override {}
+    void paint(ui::PaintContext&) const override {}
     bool on_double_click(glm::vec2, int) override
     {
         ++double_seen;
