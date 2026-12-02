@@ -59,8 +59,14 @@ void draw_info(Canvas& c, const graphics::FontAtlas& atlas, const AtlasStats& st
                  format_bytes(static_cast<uint64_t>(atlas.width()) * atlas.height() * 4),
              kInk);
     info_row(c, y, "基准字号",
-             std::to_string(atlas.base_pixel_size()) + " px（字形按整数像素尺寸分别栅格化）",
+             std::to_string(atlas.base_pixel_size()) +
+                 (atlas.dynamic_sizes() ? " px（每档字号分别栅格化）"
+                                        : " px（所有字号都用它，放大时就近采样）"),
              kInk);
+    info_row(c, y, "动态字号",
+             atlas.dynamic_sizes() ? "开 · D 键关闭后图集不再增长"
+                                   : "关 · D 键开启后重新按字号栅格化",
+             atlas.dynamic_sizes() ? kGreen : kOrange);
     info_row(c, y, "字形数 / 缺字",
              std::to_string(stats.glyphs) + " 个 · 缺 " + std::to_string(stats.missing), kInk);
     info_row(c, y, "已用高度", std::to_string(stats.used_percent) + "%（新字形只往下方追加）",

@@ -211,6 +211,7 @@ COSINE_EXPORT_SCALE=2 COSINE_EXPORT_PNG=shot2x.png ./build/examples/graphics_dem
 | `1`–`8` | 切页 |
 | `←` / `→` | 上一页 / 下一页（循环） |
 | `G` / `H` | 网格 / HUD 开关 |
+| `D` | 切换「动态字号」（本示例默认关）：关 = 全部放大基准字形，开 = 每档字号单独栅格化 |
 | `[` / `]` | batching 页的网格密度（4–24） |
 | `Esc` | 退出 |
 
@@ -219,6 +220,7 @@ COSINE_EXPORT_SCALE=2 COSINE_EXPORT_PNG=shot2x.png ./build/examples/graphics_dem
 | 变量 | 取值 | 影响 |
 |---|---|---|
 | `COSINE_START_PAGE` | 页 id（如 `curves`） | 启动直达该页 |
+| `COSINE_FONT_DYNAMIC_SIZES` | `0` / `1`（本示例默认 0） | 动态字号开关：0 = 全部放大基准字形（就近采样），1 = 每档字号单独栅格化 |
 | `COSINE_EXPORT_SCALE` | 浮点，默认 1 | 离屏导出的超采样倍数（像素 = 逻辑 × 倍数），用于看细节 |
 
 > 这个示例的 `COSINE_EXPORT_PNG` 自己调 `RenderBackend::capture()`，

@@ -23,7 +23,7 @@ const std::vector<Page>& registry()
         {.id = "sdf", .title = "SDF 对照", .build = &pages::build_sdf},
         {.id = "gpu", .title = "GPU 图像资源", .hint = "滚轮可放大图集预览",
          .build = &pages::build_gpu_resources},
-        {.id = "font", .title = "字体图集", .hint = "滚轮放大看覆盖率",
+        {.id = "font", .title = "字体图集", .hint = "滚轮放大看覆盖率 · D 切换动态字号",
          .build = &pages::build_font_atlas},
     };
     return kPages;

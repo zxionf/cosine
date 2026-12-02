@@ -18,6 +18,7 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
 {
     // 同 key 重复注册返回同一个 id：多窗口下只是再一次取回共享的规格。
     ui_pipeline_ = pipelines_.add("ui", ui_pipeline_desc());
+    dynamic_sizes_ = fonts_.atlas().dynamic_sizes();
 
     create_command_pool();
     create_white_texture();
@@ -151,6 +152,31 @@ void Renderer::update_image_slot_descriptors(uint32_t image_index)
     context_.device().updateDescriptorSets(writes, {});
 }
 
+// 字体槽 1 只换采样器（图像不变）：动态字号开关切换时调用。
+void Renderer::update_font_sampler_descriptors()
+{
+    const uint32_t slot = static_cast<uint32_t>(graphics::TextureSlot::Texture);
+    const vk::DescriptorImageInfo image_info{
+        .sampler = font_sampler(),
+        .imageView = fonts_.view(),
+        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal
+    };
+
+    std::vector<vk::WriteDescriptorSet> writes;
+    writes.reserve(MAX_FRAMES_IN_FLIGHT);
+    for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+        writes.push_back({
+            .dstSet          = descriptor_sets_[i * graphics::kMaxTextureSlots + slot],
+            .dstBinding      = 1,
+            .dstArrayElement = 0,
+            .descriptorCount = 1,
+            .descriptorType  = vk::DescriptorType::eCombinedImageSampler,
+            .pImageInfo      = &image_info
+        });
+    }
+    context_.device().updateDescriptorSets(writes, {});
+}
+
 void Renderer::create_uniform_buffers()
 {
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
@@ -204,14 +230,16 @@ void Renderer::create_descriptor_sets()
 
         for (uint32_t slot = 0; slot < slots; ++slot) {
             vk::ImageView view = *white_image_view_;
+            vk::Sampler sampler = fonts_.sampler();
             if (slot == static_cast<uint32_t>(graphics::TextureSlot::Texture)) {
                 view = fonts_.view();
+                sampler = font_sampler();
             } else if (slot >= graphics::kFirstImageSlot) {
                 view = image_slots_.view(slot - graphics::kFirstImageSlot);
             }
 
             vk::DescriptorImageInfo image_info{
-                .sampler = fonts_.sampler(),
+                .sampler = sampler,
                 .imageView = view,
                 .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal
             };
@@ -328,6 +356,12 @@ void Renderer::begin_frame(const FrameContext& frame, glm::vec4 clear_color)
 
     draw_list_.clear();
     reset_scissor();
+
+    // 动态字号开关会影响字形采样器（放大基准字形用就近），换档时重写字体槽描述符。
+    if (fonts_.atlas().dynamic_sizes() != dynamic_sizes_) {
+        dynamic_sizes_ = fonts_.atlas().dynamic_sizes();
+        update_font_sampler_descriptors();
+    }
 }
 
 void Renderer::end_frame(const FrameContext& frame)

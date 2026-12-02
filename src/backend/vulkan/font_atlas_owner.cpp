@@ -113,23 +113,27 @@ void FontAtlasOwner::create_texture()
 void FontAtlasOwner::create_sampler()
 {
     vk::PhysicalDeviceProperties properties = context_.physical_device().getProperties();
-    const vk::Filter filter = atlas_.smooth() ? vk::Filter::eLinear : vk::Filter::eNearest;
-    vk::SamplerCreateInfo sampler_info{
-        .magFilter = filter,
-        .minFilter = filter,
-        .mipmapMode = vk::SamplerMipmapMode::eNearest,
-        .addressModeU = vk::SamplerAddressMode::eClampToEdge,
-        .addressModeV = vk::SamplerAddressMode::eClampToEdge,
-        .addressModeW = vk::SamplerAddressMode::eClampToEdge,
-        .mipLodBias = 0.0f,
-        .anisotropyEnable = properties.limits.maxSamplerAnisotropy > 1.0f ? vk::True : vk::False,
-        .maxAnisotropy = properties.limits.maxSamplerAnisotropy,
-        .compareEnable = vk::False,
-        .compareOp = vk::CompareOp::eAlways,
-        .minLod = 0.0f,
-        .maxLod = 0.0f
+    const auto make = [&](vk::Filter filter) {
+        vk::SamplerCreateInfo sampler_info{
+            .magFilter = filter,
+            .minFilter = filter,
+            .mipmapMode = vk::SamplerMipmapMode::eNearest,
+            .addressModeU = vk::SamplerAddressMode::eClampToEdge,
+            .addressModeV = vk::SamplerAddressMode::eClampToEdge,
+            .addressModeW = vk::SamplerAddressMode::eClampToEdge,
+            .mipLodBias = 0.0f,
+            .anisotropyEnable = properties.limits.maxSamplerAnisotropy > 1.0f ? vk::True : vk::False,
+            .maxAnisotropy = properties.limits.maxSamplerAnisotropy,
+            .compareEnable = vk::False,
+            .compareOp = vk::CompareOp::eAlways,
+            .minLod = 0.0f,
+            .maxLod = 0.0f
+        };
+        return vk::raii::Sampler{context_.device(), sampler_info};
     };
-    sampler_ = vk::raii::Sampler{context_.device(), sampler_info};
+
+    sampler_ = make(atlas_.smooth() ? vk::Filter::eLinear : vk::Filter::eNearest);
+    nearest_sampler_ = make(vk::Filter::eNearest);
 }
 
 void FontAtlasOwner::sync_texture()

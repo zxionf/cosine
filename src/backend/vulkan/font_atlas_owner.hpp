@@ -24,6 +24,8 @@ public:
 
     vk::ImageView view() const { return *view_; }
     vk::Sampler sampler() const { return *sampler_; }
+    // 放大基准字形时用：就近采样，不做双线性模糊。
+    vk::Sampler nearest_sampler() const { return *nearest_sampler_; }
 
     void set_pixel_ratio(float ratio) { atlas_.set_pixel_ratio(ratio); }
 
@@ -45,5 +47,6 @@ private:
     vk::raii::DeviceMemory image_memory_ = nullptr;
     vk::raii::ImageView view_ = nullptr;
     vk::raii::Sampler sampler_ = nullptr;
+    vk::raii::Sampler nearest_sampler_ = nullptr;
 };
 } // namespace xel::backend::vulkan

@@ -125,6 +125,11 @@ private:
     void end_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
 
     void update_image_slot_descriptors(uint32_t image_index);
+    void update_font_sampler_descriptors();
+    vk::Sampler font_sampler() const
+    {
+        return fonts_.atlas().dynamic_sizes() ? fonts_.sampler() : fonts_.nearest_sampler();
+    }
 
     vk::raii::DescriptorSet& descriptor_set(uint32_t index, uint32_t slot)
     {
@@ -157,7 +162,6 @@ private:
     vk::raii::Image        white_image_        = nullptr;
     vk::raii::DeviceMemory white_image_memory_ = nullptr;
     vk::raii::ImageView    white_image_view_   = nullptr;
-    ImageSlots             image_slots_{context_, resources_};
 
     vk::raii::DescriptorPool descriptor_pool_ = nullptr;
     std::vector<vk::raii::DescriptorSet> descriptor_sets_;
@@ -167,6 +171,7 @@ private:
     std::vector<void*> uniform_buffers_mapped_;
 
     float pixel_scale_ = 1.0f;
+    bool  dynamic_sizes_ = true;
 
     // 顶点和索引
     std::vector<vk::raii::Buffer>       staging_vertex_buffers_;
@@ -190,5 +195,7 @@ private:
     FontAtlasOwner& fonts_;
     PipelineCache& pipelines_;
     PipelineId ui_pipeline_ = PipelineCache::kInvalid;
+    // 必须声明在 context_/resources_ 之后：它的构造要用到这两个引用。
+    ImageSlots image_slots_{context_, resources_};
 };
 } // namespace xel::backend::vulkan

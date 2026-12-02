@@ -36,6 +36,15 @@ Demo::Demo(xel::Application& app) : app_{&app}
     }
 
     upload_demo_images();
+
+    // 本示例默认关掉多字号光栅化：所有字号都放大基准字形（就近采样），
+    // 图集不随缩放增长；要看“每档字号单独栅格化”就设 COSINE_FONT_DYNAMIC_SIZES=1 或按 D。
+    auto& atlas = app_->renderer().font_atlas();
+    atlas.set_dynamic_sizes(false);
+    if (const char* raw = std::getenv("COSINE_FONT_DYNAMIC_SIZES")) {
+        atlas.set_dynamic_sizes(std::atoi(raw) != 0);
+    }
+
     fit_view();
 }
 
@@ -148,6 +157,11 @@ void Demo::handle_event(const xel::event::InputEvent& event)
                 case KeyCode::G:
                     options_.grid = !options_.grid;
                     break;
+                case KeyCode::D: {
+                    auto& atlas = app_->renderer().font_atlas();
+                    atlas.set_dynamic_sizes(!atlas.dynamic_sizes());
+                    break;
+                }
                 case KeyCode::H:
                     show_hud_ = !show_hud_;
                     break;

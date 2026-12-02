@@ -67,7 +67,17 @@ public:
 
     void set_pixel_ratio(float ratio) { pixel_ratio_ = ratio > 0.0f ? ratio : 1.0f; }
     float pixel_ratio() const { return pixel_ratio_; }
-    int glyph_pixel_size(float size) const { return quantize_size(size * pixel_ratio_); }
+
+    // 动态字号：开 → 每个字号档单独栅格化（任意字号最清晰，但图集随缩放增长）；
+    // 关 → 所有字号都用基准字形，大字号靠放大（调用方用就近采样），图集大小与字号无关。
+    void set_dynamic_sizes(bool enabled) { dynamic_sizes_ = enabled; }
+    bool dynamic_sizes() const { return dynamic_sizes_; }
+
+    // 当前字号要查（/要栅格化）的像素尺寸；关掉动态字号时恒为基准字号。
+    int glyph_pixel_size(float size) const
+    {
+        return dynamic_sizes_ ? quantize_size(size * pixel_ratio_) : base_pixel_size_;
+    }
 
     bool valid() const { return tex_width_ > 0 && tex_height_ > 0; }
     int width() const { return tex_width_; }
@@ -136,6 +146,7 @@ private:
     std::unordered_set<uint64_t> missing_;
     int base_pixel_size_ = 16;
     float pixel_ratio_ = 1.0f;
+    bool dynamic_sizes_ = true;
     GlyphLoader glyph_loader_;
     uint64_t revision_ = 0;
     bool last_add_out_of_space_ = false;
