@@ -24,11 +24,7 @@
 
 | 编号 | 内容 | 归属 | 成本 |
 |---|---|---|---|
-| S3 | `Renderer` 再抽 `ImageSlots`（~100 行图片槽管理） | backend | 低 |
 | S4 | `src/cosine/` → `src/editor/` 改名（现在 `cosine/cosine` 与项目同名） | cosine | 低 |
-
-**S3**：`ImageSlot` 的 image/memory/view + placeholder + descriptor 回写（`upload_texture` /
-`clear_texture` / `update_image_slot_descriptors`）。无状态依赖，抽出来风险低。
 
 ---
 

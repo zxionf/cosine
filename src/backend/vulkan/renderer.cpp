@@ -21,7 +21,6 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
 
     create_command_pool();
     create_white_texture();
-    create_placeholder_texture();
     create_dynamic_buffers();
     create_uniform_buffers();
     create_descriptor_pool();
@@ -62,112 +61,23 @@ void Renderer::create_white_texture()
     white_image_view_ = resources_.create_image_view(*white_image_, vk::Format::eR8G8B8A8Unorm);
 }
 
-void Renderer::create_placeholder_texture()
-{
-    // 8×8 棋盘格：未加载的图片槽显示它，与「纯白纯色」区分开
-    constexpr uint32_t kSize = 8;
-    std::array<uint8_t, kSize * kSize * 4> pixels{};
-    for (uint32_t y = 0; y < kSize; ++y) {
-        for (uint32_t x = 0; x < kSize; ++x) {
-            const bool light = ((x / 2) + (y / 2)) % 2 == 0;
-            const uint8_t value = light ? 90 : 60;
-            const std::size_t i = (static_cast<std::size_t>(y) * kSize + x) * 4;
-            pixels[i + 0] = value;
-            pixels[i + 1] = value;
-            pixels[i + 2] = value;
-            pixels[i + 3] = 255;
-        }
-    }
-
-    const vk::DeviceSize image_size = static_cast<vk::DeviceSize>(pixels.size());
-    auto [staging_buffer, staging_memory] = resources_.create_buffer(
-        image_size, vk::BufferUsageFlagBits::eTransferSrc,
-        vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
-    void* data = staging_memory.mapMemory(0, image_size);
-    memcpy(data, pixels.data(), static_cast<std::size_t>(image_size));
-    staging_memory.unmapMemory();
-
-    std::tie(placeholder_image_, placeholder_memory_) = resources_.create_image(
-        kSize, kSize, vk::Format::eR8G8B8A8Srgb, vk::ImageTiling::eOptimal,
-        vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
-        vk::MemoryPropertyFlagBits::eDeviceLocal);
-
-    vk::raii::CommandBuffer cmd = resources_.begin_single_time_commands();
-    resources_.transition_image_layout(cmd, placeholder_image_, vk::ImageLayout::eUndefined,
-                            vk::ImageLayout::eTransferDstOptimal);
-    resources_.copy_buffer_to_image(cmd, staging_buffer, placeholder_image_, kSize, kSize);
-    resources_.transition_image_layout(cmd, placeholder_image_, vk::ImageLayout::eTransferDstOptimal,
-                            vk::ImageLayout::eShaderReadOnlyOptimal);
-    resources_.end_single_time_commands(std::move(cmd));
-
-    placeholder_view_ = resources_.create_image_view(*placeholder_image_, vk::Format::eR8G8B8A8Srgb);
-}
-
 bool Renderer::upload_texture(uint32_t image_index, uint32_t width, uint32_t height,
                               const unsigned char* rgba)
 {
-    if (image_index >= graphics::kMaxImageSlots || width == 0 || height == 0 || rgba == nullptr) {
-        return false;
-    }
-    if (image_slots_.size() < graphics::kMaxImageSlots) {
-        image_slots_.resize(graphics::kMaxImageSlots);
-    }
-
-    const vk::DeviceSize image_size = static_cast<vk::DeviceSize>(width) * height * 4;
-    auto [staging_buffer, staging_memory] = resources_.create_buffer(
-        image_size, vk::BufferUsageFlagBits::eTransferSrc,
-        vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
-    void* data = staging_memory.mapMemory(0, image_size);
-    memcpy(data, rgba, static_cast<std::size_t>(image_size));
-    staging_memory.unmapMemory();
-
-    ImageSlot& slot = image_slots_[image_index];
-    // 尺寸可变：先丢掉旧的 view/image 再重建 Vulkan不支持原地改尺寸
-    slot.view.clear();
-    slot.image.clear();
-    slot.memory.clear();
-
-    std::tie(slot.image, slot.memory) = resources_.create_image(
-        width, height, vk::Format::eR8G8B8A8Srgb, vk::ImageTiling::eOptimal,
-        vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
-        vk::MemoryPropertyFlagBits::eDeviceLocal);
-
-    vk::raii::CommandBuffer cmd = resources_.begin_single_time_commands();
-    resources_.transition_image_layout(cmd, slot.image, vk::ImageLayout::eUndefined,
-                            vk::ImageLayout::eTransferDstOptimal);
-    resources_.copy_buffer_to_image(cmd, staging_buffer, slot.image, width, height);
-    resources_.transition_image_layout(cmd, slot.image, vk::ImageLayout::eTransferDstOptimal,
-                            vk::ImageLayout::eShaderReadOnlyOptimal);
-    resources_.end_single_time_commands(std::move(cmd));
-
-    slot.view = resources_.create_image_view(*slot.image, vk::Format::eR8G8B8A8Srgb);
-    slot.width = width;
-    slot.height = height;
-    slot.valid = true;
+    if (!image_slots_.upload(image_index, width, height, rgba)) return false;
     update_image_slot_descriptors(image_index);
     return true;
 }
 
 void Renderer::clear_texture(uint32_t image_index)
 {
-    if (image_index >= graphics::kMaxImageSlots || image_slots_.size() <= image_index) return;
-    ImageSlot& slot = image_slots_[image_index];
-    slot.view.clear();
-    slot.image.clear();
-    slot.memory.clear();
-    slot.width = 0;
-    slot.height = 0;
-    slot.valid = false;
+    image_slots_.clear(image_index);
     update_image_slot_descriptors(image_index);
 }
 
 void Renderer::set_image_name(uint32_t image_index, std::string name)
 {
-    if (image_index >= graphics::kMaxImageSlots) return;
-    if (image_slots_.size() < graphics::kMaxImageSlots) {
-        image_slots_.resize(graphics::kMaxImageSlots);
-    }
-    image_slots_[image_index].name = std::move(name);
+    image_slots_.set_name(image_index, std::move(name));
 }
 
 std::vector<graphics::TextureResource> Renderer::texture_resources() const
@@ -195,15 +105,14 @@ std::vector<graphics::TextureResource> Renderer::texture_resources() const
     });
 
     for (uint32_t i = 0; i < graphics::kMaxImageSlots; ++i) {
-        const bool uploaded = i < image_slots_.size() && image_slots_[i].valid;
         graphics::TextureResource resource;
         resource.slot = graphics::image_slot(i);
         resource.detail = "image_index " + std::to_string(i);
-        if (uploaded) {
-            const ImageSlot& slot = image_slots_[i];
-            resource.name = slot.name.empty() ? "image " + std::to_string(i) : slot.name;
-            resource.width = slot.width;
-            resource.height = slot.height;
+        if (image_slots_.valid(i)) {
+            const std::string& name = image_slots_.name(i);
+            resource.name = name.empty() ? "image " + std::to_string(i) : name;
+            resource.width = image_slots_.width(i);
+            resource.height = image_slots_.height(i);
             resource.resident = true;
         } else {
             resource.name = "空图片槽";
@@ -219,14 +128,11 @@ std::vector<graphics::TextureResource> Renderer::texture_resources() const
 void Renderer::update_image_slot_descriptors(uint32_t image_index)
 {
     if (image_index >= graphics::kMaxImageSlots) return;
-    if (image_slots_.size() <= image_index) return;
 
     const uint32_t slot = graphics::image_slot(image_index);
-    const ImageSlot& entry = image_slots_[image_index];
-
-    vk::DescriptorImageInfo image_info{
+    const vk::DescriptorImageInfo image_info{
         .sampler = fonts_.sampler(),
-        .imageView = entry.valid ? *entry.view : *placeholder_view_,
+        .imageView = image_slots_.view(image_index),
         .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal
     };
 
@@ -301,7 +207,7 @@ void Renderer::create_descriptor_sets()
             if (slot == static_cast<uint32_t>(graphics::TextureSlot::Texture)) {
                 view = fonts_.view();
             } else if (slot >= graphics::kFirstImageSlot) {
-                view = *placeholder_view_;
+                view = image_slots_.view(slot - graphics::kFirstImageSlot);
             }
 
             vk::DescriptorImageInfo image_info{

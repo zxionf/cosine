@@ -6,6 +6,7 @@
 #include "frame_loop.hpp"
 #include "pipeline_cache.hpp"
 #include "ui_pipeline.hpp"
+#include "image_slots.hpp"
 #include "vertex_layout.hpp"
 #include "../render_backend.hpp"
 #include "../../graphics/drawable.hpp"
@@ -100,7 +101,6 @@ private:
     }
     void create_command_pool();
     void create_white_texture();
-    void create_placeholder_texture();
     void create_texture_image();
     void create_texture_image_view();
     void create_texture_sampler();
@@ -123,17 +123,6 @@ private:
                          glm::vec4 clear_color);
     void begin_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
     void end_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
-
-    struct ImageSlot
-    {
-        vk::raii::Image image = nullptr;
-        vk::raii::DeviceMemory memory = nullptr;
-        vk::raii::ImageView view = nullptr;
-        std::string name;
-        uint32_t width = 0;
-        uint32_t height = 0;
-        bool valid = false;
-    };
 
     void update_image_slot_descriptors(uint32_t image_index);
 
@@ -168,10 +157,7 @@ private:
     vk::raii::Image        white_image_        = nullptr;
     vk::raii::DeviceMemory white_image_memory_ = nullptr;
     vk::raii::ImageView    white_image_view_   = nullptr;
-    vk::raii::Image        placeholder_image_  = nullptr;
-    vk::raii::DeviceMemory placeholder_memory_ = nullptr;
-    vk::raii::ImageView    placeholder_view_   = nullptr;
-    std::vector<ImageSlot> image_slots_;
+    ImageSlots             image_slots_{context_, resources_};
 
     vk::raii::DescriptorPool descriptor_pool_ = nullptr;
     std::vector<vk::raii::DescriptorSet> descriptor_sets_;
