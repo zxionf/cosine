@@ -1,5 +1,5 @@
 #include "graphics/text/font_atlas.hpp"
-#include "ui/system/environment.hpp"
+#include "ui/system/uicontext.hpp"
 #include "ui/widgets/primitives/label.hpp"
 
 #include <cassert>
@@ -46,32 +46,35 @@ void test_cache_invalidated_on_atlas_switch()
     FontAtlas atlas_a = make_atlas(0.6f);
     FontAtlas atlas_b = make_atlas(0.9f);
 
-     xel::ui::set_default_font_atlas(&atlas_a);
+    // 图集经 context 注入：换指针即等于换资源，测量缓存按 resource 失效。
+    xel::ui::UIContext ctx;
+    ctx.font_atlas = &atlas_a;
     xel::ui::Label label("AA");
+    label.set_context(&ctx);
     label.set_text_size(10.0f);
 
     const auto a = label.measure({1000.0f, 1000.0f});
     assert(std::fabs(a.x - 12.0f) < kEps);
 
     // 换图集：advance 0.9 → 宽 18。
-     xel::ui::set_default_font_atlas(&atlas_b);
+    ctx.font_atlas = &atlas_b;
     const auto b = label.measure({1000.0f, 1000.0f});
     assert(std::fabs(b.x - 18.0f) < kEps);
 
     // 切回：应重新计算回 12，而不是复用 18。
-     xel::ui::set_default_font_atlas(&atlas_a);
+    ctx.font_atlas = &atlas_a;
     const auto again = label.measure({1000.0f, 1000.0f});
     assert(std::fabs(again.x - 12.0f) < kEps);
-
-     xel::ui::set_default_font_atlas(nullptr);
 }
 
 void test_cache_invalidated_on_text_and_size()
 {
     FontAtlas atlas = make_atlas(0.6f);
-     xel::ui::set_default_font_atlas(&atlas);
+    xel::ui::UIContext ctx;
+    ctx.font_atlas = &atlas;
 
     xel::ui::Label label("AA");
+    label.set_context(&ctx);
     label.set_text_size(10.0f);
     assert(std::fabs(label.measure({1000.0f, 1000.0f}).x - 12.0f) < kEps);
 
@@ -80,32 +83,32 @@ void test_cache_invalidated_on_text_and_size()
 
     label.set_text_size(20.0f);
     assert(std::fabs(label.measure({1000.0f, 1000.0f}).x - 36.0f) < kEps);
-
-     xel::ui::set_default_font_atlas(nullptr);
 }
 
 void test_cache_invalidated_on_line_spacing()
 {
     FontAtlas atlas = make_atlas(0.6f);
-     xel::ui::set_default_font_atlas(&atlas);
+    xel::ui::UIContext ctx;
+    ctx.font_atlas = &atlas;
 
     xel::ui::Label label("A\nA");
+    label.set_context(&ctx);
     label.set_text_size(10.0f);
     const auto tight = label.measure({1000.0f, 1000.0f});
 
     label.set_line_spacing(5.0f);
     const auto spaced = label.measure({1000.0f, 1000.0f});
     assert(spaced.y > tight.y + 1.0f);
-
-     xel::ui::set_default_font_atlas(nullptr);
 }
 
 void test_cache_invalidated_on_wrap_and_max_lines()
 {
     FontAtlas atlas = make_atlas(0.6f);
-     xel::ui::set_default_font_atlas(&atlas);
+    xel::ui::UIContext ctx;
+    ctx.font_atlas = &atlas;
 
     xel::ui::Label label("AAAA");
+    label.set_context(&ctx);
     label.set_text_size(10.0f);
     label.set_wrap(true);
 
@@ -121,17 +124,17 @@ void test_cache_invalidated_on_wrap_and_max_lines()
     label.set_wrap(false);
     const auto flat = label.measure({10.0f, 1000.0f});
     assert(std::fabs(flat.x - 24.0f) < kEps);
-
-     xel::ui::set_default_font_atlas(nullptr);
 }
 
 // 左对齐不测量：绘制原点就是控件左边（加 bearing），与既有行为一致。
 void test_left_align_skips_measure()
 {
     FontAtlas atlas = make_atlas(0.6f);
-     xel::ui::set_default_font_atlas(&atlas);
+    xel::ui::UIContext ctx;
+    ctx.font_atlas = &atlas;
 
     xel::ui::Label label("A");
+    label.set_context(&ctx);
     label.set_text_size(10.0f);
     label.arrange({{100.0f, 10.0f}, {200.0f, 16.0f}});
 
@@ -139,17 +142,17 @@ void test_left_align_skips_measure()
     label.append_to(list);
     // bearing_x_ratio = 0.1 → 100 + 1
     assert(std::fabs(glyph_x(list) - 101.0f) < kEps);
-
-     xel::ui::set_default_font_atlas(nullptr);
 }
 
 // 居中仍按文本宽度偏移，且与 measure 结果一致。
 void test_center_uses_measured_width()
 {
     FontAtlas atlas = make_atlas(0.6f);
-     xel::ui::set_default_font_atlas(&atlas);
+    xel::ui::UIContext ctx;
+    ctx.font_atlas = &atlas;
 
     xel::ui::Label label("A");
+    label.set_context(&ctx);
     label.set_text_size(10.0f);
     label.set_text_align(xel::ui::TextAlign::Center);
     label.arrange({{100.0f, 10.0f}, {200.0f, 16.0f}});
@@ -158,8 +161,6 @@ void test_center_uses_measured_width()
     label.append_to(list);
     // 宽 6、可用 200 → 偏移 97；加 bearing 1 → 198
     assert(std::fabs(glyph_x(list) - 198.0f) < kEps);
-
-     xel::ui::set_default_font_atlas(nullptr);
 }
 } // namespace
 

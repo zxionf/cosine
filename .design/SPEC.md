@@ -82,13 +82,13 @@ tools/          mtsdf_gen（开发期工具，不参与运行时；依赖 msdfge
 
 ```
 xel::Application app{{1280, 840, "cosine"}};   // window / vulkan / renderer / ui 全部私有成员
-editor = ...(app.ui().root(), app.ui().uisys(), app.renderer())
+editor = ...(app.ui().root(), app.ui().uisys(), app.gfx())
 return app.run([&](float dt) { editor.tick(dt); });
 ```
 
 - `run(frame)` 每帧：`poll_events()` → `gfx().begin(主题背景)` → `frame(dt)` → `ui().tick(dt)` → `gfx().draw(ui().root())` → `gfx().end()`；
   `dt` 取上一帧耗时并夹到 [0, 0.1]；`COSINE_EXIT_AFTER` 在 `run()` 内统一处理，退出前 `device().waitIdle()`。
-- 对外只有窄接口：`ui()`（UiRuntime）、`gfx()`（RenderBackend）、`renderer()`（Vulkan 专用：图片槽）、`window()`；数据成员全部私有。
+- 对外只有窄接口：`ui()`（UiRuntime）、`gfx()`（RenderBackend，含图片槽上传）、`renderer()`（Vulkan 专用：管线/帧循环等调试入口）、`window()`；数据成员全部私有。
 - `save_png(path, w, h)`：固定逻辑尺寸离屏导出（内部 `capture` + `write_png`），examples 的导出分支共用它。
 - 由此全仓只有 **1 份主循环**（在 `Application::run`）；examples 只写建树 + 每帧回调。
 
@@ -182,6 +182,8 @@ return app.run([&](float dt) { editor.tick(dt); });
 - 应用层只依赖 `backend::RenderBackend`（`backend/render_backend.hpp`）：
   `begin(clear) → draw(Drawable) → end()`（窗口目标在 `end()` 内 present），
   离屏读回统一为 `capture(Drawable, w, h)`，PNG 写出是不绑后端的 `backend::write_png`。
+- 图片槽也在接口里：`upload_texture` / `clear_texture` / `set_image_name` / `max_image_slots`，
+  编辑器与示例不需要认识具体 Vulkan 类型。
 - 实现：`vulkan::Renderer : RenderBackend`（`set_scale` 同时管投影与字体栅格化）；
   新后端（Null/软件）只需实现该接口，examples 与快照测试不用改。
 

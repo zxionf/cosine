@@ -44,8 +44,8 @@ constexpr float kStatusHeight = 24.0f;
 // 固定尺寸 + 固定位置：UIRoot 的自由画布布局会尊重子项的 pos/size。
 } // namespace
 
-Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::vulkan::Renderer& renderer)
-    : root_(&root), uisys_(&uisys), renderer_(&renderer)
+Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gfx)
+    : root_(&root), uisys_(&uisys), texture_cache_(gfx)
 {
     // 验证用：COSINE_EDITOR_ROUNDED=1 启动即启用实验性圆角样式。
     if (std::getenv("COSINE_EDITOR_ROUNDED") != nullptr) settings_.rounded_style = true;
@@ -95,7 +95,7 @@ void Editor::build()
     build_toolbar();
     build_panels();
 
-    resource_browser_ = std::make_unique<ResourceBrowser>(*root_, texture_cache_, *renderer_);
+    resource_browser_ = std::make_unique<ResourceBrowser>(*root_, texture_cache_);
     resource_browser_->set_on_import([this](const std::string& path) { import_image(path); });
     resource_browser_->set_on_status([this](const std::string& text) { set_status(text); });
 
@@ -788,12 +788,12 @@ void Editor::sync_resource_directory(const std::string& path)
 
 bool Editor::import_image(const std::string& path)
 {
-    if (renderer_ == nullptr || path.empty()) {
+    if (path.empty()) {
         set_status("import failed: no renderer or empty path");
         return false;
     }
 
-    const std::uint32_t handle = texture_cache_.load(path, *renderer_);
+    const std::uint32_t handle = texture_cache_.load(path);
     if (handle == 0) {
         set_status("import failed: " + path);
         return false;
@@ -823,13 +823,11 @@ bool Editor::import_image(const std::string& path)
 
 void Editor::rebind_textures()
 {
-    if (renderer_ == nullptr) return;
-
     // 旧槽可能属于上一个项目，先清映射再按新项目的路径重新上传。
     texture_cache_.clear();
     for (const auto& [id, source] : project_.scene.nodes()) {
         if (source.type != scene::NodeType::Image || source.texture_path.empty()) continue;
-        const std::uint32_t handle = texture_cache_.load(source.texture_path, *renderer_);
+        const std::uint32_t handle = texture_cache_.load(source.texture_path);
         if (auto* target = project_.scene.find(id)) target->texture_id = handle;
     }
 

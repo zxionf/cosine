@@ -1,4 +1,4 @@
-#include "ui/system/environment.hpp"
+#include "ui/system/uicontext.hpp"
 #include "ui/widgets/primitives/text_input.hpp"
 
 #include "graphics/text/font_atlas.hpp"
@@ -170,9 +170,11 @@ void test_single_line_vertical_centering()
     atlas.begin_generated(128, {1.15f, 0.35f, 1.5f}, true, 16);
     std::vector<unsigned char> bitmap(6 * 10, 220);
     atlas.add_glyph(U'h', bitmap.data(), 6, 10, 6, 0.6f, 0.0f, 0.8f, 16.0f);
-     xel::ui::set_default_font_atlas(&atlas);
+    xel::ui::UIContext ctx;
+    ctx.font_atlas = &atlas;
 
     xel::ui::TextInput input("h", 200.0f);
+    input.set_context(&ctx);
     input.arrange({{10.0f, 20.0f}, {200.0f, 30.0f}});
 
     xel::graphics::DrawList list;
@@ -198,8 +200,6 @@ void test_single_line_vertical_centering()
     const float margin_top = ink_min_y - 20.0f;
     const float margin_bottom = 50.0f - ink_max_y;
     assert(std::fabs(margin_top - margin_bottom) <= 4.0f);
-
-     xel::ui::set_default_font_atlas(nullptr);
 }
 void test_height_cap()
 {

@@ -3,7 +3,7 @@
 #include "model/command.hpp"
 #include "model/player.hpp"
 #include "model/project.hpp"
-#include "backend/vulkan/renderer.hpp"
+#include "backend/render_backend.hpp"
 #include "editor_settings.hpp"
 #include "resource_browser.hpp"
 #include "settings_window.hpp"
@@ -47,7 +47,7 @@ class PreviewPane;
 class Editor
 {
 public:
-    Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::vulkan::Renderer& renderer);
+    Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gfx);
 
     // 每帧调用：跟踪窗口尺寸变化并重排。
     void tick(float dt);
@@ -106,7 +106,6 @@ private:
     std::string project_path_;
     std::unique_ptr<model::Player> player_;
     ui::DialogHost* file_dialog_ = nullptr;
-    backend::vulkan::Renderer* renderer_ = nullptr;
     TextureCache texture_cache_;
     model::CommandStack stack_{256};
     float pending_before_ = 0.0f;

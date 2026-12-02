@@ -2,7 +2,7 @@
 #include "graphics/text/font_atlas_builder.hpp"
 #include "graphics/text/font_face.hpp"
 #include "core/utf8.hpp"
-#include "ui/system/environment.hpp"
+#include "ui/system/uicontext.hpp"
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/text_input.hpp"
 
@@ -87,9 +87,12 @@ void test_font_atlas_and_wrap()
                               glm::vec4{1.0f}, 48.0f, 2, true);
     assert(!wrapped_list.batches().empty());
 
-     xel::ui::set_default_font_atlas(&atlas);
+    // 图集只经 UIContext 注入（独立控件没有 root 时也一样）。
+    xel::ui::UIContext ctx;
+    ctx.font_atlas = &atlas;
 
     xel::ui::Label label("Hello World Hello World");
+    label.set_context(&ctx);
     label.set_wrap(true);
     label.set_max_lines(2);
     label.set_ellipsis(true);
@@ -102,6 +105,7 @@ void test_font_atlas_and_wrap()
     assert(!label_list.batches().empty());
 
     xel::ui::TextInput input("中文", 200.0f);
+    input.set_context(&ctx);
     input.set_geometry({{0.0f, 0.0f}, {200.0f, 40.0f}});
     input.set_pos(0.0f, 0.0f);
     input.set_size(200.0f, 40.0f);
@@ -112,8 +116,6 @@ void test_font_atlas_and_wrap()
     input.on_mouse_down({199.0f, 20.0f}, 0);
     input.on_char(U'B');
     assert(input.text().back() == 'B');
-
-     xel::ui::set_default_font_atlas(nullptr);
 }
 
 void test_font_builder()

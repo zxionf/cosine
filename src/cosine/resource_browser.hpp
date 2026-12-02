@@ -1,6 +1,5 @@
 #pragma once
 
-#include "backend/vulkan/renderer.hpp"
 #include "texture_cache.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/containers/vbox.hpp"
@@ -30,7 +29,7 @@ namespace xel::editor
 class ResourceBrowser
 {
 public:
-    ResourceBrowser(ui::UIRoot& root, TextureCache& cache, backend::vulkan::Renderer& renderer);
+    ResourceBrowser(ui::UIRoot& root, TextureCache& cache);
     ~ResourceBrowser();
 
     // 打开项目后调用：切换根目录并刷新。
@@ -68,7 +67,6 @@ private:
     std::vector<ui::Button*> category_buttons_;
 
     TextureCache* cache_ = nullptr;
-    backend::vulkan::Renderer* renderer_ = nullptr;
     std::string root_directory_{"."};
     int filter_ = 0;
     std::function<void(const std::string&)> on_import_;

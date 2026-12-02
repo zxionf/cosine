@@ -1,6 +1,6 @@
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/text/text_debug.hpp"
-#include "ui/system/environment.hpp"
+#include "ui/system/uicontext.hpp"
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/typography.hpp"
 
@@ -163,11 +163,13 @@ void test_line_spacing_measure()
 void test_label_alignment_and_snap()
 {
     FontAtlas atlas = make_atlas();
-     xel::ui::set_default_font_atlas(&atlas);
+    xel::ui::UIContext ctx;
+    ctx.font_atlas = &atlas;
 
     const float advance = 6.0f; // 单字 'A' 的宽度
 
     xel::ui::Label left("A");
+    left.set_context(&ctx);
     left.set_text_size(10.0f);
     left.arrange({{100.0f, 10.0f}, {200.0f, 16.0f}});
     DrawList left_list;
@@ -175,6 +177,7 @@ void test_label_alignment_and_snap()
     assert(std::fabs(glyph_x(left_list) - 101.0f) < kEps); // 101 = 100 + 0.1*10
 
     xel::ui::Label center("A");
+    center.set_context(&ctx);
     center.set_text_size(10.0f);
     center.set_text_align(xel::ui::TextAlign::Center);
     center.arrange({{100.0f, 10.0f}, {200.0f, 16.0f}});
@@ -184,6 +187,7 @@ void test_label_alignment_and_snap()
     assert(std::fabs(glyph_x(center_list) - expected_center) < kEps);
 
     xel::ui::Label right("A");
+    right.set_context(&ctx);
     right.set_text_size(10.0f);
     right.set_text_align(xel::ui::TextAlign::Right);
     right.arrange({{100.0f, 10.0f}, {200.0f, 16.0f}});
@@ -194,6 +198,7 @@ void test_label_alignment_and_snap()
 
     // 像素对齐：0.4 的亚像素偏移被抹平。
     xel::ui::Label snapped("A");
+    snapped.set_context(&ctx);
     snapped.set_text_size(10.0f);
     snapped.arrange({{100.4f, 10.4f}, {200.0f, 16.0f}});
     DrawList snapped_list;
@@ -202,6 +207,7 @@ void test_label_alignment_and_snap()
     assert(std::fabs(snapped_x - std::round(snapped_x)) < kEps);
 
     xel::ui::Label unsnapped("A");
+    unsnapped.set_context(&ctx);
     unsnapped.set_text_size(10.0f);
     unsnapped.set_pixel_snap(false);
     unsnapped.arrange({{100.4f, 10.4f}, {200.0f, 16.0f}});
@@ -210,8 +216,6 @@ void test_label_alignment_and_snap()
     const float raw_x = glyph_x(unsnapped_list);
     assert(std::fabs(raw_x - (101.4f)) < kEps);
     assert(std::fabs(raw_x - snapped_x) > 0.2f);
-
-     xel::ui::set_default_font_atlas(nullptr);
 }
 
 void test_text_role_sizes()

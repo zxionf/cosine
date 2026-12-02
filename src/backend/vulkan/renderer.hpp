@@ -69,11 +69,11 @@ public:
         set_font_pixel_ratio(scale);
     }
 
-    bool upload_texture(uint32_t image_index, uint32_t width, uint32_t height,
-                        const unsigned char* rgba);
-    void clear_texture(uint32_t image_index);
-    void set_image_name(uint32_t image_index, std::string name);
-    static constexpr uint32_t max_image_slots() { return graphics::kMaxImageSlots; }
+    bool upload_texture(std::uint32_t image_index, std::uint32_t width, std::uint32_t height,
+                        const unsigned char* rgba) override;
+    void clear_texture(std::uint32_t image_index) override;
+    void set_image_name(std::uint32_t image_index, std::string name) override;
+    std::uint32_t max_image_slots() const override { return graphics::kMaxImageSlots; }
 
     std::vector<graphics::TextureResource> texture_resources() const override;
 

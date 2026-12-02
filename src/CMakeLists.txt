@@ -71,7 +71,6 @@ add_library(cosine_ui STATIC
     ui/layout/layout_state.cpp
     ui/layout/measure_child.cpp
     ui/system/root.cpp
-    ui/system/environment.cpp
     ui/system/modal_stack.cpp
     ui/system/ui_system.cpp
     ui/system/ui_runtime.cpp

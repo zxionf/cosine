@@ -173,9 +173,9 @@ void test_style_does_not_depend_on_widgets()
     }
 }
 
-// D10：graphics 层不得持有可变全局状态（主题 / 图集指针）。
-// 曾经的 `active_font_atlas()` 是个进程级裸指针，谁在什么时候设的不可推理；
-// 现在回退集中在 ui/system/environment（有名字、可枚举、由 ui 拥有）。
+// D10：不得有进程级可变回退（主题 / 图集指针）。
+// 曾经的 `active_font_atlas()` 与 `ui::Environment` 都是可写全局，谁在什么时候设的不可推理；
+// 现在主题与图集只经 UIContext 注入，无 context 时回退到只读默认主题。
 void test_graphics_has_no_mutable_globals()
 {
     const std::vector<std::string> exts{".hpp", ".cpp"};
@@ -183,10 +183,11 @@ void test_graphics_has_no_mutable_globals()
     check(hits == 0, "D10: graphics/ has no active_font_atlas global",
           "hits=" + std::to_string(hits));
 
-    // 回退只能出现在 environment() 与 Node 的两个 getter 里。
-    const int env = count_code_lines_with(ui_root(), "environment()", exts);
-    check(env > 0 && env <= 6, "D10: environment() is the single fallback seam",
-          "lines=" + std::to_string(env));
+    const int env = count_occurrences(ui_root(), "environment()", exts);
+    check(env == 0, "D10: no environment() global fallback",
+          "hits=" + std::to_string(env));
+    check(!fs::exists(ui_root() / "system" / "environment.hpp"),
+          "D10: system/environment.hpp is gone");
 }
 
 // D9：绘制入口唯一——`append_to` 只在 Node 覆写（final），控件只实现 paint(PaintContext&)。
@@ -254,6 +255,13 @@ void test_ui_does_not_depend_on_backend()
         + count_occurrences(ui_root() / "system", "#include \"ui/widgets/containers/", exts);
     check(concrete == 0, "D6: ui/system does not include concrete widgets",
           "hits=" + std::to_string(concrete));
+
+    // 反向：backend/platform 也不得 include ui/（图集与主题只经接口/上下文注入）。
+    const int reverse = count_occurrences(src_root() / "backend", "#include \"ui/", exts)
+        + count_occurrences(src_root() / "backend", "../../ui/", exts)
+        + count_occurrences(src_root() / "platform", "#include \"ui/", exts);
+    check(reverse == 0, "D6: backend/platform do not include ui/*",
+          "hits=" + std::to_string(reverse));
 }
 
 // D7：平台细节只活在 backend/ 与 platform/（窗口实现与 GLFW 挨在一起）。

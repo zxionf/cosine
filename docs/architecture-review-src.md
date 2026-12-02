@@ -420,7 +420,7 @@ P3 已落地：`core/`（display_scale / utf8）、`platform/`（window / asset_
 |---|---|---|---|---|
 | **P0** | vertex.hpp 去 vulkan、图元换 White 槽、删死代码与空目录 | 极低（纯编译期/等价替换） | 快照不变 | ✅ **完成**（见 §7） |
 | **P1** | 拆 `model/`、搬领域视图到 editor、`cosine_ui` 解依赖 | 低（只动文件位置） | `ctest` 全绿 | ✅ **完成**（见 §8） |
-| **P2** | `RenderBackend` 补全 + 工厂；`Renderer` 抽 3 个类 | 中（碰 Vulkan 生命周期） | 快照不变 | 待开始 |
+| **P2** | `RenderBackend` 补全 + 工厂；`Renderer` 抽 3 个类 | 中（碰 Vulkan 生命周期） | 快照不变 | 进行中：接口已补全，工厂未做 |
 | **P3** | `core/`、`platform/`、`graphics/` 再细分 target | 低（只动 CMake 路径） | `ctest` 全绿 | ✅ **完成**：`core/`、`platform/` 归位，新增 `cosine_core` / `cosine_graphics` / `cosine_events`（仍不是最终图层树，见 §3） |
 
 每个阶段单独一个 commit，P2 之前的所有阶段**都不应改变任何像素**
@@ -620,7 +620,8 @@ wc -l src/backend/vulkan/renderer.cpp                        # 1432 → ~700
 
 ### 剩余 P2 / P3
 
-- **P2-1**：`RenderBackend` 补全（`upload_texture`/`clear_texture`/`wait_idle`/工厂）
+- **P2-1**（接口部分已完成）：`RenderBackend` 已含 `upload_texture` / `clear_texture` /
+  `set_image_name` / `max_image_slots`，`cosine_editor` 只依赖接口；剩余 `wait_idle` 与工厂未做。
 - **P2-2**：`Renderer` 抽 `VulkanResources` / `FontTexture` / `ImageSlots`
 - **P3**：`core/`（`display_scale`、`utf8`）、`platform/`（`window`、`asset_path`、`png_writer`）
   的目录归位与 target 细分；`src/cosine/` → `src/editor/` 改名

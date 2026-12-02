@@ -22,9 +22,8 @@ constexpr float kLeftWidth = 110.0f;
 constexpr float kRightWidth = 240.0f;
 } // namespace
 
-ResourceBrowser::ResourceBrowser(ui::UIRoot& root, TextureCache& cache,
-                                 backend::vulkan::Renderer& renderer)
-    : cache_{&cache}, renderer_{&renderer}
+ResourceBrowser::ResourceBrowser(ui::UIRoot& root, TextureCache& cache)
+    : cache_{&cache}
 {
     std::error_code dir_ec;
     const std::filesystem::path cwd = std::filesystem::current_path(dir_ec);
@@ -332,8 +331,8 @@ void ResourceBrowser::refresh_info()
         int channels = 0;
         if (stbi_info(path.c_str(), &w, &h, &channels) != 0) {
             extra = std::format("{} × {} px", w, h);
-            if (preview_ != nullptr && cache_ != nullptr && renderer_ != nullptr) {
-                const std::uint32_t id = cache_->load(path, *renderer_);
+            if (preview_ != nullptr && cache_ != nullptr) {
+                const std::uint32_t id = cache_->load(path);
                 if (id != 0) {
                     preview_->set_texture_id(id);
                     preview_->set_texture_size(

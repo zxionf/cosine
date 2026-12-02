@@ -4,7 +4,6 @@
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/line.hpp"
 #include "ui/layout/measure_child.hpp"
-#include "ui/system/environment.hpp"
 #include "ui/paint/painters.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
@@ -56,15 +55,15 @@ Node::~Node() = default;
 const Theme& Node::ui_theme() const
 {
     if (auto* ctx = context()) return ctx->theme();
-    // 无 context：回退到环境（单一入口，见 ui/system/environment.hpp）。
-    const Theme* fallback = environment().theme;
-    return fallback != nullptr ? *fallback : theme();
+    // 无 context（独立控件/构造期）：只读默认主题，没有进程级可变回退。
+    return theme();
 }
 
 graphics::FontAtlas* Node::font_atlas() const
 {
+    // 图集只经 UIContext 注入；没有 context 就不画文字。
     if (auto* ctx = context()) return ctx->font_atlas;
-    return environment().font_atlas;
+    return nullptr;
 }
 
 // ── 事件：单一入口，默认转发到 17 个钩子 ──

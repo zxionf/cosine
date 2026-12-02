@@ -25,7 +25,7 @@ int main(int argc, char** argv)
 
         // Editor 在 Application 之后构造，保证 root/uisys 已就绪；
         // 析构顺序相反，Editor 先销毁。
-        xel::editor::Editor editor{app.ui().root(), app.ui().uisys(), app.renderer()};
+        xel::editor::Editor editor{app.ui().root(), app.ui().uisys(), app.gfx()};
 
         // 离屏导出：完成一次布局后渲染到 PNG 并退出。
         if (const char* png = std::getenv("COSINE_EXPORT_PNG")) {

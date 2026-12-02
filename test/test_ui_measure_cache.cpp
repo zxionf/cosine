@@ -6,7 +6,7 @@
 //   2. 单一存储：invalidate_measure() 能清掉派生类（Label）的缓存；
 //   3. 控件的派生输入变化（改文本）必须 miss，相同输入必须 hit；
 //   4. TreeView 的行缓存挂在同一失效路径上。
-#include "ui/system/environment.hpp"
+#include "ui/system/uicontext.hpp"
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/layout/measure_cache.hpp"
 #include "ui/style/theme.hpp"
@@ -75,18 +75,20 @@ public:
 };
 
 // 最小图集：Label 只有拿到 FontAtlas 才会走带缓存的测量路径。
+// 图集经 UIContext 注入到控件（不再有进程级默认图集）。
 struct AtlasRig
 {
     graphics::FontAtlas atlas;
+    ui::UIContext ctx;
     AtlasRig()
     {
         std::vector<unsigned char> pixels(64 * 64 * 4, 0);
         atlas.load(64, 64, pixels.data());
         std::vector<unsigned char> bitmap(8 * 10, 200);
         atlas.add_glyph(U'a', bitmap.data(), 8, 10, 8, 0.6f, 0.1f, 0.7f, 16.0f);
-        xel::ui::set_default_font_atlas(&atlas);
+        ctx.font_atlas = &atlas;
     }
-    ~AtlasRig() { xel::ui::set_default_font_atlas(nullptr); }
+    void attach(ui::Widget& widget) { widget.set_context(&ctx); }
 };
 } // namespace
 
@@ -136,6 +138,7 @@ void test_label_uses_unified_cache()
 {
     AtlasRig rig;
     LabelProbe label;
+    rig.attach(label);
     label.measure({300.0f, 200.0f});
     check(label.hit_text("alpha", label.text_size()),
           "Label caches its measurement in the unified cache");

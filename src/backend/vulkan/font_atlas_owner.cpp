@@ -2,7 +2,6 @@
 
 #include "platform/asset_path.hpp"
 #include "../../graphics/text/font_atlas_builder.hpp"
-#include "../../ui/system/environment.hpp"
 
 #include <cstring>
 #include <iostream>
@@ -19,7 +18,6 @@ FontAtlasOwner::FontAtlasOwner(VulkanContext& context, VulkanResources& resource
     create_atlas();
     create_texture();
     create_sampler();
-    ui::set_default_font_atlas(&atlas_);
 }
 
 void FontAtlasOwner::create_atlas()

@@ -4,11 +4,11 @@
 
 namespace xel::editor
 {
-std::uint32_t TextureCache::load(const std::string& path, backend::vulkan::Renderer& renderer)
+std::uint32_t TextureCache::load(const std::string& path)
 {
     if (path.empty()) return 0;
     if (const auto it = by_path_.find(path); it != by_path_.end()) return it->second.slot + 1;
-    if (next_slot_ >= renderer.max_image_slots()) return 0;
+    if (next_slot_ >= backend_.max_image_slots()) return 0;
 
     int width = 0;
     int height = 0;
@@ -19,7 +19,7 @@ std::uint32_t TextureCache::load(const std::string& path, backend::vulkan::Rende
         return 0;
     }
 
-    const bool ok = renderer.upload_texture(
+    const bool ok = backend_.upload_texture(
         next_slot_, static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), pixels);
     stbi_image_free(pixels);
     if (!ok) return 0;
@@ -38,7 +38,7 @@ std::uint32_t TextureCache::find(const std::string& path) const
 
 void TextureCache::clear()
 {
-    // 槽位由 renderer 持有：这里只清映射，不主动回收 GPU 资源。
+    // 槽位由 backend 持有：这里只清映射，不主动回收 GPU 资源。
     // 重新加载项目时会走 load() 重新上传（槽索引从 0 重新分配）。
     by_path_.clear();
     next_slot_ = 0;
