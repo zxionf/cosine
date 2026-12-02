@@ -14,7 +14,7 @@ namespace xel::ui
 class RadioGroup : public Vbox
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Radio; }
+    NodeRole semantics_role() const override { return NodeRole::Radio; }
     explicit RadioGroup(float width = 200.0f)
         : Vbox(0.0f, 0.0f, width, 0.0f)
     {
@@ -94,13 +94,13 @@ public:
 
     void on_focus_gained() override
     {
-        Widget::on_focus_gained();
+        Node::on_focus_gained();
         sync_group_focus();
     }
 
     void on_focus_lost() override
     {
-        Widget::on_focus_lost();
+        Node::on_focus_lost();
         clear_group_focus();
     }
 

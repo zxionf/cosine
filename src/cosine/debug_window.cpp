@@ -68,7 +68,7 @@ std::string widget_name(const ui::Node* widget)
     if (dynamic_cast<const ui::SceneView*>(widget) != nullptr) return "SceneView";
     if (dynamic_cast<const ui::TreeView*>(widget) != nullptr) return "TreeView";
     if (dynamic_cast<const ui::TimelineView*>(widget) != nullptr) return "TimelineView";
-    return "Widget";
+    return "Node";
 }
 
 void set_debug_recursive(ui::Node* widget, bool enabled)
@@ -93,7 +93,7 @@ void apply_text_debug_recursive(ui::Node* widget, const ui::Node* skip,
     }
 }
 
-void notify_layout(ui::Widget* widget)
+void notify_layout(ui::Node* widget)
 {
     if (widget == nullptr) return;
     widget->mark_layout_dirty();
@@ -136,7 +136,7 @@ bool DebugWindow::visible() const
     return window_ != nullptr && window_->visible();
 }
 
-bool DebugWindow::is_own(const ui::Widget* widget) const
+bool DebugWindow::is_own(const ui::Node* widget) const
 {
     return is_descendant(widget, window_);
 }
@@ -168,10 +168,10 @@ void DebugWindow::build()
     widget_page->set_min_size({0.0f, 0.0f});
     widget_page->set_max_size({10000.0f, 10000.0f});
     build_widget_page(*widget_page);
-    view_ptr->add_page("Widget", std::move(widget_page));
+    view_ptr->add_page("Node", std::move(widget_page));
 
     auto font_page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
-    // 同 Widget 页：显式 0 优先后主题只会影响未设定过的面板。
+    // 同 Node 页：显式 0 优先后主题只会影响未设定过的面板。
     font_page->set_padding(4.0f);
     font_page->set_min_size({0.0f, 0.0f});
     font_page->set_max_size({10000.0f, 10000.0f});
@@ -448,11 +448,11 @@ void DebugWindow::update_layout_page()
         if (!has) {
             layout_state_->set_text("state: -");
         } else {
-            const char* display = target_->display() == ui::Widget::Display::Flow ? "flow"
-                : target_->display() == ui::Widget::Display::Positioned        ? "positioned"
+            const char* display = target_->display() == ui::Node::Display::Flow ? "flow"
+                : target_->display() == ui::Node::Display::Positioned        ? "positioned"
                                                                                 : "hidden";
-            const char* overflow = target_->overflow() == ui::Widget::Overflow::Visible ? "visible"
-                : target_->overflow() == ui::Widget::Overflow::Clip                      ? "clip"
+            const char* overflow = target_->overflow() == ui::Node::Overflow::Visible ? "visible"
+                : target_->overflow() == ui::Node::Overflow::Clip                      ? "clip"
                                                                                           : "scroll";
             layout_state_->set_text(std::format(
                 "state: display {}  overflow {}  overflows {}  dirty {}  measure_valid {}  baseline {:.1f}",
@@ -498,9 +498,9 @@ void DebugWindow::update(const ui::UISystem& uisys, float dt)
     }
 
     hovered_ = nullptr;
-    const ui::Widget* hovered = uisys.hovered();
+    const ui::Node* hovered = uisys.hovered();
     if (hovered != nullptr && hovered != root_ && !is_own(hovered)) {
-        hovered_ = const_cast<ui::Widget*>(hovered);
+        hovered_ = const_cast<ui::Node*>(hovered);
         if (follow_) {
             if (hovered_ == hover_candidate_) {
                 hover_time_ += dt;

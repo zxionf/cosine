@@ -37,7 +37,7 @@ public:
 
     void toggle() { set_visible(!visible()); }
 
-    void update(const graphics::FrameStats& stats, const Widget* hovered, const Widget* focused, glm::vec2 scroll)
+    void update(const graphics::FrameStats& stats, const Node* hovered, const Node* focused, glm::vec2 scroll)
     {
         label_->set_text(std::format(
             "FPS: {:.1f}\nframe: {:.2f} ms\n"
@@ -59,7 +59,7 @@ public:
     const std::string& text() const { return label_->text(); }
 
 private:
-    static std::string widget_name(const Widget* widget)
+    static std::string widget_name(const Node* widget)
     {
         if (!widget) return "-";
         if (dynamic_cast<const Label*>(widget)) return "Label";
@@ -75,7 +75,7 @@ private:
         if (dynamic_cast<const ColorRect*>(widget)) return "ColorRect";
         if (dynamic_cast<const Spacer*>(widget)) return "Spacer";
         if (dynamic_cast<const Splitter*>(widget)) return "Splitter";
-        return "Widget";
+        return "Node";
     }
 
     Label* label_ = nullptr;

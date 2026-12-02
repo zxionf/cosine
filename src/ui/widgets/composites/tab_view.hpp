@@ -4,7 +4,7 @@
 #include "ui/layout/layout_utils.hpp"
 #include "ui/system/uicontext.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
@@ -18,10 +18,10 @@ namespace xel::ui
 {
 // 带标签栏的页面容器：标签栏固定在上方，内容区显示当前选中的页面。
 // 内部 children()[0] 是 TabBar，其余为页面（page(i) == child_at(i + 1)）。
-class TabView : public Widget
+class TabView : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::TabView; }
+    NodeRole semantics_role() const override { return NodeRole::TabView; }
     TabView()
     {
         auto bar = std::make_unique<TabBar>();
@@ -51,7 +51,7 @@ public:
         return index;
     }
 
-    // 兼容 Widget::add：作为新页面加入，标签名自动生成。
+    // 兼容 Node::add：作为新页面加入，标签名自动生成。
     void add(std::unique_ptr<Node> child) override
     {
         add_page("Tab " + std::to_string(page_count() + 1), std::move(child));
@@ -119,7 +119,7 @@ public:
 
     void set_context(UIContext* context) override
     {
-        Widget::set_context(context);
+        Node::set_context(context);
         // 与 Panel 同规则：显式 set_padding() 过就不再用主题值覆盖。
         if (context) apply_theme_padding(context->theme().padding);
     }
@@ -127,7 +127,7 @@ public:
     void invalidate_measure() override
     {
         // 子项无需递归：measure 缓存带布局轮次键，下一轮自然重算。
-        Widget::invalidate_measure();
+        Node::invalidate_measure();
     }
 
     glm::vec2 measure(glm::vec2 constraints) override
@@ -149,11 +149,11 @@ public:
         for (std::size_t i = 1; i < child_count(); ++i) {
             if (static_cast<int>(i) - 1 != selected()) child_at(i)->mark_measured();
         }
-        if (Widget* current = page(selected())) {
+        if (Node* current = page(selected())) {
             if (page_fill_ && is_bounded(inner.x) && is_bounded(inner.y)) {
                 content = inner;
             } else {
-                const glm::vec2 cs = Widget::measure_child(*current, inner);
+                const glm::vec2 cs = Node::measure_child(*current, inner);
                 content = {std::min(cs.x, is_bounded(inner.x) ? inner.x : cs.x),
                            std::min(cs.y, is_bounded(inner.y) ? inner.y : cs.y)};
             }
@@ -222,7 +222,7 @@ public:
             auto* child = child_at(i);
             glm::vec2 size = content.size;
             if (!page_fill_) {
-                const glm::vec2 measured = Widget::measure_child(*child, content.size);
+                const glm::vec2 measured = Node::measure_child(*child, content.size);
                 size = {std::min(measured.x, content.size.x), std::min(measured.y, content.size.y)};
             }
             child->arrange({content.pos, size});

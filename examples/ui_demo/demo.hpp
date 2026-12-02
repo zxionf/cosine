@@ -24,7 +24,7 @@
 #include "ui/widgets/containers/vbox.hpp"
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/typography.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/root.hpp"
 
@@ -118,8 +118,8 @@ public:
     void note(std::string text);
 
     // ── 每帧（main 调用）：刷新状态栏 ──────────────────────────────
-    void update(float dt, const graphics::FrameStats& stats, ui::Widget* hovered,
-                ui::Widget* focused);
+    void update(float dt, const graphics::FrameStats& stats, ui::Node* hovered,
+                ui::Node* focused);
 
 private:
     void build_shell();
@@ -157,11 +157,11 @@ std::unique_ptr<Demo> create(ui::UIRoot& root, std::function<void(float)> set_ui
 
 // ── 分区构建辅助（各 sections/*.cpp 共用）─────────────────────────
 // 说明文字（自动换行）。
-ui::Paragraph& hint(ui::Widget& parent, std::string text);
+ui::Paragraph& hint(ui::Node& parent, std::string text);
 // 水平行：交叉轴居中、横向铺满；返回可继续 add 的 Hbox。
-ui::Hbox& row(ui::Widget& parent, float spacing = 8.0f);
+ui::Hbox& row(ui::Node& parent, float spacing = 8.0f);
 // 分组卡片：标题行 + 内容列，**不可折叠**（返回内容列，直接往里 add）。
 ui::Vbox& group(ui::Vbox& column, std::string title);
 // 间距块。
-void gap(ui::Widget& parent, float height);
+void gap(ui::Node& parent, float height);
 } // namespace demo

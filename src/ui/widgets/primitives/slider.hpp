@@ -2,7 +2,7 @@
 
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
 
@@ -15,10 +15,10 @@
 
 namespace xel::ui
 {
-class Slider : public Widget
+class Slider : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Slider; }
+    NodeRole semantics_role() const override { return NodeRole::Slider; }
     explicit Slider(float width = 180.0f)
         : preferred_width_{width}
     {}
@@ -175,7 +175,7 @@ public:
         }
         return false;
     }
-    void on_focus_lost() override { input.dragging = false; Widget::on_focus_lost(); }
+    void on_focus_lost() override { input.dragging = false; Node::on_focus_lost(); }
 
 private:
     void update_from_pos(glm::vec2 pos)

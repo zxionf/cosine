@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "ui/geom/align.hpp"
 
 #include <cstddef>
@@ -11,7 +11,7 @@ namespace xel::ui
 {
 // 流式换行：子项按顺序从左到右排，放不下就换行。
 // 用于工具栏、标签云、卡片流这类「数量不定、宽度不一」的内容。
-class Wrap : public Widget
+class Wrap : public Node
 {
 public:
     Wrap(float x, float y, float width, float height);
@@ -64,7 +64,7 @@ public:
     }
     Align cross_align() const { return cross_align_; }
 
-    Align resolve_align(const Widget& child) const;
+    Align resolve_align(const Node& child) const;
 
     // 裸容器也要跟随主题度量：显式设过的值仍然优先。定义在 .cpp。
     void set_context(UIContext* context) override;

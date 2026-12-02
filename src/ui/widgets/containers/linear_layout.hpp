@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/geom/layout_metrics.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <memory>
 
@@ -15,10 +15,10 @@ namespace xel::ui
 // 尺寸解算交给 ui/layout_budget.hpp 的 resolve_main_axis（pct 预算 + flex grow/shrink），
 // 这里只负责：内容区计算、主轴对齐（Start/Center/End/SpaceBetween）、交叉轴对齐与 stretch、
 // 绝对定位子项摆放。
-class LinearLayout : public Widget
+class LinearLayout : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Panel; }
+    NodeRole semantics_role() const override { return NodeRole::Panel; }
     enum class Axis
     {
         Vertical,
@@ -61,7 +61,7 @@ public:
         mark_layout_dirty();
     }
     MainAlign main_align() const { return main_align_; }
-    Align resolve_align(const Widget& child) const;
+    Align resolve_align(const Node& child) const;
 
     // 裸容器跟随主题度量，显式设过的值优先。
     void set_context(UIContext* context) override;

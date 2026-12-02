@@ -12,7 +12,7 @@ namespace xel::ui
 //
 // 注意：这是**给外部看的语义**，与内部实现分类（叶子 / 容器 / ListView）
 // 是两件事——Panel 既可能是一个 Vbox，也可能是一个自绘容器。
-enum class WidgetRole : std::uint8_t
+enum class NodeRole : std::uint8_t
 {
     Custom,
     Panel,
@@ -42,7 +42,7 @@ enum class WidgetRole : std::uint8_t
 // 禁止给 Semantics 加 setter，否则它会变成第二个状态所有者。
 struct Semantics
 {
-    WidgetRole role = WidgetRole::Custom;
+    NodeRole role = NodeRole::Custom;
     std::string_view label;   // 控件名/无障碍名（指向控件自己的字符串，调用方不持有）
     bool enabled = true;
     bool focused = false;
@@ -52,37 +52,37 @@ struct Semantics
     bool editable = false;    // 可编辑（TextField）
 };
 
-inline const char* to_string(WidgetRole role)
+inline const char* to_string(NodeRole role)
 {
     switch (role) {
-        case WidgetRole::Custom:     return "custom";
-        case WidgetRole::Panel:      return "panel";
-        case WidgetRole::Button:     return "button";
-        case WidgetRole::CheckBox:   return "checkbox";
-        case WidgetRole::Radio:      return "radio";
-        case WidgetRole::Slider:     return "slider";
-        case WidgetRole::TextField:  return "textfield";
-        case WidgetRole::Label:      return "label";
-        case WidgetRole::Image:      return "image";
-        case WidgetRole::List:       return "list";
-        case WidgetRole::Table:      return "table";
-        case WidgetRole::Tree:       return "tree";
-        case WidgetRole::Menu:       return "menu";
-        case WidgetRole::MenuItem:   return "menuitem";
-        case WidgetRole::Dialog:     return "dialog";
-        case WidgetRole::Tooltip:    return "tooltip";
-        case WidgetRole::Splitter:   return "splitter";
-        case WidgetRole::Progress:   return "progress";
-        case WidgetRole::ScrollView: return "scrollview";
-        case WidgetRole::TabView:    return "tabview";
+        case NodeRole::Custom:     return "custom";
+        case NodeRole::Panel:      return "panel";
+        case NodeRole::Button:     return "button";
+        case NodeRole::CheckBox:   return "checkbox";
+        case NodeRole::Radio:      return "radio";
+        case NodeRole::Slider:     return "slider";
+        case NodeRole::TextField:  return "textfield";
+        case NodeRole::Label:      return "label";
+        case NodeRole::Image:      return "image";
+        case NodeRole::List:       return "list";
+        case NodeRole::Table:      return "table";
+        case NodeRole::Tree:       return "tree";
+        case NodeRole::Menu:       return "menu";
+        case NodeRole::MenuItem:   return "menuitem";
+        case NodeRole::Dialog:     return "dialog";
+        case NodeRole::Tooltip:    return "tooltip";
+        case NodeRole::Splitter:   return "splitter";
+        case NodeRole::Progress:   return "progress";
+        case NodeRole::ScrollView: return "scrollview";
+        case NodeRole::TabView:    return "tabview";
     }
     return "custom";
 }
 
 // 角色属性：由 role 纯派生，不需要每个控件各写一个虚函数。
-inline bool role_is_checkable(WidgetRole role)
+inline bool role_is_checkable(NodeRole role)
 {
-    return role == WidgetRole::CheckBox || role == WidgetRole::Radio;
+    return role == NodeRole::CheckBox || role == NodeRole::Radio;
 }
-inline bool role_is_editable(WidgetRole role) { return role == WidgetRole::TextField; }
+inline bool role_is_editable(NodeRole role) { return role == NodeRole::TextField; }
 } // namespace xel::ui

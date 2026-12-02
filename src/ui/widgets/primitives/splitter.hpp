@@ -2,7 +2,7 @@
 
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/shapes/rectangle.hpp"
 
@@ -13,17 +13,17 @@
 
 namespace xel::ui
 {
-class Splitter : public Widget
+class Splitter : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Splitter; }
+    NodeRole semantics_role() const override { return NodeRole::Splitter; }
     enum class Orientation { Horizontal, Vertical };
 
     Splitter(float width, float height, Orientation orientation = Orientation::Horizontal)
         : orientation_{orientation}, preferred_width_{width}, preferred_height_{height}
     {}
 
-    void set_panes(std::unique_ptr<Widget> first, std::unique_ptr<Widget> second)
+    void set_panes(std::unique_ptr<Node> first, std::unique_ptr<Node> second)
     {
         clear_children();
         if (first) adopt(std::move(first));
@@ -89,12 +89,12 @@ public:
         float second = 0.0f;
         float cross = 0.0f;
         if (child_count() >= 1) {
-            const glm::vec2 cs = Widget::measure_child(*child_at(0), constraints);
+            const glm::vec2 cs = Node::measure_child(*child_at(0), constraints);
             first = horizontal ? cs.x : cs.y;
             cross = std::max(cross, horizontal ? cs.y : cs.x);
         }
         if (child_count() >= 2) {
-            const glm::vec2 cs = Widget::measure_child(*child_at(1), constraints);
+            const glm::vec2 cs = Node::measure_child(*child_at(1), constraints);
             second = horizontal ? cs.x : cs.y;
             cross = std::max(cross, horizontal ? cs.y : cs.x);
         }
@@ -115,7 +115,7 @@ public:
         if (child_count() < 2) {
             if (child_count() != 0) {
                 // 单 pane 也要走一遍测量：子项（ScrollView / Table）要靠它更新内部度量。
-                Widget::measure_child(*child_at(0), slot.size);
+                Node::measure_child(*child_at(0), slot.size);
                 child_at(0)->arrange(slot);
                 set_content_extent(slot.size);
             }
@@ -128,16 +128,16 @@ public:
             const float usable = std::max(0.0f, slot.size.x - handle);
             const float first_w = clamp_first(resolved_first(), usable, slot.size.y);
             const glm::vec2 second_w{std::max(0.0f, usable - first_w), slot.size.y};
-            Widget::measure_child(*child_at(0), {first_w, slot.size.y});
-            Widget::measure_child(*child_at(1), second_w);
+            Node::measure_child(*child_at(0), {first_w, slot.size.y});
+            Node::measure_child(*child_at(1), second_w);
             child_at(0)->arrange({{slot.pos.x, slot.pos.y}, {first_w, slot.size.y}});
             child_at(1)->arrange({{slot.pos.x + first_w + handle, slot.pos.y}, second_w});
         } else {
             const float usable = std::max(0.0f, slot.size.y - handle);
             const float first_h = clamp_first(resolved_first(), usable, slot.size.x);
             const glm::vec2 second_h{slot.size.x, std::max(0.0f, usable - first_h)};
-            Widget::measure_child(*child_at(0), {slot.size.x, first_h});
-            Widget::measure_child(*child_at(1), second_h);
+            Node::measure_child(*child_at(0), {slot.size.x, first_h});
+            Node::measure_child(*child_at(1), second_h);
             child_at(0)->arrange({{slot.pos.x, slot.pos.y}, {slot.size.x, first_h}});
             child_at(1)->arrange({{slot.pos.x, slot.pos.y + first_h + handle}, second_h});
         }

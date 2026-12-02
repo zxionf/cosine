@@ -10,7 +10,7 @@ namespace xel::ui
 // 文本键的哈希：键里不放 std::string。
 //
 // 为什么要哈希而不是存文本：MeasureKey 是**每个控件**都内嵌的成员（MeasureCache 里一份），
-// 塞一个 std::string 会让所有控件多付 32 B（sizeof(Widget) 384 → 456）。
+// 塞一个 std::string 会让所有控件多付 32 B（sizeof(Node) 384 → 456）。
 // 缓存只需要“判等”，不需要原文，所以存 FNV-1a 64 位哈希 + 长度即可；
 // 碰撞概率 ~2^-64，且退化的后果只是少命中一次（重新测量），不影响正确性。
 inline std::uint64_t measure_hash_text(std::string_view text)

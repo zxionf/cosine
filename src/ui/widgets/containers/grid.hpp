@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "ui/geom/align.hpp"
 
 #include <memory>
@@ -10,7 +10,7 @@ namespace xel::ui
 {
 // 多列网格：列宽可等分，也可「固定像素 + 弹性权重」混合；行高按内容自动取最大。
 // 用于表单（标签列固定、控件列填充）与规则宫格，避免嵌套 Hbox 后列宽无法对齐。
-class Grid : public Widget
+class Grid : public Node
 {
 public:
     Grid(float x, float y, float width, float height);
@@ -75,7 +75,7 @@ private:
 
     // 按可用宽度解析列宽：固定列先占位，弹性列分享剩余；固定列超宽时等比压缩。
     ColumnLayout resolve_columns(float inner_w) const;
-    Align resolve_cell_align(const Widget& child) const;
+    Align resolve_cell_align(const Node& child) const;
 
     // 一次求解：列宽 + 行高 + 每格内容尺寸。measure 与 arrange 共用。
     struct Plan;

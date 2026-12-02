@@ -34,7 +34,7 @@ Wrap::~Wrap() = default;
 
 void Wrap::set_context(UIContext* context)
 {
-    Widget::set_context(context);
+    Node::set_context(context);
     if (context == nullptr) return;
     apply_theme_padding(context->theme().padding);
     apply_theme_spacing(context->theme().spacing);
@@ -60,7 +60,7 @@ void Wrap::paint(PaintContext& ctx) const
     }
 }
 
-Align Wrap::resolve_align(const Widget& child) const
+Align Wrap::resolve_align(const Node& child) const
 {
     if (auto a = child.align_self()) return *a;
     return cross_align_;
@@ -87,7 +87,7 @@ std::vector<Wrap::Row> Wrap::layout_rows(float inner_w, bool unbounded)
         const float mb = child->margin_bottom();
 
         // margin 由 measure_child 内部扣，这里传入容器内容区。
-        const glm::vec2 cs = Widget::measure_child(*child, {inner_w, kUnbounded});
+        const glm::vec2 cs = Node::measure_child(*child, {inner_w, kUnbounded});
         const float need = ml + cs.x + mr;
         const float item_h = mt + cs.y + mb;
 

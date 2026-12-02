@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "ui/system/modal_stack.hpp"
 #include "ui/system/uicontext.hpp"
 
@@ -11,10 +11,10 @@
 namespace xel::ui
 {
 // 根节点：树 + 布局入口 + 主题上下文。模态栈是独立部件（ModalStack）。
-class UIRoot : public Widget
+class UIRoot : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Custom; }
+    NodeRole semantics_role() const override { return NodeRole::Custom; }
     UIRoot(float x, float y, float width, float height);
     ~UIRoot() = default;
 
@@ -23,14 +23,14 @@ public:
 
     // 模态栈（转发到 ModalStack）：窗口进入模态时撑一个全屏 Scrim（z = 窗口 z - 1），支持嵌套。
     // with_scrim=false 用于自带遮罩的模态宿主（如 DialogHost）。
-    void push_modal(Widget* window, bool with_scrim = true);
-    void pop_modal(Widget* window);
-    Widget* modal_top() const { return modal_.top(); }
-    bool is_modal(Widget* window) const { return modal_.contains(window); }
+    void push_modal(Node* window, bool with_scrim = true);
+    void pop_modal(Node* window);
+    Node* modal_top() const { return modal_.top(); }
+    bool is_modal(Node* window) const { return modal_.contains(window); }
 
     // 焦点钩子：由 UISystem 注入 getter/setter（UIRoot 不依赖 UISystem，避免循环）。
-    using FocusGetter = std::function<Widget*()>;
-    using FocusSetter = std::function<void(Widget*)>;
+    using FocusGetter = std::function<Node*()>;
+    using FocusSetter = std::function<void(Node*)>;
     void set_focus_hooks(FocusGetter getter, FocusSetter setter);
     void clear_focus_hooks();
 
@@ -45,7 +45,7 @@ public:
     void arrange(Rect slot) override;
 
 private:
-    void layout_child(Widget& child);
+    void layout_child(Node& child);
     void purge_trash();
     void install_modal_hooks();
 

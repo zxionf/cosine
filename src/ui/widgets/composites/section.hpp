@@ -6,7 +6,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/widgets/primitives/collapsible_header.hpp"
 #include "ui/widgets/containers/vbox.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -17,10 +17,10 @@ namespace xel::ui
 {
 // DevTools 风格的折叠分组：标题行（折叠三角 + 标题）点击即展开/收起。
 // 内容放在内部的 Vbox 里，add() 直接转发过去。
-class Section : public Widget
+class Section : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Panel; }
+    NodeRole semantics_role() const override { return NodeRole::Panel; }
     std::string_view semantics_label() const override { return title_; }
     bool semantics_expanded() const override { return expanded_; }
     Section() : Section(std::string{})

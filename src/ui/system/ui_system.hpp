@@ -57,9 +57,9 @@ public:
 
     void dispatch(const event::InputEvent& event);
 
-    Widget* focused() const { return router_.focused(); }
-    Widget* hovered() const { return router_.hovered(); }
-    void set_focus(Widget* widget);
+    Node* focused() const { return router_.focused(); }
+    Node* hovered() const { return router_.hovered(); }
+    void set_focus(Node* widget);
     void focus_next(bool backwards = false);
 
     // 指针手势阈值：0 表示关闭对应手势。
@@ -71,7 +71,7 @@ public:
     float double_click_slop() const { return router_.thresholds().double_click_slop; }
 
 private:
-    void update_tree(Widget* widget, float dt);
+    void update_tree(Node* widget, float dt);
 
     // 移除 overlay / 子项后清理已失效的 hover、press、focus 目标。
     void prune_stale_targets();

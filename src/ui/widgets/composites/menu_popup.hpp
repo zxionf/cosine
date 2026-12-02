@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/widgets/composites/menu_item.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <functional>
 #include <vector>
@@ -14,7 +14,7 @@ namespace detail
 {
 // 全屏遮罩：点击空白关闭菜单；
 // 鼠标移动到菜单栏区域时切换当前菜单。
-class MenuScrim : public Widget
+class MenuScrim : public Node
 {
 public:
     explicit MenuScrim(std::function<void()> dismiss, std::function<void(glm::vec2)> hover_bar)
@@ -37,10 +37,10 @@ private:
 };
 
 // 下拉菜单浮层：绘制菜单项、处理悬停与点击；可持有任意层子菜单的内容。
-class MenuPopup : public Widget
+class MenuPopup : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Menu; }
+    NodeRole semantics_role() const override { return NodeRole::Menu; }
     MenuPopup(MenuBar& owner, float width, float height);
 
     glm::vec2 measure(glm::vec2) override { return clamp_size(preferred_size()); }

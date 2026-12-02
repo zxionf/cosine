@@ -25,7 +25,7 @@ namespace demo::sections
 {
 namespace
 {
-ui::Label& live_label(ui::Widget& parent, std::string text, float size = 0.0f)
+ui::Label& live_label(ui::Node& parent, std::string text, float size = 0.0f)
 {
     auto label = std::make_unique<ui::Label>(std::move(text), size);
     auto& ref = *label;

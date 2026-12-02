@@ -3,7 +3,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/box.hpp"
 
@@ -13,10 +13,10 @@
 
 namespace xel::ui
 {
-class Tooltip : public Widget
+class Tooltip : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Tooltip; }
+    NodeRole semantics_role() const override { return NodeRole::Tooltip; }
     explicit Tooltip(std::string text = {})
         : text_{std::move(text)}
     {

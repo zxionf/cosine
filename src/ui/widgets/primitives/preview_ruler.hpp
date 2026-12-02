@@ -2,7 +2,7 @@
 
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/rectangle.hpp"
@@ -18,7 +18,7 @@ namespace xel::ui
 // 预览区底部的时间标尺（M6.4b）：刻度 + 读秒 + 播放头。
 // 语义与时间轴标尺一致（点击 / 拖动即 seek），但这里只表达总进度，
 // 单位是「占整个 duration 的比例」，因此不需要像素每秒，窗口缩放自适应。
-class PreviewRuler : public Widget
+class PreviewRuler : public Node
 {
 public:
     void set_duration(float seconds)

@@ -9,14 +9,14 @@
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <memory>
 
 namespace xel::editor
 {
 // 运行时调试窗口：
-//   Widget 页：悬停抓取控件、查看/编辑通用属性、开关 debug 绘制；
+//   Node 页：悬停抓取控件、查看/编辑通用属性、开关 debug 绘制；
 //   Font 页：文字调试绘制（glyph boxes / line box / baseline）。
 class DebugWindow
 {
@@ -40,14 +40,14 @@ private:
     void update_props();
     void update_layout_page();
     void apply_text_debug(bool enabled, bool glyph_only);
-    bool is_own(const ui::Widget* widget) const;
+    bool is_own(const ui::Node* widget) const;
 
     ui::UIRoot* root_ = nullptr;
     ui::Window* window_ = nullptr;
 
-    ui::Widget* target_ = nullptr;
-    ui::Widget* hovered_ = nullptr;
-    ui::Widget* hover_candidate_ = nullptr;
+    ui::Node* target_ = nullptr;
+    ui::Node* hovered_ = nullptr;
+    ui::Node* hover_candidate_ = nullptr;
     float hover_time_ = 0.0f;
     bool follow_ = true;
     bool updating_ = false;

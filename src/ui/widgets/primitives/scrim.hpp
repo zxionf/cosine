@@ -1,7 +1,7 @@
 #pragma once
 
 #include "graphics/shapes/rectangle.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <functional>
 
@@ -18,7 +18,7 @@ inline void append_scrim(graphics::DrawList& list, Rect bounds, float alpha)
 // 模态遮罩：全屏半透明层，吃掉所有指针与滚轮事件，不参与 Tab 焦点。
 // 由 UIRoot 的模态栈创建，z 值始终压在对应窗口下方。
 // alpha=0 时可作透明遮罩（如下拉/菜单），layer 可覆写为 Floating。
-class Scrim : public Widget
+class Scrim : public Node
 {
 public:
     Scrim() = default;

@@ -5,7 +5,7 @@
 #include "ui/system/root.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/shapes/line.hpp"
@@ -24,10 +24,10 @@ namespace xel::ui
 
 
 // 菜单栏：点击标题展开 overlay 菜单；打开后可用方向键在菜单间移动。
-class MenuBar : public Widget
+class MenuBar : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Menu; }
+    NodeRole semantics_role() const override { return NodeRole::Menu; }
     MenuBar() = default;
 
     int add_menu(std::string title, std::vector<MenuItem> items)
@@ -247,7 +247,7 @@ public:
 
     void on_focus_lost() override
     {
-        Widget::on_focus_lost();
+        Node::on_focus_lost();
         hovered_ = -1;
         // 失焦时收起菜单：键盘 Tab 离开菜单栏不应该留下悬空的弹层。
         if (is_open()) close();

@@ -21,7 +21,7 @@ namespace demo::sections
 {
 namespace
 {
-ui::ColorRect& cell(ui::Widget& parent, glm::vec4 color, float w = 0.0f, float h = 0.0f)
+ui::ColorRect& cell(ui::Node& parent, glm::vec4 color, float w = 0.0f, float h = 0.0f)
 {
     auto rect = std::make_unique<ui::ColorRect>(0.0f, 0.0f, w, h, color);
     auto& ref = *rect;

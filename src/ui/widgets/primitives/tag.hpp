@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "ui/paint/painters.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
@@ -20,7 +20,7 @@ namespace xel::ui
 //   - 交互：pressed 状态、点击回调、Enter/Space 触发
 //   - 语义：role/label 供通用代码查询
 //
-class Tag : public Widget
+class Tag : public Node
 {
 public:
     explicit Tag(std::string label, std::function<void()> on_click = {})
@@ -36,7 +36,7 @@ public:
         mark_layout_dirty();
     }
 
-    WidgetRole semantics_role() const override { return WidgetRole::Button; }
+    NodeRole semantics_role() const override { return NodeRole::Button; }
     std::string_view semantics_label() const override { return label_; }
     bool focusable() const override { return true; }
 

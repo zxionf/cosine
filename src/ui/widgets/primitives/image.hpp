@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/style/theme.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/line.hpp"
@@ -17,10 +17,10 @@ namespace xel::ui
 {
 // 图像控件：texture_id 非 0 时按 fit 绘制真实纹理（直角、可选底板/边框），
 // 为 0 时画占位（圆角底色 + 边框 + 对角交叉 + 居中文案）。
-class Image : public Widget
+class Image : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Image; }
+    NodeRole semantics_role() const override { return NodeRole::Image; }
     enum class Fit
     {
         Fill,    // 拉伸填满

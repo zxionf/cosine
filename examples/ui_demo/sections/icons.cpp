@@ -19,7 +19,7 @@ const char* const kIconNames[] = {"rounded_rect", "circle", "play", "chevron",
                                  "arrow", "plus", "gear", "oilk"};
 constexpr float kSizes[] = {16.0f, 24.0f, 32.0f, 48.0f, 64.0f};
 
-ui::Icon* add_icon(ui::Widget& parent, Demo& demo, const std::string& name, float size,
+ui::Icon* add_icon(ui::Node& parent, Demo& demo, const std::string& name, float size,
                    glm::vec4 color)
 {
     auto icon = std::make_unique<ui::Icon>(&demo.sdf_atlas(), demo.sdf_slot(), name, size);

@@ -453,7 +453,7 @@ void Editor::refresh_scene_tree()
     scene_tree_->set_roots(std::move(roots));
 }
 
-std::unique_ptr<ui::Widget> Editor::build_property_panel()
+std::unique_ptr<ui::Node> Editor::build_property_panel()
 {
     // 属性行数多于可用高度，用可滚动面板。
     auto panel = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, kPropertyWidth, 400.0f);

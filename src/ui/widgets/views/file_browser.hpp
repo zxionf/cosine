@@ -2,7 +2,7 @@
 
 #include "ui/widgets/views/table.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -40,10 +40,10 @@ inline std::string ascii_lower(std::string value)
 }
 
 // 文件浏览器：目录列举 + 扩展名/名字过滤 + 选中/双击，渲染、滚动、行选中全部交给 Table。
-class FileBrowser : public Widget
+class FileBrowser : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::List; }
+    NodeRole semantics_role() const override { return NodeRole::List; }
     explicit FileBrowser(glm::vec2 size = {560.0f, 372.0f})
     {
         set_size(size);

@@ -3,7 +3,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/text/text_debug.hpp"
 #include "graphics/shapes/box.hpp"
@@ -15,11 +15,11 @@
 
 namespace xel::ui
 {
-class Button : public Widget
+class Button : public Node
 {
 public:
     // 语义：让通用代码不必 dynamic_cast 就知道这是按钮。
-    WidgetRole semantics_role() const override { return WidgetRole::Button; }
+    NodeRole semantics_role() const override { return NodeRole::Button; }
     std::string_view semantics_label() const override { return label_; }
     explicit Button(std::string label, std::function<void()> handler = {})
         : label_{std::move(label)}, handler_{std::move(handler)}

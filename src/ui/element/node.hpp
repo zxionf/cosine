@@ -54,7 +54,7 @@ public:
 std::uint64_t layout_epoch();
 void advance_layout_epoch();
 
-// ── Node：整棵 UI 树的唯一元素类型（`Widget` 是它的别名）─────────────
+// ── Node：整棵 UI 树的唯一元素类型（`Node` 是它的别名）─────────────
 //
 // 能力按层分组，每组只暴露一个入口：
 //   几何      —— 只有一份 bounds_（全局坐标），写只经 set_geometry
@@ -158,7 +158,7 @@ public:
     // ════════════════════════════════════════════════════════════════
     // 可见性 / 层叠 / 绘制顺序
     // ════════════════════════════════════════════════════════════════
-    // 定义在 layout_params.hpp；别名保持 `Widget::Display::Flow` 写法不变。
+    // 定义在 layout_params.hpp；别名保持 `Node::Display::Flow` 写法不变。
     using Display = ::xel::ui::Display;
 
     Display display() const { return !visible_ ? Display::Hidden : display_; }
@@ -200,7 +200,7 @@ public:
     // ════════════════════════════════════════════════════════════════
     // 语义：派生投影，不存第二份真值
     // ════════════════════════════════════════════════════════════════
-    virtual WidgetRole semantics_role() const { return WidgetRole::Custom; }
+    virtual NodeRole semantics_role() const { return NodeRole::Custom; }
     virtual std::string_view semantics_label() const { return {}; }
     virtual bool semantics_expanded() const { return false; }
     // 状态从 Interaction 现读。
@@ -243,7 +243,7 @@ public:
     // 布局意图：LayoutSpec 是不可变快照，写入只经 set_layout_spec
     // ════════════════════════════════════════════════════════════════
     // 布局意图：LayoutSpec 是不可变快照，写入只经 set_layout_spec
-    // （类型已抽到 ui/layout/layout_params.hpp；这里保留嵌套别名兼容 Widget::LayoutSpec）
+    // （类型已抽到 ui/layout/layout_params.hpp；这里保留嵌套别名兼容 Node::LayoutSpec）
     using LayoutSpec = ::xel::ui::LayoutSpec;
 
     LayoutSpec layout_spec() const { return layout_box_.layout_spec(); }

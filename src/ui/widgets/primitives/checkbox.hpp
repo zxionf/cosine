@@ -3,7 +3,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/box.hpp"
 
@@ -15,10 +15,10 @@
 
 namespace xel::ui
 {
-class Checkbox : public Widget
+class Checkbox : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::CheckBox; }
+    NodeRole semantics_role() const override { return NodeRole::CheckBox; }
     std::string_view semantics_label() const override { return label_; }
     explicit Checkbox(std::string label, bool checked = false,
                       std::function<void(bool)> handler = {})
@@ -116,7 +116,7 @@ public:
         }
         return false;
     }
-    void on_focus_lost() override { input.pressed = false; Widget::on_focus_lost(); }
+    void on_focus_lost() override { input.pressed = false; Node::on_focus_lost(); }
 
 private:
     std::string label_;

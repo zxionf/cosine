@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/style/theme.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/text/text_debug.hpp"
 #include "core/utf8.hpp"
@@ -20,10 +20,10 @@ enum class TextAlign
     Right,
 };
 
-class Label : public Widget
+class Label : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Label; }
+    NodeRole semantics_role() const override { return NodeRole::Label; }
     std::string_view semantics_label() const override { return text_; }
     explicit Label(std::string text, float size = 0.0f, glm::vec4 color = glm::vec4{0.0f})
         : text_{std::move(text)}, size_{size}, color_{color}

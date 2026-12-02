@@ -1,14 +1,14 @@
 #pragma once
 
 #include "ui/geom/layout_metrics.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <algorithm>
 
 namespace xel::ui::layout
 {
 // 内容区（扣掉 padding）——只此一份，别在容器里重算。
-inline Rect content_rect(const Widget& widget, Rect slot)
+inline Rect content_rect(const Node& widget, Rect slot)
 {
     const float pad_l = widget.padding_left();
     const float pad_t = widget.padding_top();

@@ -3,7 +3,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "ui/system/root.hpp"
 #include "ui/widgets/primitives/scrim.hpp"
 #include "graphics/text/font_atlas.hpp"
@@ -23,10 +23,10 @@ class Dropdown;
 namespace detail
 {
 // 下拉列表浮层：绘制选项、处理悬停与点击。
-class DropdownList : public Widget
+class DropdownList : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::List; }
+    NodeRole semantics_role() const override { return NodeRole::List; }
     DropdownList(Dropdown& owner, float width, float height) : owner_{&owner}
     {
         set_min_size({width, height});
@@ -57,7 +57,7 @@ private:
 } // namespace detail
 
 // 下拉选择：点击展开 overlay 列表，支持方向键、Home/End、Enter 选择与 Esc 关闭。
-class Dropdown : public Widget
+class Dropdown : public Node
 {
 public:
     explicit Dropdown(std::vector<std::string> options = {}, int selected = 0)
@@ -115,7 +115,7 @@ public:
         const float height = static_cast<float>(options_.size()) * row + t.padding * 2.0f;
 
         auto scrim = std::make_unique<ui::Scrim>(0.0f);
-        scrim->set_layer(ui::Widget::Layer::Floating);
+        scrim->set_layer(ui::Node::Layer::Floating);
         scrim->set_on_dismiss([this]() { close(); });
         scrim->set_pos(0.0f, 0.0f);
         scrim_ = scrim.get();
@@ -254,7 +254,7 @@ public:
     void on_focus_lost() override
     {
         // 必须先走基类：否则 focused_ 保持 true，边框会一直用强调色。
-        Widget::on_focus_lost();
+        Node::on_focus_lost();
         close();
     }
 

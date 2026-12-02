@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/geom/rect.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "ui/paint/paint_context.hpp"
 
 #include <algorithm>
@@ -13,10 +13,10 @@ namespace xel::editor
 {
 // 预览区容器：主体（SceneView）占满剩余高度，底部固定高度的标尺。
 // `Vbox` 没有弹性子项，而预览必须跟随窗口拉伸，所以这里手写纵向排布。
-class PreviewPane : public xel::ui::Widget
+class PreviewPane : public xel::ui::Node
 {
 public:
-    PreviewPane(std::unique_ptr<xel::ui::Widget> main, std::unique_ptr<xel::ui::Widget> footer,
+    PreviewPane(std::unique_ptr<xel::ui::Node> main, std::unique_ptr<xel::ui::Node> footer,
                 float footer_height)
         : footer_height_(std::max(0.0f, footer_height))
     {
@@ -31,8 +31,8 @@ public:
         }
     }
 
-    xel::ui::Widget* main() const { return main_; }
-    xel::ui::Widget* footer() const { return footer_; }
+    xel::ui::Node* main() const { return main_; }
+    xel::ui::Node* footer() const { return footer_; }
 
     // 标尺显隐：隐藏时主体占满全部高度。
     void set_footer_visible(bool visible)
@@ -71,8 +71,8 @@ public:
     }
 
 private:
-    xel::ui::Widget* main_ = nullptr;
-    xel::ui::Widget* footer_ = nullptr;
+    xel::ui::Node* main_ = nullptr;
+    xel::ui::Node* footer_ = nullptr;
     float footer_height_ = 0.0f;
     bool footer_visible_ = true;
 };

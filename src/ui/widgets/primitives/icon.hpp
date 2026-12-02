@@ -3,7 +3,7 @@
 #include "graphics/shapes/box.hpp"
 #include "graphics/shapes/sdf.hpp"
 #include "graphics/text/sdf_atlas.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -19,10 +19,10 @@ namespace xel::ui
 // 因为覆盖率和缩放由 fragment 里的距离场决定，与图集分辨率无关。
 //
 // 图集无效 / 槽未上传 / 名字找不到时退化为描边方块，不会画黑块也不会崩。
-class Icon final : public Widget
+class Icon final : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Image; }
+    NodeRole semantics_role() const override { return NodeRole::Image; }
 
     Icon(const graphics::SdfAtlas* atlas, int image_slot, std::string icon_name, float size = 20.0f)
     : atlas_{atlas}, slot_{image_slot}, name_{std::move(icon_name)}, size_{size}

@@ -84,10 +84,10 @@ void UIRoot::paint(PaintContext& ctx) const
     if (is_debug()) append_debug_tree(list);
 }
 
-void UIRoot::layout_child(Widget& child)
+void UIRoot::layout_child(Node& child)
 {
     // 隐藏子项完全不参与布局（仍保留已有几何，重新可见时会被重排）。
-    if (child.display() == Widget::Display::Hidden) return;
+    if (child.display() == Node::Display::Hidden) return;
     // 铺满父容器的控件（如模态遮罩）不做测量协商。
     if (child.fills_parent()) {
         child.arrange({bounds_.pos, bounds_.size});
@@ -99,7 +99,7 @@ void UIRoot::layout_child(Widget& child)
         child.arrange({bounds_.pos, bounds_.size});
         return;
     }
-    const glm::vec2 child_size = Widget::measure_child(child, bounds_.size);
+    const glm::vec2 child_size = Node::measure_child(child, bounds_.size);
     child.arrange({
         {bounds_.pos.x + child.x(), bounds_.pos.y + child.y()},
         child_size
@@ -121,13 +121,13 @@ void UIRoot::layout()
     clear_layout_dirty_recursive();
 }
 
-void UIRoot::push_modal(Widget* window, bool with_scrim)
+void UIRoot::push_modal(Node* window, bool with_scrim)
 {
     modal_.push(window, with_scrim);
     mark_layout_dirty();
 }
 
-void UIRoot::pop_modal(Widget* window)
+void UIRoot::pop_modal(Node* window)
 {
     modal_.pop(window);
     mark_layout_dirty();

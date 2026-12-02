@@ -3,7 +3,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/shapes/triangle.hpp"
@@ -15,10 +15,10 @@
 namespace xel::ui
 {
 // 单选按钮：选中时显示菱形标记，与 Checkbox 的方形标记区分。
-class Radio : public Widget
+class Radio : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Radio; }
+    NodeRole semantics_role() const override { return NodeRole::Radio; }
     std::string_view semantics_label() const override { return label_; }
     explicit Radio(std::string label, bool selected = false,
                    std::function<void()> handler = {})
@@ -112,7 +112,7 @@ public:
         }
         return false;
     }
-    void on_focus_lost() override { Widget::on_focus_lost(); }
+    void on_focus_lost() override { Node::on_focus_lost(); }
 
 private:
     std::string label_;

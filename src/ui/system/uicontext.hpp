@@ -23,7 +23,7 @@ enum class InputMode
 //
 // 主题可变性边界：
 //   - 只能经 set_theme() 修改，它会推进**本 context** 的 theme_revision；
-//   - 过渡缓存（Widget::StyleTransition）按这个 revision 判断是否需要重建，
+//   - 过渡缓存（Node::StyleTransition）按这个 revision 判断是否需要重建，
 //     直接改字段不会推进版本 → 会留下旧颜色的过渡缓存，所以 theme 不再公开可写；
 //   - revision 挂在 context 上而不是进程全局：多个 root / lab / 测试互不打断。
 struct UIContext

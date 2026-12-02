@@ -1,10 +1,10 @@
 #pragma once
 
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 namespace xel::ui
 {
-class Spacer : public Widget
+class Spacer : public Node
 {
 public:
     explicit Spacer(glm::vec2 size) : preferred_{size}

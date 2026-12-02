@@ -51,7 +51,7 @@ public:
             ? std::max(0.0f, constraints.x - pad_h)
             : kUnbounded;
         // 高度总是无界：内容高度由内容决定，视口高度由父级安排（ScrollPanel 必须放在有界父容器里）。
-        const glm::vec2 inner = Widget::measure_child(*content_, {available_w, kUnbounded});
+        const glm::vec2 inner = Node::measure_child(*content_, {available_w, kUnbounded});
         const glm::vec2 result{inner.x + pad_h, inner.y + pad_v};
         store_measure(constraints, result);
         return result;
@@ -67,7 +67,7 @@ public:
     void invalidate_measure() override
     {
         // 内容无需递归：measure 缓存带布局轮次键。
-        Widget::invalidate_measure();
+        Node::invalidate_measure();
     }
 
 private:

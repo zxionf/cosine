@@ -5,7 +5,7 @@
 #include "ui/layout/scroll_state.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -17,11 +17,11 @@ namespace xel::ui
 {
 // 行列表的行为基元：滚动、选中、键盘、可见行计算。
 // 子类只实现「有多少行」和「怎么画一行」，多列/缩进/文件系统语义都留在子类。
-class ListView : public Widget
+class ListView : public Node
 {
 public:
     // 语义：列表类（Table / TreeView 会覆写为更具体的 role）。
-    WidgetRole semantics_role() const override { return WidgetRole::List; }
+    NodeRole semantics_role() const override { return NodeRole::List; }
     void set_row_height(float height)
     {
         row_height_ = std::max(12.0f, height);
@@ -60,7 +60,7 @@ public:
     virtual float viewport_height() const { return bounds_.size.y; }
 
     // 基类不直接绘制：子类在 append_to 里用 draw_row 画自己的行。
-    // （Widget 继承自 Drawable，append_to 是纯虚，这里必须给一个空实现）
+    // （Node 继承自 Drawable，append_to 是纯虚，这里必须给一个空实现）
     void paint(PaintContext&) const override {}
 
     // 子类决定尺寸来源（Table 用 min_size，TreeView 用 min/max）。

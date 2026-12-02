@@ -2,7 +2,7 @@
 
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/box.hpp"
 
@@ -14,7 +14,7 @@
 namespace xel::ui
 {
 // 标签栏：水平或竖向排列。水平时选中项下方有强调线，竖向时强调线在左侧。
-class TabBar : public Widget
+class TabBar : public Node
 {
 public:
     enum class Orientation
@@ -217,7 +217,7 @@ public:
         return false;
     }
 
-    void on_focus_lost() override { Widget::on_focus_lost(); }
+    void on_focus_lost() override { Node::on_focus_lost(); }
 
 private:
     float text_width(const std::string& text) const

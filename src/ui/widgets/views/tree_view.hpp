@@ -31,7 +31,7 @@ struct TreeNode
 class TreeView : public ListView
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Tree; }
+    NodeRole semantics_role() const override { return NodeRole::Tree; }
     TreeView(float width = 320.0f, float height = 240.0f)
     {
         set_min_size({width, height});
@@ -352,7 +352,7 @@ public:
 
     void on_focus_lost() override
     {
-        Widget::on_focus_lost();
+        Node::on_focus_lost();
     }
 
 private:

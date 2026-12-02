@@ -5,7 +5,7 @@
 #include "ui/style/style.hpp"
 #include "graphics/text/text_debug.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/line.hpp"
@@ -27,10 +27,10 @@ namespace xel::ui
 // 靠 z-index 叠放，不受面板裁剪。构造时已自动 set_absolute(true)。
 //
 // 拖动范围：允许拖出父区域，但至少保留 48px 可见；标题栏不能被拖出顶部。
-class Window : public Widget
+class Window : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Dialog; }
+    NodeRole semantics_role() const override { return NodeRole::Dialog; }
     std::string_view semantics_label() const override { return title_; }
     // 标题栏最小高度：实际值由 chrome() 按字体行高与主题 padding 派生，不低于此值。
     static constexpr float kDefaultTitleHeight = 16;
@@ -64,13 +64,13 @@ public:
 
     // 底部栏（状态栏/工具栏）：全宽贴窗口底，覆盖底部 resize 抓取带。
     // 高度由 footer 自身的 measure 决定；footer 为 null 时窗口行为与原来一致。
-    void set_footer(std::unique_ptr<Widget> footer)
+    void set_footer(std::unique_ptr<Node> footer)
     {
         footer_ = footer.get();
         adopt(std::move(footer));
         mark_layout_dirty();
     }
-    Widget* footer() const { return footer_; }
+    Node* footer() const { return footer_; }
 
     // 无标题栏窗口：整块区域都是拖动带（内容里的控件仍然优先接收点击）。
     void set_title_bar_visible(bool visible)
@@ -474,12 +474,12 @@ public:
 
     void on_focus_gained() override
     {
-        Widget::on_focus_gained();
+        Node::on_focus_gained();
         mark_layout_dirty();
     }
     void on_focus_lost() override
     {
-        Widget::on_focus_lost();
+        Node::on_focus_lost();
         mark_layout_dirty();
     }
 
@@ -668,7 +668,7 @@ private:
 
     std::string title_;
     Vbox* body_ = nullptr;
-    Widget* footer_ = nullptr;
+    Node* footer_ = nullptr;
     Mode mode_ = Mode::None;
     int edges_ = 0;
     glm::vec2 grab_{0.0f, 0.0f};

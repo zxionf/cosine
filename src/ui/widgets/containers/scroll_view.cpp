@@ -16,7 +16,7 @@ ScrollView::ScrollView()
     set_fill(true, true);
 }
 
-void ScrollView::set_content(std::unique_ptr<Widget> c)
+void ScrollView::set_content(std::unique_ptr<Node> c)
 {
     clear_children();
     content_ = nullptr;

@@ -14,7 +14,7 @@ namespace xel::ui
 //   Positioned 绝对定位：不占位，但仍 arrange（相当于旧的 absolute）
 //   Hidden     完全不参与布局，也不绘制
 //
-// Widget 内用 `using Display = ::xel::ui::Display;` 保持 `Widget::Display::Flow` 的
+// Node 内用 `using Display = ::xel::ui::Display;` 保持 `Node::Display::Flow` 的
 // 既有写法，因此 43 个控件无需改动。
 enum class Display
 {
@@ -27,7 +27,7 @@ enum class Display
 //
 // 这一层只是**搬家**，不改语义：
 //   - 默认值与原来的成员初始化完全一致（max_size 为 FLT_MAX、size_percent 为 -1）；
-//   - 访问器仍在 Widget 上（min_size()/set_fill()/layout_spec()…），转发到这里；
+//   - 访问器仍在 Node 上（min_size()/set_fill()/layout_spec()…），转发到这里；
 //   - 43 个控件对这些字段的引用数实测为 0，所以控件侧零修改。
 struct LayoutParams
 {

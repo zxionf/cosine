@@ -3,7 +3,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/shapes/box.hpp"
 
 #include <algorithm>
@@ -12,10 +12,10 @@
 namespace xel::ui
 {
 // 进度条：0..1 的确定进度，颜色跟随主题。
-class Progress : public Widget
+class Progress : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Progress; }
+    NodeRole semantics_role() const override { return NodeRole::Progress; }
     explicit Progress(float width = 220.0f) : preferred_width_{width} {}
 
     void set_value(float value)

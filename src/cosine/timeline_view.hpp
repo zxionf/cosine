@@ -3,7 +3,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/system/uicontext.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "model/timeline.hpp"
 #include "events/event.hpp"
 #include "graphics/shapes/box.hpp"
@@ -30,7 +30,7 @@ struct KeyMove
 
 // 时间轴编辑视图（M6.3）：标尺 + 轨道行 + 关键帧菱形 + 播放头。
 // 只依赖 model::Timeline；点击标尺 seek，拖动关键帧改时间。
-class TimelineView : public Widget
+class TimelineView : public Node
 {
 public:
     explicit TimelineView(model::Timeline* timeline = nullptr) : timeline_(timeline) {}

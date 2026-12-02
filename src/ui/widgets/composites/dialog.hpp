@@ -27,7 +27,7 @@ class DialogHost;
 class Dialog : public Panel
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Dialog; }
+    NodeRole semantics_role() const override { return NodeRole::Dialog; }
     explicit Dialog(std::string title = "Dialog", float width = 420.0f)
         : Panel(0.0f, 0.0f, width, 0.0f)
     {
@@ -106,7 +106,7 @@ public:
     }
 
     // 打开时可用来设置初始焦点：优先主按钮，否则第一个按钮。
-    Widget* preferred_focus() override
+    Node* preferred_focus() override
     {
         if (primary_) return primary_;
         return action_count() > 0 ? action(0) : nullptr;
@@ -137,7 +137,7 @@ private:
 };
 
 // 模态层：全屏遮罩 + 居中对话框。作为 overlay 添加到 UIRoot。
-class DialogHost : public Widget
+class DialogHost : public Node
 {
 public:
     explicit DialogHost(std::unique_ptr<Dialog> dialog)
@@ -150,7 +150,7 @@ public:
     Dialog* dialog() const { return dialog_; }
 
     // 打开时建议聚焦的控件：优先对话框内的主按钮，否则聚焦宿主自身（保证 Esc 可用）。
-    Widget* preferred_focus() override
+    Node* preferred_focus() override
     {
         if (dialog_) {
             if (auto* widget = dialog_->preferred_focus()) return widget;
@@ -185,7 +185,7 @@ public:
         if (!dialog_) return {0.0f, 0.0f};
         const glm::vec2 outer{is_bounded(constraints.x) ? constraints.x : kUnbounded,
                               is_bounded(constraints.y) ? constraints.y : kUnbounded};
-        return Widget::measure_child(*dialog_, outer);
+        return Node::measure_child(*dialog_, outer);
     }
 
     void arrange(Rect slot) override
@@ -197,7 +197,7 @@ public:
         const float margin = t.dialog_margin;
         const float max_w = std::max(t.dialog_min_width, slot.size.x - margin * 2.0f);
         const float max_h = std::max(t.dialog_min_width, slot.size.y - margin * 2.0f);
-        glm::vec2 size = Widget::measure_child(*dialog_, {max_w, max_h});
+        glm::vec2 size = Node::measure_child(*dialog_, {max_w, max_h});
         size.x = std::clamp(size.x, t.dialog_min_width, max_w);
         size.y = std::clamp(size.y, t.dialog_min_height, max_h);
 

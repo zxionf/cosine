@@ -77,9 +77,9 @@ public:
     const UIContext* context() const { return uisys_.context(); }
     void set_theme(const Theme& theme) { uisys_.set_theme(theme); }
 
-    Widget* hovered() const { return uisys_.hovered(); }
-    Widget* focused() const { return uisys_.focused(); }
-    void set_focus(Widget* widget) { uisys_.set_focus(widget); }
+    Node* hovered() const { return uisys_.hovered(); }
+    Node* focused() const { return uisys_.focused(); }
+    void set_focus(Node* widget) { uisys_.set_focus(widget); }
     void focus_next(bool backwards = false) { uisys_.focus_next(backwards); }
 
     // 需要调度器细节（手势阈值、hit_path 等）时用；普通代码留在本类的转发接口上。

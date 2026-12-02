@@ -100,7 +100,7 @@ target_precompile_headers(cosine_ui PRIVATE
     <string>
     <vector>
     <glm/glm.hpp>
-    ${CMAKE_CURRENT_SOURCE_DIR}/ui/element/widget.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/element/node.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/style/theme.hpp
 )
 

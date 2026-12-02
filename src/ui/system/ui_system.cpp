@@ -28,8 +28,8 @@ void UISystem::set_viewport(glm::vec2 framebuffer_size)
 void UISystem::install_focus_hooks()
 {
     if (!root_) return;
-    root_->set_focus_hooks([this]() -> Widget* { return router_.focused(); },
-                           [this](Widget* widget) { router_.set_focus(widget); });
+    root_->set_focus_hooks([this]() -> Node* { return router_.focused(); },
+                           [this](Node* widget) { router_.set_focus(widget); });
 }
 
 UISystem::~UISystem()
@@ -80,7 +80,7 @@ void UISystem::tick(float dt)
     update_tree(root_.get(), dt);
 }
 
-void UISystem::update_tree(Widget* widget, float dt)
+void UISystem::update_tree(Node* widget, float dt)
 {
     if (!widget || !widget->visible()) return;
     widget->update(dt);
@@ -94,7 +94,7 @@ void UISystem::dispatch(const event::InputEvent& event)
     router_.dispatch(event);
 }
 
-void UISystem::set_focus(Widget* widget)
+void UISystem::set_focus(Node* widget)
 {
     router_.set_focus(widget);
 }

@@ -117,7 +117,7 @@ void SettingsWindow::build_general(ui::Vbox& group)
     auto& settings = editor_->settings();
     group.add(std::make_unique<ui::Label>("Appearance", 16.0f));
 
-    auto add_row = [&group](const std::string& text, std::unique_ptr<ui::Widget> control) {
+    auto add_row = [&group](const std::string& text, std::unique_ptr<ui::Node> control) {
         auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
         row->set_padding(0.0f);
         row->set_spacing(8.0f);

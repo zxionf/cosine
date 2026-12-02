@@ -2,7 +2,7 @@
 
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "events/event.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
@@ -18,10 +18,10 @@ namespace xel::ui
 // 拖动改值的数值框（属性面板用）。
 // 左键按住横向拖动改变数值；方向键微调；Home/End 到边界。
 // 显示 `label  value`，label 为空时只显示数值。
-class DragFloat : public Widget
+class DragFloat : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::TextField; }
+    NodeRole semantics_role() const override { return NodeRole::TextField; }
     std::string_view semantics_label() const override { return label_; }
     explicit DragFloat(std::string label = {}, float width = 150.0f)
         : label_(std::move(label)), preferred_width_(width)
@@ -158,7 +158,7 @@ public:
     void on_focus_lost() override
     {
         input.dragging = false;
-        Widget::on_focus_lost();
+        Node::on_focus_lost();
     }
 
 private:

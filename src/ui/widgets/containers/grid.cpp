@@ -65,7 +65,7 @@ Grid::~Grid() = default;
 
 void Grid::set_context(UIContext* context)
 {
-    Widget::set_context(context);
+    Node::set_context(context);
     if (context == nullptr) return;
     apply_theme_padding(context->theme().padding);
     apply_theme_spacing(context->theme().spacing);
@@ -105,7 +105,7 @@ void Grid::set_column_widths(std::vector<float> widths)
     mark_layout_dirty();
 }
 
-Align Grid::resolve_cell_align(const Widget& child) const
+Align Grid::resolve_cell_align(const Node& child) const
 {
     if (auto a = child.align_self()) return *a;
     return cell_align_;
@@ -207,7 +207,7 @@ Grid::Plan Grid::plan(glm::vec2 constraints) const
         for (std::size_t k = 0; k < out.flow.size(); ++k) {
             auto* child = child_at(out.flow[k]);
             const std::size_t ci = k % static_cast<std::size_t>(cols);
-            const glm::vec2 cs = Widget::measure_child(*child, {kUnbounded, kUnbounded});
+            const glm::vec2 cs = Node::measure_child(*child, {kUnbounded, kUnbounded});
             natural[ci] = std::max(natural[ci], child->margin_left() + cs.x + child->margin_right());
         }
         out.columns.width.assign(static_cast<std::size_t>(cols), 0.0f);
@@ -230,7 +230,7 @@ Grid::Plan Grid::plan(glm::vec2 constraints) const
 
         // cell_w 是列宽；margin 由 measure_child 内部扣，这里不再预先扣一次。
         const float cell_w = out.columns.width[ci];
-        glm::vec2 cs = Widget::measure_child(*child, {cell_w, inner_h});
+        glm::vec2 cs = Node::measure_child(*child, {cell_w, inner_h});
         cs.x = std::min(cs.x, cell_w);
         out.cell_size[k] = cs;
         out.row_height[static_cast<std::size_t>(row)] = std::max(

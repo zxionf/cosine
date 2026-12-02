@@ -2,7 +2,7 @@
 
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "events/event.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
@@ -19,10 +19,10 @@ namespace xel::ui
 // 颜色输入：一排预设色块 + 当前色十六进制显示。
 // 点击色块即选中；键盘 Left/Right 在预设间移动。
 // 十六进制文本只读（文本输入留待 TextInput 组合，见 M6.2 边界）。
-class ColorInput : public Widget
+class ColorInput : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::TextField; }
+    NodeRole semantics_role() const override { return NodeRole::TextField; }
     std::string_view semantics_label() const override { return label_; }
     explicit ColorInput(std::string label = {}, float width = 250.0f)
         : label_(std::move(label)), preferred_width_(width)

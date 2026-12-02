@@ -4,7 +4,7 @@
 #include "graphics/shapes/line.hpp"
 #include "graphics/shapes/rectangle.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <algorithm>
 #include <string>
@@ -15,7 +15,7 @@ namespace xel::ui
 // 可折叠标题条：panel_bg 底 + 折叠三角 + 标题。
 // 只负责「长什么样」与展开状态；命中与切换由宿主控件处理
 // （Section / Window 的标题栏各有自己的命中语义，套在一起反而更绕）。
-class CollapsibleHeader : public Widget
+class CollapsibleHeader : public Node
 {
 public:
     explicit CollapsibleHeader(std::string title = {}) : title_(std::move(title))

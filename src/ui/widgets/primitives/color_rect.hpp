@@ -1,11 +1,11 @@
 #pragma once
 
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/shapes/rectangle.hpp"
 
 namespace xel::ui
 {
-class ColorRect : public Widget
+class ColorRect : public Node
 {
 public:
     ColorRect(glm::vec2 pos, glm::vec2 size, glm::vec4 color)

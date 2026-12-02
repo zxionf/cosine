@@ -3,7 +3,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "core/utf8.hpp"
 #include "graphics/shapes/box.hpp"
@@ -18,10 +18,10 @@
 
 namespace xel::ui
 {
-class TextInput : public Widget
+class TextInput : public Node
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::TextField; }
+    NodeRole semantics_role() const override { return NodeRole::TextField; }
     explicit TextInput(std::string text = {}, float preferred_width = 220.0f)
         : text_{std::move(text)}, preferred_width_{preferred_width}
     {
@@ -232,7 +232,7 @@ public:
         }
     }
 
-    void on_focus_lost() override { input.dragging = false; Widget::on_focus_lost(); }
+    void on_focus_lost() override { input.dragging = false; Node::on_focus_lost(); }
 
 private:
     float line_height() const

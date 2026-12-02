@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/style/theme.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "ui/layout/scroll_mode.hpp"
 #include "ui/scroll/scroll_bar.hpp"
 
@@ -9,16 +9,16 @@
 
 namespace xel::ui
 {
-class ScrollView : public Widget {
+class ScrollView : public Node {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::ScrollView; }
+    NodeRole semantics_role() const override { return NodeRole::ScrollView; }
     enum class Axis { Vertical, Horizontal, Both };
 
     ScrollView();
     ~ScrollView() override = default;
 
     void set_axis(Axis a)          { axis_ = a; mark_layout_dirty(); }
-    void set_content(std::unique_ptr<Widget> content);
+    void set_content(std::unique_ptr<Node> content);
 
     glm::vec2 content_size() const { return content_size_; }
     // 可滚动区域（已扣除可见滚动条占用的空间）。
@@ -81,7 +81,7 @@ private:
     void place_content();
 
     // children_ 持有内容，content_ 是非拥有别名，供布局与绘制使用。
-    Widget*   content_ = nullptr;
+    Node*   content_ = nullptr;
     glm::vec2 content_size_{};
     glm::vec2 viewport_{};
     glm::vec2 offset_{0.0f, 0.0f};

@@ -84,7 +84,7 @@ const std::vector<Section>& section_list()
 }
 
 // ── 构建辅助 ──────────────────────────────────────────────────────
-ui::Paragraph& hint(ui::Widget& parent, std::string text)
+ui::Paragraph& hint(ui::Node& parent, std::string text)
 {
     auto label = std::make_unique<ui::Paragraph>(std::move(text));
     auto& ref = *label;
@@ -95,7 +95,7 @@ ui::Paragraph& hint(ui::Widget& parent, std::string text)
     return ref;
 }
 
-ui::Hbox& row(ui::Widget& parent, float spacing)
+ui::Hbox& row(ui::Node& parent, float spacing)
 {
     auto box = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 0.0f);
     auto& ref = *box;
@@ -125,7 +125,7 @@ ui::Vbox& group(ui::Vbox& column, std::string title)
     return ref;
 }
 
-void gap(ui::Widget& parent, float height)
+void gap(ui::Node& parent, float height)
 {
     auto spacer = std::make_unique<ui::Spacer>(0.0f, height);
     spacer->set_fill(true, false);
@@ -432,13 +432,13 @@ void Demo::note(std::string text)
     note_ = std::move(text);
 }
 
-void Demo::update(float /*dt*/, const graphics::FrameStats& stats, ui::Widget* hovered,
-                  ui::Widget* focused)
+void Demo::update(float /*dt*/, const graphics::FrameStats& stats, ui::Node* hovered,
+                  ui::Node* focused)
 {
     if (shell_.status == nullptr) return;
 
     const Section& current = section();
-    const auto name_of = [](ui::Widget* widget) -> std::string {
+    const auto name_of = [](ui::Node* widget) -> std::string {
         if (widget == nullptr) return "-";
         const std::string_view label = widget->semantics().label;
         return label.empty() ? std::string{"未命名"} : std::string{label};

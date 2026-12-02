@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "model/scene.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
@@ -15,7 +15,7 @@ namespace xel::ui
 // 把 scene::Scene 渲染成 DrawList 指令的控件。
 // 目前支持：Group（仅 transform）、Shape（矩形 / 椭圆）、Text、Image（纹理 / 色块回退）。
 // rotation 作用于矩形、旋转四边形；椭圆与文字暂不参与旋转。
-class SceneView : public Widget
+class SceneView : public Node
 {
 public:
     explicit SceneView(scene::Scene* scene = nullptr) : scene_(scene) {}

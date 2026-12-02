@@ -2,7 +2,7 @@
 
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 #include "ui/widgets/views/list_view.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/box.hpp"
@@ -30,7 +30,7 @@ struct TableColumn
 class Table : public ListView
 {
 public:
-    WidgetRole semantics_role() const override { return WidgetRole::Table; }
+    NodeRole semantics_role() const override { return NodeRole::Table; }
     Table(float width = 480.0f, float height = 240.0f)
     {
         set_min_size({width, height});
@@ -233,7 +233,7 @@ public:
 
     void on_focus_lost() override
     {
-        Widget::on_focus_lost();
+        Node::on_focus_lost();
     }
 
 private:

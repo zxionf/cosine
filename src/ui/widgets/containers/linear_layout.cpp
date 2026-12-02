@@ -46,7 +46,7 @@ FlowMeasure measure_flow_children(const LinearLayout& self, bool horizontal, glm
             return;
         }
 
-        const glm::vec2 cross_size = Widget::measure_child(child, inner);
+        const glm::vec2 cross_size = Node::measure_child(child, inner);
 
         MainAxisItem spec;
         spec.pct = horizontal ? child.size_percent().x : child.size_percent().y;
@@ -81,7 +81,7 @@ FlowMeasure measure_flow_children(const LinearLayout& self, bool horizontal, glm
 
 LinearLayout::LinearLayout(Axis axis) : axis_(axis)
 {
-    // 默认内边距 4：结构性默认值，不锁主题（见 Widget::set_default_padding）。
+    // 默认内边距 4：结构性默认值，不锁主题（见 Node::set_default_padding）。
     set_default_padding(4.0f);
 }
 
@@ -92,7 +92,7 @@ void LinearLayout::set_axis_defaults(Align cross_align)
 
 void LinearLayout::set_context(UIContext* context)
 {
-    Widget::set_context(context);
+    Node::set_context(context);
     if (context == nullptr) return;
     apply_theme_padding(context->theme().padding);
     apply_theme_spacing(context->theme().spacing);
@@ -126,7 +126,7 @@ void LinearLayout::paint(PaintContext& ctx) const
     }
 }
 
-Align LinearLayout::resolve_align(const Widget& child) const
+Align LinearLayout::resolve_align(const Node& child) const
 {
     if (auto a = child.align_self()) return *a;
     return cross_align_;
@@ -231,7 +231,7 @@ void LinearLayout::arrange(Rect slot)
     }
 
     for (std::size_t i = 0; i < items.size(); ++i) {
-        Widget& child = *items[i].child;
+        Node& child = *items[i].child;
         const Align a = resolve_align(child);
         const float cross_available = std::max(
             0.0f, cross_extent - items[i].cross_before - items[i].cross_after);

@@ -24,7 +24,7 @@
 #include "timeline_view.hpp"
 #include "ui/widgets/views/tree_view.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/element/node.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -70,7 +70,7 @@ private:
     void build_menu();
     void build_toolbar();
     void build_panels();
-    std::unique_ptr<ui::Widget> build_property_panel();
+    std::unique_ptr<ui::Node> build_property_panel();
     void build_demo_content();
 
     void refresh_scene_tree();
@@ -113,7 +113,7 @@ private:
     ui::MenuBar* menu_ = nullptr;
     ui::Panel* menu_bg_ = nullptr;
     ui::Panel* toolbar_bg_ = nullptr;
-    ui::Widget* toolbar_ = nullptr;
+    ui::Node* toolbar_ = nullptr;
     ui::Button* play_button_ = nullptr;
 
     // 顶层垂直流：菜单 / 工具栏 / 工作区（弹性）/ 状态条。
@@ -139,7 +139,7 @@ private:
     std::unique_ptr<ResourceBrowser> resource_browser_;
     // 设置窗口（默认隐藏）。
     std::unique_ptr<SettingsWindow> settings_window_;
-    // EX-5 移植：运行时调试窗口（Widget / Font 两页，默认隐藏）。
+    // EX-5 移植：运行时调试窗口（Node / Font 两页，默认隐藏）。
     std::unique_ptr<DebugWindow> debug_window_;
 
     // 属性面板行（M6.2）。

@@ -24,7 +24,7 @@ public:
 
     void set_context(UIContext* context) override
     {
-        Widget::set_context(context);
+        Node::set_context(context);
         if (context) {
             // 只对没显式设过 padding 的面板套主题值：贴满父容器的页面（例如窗口里的
             // ScrollPanel 页）用 set_padding(0) 锁住，主题切换后不会再长回 8px。
