@@ -4,6 +4,8 @@
 #include "vulkan_resources.hpp"
 #include "font_atlas_owner.hpp"
 #include "frame_loop.hpp"
+#include "pipeline_cache.hpp"
+#include "ui_pipeline.hpp"
 #include "vertex_layout.hpp"
 #include "../render_backend.hpp"
 #include "../../graphics/drawable.hpp"
@@ -15,7 +17,6 @@
 
 #include <chrono>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 namespace xel::backend::vulkan
@@ -28,25 +29,21 @@ struct UniformBufferObject
     alignas(16) glm::mat4 proj;
 };
 
-struct PushConstant
-{
-    glm::vec2 scale;
-    glm::vec2 translate;
-    float time;
-    // 1 / pixel_scale：物理像素 → 逻辑像素，只用于 fwidth 退化时的 AA 兜底宽度。
-    float inv_pixel_scale;
-};
-
 class Renderer : public RenderBackend
 {
 public:
     constexpr static int MAX_FRAMES_IN_FLIGHT = FrameLoop::kFramesInFlight;
 
-    Renderer(VulkanContext& context, VulkanResources& resources, FontAtlasOwner& fonts);
+    // 管线缓存与具体着色器无关（见 PipelineCache）；Renderer 只注册自己的规格。
+    Renderer(VulkanContext& context, VulkanResources& resources, FontAtlasOwner& fonts,
+             PipelineCache& pipelines);
     ~Renderer() override;
 
     graphics::FontAtlas& font_atlas() override { return fonts_.atlas(); }
     const graphics::FontAtlas& font_atlas() const { return fonts_.atlas(); }
+    // 设备级共享的管线缓存（多窗口下同一个对象）。
+    PipelineCache& pipeline_cache() { return pipelines_; }
+    PipelineId ui_pipeline_id() const { return ui_pipeline_; }
     const graphics::FrameStats& stats() const override { return frame_stats_; }
     const graphics::FrameStats& frame_stats() const { return frame_stats_; }
 
@@ -89,9 +86,18 @@ public:
         return render_offscreen(drawable, width, height, pixel_scale_);
     }
 private:
-    void create_descriptor_set_layout();
-    const vk::raii::Pipeline& pipeline_for(vk::Format color_format);
-    vk::raii::Pipeline create_pipeline_for(vk::Format color_format);
+    const vk::raii::Pipeline& pipeline_for(vk::Format color_format)
+    {
+        return pipelines_.pipeline(ui_pipeline_, color_format);
+    }
+    const vk::raii::PipelineLayout& pipeline_layout() const
+    {
+        return pipelines_.layout(ui_pipeline_);
+    }
+    vk::DescriptorSetLayout descriptor_set_layout() const
+    {
+        return pipelines_.descriptor_set_layout(ui_pipeline_);
+    }
     void create_command_pool();
     void create_white_texture();
     void create_placeholder_texture();
@@ -136,8 +142,6 @@ private:
         return descriptor_sets_[index * graphics::kMaxTextureSlots + slot];
     }
 
-    std::vector<char> read_file(const std::string& filename);
-    vk::raii::ShaderModule create_shader_module(const std::vector<char>& code) const;
     void transition_image_layout(
         vk::raii::CommandBuffer& command_buffer,
         const RenderTarget&     target,
@@ -157,12 +161,6 @@ private:
     glm::vec4             clear_color_{0.0f, 0.0f, 0.0f, 0.0f};
     std::chrono::steady_clock::time_point last_frame_time_{};
     bool                 has_last_frame_ = false;
-
-
-    vk::raii::DescriptorSetLayout descriptor_set_layout_ = nullptr;
-
-    vk::raii::PipelineLayout pipeline_layout_ = nullptr;
-    std::unordered_map<vk::Format, vk::raii::Pipeline> pipelines_;
 
     vk::raii::CommandPool   command_pool_         = nullptr;
     std::vector<vk::raii::CommandBuffer> command_buffers_;
@@ -204,5 +202,7 @@ private:
     VulkanContext& context_;
     VulkanResources& resources_;
     FontAtlasOwner& fonts_;
+    PipelineCache& pipelines_;
+    PipelineId ui_pipeline_ = PipelineCache::kInvalid;
 };
 } // namespace xel::backend::vulkan

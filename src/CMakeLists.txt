@@ -91,6 +91,8 @@ add_library(cosine_backend STATIC
     backend/vulkan/vulkan_resources.cpp
     backend/vulkan/font_atlas_owner.cpp
     backend/vulkan/renderer.cpp
+    backend/vulkan/ui_pipeline.cpp
+    backend/vulkan/pipeline_cache.cpp
 )
 target_include_directories(cosine_backend PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}

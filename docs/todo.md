@@ -23,18 +23,11 @@
 | SceneView rotation 单测 | 靠截图人工验收 | 旋转逻辑再改时 |
 
 
-
 | 编号 | 内容 | 归属 | 成本 |
 |---|---|---|---|
-| S1 | pipeline 设备级共享（现在每窗口各一份） | backend | 中 |
 | S2 | 目录 / target 归位：`core/`、`platform/`、`events` 独立 target、`graphics` 分两层 | 全局 | 低 |
-| S3 | `Renderer` 再抽 `ImageSlots`（922 行里还剩 ~100 行图片槽管理） | backend | 低 |
+| S3 | `Renderer` 再抽 `ImageSlots`（~100 行图片槽管理） | backend | 低 |
 | S4 | `src/cosine/` → `src/editor/` 改名（现在 `cosine/cosine` 与项目同名） | cosine | 低 |
-
-**S1**：`pipelines_` 是 `Renderer` 成员，创建依赖 `pipeline_layout_` +
-`descriptor_set_layout_`（也是 Renderer 私有）。共享要把这三个一起上移到设备级。
-当前代价：N 窗口 = N 份 pipeline，每份 ~20ms 创建（GPU 对象很小，不是显存问题）。
-**只在真有 3+ 窗口需求时再做。**
 
 **S2**：`graphics/display_scale.hpp`（平台/DPI 概念）与 `graphics/utf8.hpp`（编码工具）
 应移到 `core/`；`backend/{asset_path,png_writer}` 与 `backend/window` 应移到 `platform/`；

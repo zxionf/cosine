@@ -1,10 +1,8 @@
 #include "renderer.hpp"
-#include "../asset_path.hpp"
 #include "../../graphics/triangle.hpp"
 #include "../../graphics/font_atlas_builder.hpp"
 #include "../../graphics/rectangle.hpp"
 
-#include <fstream>
 #include <chrono>
 #include <iostream>
 #include <cmath>
@@ -14,10 +12,13 @@
 
 namespace xel::backend::vulkan
 {
-Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlasOwner& fonts)
-: context_{context}, resources_{resources}, fonts_{fonts}
+Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlasOwner& fonts,
+                   PipelineCache& pipelines)
+: context_{context}, resources_{resources}, fonts_{fonts}, pipelines_{pipelines}
 {
-    create_descriptor_set_layout();
+    // 同 key 重复注册返回同一个 id：多窗口下只是再一次取回共享的规格。
+    ui_pipeline_ = pipelines_.add("ui", ui_pipeline_desc());
+
     create_command_pool();
     create_white_texture();
     create_placeholder_texture();
@@ -30,176 +31,6 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
 Renderer::~Renderer()
 {
     context_.graphics_queue().waitIdle();
-}
-
-void Renderer::create_descriptor_set_layout()
-{
-    std::array<vk::DescriptorSetLayoutBinding, 2> ubo_layout_bindings{{
-        {
-            .binding = 0,
-            .descriptorType = vk::DescriptorType::eUniformBuffer,
-            .descriptorCount = 1,
-            .stageFlags = vk::ShaderStageFlagBits::eVertex
-        },{
-            .binding = 1,
-            .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-            .descriptorCount = 1,
-            .stageFlags = vk::ShaderStageFlagBits::eFragment
-        }
-    }};
-    vk::DescriptorSetLayoutCreateInfo layout_info{
-        .bindingCount = static_cast<uint32_t>(ubo_layout_bindings.size()),
-        .pBindings = ubo_layout_bindings.data()
-    };
-    descriptor_set_layout_ = vk::raii::DescriptorSetLayout{context_.device(), layout_info};
-}
-
-const vk::raii::Pipeline& Renderer::pipeline_for(vk::Format color_format)
-{
-    const auto it = pipelines_.find(color_format);
-    if (it != pipelines_.end()) return it->second;
-    auto [inserted, ok] = pipelines_.emplace(color_format, create_pipeline_for(color_format));
-    (void)ok;
-    return inserted->second;
-}
-
-vk::raii::Pipeline Renderer::create_pipeline_for(vk::Format color_format)
-{
-    // 作色器
-    vk::raii::ShaderModule shader_module = create_shader_module(read_file(require_asset("shaders/ui.slang.spv").string()));
-
-    vk::PipelineShaderStageCreateInfo vertex_shader_info{
-        .stage = vk::ShaderStageFlagBits::eVertex,
-        .module = shader_module,
-        .pName = "vertMain"
-    };
-
-    vk::PipelineShaderStageCreateInfo fragment_shader_info{
-        .stage = vk::ShaderStageFlagBits::eFragment,
-        .module = shader_module,
-        .pName = "fragMain"
-    };
-
-    vk::PipelineShaderStageCreateInfo shader_stages[] = {
-        vertex_shader_info,
-        fragment_shader_info
-    };
-
-    // 推送常量
-    vk::PushConstantRange push_constant_range{vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, sizeof(PushConstant)};
-
-    // 动态状态
-    std::vector<vk::DynamicState> dynamic_states = {
-        vk::DynamicState::eViewport,
-        vk::DynamicState::eScissor
-    };
-
-    vk::PipelineDynamicStateCreateInfo dynamic_state_info{
-        .dynamicStateCount = static_cast<uint32_t>(dynamic_states.size()),
-        .pDynamicStates = dynamic_states.data()
-    };
-
-    // 顶点输入
-    auto vertex_binding = vertex_binding_description();
-    auto vertex_attributes = vertex_attribute_descriptions();
-    vk::PipelineVertexInputStateCreateInfo vertex_input_info{
-        .vertexBindingDescriptionCount = 1,
-        .pVertexBindingDescriptions = &vertex_binding,
-        .vertexAttributeDescriptionCount = static_cast<uint32_t>(vertex_attributes.size()),
-        .pVertexAttributeDescriptions = vertex_attributes.data()
-    };
-    vk::PipelineInputAssemblyStateCreateInfo input_assembly_info{
-        .topology = vk::PrimitiveTopology::eTriangleList
-    };
-
-    // 视口与裁剪：viewerport/scissor 都是 dynamic state，每帧由命令缓冲覆盖，
-    // 这里的初值只是为了满足 pipeline 创建时的校验。
-    vk::Viewport viewport{
-        .x = 0.0f,
-        .y = 0.0f,
-        .width = 1.0f,
-        .height = 1.0f,
-        .minDepth = 0.0f,
-        .maxDepth = 1.0f
-    };
-
-    vk::Rect2D scissor{
-        .offset = vk::Offset2D{0, 0},
-        .extent = vk::Extent2D{1, 1}
-    };
-
-    vk::PipelineViewportStateCreateInfo viewport_state{
-        .viewportCount = 1,
-        .pViewports = &viewport,
-        .scissorCount = 1,
-        .pScissors = &scissor
-    };
-
-    // 光栅化
-    vk::PipelineRasterizationStateCreateInfo rasterizer{
-        .depthClampEnable        = vk::False,
-        .rasterizerDiscardEnable = vk::False,
-        .polygonMode             = vk::PolygonMode::eFill,
-        .cullMode                = vk::CullModeFlagBits::eNone,
-        .frontFace               = vk::FrontFace::eCounterClockwise,
-        .depthBiasEnable         = vk::False,
-        .lineWidth               = 1.0f
-    };
-
-    // 多重采样
-    vk::PipelineMultisampleStateCreateInfo multisampling{
-        .rasterizationSamples = vk::SampleCountFlagBits::e1,
-        .sampleShadingEnable = vk::False
-    };
-
-    // 颜色混合
-    vk::PipelineColorBlendAttachmentState color_blend_attachment{
-        .blendEnable    = vk::True,
-        .srcColorBlendFactor = vk::BlendFactor::eOne,
-        .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
-        .colorBlendOp        = vk::BlendOp::eAdd,
-        .srcAlphaBlendFactor = vk::BlendFactor::eOne,
-        // .dstAlphaBlendFactor = vk::BlendFactor::eZero,
-        .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
-        .alphaBlendOp        = vk::BlendOp::eAdd,
-        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA
-    };
-
-    vk::PipelineColorBlendStateCreateInfo color_blending{
-        .logicOpEnable = vk::False,
-        .logicOp = vk::LogicOp::eCopy,
-        .attachmentCount = 1,
-        .pAttachments = &color_blend_attachment
-    };
-
-    // 管线布局
-    vk::PipelineLayoutCreateInfo pipeline_layout_info{
-        .setLayoutCount = 1,
-        .pSetLayouts = &*descriptor_set_layout_,
-        .pushConstantRangeCount = 1,
-        .pPushConstantRanges = &push_constant_range
-    };
-
-    pipeline_layout_ = vk::raii::PipelineLayout{context_.device(), pipeline_layout_info};
-
-    // 图形管线
-    vk::StructureChain<vk::GraphicsPipelineCreateInfo, vk::PipelineRenderingCreateInfo> pipeline_create_info_chain = {
-        {.stageCount          = 2,
-        .pStages             = shader_stages,
-        .pVertexInputState   = &vertex_input_info,
-        .pInputAssemblyState = &input_assembly_info,
-        .pViewportState      = &viewport_state,
-        .pRasterizationState = &rasterizer,
-        .pMultisampleState   = &multisampling,
-        .pColorBlendState    = &color_blending,
-        .pDynamicState       = &dynamic_state_info,
-        .layout              = pipeline_layout_,
-        .renderPass          = nullptr},
-        // pipeline rendering：输出格式来自调用方
-        {.colorAttachmentCount = 1, .pColorAttachmentFormats = &color_format}
-    };
-
-    return vk::raii::Pipeline{context_.device(), nullptr, pipeline_create_info_chain.get<vk::GraphicsPipelineCreateInfo>()};
 }
 
 void Renderer::create_command_pool()
@@ -450,7 +281,7 @@ void Renderer::create_descriptor_pool()
 void Renderer::create_descriptor_sets()
 {
     const uint32_t slots = graphics::kMaxTextureSlots;
-    std::vector<vk::DescriptorSetLayout> layouts(MAX_FRAMES_IN_FLIGHT * slots, *descriptor_set_layout_);
+    std::vector<vk::DescriptorSetLayout> layouts(MAX_FRAMES_IN_FLIGHT * slots, descriptor_set_layout());
     vk::DescriptorSetAllocateInfo alloc_info{
         .descriptorPool = descriptor_pool_,
         .descriptorSetCount = static_cast<uint32_t>(layouts.size()),
@@ -524,7 +355,7 @@ void Renderer::update_push_constants(uint32_t frame_index, const RenderTarget& t
         .time = static_cast<float>(glfwGetTime()),
         .inv_pixel_scale = 1.0f / pixel_scale_
     };
-    command_buffers_[frame_index].pushConstants<PushConstant>(pipeline_layout_, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, push_constant);
+    command_buffers_[frame_index].pushConstants<PushConstant>(*pipeline_layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, push_constant);
 }
 
 void Renderer::update_uniform_buffer(uint32_t frame_index, vk::Extent2D extent)
@@ -781,7 +612,7 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
         .time = static_cast<float>(glfwGetTime()),
         .inv_pixel_scale = 1.0f / pixel_scale};
     command_buffer.pushConstants<PushConstant>(
-        pipeline_layout_, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
+        *pipeline_layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
         push_constant);
 
     begin_rendering(command_buffer, target, clear_color_);
@@ -826,7 +657,7 @@ void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const Ren
         const uint32_t scissor_h = static_cast<uint32_t>(std::max(0, y1 - y0));
         if (scissor_w == 0 || scissor_h == 0) continue;
 
-        command_buffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipeline_layout_, 0,
+        command_buffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipeline_layout(), 0,
             *descriptor_sets_[frame_index * graphics::kMaxTextureSlots + batch.texture_slot], nullptr);
         vk::Rect2D scissor{
             .offset = {x0, y0},
@@ -923,29 +754,5 @@ void Renderer::transition_image_layout(
             .imageMemoryBarrierCount = 1,
             .pImageMemoryBarriers    = &barrier};
     command_buffer.pipelineBarrier2(dependency_info);
-}
-
-vk::raii::ShaderModule Renderer::create_shader_module(const std::vector<char>& code) const {
-    vk::ShaderModuleCreateInfo create_info{
-        .codeSize = code.size() * sizeof(char),
-        .pCode = reinterpret_cast<const uint32_t*>(code.data())
-    };
-
-    vk::raii::ShaderModule shader_module{context_.device(), create_info};
-
-    return shader_module;
-}
-
-std::vector<char> Renderer::read_file(const std::string& filename)
-{
-    std::ifstream file(filename, std::ios::ate | std::ios::binary);
-    if (!file.is_open()) {
-        throw std::runtime_error("[File] failed to open: " + filename + "\nhint: ensure the shader was built into assets/shaders.");
-    }
-    std::vector<char> buffer(file.tellg());
-    file.seekg(0, std::ios::beg);
-    file.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
-    file.close();
-    return buffer;
 }
 } // namespace xel::backend::vulkan

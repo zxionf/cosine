@@ -2,7 +2,7 @@
 //
 // 锁住两件事：
 //   1. **每窗口独立**：UIRoot / Renderer / SwapChain / FrameLoop 各窗口不同实例
-//   2. **设备级共享**：字体图集（16MB 纹理 + 字形缓存）必须是同一个对象
+//   2. **设备级共享**：字体图集（16MB 纹理 + 字形缓存）与管线缓存必须是同一个对象
 //
 // 这两条一旦破掉，多窗口要么串台（UI 树共享），要么爆显存（字体每窗口一份）。
 
@@ -65,6 +65,24 @@ int main()
     // ── 设备级共享 ────────────────────────────────────────────────
     // 字体图集必须同一份：两个 renderer 的 font_atlas() 指向同一地址。
     assert(&app.gfx().font_atlas() == &app.gfx(second).font_atlas());
+    // 管线缓存也是设备级的：描述符布局 / 管线布局 / pipeline 每个 device 一份。
+    assert(&app.renderer().pipeline_cache() == &app.renderer(second).pipeline_cache());
+    // 两个窗口注册的是同一份规格（同 key 返回同一个 id），不会重复建 pipeline。
+    assert(app.renderer().ui_pipeline_id() == app.renderer(second).ui_pipeline_id());
+
+    // 缓存不认识具体着色器：任意规格都能注册（只建布局，不碰着色器）。
+    auto& cache = app.renderer().pipeline_cache();
+    const xel::backend::vulkan::PipelineDesc probe_desc{
+        .bindings = {{.binding = 0,
+                      .type = vk::DescriptorType::eUniformBuffer,
+                      .stages = vk::ShaderStageFlagBits::eVertex}},
+        .push_stages = vk::ShaderStageFlagBits::eVertex,
+        .push_size = 16};
+    const auto probe = cache.add("probe", probe_desc);
+    assert(probe != xel::backend::vulkan::PipelineCache::kInvalid);
+    assert(probe != app.renderer().ui_pipeline_id());
+    assert(cache.id("probe") == probe);
+    assert(cache.add("probe", probe_desc) == probe);  // 同 key 幂等
 
     // ── 关闭一个窗口不影响另一个 ──────────────────────────────────
     app.close_window(second);
@@ -76,6 +94,6 @@ int main()
     app.close_window(xel::kMainWindow);
     assert(app.quit_requested());
 
-    std::printf("multi-window: all checks passed (2 windows, shared font atlas)\n");
+    std::printf("multi-window: all checks passed (2 windows, shared pipeline + font atlas)\n");
     return 0;
 }

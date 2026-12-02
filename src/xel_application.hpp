@@ -4,6 +4,7 @@
 #include "backend/vulkan/vulkan_context.hpp"
 #include "backend/vulkan/vulkan_resources.hpp"
 #include "backend/vulkan/font_atlas_owner.hpp"
+#include "backend/vulkan/pipeline_cache.hpp"
 #include "backend/vulkan/surface.hpp"
 #include "backend/vulkan/swap_chain.hpp"
 #include "backend/vulkan/frame_loop.hpp"
@@ -96,6 +97,8 @@ private:
     std::unique_ptr<backend::vulkan::VulkanContext> vulkan_context_;
     std::unique_ptr<backend::vulkan::VulkanResources> resources_;
     std::unique_ptr<backend::vulkan::FontAtlasOwner> fonts_;
+    // 设备级：管线缓存 / pipeline / 布局只建一份，所有窗口的 Renderer 共用。
+    std::unique_ptr<backend::vulkan::PipelineCache> pipeline_cache_;
 
     std::vector<std::unique_ptr<WindowInstance>> windows_;
 
