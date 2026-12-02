@@ -1,7 +1,7 @@
 #pragma once
 
-#include "graphics/box.hpp"
-#include "graphics/line.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/shapes/line.hpp"
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/core/collapsible_header.hpp"

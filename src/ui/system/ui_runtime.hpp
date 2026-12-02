@@ -3,7 +3,7 @@
 #include "ui/system/ui_host.hpp"
 #include "ui/system/ui_system.hpp"
 
-#include "graphics/display_scale.hpp"
+#include "core/display_scale.hpp"
 
 #include <functional>
 #include <memory>

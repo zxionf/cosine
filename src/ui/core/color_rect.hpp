@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/node/widget.hpp"
-#include "graphics/rectangle.hpp"
+#include "graphics/shapes/rectangle.hpp"
 
 namespace xel::ui
 {

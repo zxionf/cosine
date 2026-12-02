@@ -2,8 +2,8 @@
 
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/style.hpp"
-#include "graphics/box.hpp"
-#include "graphics/rectangle.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -4,7 +4,7 @@
 #include "ui/style/style.hpp"
 #include "ui/style/painters.hpp"
 #include "ui/node/widget.hpp"
-#include "graphics/box.hpp"
+#include "graphics/shapes/box.hpp"
 
 #include <algorithm>
 #include <cmath>

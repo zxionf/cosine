@@ -1,7 +1,7 @@
 #include "font_atlas_owner.hpp"
 
-#include "../asset_path.hpp"
-#include "../../graphics/font_atlas_builder.hpp"
+#include "platform/asset_path.hpp"
+#include "../../graphics/text/font_atlas_builder.hpp"
 
 #include <cstring>
 #include <iostream>

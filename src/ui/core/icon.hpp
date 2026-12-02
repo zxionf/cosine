@@ -1,8 +1,8 @@
 #pragma once
 
-#include "graphics/box.hpp"
-#include "graphics/sdf.hpp"
-#include "graphics/sdf_atlas.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/shapes/sdf.hpp"
+#include "graphics/text/sdf_atlas.hpp"
 #include "ui/node/widget.hpp"
 
 #include <algorithm>

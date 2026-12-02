@@ -1,9 +1,9 @@
 #include "demo.hpp"
 
-#include "backend/asset_path.hpp"
+#include "platform/asset_path.hpp"
 #include "events/event.hpp"
 #include "events/key_code.hpp"
-#include "graphics/sdf_atlas.hpp"
+#include "graphics/text/sdf_atlas.hpp"
 #include "xel_application.hpp"
 
 #include <algorithm>

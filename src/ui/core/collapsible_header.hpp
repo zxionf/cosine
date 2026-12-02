@@ -1,8 +1,8 @@
 #pragma once
 
-#include "graphics/font_atlas.hpp"
-#include "graphics/line.hpp"
-#include "graphics/rectangle.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/shapes/line.hpp"
+#include "graphics/shapes/rectangle.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/node/widget.hpp"
 

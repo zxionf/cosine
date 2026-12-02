@@ -2,10 +2,10 @@
 
 #include "ui/node/widget.hpp"
 #include "model/scene.hpp"
-#include "graphics/box.hpp"
-#include "graphics/font_atlas.hpp"
-#include "graphics/rectangle.hpp"
-#include "graphics/sprite.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/shapes/rectangle.hpp"
+#include "graphics/shapes/sprite.hpp"
 
 #include <algorithm>
 #include <cmath>

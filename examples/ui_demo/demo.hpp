@@ -17,7 +17,7 @@
 // 产生两种并存的收起/展开语义。
 
 #include "graphics/frame_stats.hpp"
-#include "graphics/sdf_atlas.hpp"
+#include "graphics/text/sdf_atlas.hpp"
 #include "ui/composites/scroll_panel.hpp"
 #include "ui/composites/tab_view.hpp"
 #include "ui/containers/hbox.hpp"

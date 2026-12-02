@@ -1,6 +1,6 @@
 #include "ui/system/ui_runtime.hpp"
 
-#include "graphics/display_scale.hpp"
+#include "core/display_scale.hpp"
 
 namespace xel::ui
 {

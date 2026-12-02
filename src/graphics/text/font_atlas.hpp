@@ -1,7 +1,7 @@
 #pragma once
 
-#include "drawable.hpp"
-#include "utf8.hpp"
+#include "graphics/drawable.hpp"
+#include "core/utf8.hpp"
 
 #include <cstdint>
 #include <functional>

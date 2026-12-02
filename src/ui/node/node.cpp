@@ -1,8 +1,8 @@
 #include "ui/node/node.hpp"
 
-#include "graphics/box.hpp"
-#include "graphics/font_atlas.hpp"
-#include "graphics/line.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/shapes/line.hpp"
 #include "ui/style/painters.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"

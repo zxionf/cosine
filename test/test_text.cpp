@@ -1,7 +1,7 @@
-#include "graphics/font_atlas.hpp"
-#include "graphics/font_atlas_builder.hpp"
-#include "graphics/font_face.hpp"
-#include "graphics/utf8.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/text/font_atlas_builder.hpp"
+#include "graphics/text/font_face.hpp"
+#include "core/utf8.hpp"
 #include "ui/core/label.hpp"
 #include "ui/core/text_input.hpp"
 

@@ -4,9 +4,9 @@
 #include "ui/style/style.hpp"
 #include "ui/node/widget.hpp"
 #include "ui/views/list_view.hpp"
-#include "graphics/font_atlas.hpp"
-#include "graphics/box.hpp"
-#include "graphics/rectangle.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>

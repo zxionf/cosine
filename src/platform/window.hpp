@@ -7,7 +7,7 @@
 #include <GLFW/glfw3.h>
 
 #include "events/event_source.hpp"
-#include "graphics/display_scale.hpp"
+#include "core/display_scale.hpp"
 
 #include <glm/glm.hpp>
 

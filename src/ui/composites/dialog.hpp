@@ -9,7 +9,7 @@
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/containers/vbox.hpp"
-#include "graphics/rectangle.hpp"
+#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <functional>

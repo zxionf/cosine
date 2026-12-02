@@ -1,6 +1,6 @@
 #pragma once
 
-#include "graphics/rectangle.hpp"
+#include "graphics/shapes/rectangle.hpp"
 #include "ui/node/widget.hpp"
 
 #include <functional>

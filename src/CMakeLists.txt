@@ -1,11 +1,36 @@
 add_subdirectory(shaders)
 
+# 依赖图（从上到下只用下方的东西）：
+#   cosine_core      INTERFACE  core/                 纯值 / 编码工具，零 GPU、零窗口
+#   cosine_graphics  INTERFACE  graphics/ 头文件       顶点 / DrawList / 图元描述（零 GPU、零 FreeType）
+#   cosine_text      STATIC     graphics/text + FreeType
+#   cosine_events    INTERFACE  events/               输入事件与键码
+# 目录：graphics/ 只放共享头，图元在 graphics/shapes/，字体在 graphics/text/。
+
+add_library(cosine_core INTERFACE)
+target_include_directories(cosine_core INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(cosine_core INTERFACE glm::glm)
+
+add_library(cosine_graphics INTERFACE)
+target_include_directories(cosine_graphics INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(cosine_graphics INTERFACE cosine_core)
+
+add_library(cosine_events INTERFACE)
+target_include_directories(cosine_events INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(cosine_events INTERFACE cosine_core)
+
 # 字体/文本基础库：只编译一次，供 backend、UI 和测试共同链接。
 add_library(cosine_text STATIC
-    graphics/font_atlas.cpp
-    graphics/font_atlas_builder.cpp
-    graphics/font_face.cpp
-    graphics/sdf_atlas.cpp
+    graphics/text/font_atlas.cpp
+    graphics/text/font_atlas_builder.cpp
+    graphics/text/font_face.cpp
+    graphics/text/sdf_atlas.cpp
 )
 target_include_directories(cosine_text PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -13,7 +38,7 @@ target_include_directories(cosine_text PUBLIC
 target_include_directories(cosine_text PRIVATE ${STB_INCLUDE_DIR})
 # 纯 CPU 层：不再向外传播 Vulkan 头。GPU 侧顶点布局描述在
 # backend/vulkan/vertex_layout.hpp，只被 cosine_backend 的 renderer 使用。
-target_link_libraries(cosine_text PUBLIC glm::glm freetype)
+target_link_libraries(cosine_text PUBLIC cosine_graphics freetype)
 
 # 项目模型：场景 / 属性 / 时间轴 / 撤销栈 / 序列化 / 播放。
 # 只依赖 glm —— 不认识 UI、渲染和后端，因此可以被 UI/编辑器/测试各自使用。
@@ -30,7 +55,7 @@ add_library(cosine_model STATIC
 target_include_directories(cosine_model PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
-target_link_libraries(cosine_model PUBLIC glm::glm)
+target_link_libraries(cosine_model PUBLIC cosine_core)
 
 # UI 库：布局、控件、事件、DrawList 消费端；测试和 ex4 不再各自重复编译。
 add_library(cosine_ui STATIC
@@ -53,7 +78,7 @@ target_include_directories(cosine_ui PUBLIC
 target_link_libraries(cosine_ui
     PUBLIC
         cosine_text
-        glm::glm
+        cosine_events
 )
 
 # PCH：UI 库的源反复解析标准库、glm 与核心头；先只在库内启用并测量。
@@ -81,9 +106,9 @@ else()
 endif()
 
 add_library(cosine_backend STATIC
-    backend/asset_path.cpp
-    backend/png_writer.cpp
-    backend/window.cpp
+    platform/asset_path.cpp
+    platform/png_writer.cpp
+    platform/window.cpp
     backend/vulkan/vulkan_context.cpp
     backend/vulkan/surface.cpp
     backend/vulkan/swap_chain.cpp
@@ -102,9 +127,9 @@ target_include_directories(cosine_backend SYSTEM PUBLIC
 )
 target_link_libraries(cosine_backend PUBLIC
     cosine_text
+    cosine_events
     glfw
     Vulkan::Vulkan
-    glm::glm
 )
 target_compile_definitions(cosine_backend PRIVATE COSINE_ASSET_DIR="${COSINE_ASSET_BUILD_DIR}")
 

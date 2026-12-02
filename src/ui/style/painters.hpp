@@ -1,8 +1,8 @@
 #pragma once
 
-#include "graphics/box.hpp"
+#include "graphics/shapes/box.hpp"
 #include "graphics/drawable.hpp"
-#include "graphics/font_atlas.hpp"
+#include "graphics/text/font_atlas.hpp"
 #include "ui/geom/rect.hpp"
 #include "ui/style/style_types.hpp"
 #include "ui/style/theme.hpp"

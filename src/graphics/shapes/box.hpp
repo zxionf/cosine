@@ -1,7 +1,7 @@
 #pragma once
 
-#include "drawable.hpp"
-#include "sdf.hpp"
+#include "graphics/drawable.hpp"
+#include "graphics/shapes/sdf.hpp"
 
 #include <algorithm>
 

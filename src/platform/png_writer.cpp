@@ -1,7 +1,7 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 
-#include "backend/render_backend.hpp"
+#include "platform/png_writer.hpp"
 
 #include <cstddef>
 

@@ -7,7 +7,7 @@
 #include "ui/composites/window.hpp"
 #include "ui/core/color_rect.hpp"
 
-#include "graphics/text_debug.hpp"
+#include "graphics/text/text_debug.hpp"
 
 #include <iostream>
 #include <memory>

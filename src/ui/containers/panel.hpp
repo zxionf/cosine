@@ -4,7 +4,7 @@
 #include "ui/style/style.hpp"
 #include "ui/system/uicontext.hpp"
 #include "ui/containers/vbox.hpp"
-#include "graphics/box.hpp"
+#include "graphics/shapes/box.hpp"
 
 #include <string>
 

@@ -5,8 +5,8 @@
 //
 // 断言的是「与分辨率无关」：同一图标画 32px 与 128px，边缘覆盖率曲线形状一致。
 
-#include "graphics/sdf.hpp"
-#include "graphics/sdf_atlas.hpp"
+#include "graphics/shapes/sdf.hpp"
+#include "graphics/text/sdf_atlas.hpp"
 #include "xel_application.hpp"
 
 #include <algorithm>

@@ -69,7 +69,7 @@ MSVC 不提供 `strip`；Release 产物已不含调试信息。
 
 ## 资源解析顺序
 
-运行期按以下顺序查找 `assets/`（见 `src/backend/asset_path.cpp`）：
+运行期按以下顺序查找 `assets/`（见 `src/platform/asset_path.cpp`）：
 
 1. `COSINE_ASSET_DIR` 环境变量
 2. 可执行文件旁的 `assets/`

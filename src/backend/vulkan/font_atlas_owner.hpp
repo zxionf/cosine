@@ -3,8 +3,8 @@
 #include "vulkan_context.hpp"
 #include "vulkan_resources.hpp"
 
-#include "../../graphics/font_atlas.hpp"
-#include "../../graphics/font_face.hpp"
+#include "../../graphics/text/font_atlas.hpp"
+#include "../../graphics/text/font_face.hpp"
 
 #include <cstdint>
 

@@ -153,7 +153,7 @@ inline std::array<vk::VertexInputAttributeDescription, 6> vertex_attributes();
 ### P0-2 · 基础图元为了一个白像素依赖整个字体库 ✅
 
 ```cpp
-// src/graphics/rectangle.hpp —— 现状
+// src/graphics/shapes/rectangle.hpp —— 现状
 #include "font_atlas.hpp"                                    // ← 为了这个
 ...
 const glm::vec2 uv = active_font_atlas() ? active_font_atlas()->white_uv() : glm::vec2{0.0f};
@@ -408,6 +408,10 @@ cosine_editor    STATIC      editor
 
 关键收益：**依赖图变成一条链**，`ui` 与 `model` 之间不再有边。
 
+P3 已落地：`core/`（display_scale / utf8）、`platform/`（window / asset_path / png_writer）、
+`graphics/{shapes,text}/` 分目录，`cosine_core` / `cosine_graphics` / `cosine_events` 三个 target 就位。
+仍未做：`backend/vulkan/` → `vulkan/`、`app/`、`editor/` 改名。
+
 ---
 
 ## 4. 分阶段执行
@@ -417,7 +421,7 @@ cosine_editor    STATIC      editor
 | **P0** | vertex.hpp 去 vulkan、图元换 White 槽、删死代码与空目录 | 极低（纯编译期/等价替换） | 快照不变 | ✅ **完成**（见 §7） |
 | **P1** | 拆 `model/`、搬领域视图到 editor、`cosine_ui` 解依赖 | 低（只动文件位置） | `ctest` 全绿 | ✅ **完成**（见 §8） |
 | **P2** | `RenderBackend` 补全 + 工厂；`Renderer` 抽 3 个类 | 中（碰 Vulkan 生命周期） | 快照不变 | 待开始 |
-| **P3** | `core/`、`platform/`、`graphics/` 再细分 target | 低（只动 CMake 路径） | `ctest` 全绿 | 部分完成：`cosine_ui` 的幽灵依赖已清（见 §8）；目录归位待做 |
+| **P3** | `core/`、`platform/`、`graphics/` 再细分 target | 低（只动 CMake 路径） | `ctest` 全绿 | ✅ **完成**：`core/`、`platform/` 归位，新增 `cosine_core` / `cosine_graphics` / `cosine_events`（仍不是最终图层树，见 §3） |
 
 每个阶段单独一个 commit，P2 之前的所有阶段**都不应改变任何像素**
 （`test_ui_style_snapshot` / `test_ui_render_snapshot` 基线不动）。

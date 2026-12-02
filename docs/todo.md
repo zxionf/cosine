@@ -22,18 +22,10 @@
 | 缓动曲线可配置 | 四档够用 | 动画需求复杂 |
 | SceneView rotation 单测 | 靠截图人工验收 | 旋转逻辑再改时 |
 
-
 | 编号 | 内容 | 归属 | 成本 |
 |---|---|---|---|
-| S2 | 目录 / target 归位：`core/`、`platform/`、`events` 独立 target、`graphics` 分两层 | 全局 | 低 |
 | S3 | `Renderer` 再抽 `ImageSlots`（~100 行图片槽管理） | backend | 低 |
 | S4 | `src/cosine/` → `src/editor/` 改名（现在 `cosine/cosine` 与项目同名） | cosine | 低 |
-
-**S2**：`graphics/display_scale.hpp`（平台/DPI 概念）与 `graphics/utf8.hpp`（编码工具）
-应移到 `core/`；`backend/{asset_path,png_writer}` 与 `backend/window` 应移到 `platform/`；
-`events/` 现在靠 `cosine_backend` 的 include 路径蹭进去，没有自己的 target；
-`graphics/` 需要一个零 GPU 的 INTERFACE target 和一个带 FreeType 的 STATIC target。
-纯搬家 + CMake，判据：`ctest` 全绿、快照不变。
 
 **S3**：`ImageSlot` 的 image/memory/view + placeholder + descriptor 回写（`upload_texture` /
 `clear_texture` / `update_image_slot_descriptors`）。无状态依赖，抽出来风险低。

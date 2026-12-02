@@ -2,8 +2,9 @@
 
 #include "graphics/drawable.hpp"
 #include "graphics/frame_stats.hpp"
-#include "graphics/font_atlas.hpp"
+#include "graphics/text/font_atlas.hpp"
 #include "graphics/texture_resource.hpp"
+#include "platform/png_writer.hpp"
 
 #include <glm/glm.hpp>
 
@@ -28,7 +29,4 @@ public:
     virtual std::vector<unsigned char> capture(const graphics::Drawable& drawable,
                                                std::uint32_t width, std::uint32_t height) = 0;
 };
-
-bool write_png(const std::string& path, std::uint32_t width, std::uint32_t height,
-               const std::vector<unsigned char>& rgba);
 } // namespace xel::backend

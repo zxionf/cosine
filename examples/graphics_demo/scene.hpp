@@ -9,7 +9,7 @@
 #pragma once
 
 #include "canvas.hpp"
-#include "graphics/font_atlas.hpp"
+#include "graphics/text/font_atlas.hpp"
 #include "graphics/texture_resource.hpp"
 
 #include <span>

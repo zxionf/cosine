@@ -1,4 +1,4 @@
-#include "backend/asset_path.hpp"
+#include "platform/asset_path.hpp"
 
 #include <cassert>
 #include <iostream>

@@ -1,9 +1,9 @@
 #pragma once
 
 #include "font_atlas.hpp"
-#include "utf8.hpp"
-#include "rectangle.hpp"
-#include "line.hpp"
+#include "core/utf8.hpp"
+#include "graphics/shapes/rectangle.hpp"
+#include "graphics/shapes/line.hpp"
 
 #include <algorithm>
 #include <string_view>

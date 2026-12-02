@@ -4,10 +4,10 @@
 #include "ui/style/style.hpp"
 #include "ui/style/painters.hpp"
 #include "ui/node/widget.hpp"
-#include "graphics/font_atlas.hpp"
-#include "graphics/utf8.hpp"
-#include "graphics/box.hpp"
-#include "graphics/rectangle.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "core/utf8.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>

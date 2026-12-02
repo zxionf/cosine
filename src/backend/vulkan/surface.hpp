@@ -2,7 +2,7 @@
 
 #include "vulkan_context.hpp"
 
-#include "../window.hpp"
+#include "platform/window.hpp"
 
 namespace xel::backend::vulkan
 {

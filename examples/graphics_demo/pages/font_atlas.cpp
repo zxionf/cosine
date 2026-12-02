@@ -5,8 +5,8 @@
 #include "pages.hpp"
 
 #include "graphics/drawable.hpp"
-#include "graphics/font_atlas.hpp"
-#include "graphics/utf8.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "core/utf8.hpp"
 #include "util.hpp"
 
 #include <cstdio>

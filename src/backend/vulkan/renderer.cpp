@@ -1,7 +1,7 @@
 #include "renderer.hpp"
-#include "../../graphics/triangle.hpp"
-#include "../../graphics/font_atlas_builder.hpp"
-#include "../../graphics/rectangle.hpp"
+#include "../../graphics/shapes/triangle.hpp"
+#include "../../graphics/text/font_atlas_builder.hpp"
+#include "../../graphics/shapes/rectangle.hpp"
 
 #include <chrono>
 #include <iostream>

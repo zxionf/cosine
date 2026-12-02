@@ -1,6 +1,6 @@
 #include "pipeline_cache.hpp"
 
-#include "../asset_path.hpp"
+#include "platform/asset_path.hpp"
 
 #include <array>
 #include <fstream>

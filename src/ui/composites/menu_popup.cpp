@@ -4,9 +4,9 @@
 
 #include "ui/composites/menu_bar.hpp"
 
-#include "graphics/box.hpp"
-#include "graphics/rectangle.hpp"
-#include "graphics/triangle.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/shapes/rectangle.hpp"
+#include "graphics/shapes/triangle.hpp"
 
 #include <algorithm>
 

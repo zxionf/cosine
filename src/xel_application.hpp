@@ -1,6 +1,6 @@
 #pragma once
 
-#include "backend/window.hpp"
+#include "platform/window.hpp"
 #include "backend/vulkan/vulkan_context.hpp"
 #include "backend/vulkan/vulkan_resources.hpp"
 #include "backend/vulkan/font_atlas_owner.hpp"
@@ -9,7 +9,7 @@
 #include "backend/vulkan/swap_chain.hpp"
 #include "backend/vulkan/frame_loop.hpp"
 #include "backend/vulkan/renderer.hpp"
-#include "graphics/display_scale.hpp"
+#include "core/display_scale.hpp"
 #include "ui/system/ui_runtime.hpp"
 
 #include <cstdint>

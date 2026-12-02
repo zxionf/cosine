@@ -3,8 +3,8 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/node/widget.hpp"
-#include "graphics/box.hpp"
-#include "graphics/rectangle.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <memory>

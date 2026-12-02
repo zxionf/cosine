@@ -1,4 +1,4 @@
-#include "graphics/font_atlas.hpp"
+#include "graphics/text/font_atlas.hpp"
 #include "ui/core/label.hpp"
 
 #include <cassert>

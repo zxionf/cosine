@@ -1,5 +1,5 @@
-#include "graphics/font_atlas.hpp"
-#include "graphics/text_debug.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/text/text_debug.hpp"
 #include "ui/core/label.hpp"
 #include "ui/core/typography.hpp"
 

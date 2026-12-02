@@ -13,7 +13,7 @@
 #include "ui/views/tree_view.hpp"
 #include "ui/node/widget.hpp"
 
-#include "graphics/font_atlas.hpp"
+#include "graphics/text/font_atlas.hpp"
 
 #include <cstdio>
 #include <memory>

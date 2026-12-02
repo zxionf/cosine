@@ -3,7 +3,7 @@
 #include "camera.hpp"
 
 #include "graphics/drawable.hpp"
-#include "graphics/font_atlas.hpp"
+#include "graphics/text/font_atlas.hpp"
 
 #include <cstddef>
 #include <cstdint>

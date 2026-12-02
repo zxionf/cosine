@@ -2,7 +2,7 @@
 //
 // 这两个数字之前散在 Window / UiRuntime / Renderer / Application 四处各算一遍，
 // 这里把「谁乘谁、谁除谁」钉死，避免以后又出现「字模糊 / 命中偏移」。
-#include "graphics/display_scale.hpp"
+#include "core/display_scale.hpp"
 
 #include <cmath>
 #include <cstdio>

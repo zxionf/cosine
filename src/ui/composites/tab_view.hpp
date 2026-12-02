@@ -5,7 +5,7 @@
 #include "ui/system/uicontext.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/node/widget.hpp"
-#include "graphics/rectangle.hpp"
+#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <functional>

@@ -1,6 +1,6 @@
 #include "debug_window.hpp"
 
-#include "graphics/text_debug.hpp"
+#include "graphics/text/text_debug.hpp"
 #include "ui/composites/dropdown.hpp"
 #include "ui/containers/hbox.hpp"
 #include "ui/core/button.hpp"

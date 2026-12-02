@@ -9,11 +9,11 @@
 //   2. 相邻图元共享同一逻辑边界时得到同一个整数值 → 既不留缝也不重叠；
 //   3. 不同 pixel_scale 下**逻辑布局不变**，只有对齐网格变化。
 
-#include "graphics/box.hpp"
+#include "graphics/shapes/box.hpp"
 #include "graphics/drawable.hpp"
-#include "graphics/font_atlas.hpp"
-#include "graphics/line.hpp"
-#include "graphics/rectangle.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/shapes/line.hpp"
+#include "graphics/shapes/rectangle.hpp"
 
 #include <cassert>
 #include <cmath>

@@ -1,6 +1,6 @@
 #include "font_atlas_builder.hpp"
 #include "font_face.hpp"
-#include "utf8.hpp"
+#include "core/utf8.hpp"
 
 #include <algorithm>
 #include <cstdlib>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "drawable.hpp"
+#include "graphics/drawable.hpp"
 
 namespace xel::graphics
 {

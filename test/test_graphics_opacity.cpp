@@ -1,5 +1,5 @@
 #include "graphics/drawable.hpp"
-#include "graphics/rectangle.hpp"
+#include "graphics/shapes/rectangle.hpp"
 
 #include <cmath>
 #include <cstdio>

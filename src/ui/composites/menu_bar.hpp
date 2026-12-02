@@ -6,11 +6,11 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/node/widget.hpp"
-#include "graphics/font_atlas.hpp"
-#include "graphics/box.hpp"
-#include "graphics/line.hpp"
-#include "graphics/rectangle.hpp"
-#include "graphics/triangle.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/shapes/line.hpp"
+#include "graphics/shapes/rectangle.hpp"
+#include "graphics/shapes/triangle.hpp"
 
 #include <algorithm>
 #include <functional>

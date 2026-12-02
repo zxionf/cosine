@@ -8,7 +8,7 @@
 
 #include "xel_application.hpp"
 
-#include "backend/window.hpp"
+#include "platform/window.hpp"
 
 #include <cassert>
 #include <cstdio>

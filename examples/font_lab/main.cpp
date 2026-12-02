@@ -1,9 +1,9 @@
 // 字体实验室（EX-6）：左边属性、中间字符串预览、文字调试绘制与测量。
 // 与产品代码解耦；只用于观察 FontAtlas 的度量与调试几何。
 
-#include "graphics/font_atlas.hpp"
-#include "graphics/text_debug.hpp"
-#include "graphics/utf8.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/text/text_debug.hpp"
+#include "core/utf8.hpp"
 #include "ui/core/checkbox.hpp"
 #include "ui/composites/scroll_panel.hpp"
 #include "ui/containers/panel.hpp"

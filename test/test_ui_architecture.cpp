@@ -179,8 +179,9 @@ void test_style_does_not_depend_on_widgets()
 void test_ui_does_not_depend_on_backend()
 {
     const std::vector<std::string> exts{".hpp", ".cpp"};
-    const int hits = count_occurrences(ui_root(), "#include \"backend/", exts);
-    check(hits == 0, "D6: src/ui does not include backend/*",
+    const int hits = count_occurrences(ui_root(), "#include \"backend/", exts)
+        + count_occurrences(ui_root(), "#include \"platform/", exts);
+    check(hits == 0, "D6: src/ui does not include backend/* or platform/*",
           "hits=" + std::to_string(hits));
 
     // ui/system 也不得认识具体控件（调度器只认识 Node）。
@@ -191,7 +192,7 @@ void test_ui_does_not_depend_on_backend()
           "hits=" + std::to_string(concrete));
 }
 
-// D7：平台细节只活在 backend/。
+// D7：平台细节只活在 backend/ 与 platform/（窗口实现与 GLFW 挨在一起）。
 // 应用层（src/*.cpp）与 ui 层都不得直接调 GLFW：窗口、事件、光标均由
 // backend::Window 实现（events::EventSource + 自有回调桥）。
 void test_glfw_is_confined_to_backend()
@@ -203,13 +204,14 @@ void test_glfw_is_confined_to_backend()
         const auto ext = entry.path().extension().string();
         if (ext != ".hpp" && ext != ".cpp") continue;
         const fs::path relative = fs::relative(entry.path(), src_root());
-        if (relative.string().rfind("backend", 0) == 0) continue; // backend/ 内部允许
+        const std::string path = relative.string();
+        if (path.rfind("backend", 0) == 0 || path.rfind("platform", 0) == 0) continue;
         const std::string text = read_file(entry.path());
         if (!contains(text, "glfw")) continue;
-        if (outside == 0) first_hit = relative.string();
+        if (outside == 0) first_hit = path;
         ++outside;
     }
-    check(outside == 0, "D7: GLFW stays inside src/backend",
+    check(outside == 0, "D7: GLFW stays inside src/backend or src/platform",
           "hits=" + std::to_string(outside) + " first=" + first_hit);
 }
 

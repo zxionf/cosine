@@ -13,9 +13,9 @@
 
 | 文件 | 职责 | 关键点 |
 |---|---|---|
-| `src/graphics/font_atlas.hpp/.cpp` | 图集 + 排版 + 顶点发射 | 503 行；`Glyph` 存 `*_ratio`（相对像素字号）；shelf packing；脏矩形 |
-| `src/graphics/font_face.hpp/.cpp` | FreeType 封装 | `FT_LOAD_RENDER \| FT_LOAD_TARGET_NORMAL`（**默认开 hinting**） |
-| `src/graphics/font_atlas_builder.cpp` | 启动期烘焙 | 2048²、16px、ASCII + 标点 + `COSINE_CJK_FONT` |
+| `src/graphics/text/font_atlas.hpp/.cpp` | 图集 + 排版 + 顶点发射 | 503 行；`Glyph` 存 `*_ratio`（相对像素字号）；shelf packing；脏矩形 |
+| `src/graphics/text/font_face.hpp/.cpp` | FreeType 封装 | `FT_LOAD_RENDER \| FT_LOAD_TARGET_NORMAL`（**默认开 hinting**） |
+| `src/graphics/text/font_atlas_builder.cpp` | 启动期烘焙 | 2048²、16px、ASCII + 标点 + `COSINE_CJK_FONT` |
 | `src/backend/vulkan/renderer.cpp` | 纹理上传 | `eR8G8B8A8Srgb` → **MSDF 必须换成 UNORM**（见 §4.2） |
 | `src/shaders/ui.slang` | kind=0 `color * tex` | 无任何距离场逻辑 |
 

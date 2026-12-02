@@ -1,4 +1,4 @@
-#include "graphics/box.hpp"
+#include "graphics/shapes/box.hpp"
 #include "ui/core/button.hpp"
 #include "ui/core/checkbox.hpp"
 #include "ui/core/progress.hpp"

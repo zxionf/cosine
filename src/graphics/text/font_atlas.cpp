@@ -1,5 +1,5 @@
 #include "font_atlas.hpp"
-#include "utf8.hpp"
+#include "core/utf8.hpp"
 
 #include <algorithm>
 #include <cstring>

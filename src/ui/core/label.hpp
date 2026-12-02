@@ -2,9 +2,9 @@
 
 #include "ui/style/theme.hpp"
 #include "ui/node/widget.hpp"
-#include "graphics/font_atlas.hpp"
-#include "graphics/text_debug.hpp"
-#include "graphics/utf8.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/text/text_debug.hpp"
+#include "core/utf8.hpp"
 
 #include <algorithm>
 #include <cmath>

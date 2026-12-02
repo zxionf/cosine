@@ -9,7 +9,7 @@
 #include "vertex_layout.hpp"
 #include "../render_backend.hpp"
 #include "../../graphics/drawable.hpp"
-#include "../../graphics/font_atlas.hpp"
+#include "../../graphics/text/font_atlas.hpp"
 #include "../../graphics/frame_stats.hpp"
 
 #define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES

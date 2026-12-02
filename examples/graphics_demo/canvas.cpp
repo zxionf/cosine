@@ -1,6 +1,6 @@
 #include "canvas.hpp"
 
-#include "graphics/font_atlas.hpp"
+#include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
 #include <cmath>

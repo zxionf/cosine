@@ -6,10 +6,10 @@
 #include "ui/node/widget.hpp"
 #include "ui/system/root.hpp"
 #include "ui/core/scrim.hpp"
-#include "graphics/font_atlas.hpp"
-#include "graphics/box.hpp"
-#include "graphics/rectangle.hpp"
-#include "graphics/triangle.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/shapes/box.hpp"
+#include "graphics/shapes/rectangle.hpp"
+#include "graphics/shapes/triangle.hpp"
 
 #include <algorithm>
 #include <functional>

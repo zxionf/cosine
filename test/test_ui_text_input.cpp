@@ -1,6 +1,6 @@
 #include "ui/core/text_input.hpp"
 
-#include "graphics/font_atlas.hpp"
+#include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
 #include <cmath>

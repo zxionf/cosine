@@ -4,8 +4,8 @@
 #include "ui/style/style.hpp"
 #include "ui/style/painters.hpp"
 #include "ui/node/widget.hpp"
-#include "graphics/font_atlas.hpp"
-#include "graphics/box.hpp"
+#include "graphics/text/font_atlas.hpp"
+#include "graphics/shapes/box.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -4,7 +4,7 @@
 // 布局写错时 GPU 不会报错，只会画出乱七八糟的几何，所以必须用测试兜住。
 
 #include "graphics/drawable.hpp"
-#include "graphics/box.hpp"
+#include "graphics/shapes/box.hpp"
 #include "graphics/vertex.hpp"
 #include "backend/vulkan/vertex_layout.hpp"
 

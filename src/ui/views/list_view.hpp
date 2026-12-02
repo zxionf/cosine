@@ -1,7 +1,7 @@
 #pragma once
 
 #include "events/event.hpp"
-#include "graphics/box.hpp"
+#include "graphics/shapes/box.hpp"
 #include "ui/layout/scroll_state.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
