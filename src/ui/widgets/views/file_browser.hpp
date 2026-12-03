@@ -2,7 +2,7 @@
 
 #include "ui/widgets/views/table.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 
 #include <algorithm>
 #include <cctype>

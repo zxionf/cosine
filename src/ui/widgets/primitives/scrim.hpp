@@ -1,7 +1,7 @@
 #pragma once
 
 #include "graphics/shapes/rectangle.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 
 #include <functional>
 

@@ -6,7 +6,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/widgets/primitives/collapsible_header.hpp"
 #include "ui/widgets/containers/vbox.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 
 #include <algorithm>
 #include <memory>

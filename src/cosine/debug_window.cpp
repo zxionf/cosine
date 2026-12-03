@@ -45,32 +45,6 @@ bool widget_in_tree(const ui::Node* root, const ui::Node* target)
     return false;
 }
 
-std::string widget_name(const ui::Node* widget)
-{
-    if (widget == nullptr) return "-";
-    if (dynamic_cast<const ui::Label*>(widget) != nullptr) return "Label";
-    if (dynamic_cast<const ui::Button*>(widget) != nullptr) return "Button";
-    if (dynamic_cast<const ui::Checkbox*>(widget) != nullptr) return "Checkbox";
-    if (dynamic_cast<const ui::Dropdown*>(widget) != nullptr) return "Dropdown";
-    if (dynamic_cast<const ui::DragFloat*>(widget) != nullptr) return "DragFloat";
-    if (dynamic_cast<const ui::Slider*>(widget) != nullptr) return "Slider";
-    if (dynamic_cast<const ui::Spacer*>(widget) != nullptr) return "Spacer";
-    if (dynamic_cast<const ui::ColorRect*>(widget) != nullptr) return "ColorRect";
-    if (dynamic_cast<const ui::TextInput*>(widget) != nullptr) return "TextInput";
-    if (dynamic_cast<const ui::FileBrowser*>(widget) != nullptr) return "FileBrowser";
-    if (dynamic_cast<const ui::ScrollPanel*>(widget) != nullptr) return "ScrollPanel";
-    if (dynamic_cast<const ui::TabBar*>(widget) != nullptr) return "TabBar";
-    if (dynamic_cast<const ui::TabView*>(widget) != nullptr) return "TabView";
-    if (dynamic_cast<const ui::Window*>(widget) != nullptr) return "Window";
-    if (dynamic_cast<const ui::Panel*>(widget) != nullptr) return "Panel";
-    if (dynamic_cast<const ui::Hbox*>(widget) != nullptr) return "Hbox";
-    if (dynamic_cast<const ui::Vbox*>(widget) != nullptr) return "Vbox";
-    if (dynamic_cast<const ui::SceneView*>(widget) != nullptr) return "SceneView";
-    if (dynamic_cast<const ui::TreeView*>(widget) != nullptr) return "TreeView";
-    if (dynamic_cast<const ui::TimelineView*>(widget) != nullptr) return "TimelineView";
-    return "Node";
-}
-
 void set_debug_recursive(ui::Node* widget, bool enabled)
 {
     if (widget == nullptr) return;
@@ -383,7 +357,7 @@ void DebugWindow::rebuild_children()
 
     if (auto* parent = target_->parent()) {
         children_box_->add(std::make_unique<ui::Button>(
-            "^ parent: " + widget_name(parent), [this, parent] {
+            std::format("^ parent: {}", parent->semantics_label()), [this, parent] {
                 target_ = parent;
                 follow_ = false;
                 if (follow_box_ != nullptr) follow_box_->set_checked(false);
@@ -395,7 +369,7 @@ void DebugWindow::rebuild_children()
     for (const auto& child : target_->children()) {
         auto* ptr = child.get();
         children_box_->add(std::make_unique<ui::Button>(
-            widget_name(ptr), [this, ptr] {
+            std::string(ptr->semantics_label()), [this, ptr] {
                 target_ = ptr;
                 follow_ = false;
                 if (follow_box_ != nullptr) follow_box_->set_checked(false);
@@ -519,7 +493,7 @@ void DebugWindow::update(const ui::UISystem& uisys, float dt)
     }
 
     if (target_label_ != nullptr) {
-        target_label_->set_text("target: " + widget_name(target_));
+        target_label_->set_text(std::format("target: {}", target_ ? target_->semantics_label() : "-"));
     }
     if (info_label_ != nullptr) {
         if (target_ == nullptr) {

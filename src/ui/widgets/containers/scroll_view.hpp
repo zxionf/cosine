@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/style/theme.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 #include "ui/layout/scroll_mode.hpp"
 #include "ui/scroll/scroll_bar.hpp"
 

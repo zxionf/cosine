@@ -59,7 +59,7 @@ target_link_libraries(cosine_model PUBLIC cosine_core)
 
 # UI 库：布局、控件、事件、DrawList 消费端；测试和 ex4 不再各自重复编译。
 add_library(cosine_ui STATIC
-    ui/element/node.cpp
+    ui/node.cpp
     ui/widgets/composites/menu_popup.cpp
     ui/input/hit_test.cpp
     ui/input/focus_manager.cpp
@@ -100,7 +100,7 @@ target_precompile_headers(cosine_ui PRIVATE
     <string>
     <vector>
     <glm/glm.hpp>
-    ${CMAKE_CURRENT_SOURCE_DIR}/ui/element/node.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/node.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/style/theme.hpp
 )
 

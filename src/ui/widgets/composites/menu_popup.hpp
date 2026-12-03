@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/widgets/composites/menu_item.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 
 #include <functional>
 #include <vector>

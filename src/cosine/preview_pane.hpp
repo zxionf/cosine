@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/geom/rect.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 #include "ui/paint/paint_context.hpp"
 
 #include <algorithm>

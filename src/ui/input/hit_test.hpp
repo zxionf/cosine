@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 
 #include <glm/glm.hpp>
 

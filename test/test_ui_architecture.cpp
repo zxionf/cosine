@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 #include "ui/element/widget.hpp"
 
 namespace fs = std::filesystem;
@@ -374,7 +374,7 @@ void test_base_virtual_budget()
     int virtuals = 0;
     int on_hooks = 0;
     bool has_entry = false;
-    for (const char* file : {"element/node.hpp"}) {
+    for (const char* file : {"node.hpp"}) {
         std::istringstream in(read_file(ui_root() / file));
         std::string line;
         while (std::getline(in, line)) {
@@ -433,7 +433,7 @@ void test_layout_single_writer()
 
     check(count_in("layout/layout_box.hpp") == 11,
           "K7: layout_ is written only in LayoutBox (set_layout_spec + absolute_pos)");
-    check(count_in("element/node.hpp") + count_in("element/node.cpp") == 0,
+    check(count_in("node.hpp") + count_in("node.cpp") == 0,
           "K7: Node only forwards to LayoutBox, never writes layout_ directly");
 }
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 #include "model/scene.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"

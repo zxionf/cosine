@@ -85,28 +85,24 @@ public:
     // 几何：读随处可读，写只经 set_geometry（K3）
     // ════════════════════════════════════════════════════════════════
     // 坐标只有一份存储，且一律是全局坐标：父容器 arrange 子项时传的就是绝对矩形，
-    // 没有「局部 → 全局」的变换需要维护。
+    // 没有「局部 → 全局」的变换需要维护
     float x()      const { return bounds_.pos.x; }
     float y()      const { return bounds_.pos.y; }
     float width()  const { return bounds_.size.x; }
     float height() const { return bounds_.size.y; }
     Rect bounds()  const { return bounds_; }
 
-    // 外部请求（会标脏；布局期间无效，见 mark_layout_dirty）。
     void set_pos(float x, float y) { bounds_.pos = {x, y}; mark_layout_dirty(); }
     void set_size(float width, float height) { bounds_.size = {width, height}; mark_layout_dirty(); }
     void set_pos(glm::vec2 pos) { bounds_.pos = pos; mark_layout_dirty(); }
     void set_size(glm::vec2 size) { bounds_.size = size; mark_layout_dirty(); }
 
-    // 布局写入入口（只能在 arrange 内用）：只改几何，不触发脏标记。
+    // 布局写入入口（只能在 arrange 内用）：只改几何，不触发脏标记
     void set_geometry(Rect slot) { bounds_ = slot; }
 
     // ════════════════════════════════════════════════════════════════
     // 树：存储私有，遍历只有 for_each_child 一条路（K2）
     // ════════════════════════════════════════════════════════════════
-    // 任何 Node 都能容纳子节点（add 默认转发 adopt）；需要改写挂载目标的复合控件
-    // （Window/Section/TabView…）仍可覆写 add()。
-    //
     // 只有一条子项列表：“浮在上面”是子项自己的 Layer / z_index，不是第二份存储。
     // 因此浮层（弹层/模态/提示）就是所属宿主（通常是 UIRoot）的普通子项：
     // 宿主不裁剪它们，layer_paint_order 负责绘制/命中顺序，递归工具自动覆盖。
@@ -122,25 +118,23 @@ public:
         return index < children_.size() ? children_[index].get() : nullptr;
     }
 
-    // 唯一合法的子项挂载入口：设 parent / context 并加入 children_。
     void adopt(std::unique_ptr<Node> child);
-    // 清空子项（销毁）。公开：与 add()/adopt() 同级（容器内容整体重建）。
     void clear_children();
-    // 把第 index 个子项的所有权交出去（不销毁）：事件派发期间可先挂到待销毁队列。
+    // 把第 index 个子项的所有权交出去（不销毁）：事件派发期间可先挂到待销毁队列
     std::unique_ptr<Node> detach_child(std::size_t index);
-    // 替换第 index 个子项（TabView 换页用）。
+    // 替换第 index 个子项（TabView 换页用）
     void replace_child(std::size_t index, std::unique_ptr<Node> child);
-    // 把已有子项移到末尾（插入序置顶，不改 z_index）。
+    // 把已有子项移到末尾（插入序置顶，不改 z_index）
     void raise_child(Node* child);
 
-    // 树的唯一遍历入口。
+    // 树的唯一遍历入口
     template <class F>
     void for_each_child(F&& f) const
     {
         for (const auto& child : children_) f(*child);
     }
 
-    // 生命周期令牌：容器可能直接销毁子控件，UISystem 用 weak_ptr 判断悬垂。
+    // 生命周期令牌：容器可能直接销毁子控件，UISystem 用 weak_ptr 判断悬垂
     const std::shared_ptr<const bool>& alive_token() const { return alive_token_; }
 
     // ════════════════════════════════════════════════════════════════
@@ -158,7 +152,7 @@ public:
     // ════════════════════════════════════════════════════════════════
     // 可见性 / 层叠 / 绘制顺序
     // ════════════════════════════════════════════════════════════════
-    // 定义在 layout_params.hpp；别名保持 `Node::Display::Flow` 写法不变。
+    // 定义在 layout_params.hpp；别名保持 `Node::Display::Flow` 写法不变
     using Display = ::xel::ui::Display;
 
     Display display() const { return !visible_ ? Display::Hidden : display_; }
@@ -166,7 +160,7 @@ public:
     bool visible() const { return visible_; }
     void set_visible(bool visible) { visible_ = visible; mark_layout_dirty(); }
 
-    // 溢出策略：Visible 可超出自身；Clip 裁剪；Scroll 自带滚动。
+    // 溢出策略：Visible 可超出自身；Clip 裁剪；Scroll 自带滚动
     enum class Overflow
     {
         Visible,
@@ -176,7 +170,7 @@ public:
     virtual Overflow overflow() const { return Overflow::Visible; }
     bool clips_children() const { return overflow() != Overflow::Visible; }
 
-    // 绘制/命中层次：高层的先命中、后绘制。
+    // 绘制/命中层次：高层的先命中、后绘制
     enum class Layer
     {
         Content,
@@ -188,13 +182,13 @@ public:
     int z_index() const { return z_index_; }
     void set_z_index(int value) { z_index_ = value; }
 
-    // 排序与命中（layer 升序 → z 升序；稳定）。
+    // 排序与命中（layer 升序 → z 升序；稳定）
     std::vector<Node*> paint_order() const;
     std::vector<Node*> layer_paint_order() const;
 
     virtual bool hit_testable() const { return true; }
     virtual bool focusable() const { return false; }
-    // 打开模态/对话框时建议的初始焦点：默认无偏好。
+    // 打开模态/对话框时建议的初始焦点：默认无偏好
     virtual Node* preferred_focus() { return nullptr; }
 
     // ════════════════════════════════════════════════════════════════
@@ -203,7 +197,7 @@ public:
     virtual NodeRole semantics_role() const { return NodeRole::Custom; }
     virtual std::string_view semantics_label() const { return {}; }
     virtual bool semantics_expanded() const { return false; }
-    // 状态从 Interaction 现读。
+    // 状态从 Interaction 现读
     Semantics semantics() const;
 
     // ════════════════════════════════════════════════════════════════

@@ -3,7 +3,7 @@
 #include "graphics/shapes/box.hpp"
 #include "graphics/shapes/sdf.hpp"
 #include "graphics/text/sdf_atlas.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 
 #include <algorithm>
 #include <cstdio>

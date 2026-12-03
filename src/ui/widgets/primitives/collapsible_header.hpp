@@ -4,7 +4,7 @@
 #include "graphics/shapes/line.hpp"
 #include "graphics/shapes/rectangle.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 
 #include <algorithm>
 #include <string>

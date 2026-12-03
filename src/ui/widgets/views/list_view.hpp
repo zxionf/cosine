@@ -5,7 +5,7 @@
 #include "ui/layout/scroll_state.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 
 #include <algorithm>
 #include <cmath>

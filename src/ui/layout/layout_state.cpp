@@ -1,6 +1,6 @@
 #include "ui/layout/layout_state.hpp"
 
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 
 namespace xel::ui
 {

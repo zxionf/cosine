@@ -9,7 +9,7 @@
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 
 #include <memory>
 

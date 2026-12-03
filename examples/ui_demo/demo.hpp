@@ -24,7 +24,7 @@
 #include "ui/widgets/containers/vbox.hpp"
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/typography.hpp"
-#include "ui/element/node.hpp"
+#include "ui/node.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/root.hpp"
 
