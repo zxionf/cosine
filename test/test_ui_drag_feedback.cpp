@@ -19,7 +19,7 @@ size_t vertex_count(const graphics::DrawList& list)
     return count;
 }
 
-size_t draw_count(const ui::Widget& widget)
+size_t draw_count(const ui::Node& widget)
 {
     graphics::DrawList list;
     list.set_full_clip({0.0f, 0.0f, 2000.0f, 2000.0f});

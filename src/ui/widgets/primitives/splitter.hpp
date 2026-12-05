@@ -56,6 +56,8 @@ public:
         mark_layout_dirty();
     }
     bool fixed_mode() const { return fixed_first_ >= 0.0f || fixed_second_ >= 0.0f; }
+    float fixed_first() const { return fixed_first_; }
+    float fixed_second() const { return fixed_second_; }
     float ratio() const { return ratio_; }
     // 当前尺寸下可用的比例区间（由两个子项的 min_size 推导）。
     std::pair<float, float> ratio_limits() const

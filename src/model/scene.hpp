@@ -92,6 +92,8 @@ public:
 
     NodeId root() const { return root_; }
     std::size_t size() const { return nodes_.size(); }
+    // 下一个可用 id：命令层需要预先分配 id（重做复用同一 id）。
+    NodeId next_id() const { return next_id_; }
     const std::unordered_map<NodeId, Node>& nodes() const { return nodes_; }
 
     // 深度优先、先父后子；children 按存储顺序展开。

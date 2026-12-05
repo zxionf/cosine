@@ -1,0 +1,692 @@
+#include "timeline_view.hpp"
+
+#include "graphics/drawable.hpp"
+#include "graphics/shapes/line.hpp"
+#include "ui/paint/paint_context.hpp"
+
+namespace xel::ui
+{
+namespace
+{
+model::Easing next_easing(model::Easing easing)
+{
+    switch (easing) {
+        case model::Easing::Linear:      return model::Easing::EaseIn;
+        case model::Easing::EaseIn:      return model::Easing::EaseOut;
+        case model::Easing::EaseOut:     return model::Easing::EaseInOut;
+        case model::Easing::EaseInOut:   return model::Easing::CubicBezier;
+        case model::Easing::CubicBezier: return model::Easing::Linear;
+    }
+    return model::Easing::Linear;
+}
+
+// 菱形关键帧。
+void append_diamond(graphics::DrawList& list, glm::vec2 center, float radius, glm::vec4 color)
+{
+    list.set_texture_slot(static_cast<uint32_t>(graphics::TextureSlot::White));
+    auto& batch = list.batch();
+    const glm::vec4 premultiplied{color.r * color.a, color.g * color.a, color.b * color.a,
+                                  color.a};
+    const glm::vec2 uv = graphics::kWhiteUv;
+    const uint32_t base = static_cast<uint32_t>(batch.vertices.size());
+    batch.vertices.push_back({center + glm::vec2{0.0f, -radius}, premultiplied, uv});
+    batch.vertices.push_back({center + glm::vec2{radius, 0.0f}, premultiplied, uv});
+    batch.vertices.push_back({center + glm::vec2{0.0f, radius}, premultiplied, uv});
+    batch.vertices.push_back({center + glm::vec2{-radius, 0.0f}, premultiplied, uv});
+    batch.indices.insert(batch.indices.end(),
+                         {base, base + 1, base + 2, base + 2, base + 3, base});
+}
+} // namespace
+
+void TimelineView::set_pixels_per_second(float pixels)
+{
+    pps_ = std::clamp(pixels, 10.0f, 1200.0f);
+    clamp_scroll();
+    mark_layout_dirty();
+}
+
+void TimelineView::zoom_by(float factor)
+{
+    const float center_x = track_left() + track_area_width() * 0.5f;
+    const float anchor = time_at_x(center_x);
+    pps_ = std::clamp(pps_ * factor, 10.0f, 1200.0f);
+    scroll_x_ = track_left() + 8.0f + anchor * pps_ - center_x;
+    clamp_scroll();
+    mark_layout_dirty();
+}
+
+void TimelineView::fit_duration()
+{
+    const float duration = timeline_ != nullptr ? timeline_->duration() : 5.0f;
+    const float area = track_area_width();
+    if (area <= 20.0f || duration <= 0.0f) return;
+    pps_ = std::clamp((area - 16.0f) / duration, 10.0f, 1200.0f);
+    scroll_x_ = 0.0f;
+    scroll_y_ = 0.0f;
+    mark_layout_dirty();
+}
+
+void TimelineView::set_scroll_y(float pixels)
+{
+    scroll_y_ = std::max(0.0f, pixels);
+    clamp_scroll();
+    mark_layout_dirty();
+}
+
+void TimelineView::set_scroll_x(float pixels)
+{
+    scroll_x_ = std::max(0.0f, pixels);
+    clamp_scroll();
+    mark_layout_dirty();
+}
+
+void TimelineView::toggle_collapsed(scene::NodeId node)
+{
+    if (node == scene::kInvalidNode) return;
+    if (collapsed_.count(node) != 0) collapsed_.erase(node);
+    else collapsed_.insert(node);
+    clamp_scroll();
+    mark_layout_dirty();
+}
+
+void TimelineView::clear_selection()
+{
+    selection_.clear();
+    selected_track_ = -1;
+    selected_time_ = 0.0f;
+}
+
+float TimelineView::layout_height() const
+{
+    float total = 0.0f;
+    if (timeline_ == nullptr) return total;
+    const auto& tracks = timeline_->tracks();
+    if (!grouped_) return static_cast<float>(tracks.size()) * row_height();
+
+    std::unordered_set<scene::NodeId> seen;
+    for (const model::Track& track : tracks) {
+        if (seen.insert(track.node()).second) total += header_height();
+        if (is_collapsed(track.node())) continue;
+        total += row_height();
+    }
+    return total;
+}
+
+float TimelineView::max_scroll_y() const
+{
+    const float viewport = std::max(0.0f, bounds_.size.y - ruler_height());
+    return std::max(0.0f, layout_height() - viewport);
+}
+
+float TimelineView::max_scroll_x() const
+{
+    if (timeline_ == nullptr) return 0.0f;
+    const float content = timeline_->duration() * pps_ + 16.0f;
+    return std::max(0.0f, content - track_area_width());
+}
+
+void TimelineView::clamp_scroll()
+{
+    scroll_y_ = std::clamp(scroll_y_, 0.0f, max_scroll_y());
+    scroll_x_ = std::clamp(scroll_x_, 0.0f, max_scroll_x());
+}
+
+std::vector<TimelineView::Row> TimelineView::rows() const
+{
+    std::vector<Row> out;
+    if (timeline_ == nullptr) return out;
+
+    const auto& tracks = timeline_->tracks();
+    float y = bounds_.pos.y + ruler_height() - scroll_y_;
+
+    if (!grouped_) {
+        for (std::size_t i = 0; i < tracks.size(); ++i) {
+            out.push_back(Row{false, static_cast<int>(i), tracks[i].node(), y, row_height()});
+            y += row_height();
+        }
+        return out;
+    }
+
+    std::vector<scene::NodeId> order;
+    for (const model::Track& track : tracks) {
+        if (std::find(order.begin(), order.end(), track.node()) == order.end()) {
+            order.push_back(track.node());
+        }
+    }
+
+    for (const scene::NodeId node : order) {
+        out.push_back(Row{true, -1, node, y, header_height()});
+        y += header_height();
+        if (is_collapsed(node)) continue;
+        for (std::size_t i = 0; i < tracks.size(); ++i) {
+            if (tracks[i].node() != node) continue;
+            out.push_back(Row{false, static_cast<int>(i), node, y, row_height()});
+            y += row_height();
+        }
+    }
+    return out;
+}
+
+std::optional<TimelineView::Row> TimelineView::row_at(glm::vec2 pos) const
+{
+    for (const Row& row : rows()) {
+        if (pos.y >= row.y && pos.y < row.y + row.height) return row;
+    }
+    return std::nullopt;
+}
+
+std::string TimelineView::node_label(scene::NodeId node) const
+{
+    if (scene_ != nullptr) {
+        if (const scene::Node* found = scene_->find(node);
+            found != nullptr && !found->name.empty()) {
+            return found->name;
+        }
+    }
+    return "node " + std::to_string(node);
+}
+
+std::string TimelineView::property_label(model::PropertyId property) const
+{
+    const std::string_view name = model::builtin_properties().name_of(property);
+    if (!name.empty()) return std::string{name};
+    return "prop " + std::to_string(property);
+}
+
+float TimelineView::tick_step() const
+{
+    constexpr float kCandidates[] = {0.1f, 0.2f, 0.5f, 1.0f, 2.0f, 5.0f, 10.0f, 30.0f};
+    for (float step : kCandidates) {
+        if (step * pps_ >= 64.0f) return step;
+    }
+    return 60.0f;
+}
+
+void TimelineView::paint(PaintContext& ctx) const
+{
+    graphics::DrawList& list = ctx.list;
+    const auto& t = ui_theme();
+    const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
+
+    const BoxStyle surface = t.style(StyleRole::Surface, ControlState::Normal);
+    const float small_size = t.style(StyleRole::Tooltip, ControlState::Normal).text_size;
+    graphics::append_rounded_rect(list, bounds, corner_radius(surface.radius), surface.fill);
+    if (surface.border_width > 0.0f) {
+        graphics::append_rounded_ring(list, bounds, corner_radius(surface.radius),
+                                      surface.border_width, surface.border);
+    }
+
+    list.push_clip(bounds);
+
+    auto* atlas = font_atlas();
+    const float ruler = ruler_height();
+    const float left = track_left();
+    const float area = track_area_width();
+    const float duration = timeline_ != nullptr ? timeline_->duration() : 5.0f;
+    const BoxStyle track_style = t.style(StyleRole::Track, ControlState::Normal);
+
+    graphics::append_rounded_rect(list, {left, bounds_.pos.y, area, ruler}, 3.0f,
+                                  track_style.fill);
+
+    // 刻度：只画可见时间窗，且不超出时长。
+    const float t0 = std::max(0.0f, time_at_x(left));
+    const float t1 = std::min(duration, time_at_x(left + area));
+    const float step = tick_step();
+    for (float time = std::floor(t0 / step) * step; time <= t1 + 1.0e-4f; time += step) {
+        const float x = x_at_time(time);
+        if (x < left - 0.5f || x > left + area + 0.5f) continue;
+
+        graphics::Rectangle{x, bounds_.pos.y + ruler, 1.0f, bounds_.size.y - ruler,
+                            track_style.border}
+            .append_to(list);
+
+        if (atlas != nullptr) {
+            const std::string text =
+                step < 1.0f ? std::format("{:.2f}s", time) : std::format("{:.1f}s", time);
+            atlas->append_text(list, x + 4.0f, bounds_.pos.y + 6.0f, small_size, text, t.text);
+        }
+    }
+
+    // 行：节点标题 + 属性轨道。
+    const auto layout = rows();
+    const bool has_tracks = timeline_ != nullptr && !timeline_->tracks().empty();
+    for (const Row& row : layout) {
+        if (row.y + row.height < bounds_.pos.y + ruler) continue;
+        if (row.y > bounds_.pos.y + bounds_.size.y) break;
+
+        if (row.header) {
+            const bool active = row.node == selected_node_;
+            const glm::vec4 bg = active
+                ? glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.12f}
+                : t.button_disabled;
+            graphics::Rectangle{bounds_.pos.x, row.y, bounds_.size.x, row.height, bg}
+                .append_to(list);
+
+            // 折叠三角：展开朝下，收起朝右。
+            const float cx = bounds_.pos.x + 14.0f;
+            const float cy = row.y + row.height * 0.5f;
+            const glm::vec4 glyph = t.text_muted;
+            if (is_collapsed(row.node)) {
+                graphics::Line{cx - 3.0f, cy - 4.0f, cx + 3.0f, cy, 1.5f, glyph}.append_to(list);
+                graphics::Line{cx + 3.0f, cy, cx - 3.0f, cy + 4.0f, 1.5f, glyph}.append_to(list);
+            } else {
+                graphics::Line{cx - 4.0f, cy - 3.0f, cx, cy + 3.0f, 1.5f, glyph}.append_to(list);
+                graphics::Line{cx, cy + 3.0f, cx + 4.0f, cy - 3.0f, 1.5f, glyph}.append_to(list);
+            }
+
+            if (atlas != nullptr) {
+                atlas->append_text(list, bounds_.pos.x + 26.0f, row.y + 3.0f, small_size,
+                                   node_label(row.node), t.text);
+            }
+        } else {
+            const bool row_active =
+                row.track == selected_track_ || row.node == selected_node_;
+            if (row_active) {
+                graphics::Rectangle{bounds_.pos.x, row.y, bounds_.size.x, row.height,
+                                    glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.08f}}
+                    .append_to(list);
+            }
+
+            if (atlas != nullptr && timeline_ != nullptr) {
+                const auto& tracks = timeline_->tracks();
+                if (row.track >= 0 && row.track < static_cast<int>(tracks.size())) {
+                    const model::Track& track = tracks[static_cast<std::size_t>(row.track)];
+                    atlas->append_text(list, bounds_.pos.x + 40.0f, row.y + 3.0f, small_size,
+                                       property_label(track.property()), t.text_muted);
+                }
+            }
+
+            if (timeline_ != nullptr) {
+                const auto& tracks = timeline_->tracks();
+                if (row.track >= 0 && row.track < static_cast<int>(tracks.size())) {
+                    for (const model::Keyframe& key : tracks[static_cast<std::size_t>(row.track)]
+                                                               .keys()) {
+                        const float x = x_at_time(key.time);
+                        if (x < left - 8.0f || x > left + area + 8.0f) continue;
+                        const bool selected = is_selected(row.track, key.time);
+                        append_diamond(list, {x, row.y + row.height * 0.5f}, 6.0f,
+                                       selected ? t.accent_text : t.text);
+                    }
+                }
+            }
+        }
+
+        // 行分隔线与标签列分隔线。
+        graphics::Rectangle{left, row.y + row.height - 1.0f, area, 1.0f,
+                            glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.4f}}
+            .append_to(list);
+    }
+
+    graphics::Rectangle{left, bounds_.pos.y + ruler, 1.0f, bounds_.size.y - ruler,
+                        t.panel_border}
+        .append_to(list);
+
+    if (!has_tracks && atlas != nullptr) {
+        atlas->append_text(list, bounds_.pos.x + 12.0f, bounds_.pos.y + ruler + 8.0f, small_size,
+                           "No tracks - select a node and add a key", t.text_muted);
+    }
+
+    // 播放头。
+    const float head = x_at_time(playhead_);
+    if (head >= left - 1.0f && head <= left + area + 1.0f) {
+        graphics::Rectangle{head - 1.0f, bounds_.pos.y + ruler * 0.5f, 2.0f,
+                            bounds_.size.y - ruler * 0.5f, t.accent}
+            .append_to(list);
+    }
+
+    if (box_selecting_) {
+        const float x0 = std::min(box_start_.x, box_end_.x);
+        const float x1 = std::max(box_start_.x, box_end_.x);
+        const float y0 = std::min(box_start_.y, box_end_.y);
+        const float y1 = std::max(box_start_.y, box_end_.y);
+
+        graphics::Rectangle{x0, y0, x1 - x0, y1 - y0,
+                            glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.15f}}
+            .append_to(list);
+        graphics::Rectangle{x0, y0, x1 - x0, 1.0f, t.accent}.append_to(list);
+        graphics::Rectangle{x0, y1 - 1.0f, x1 - x0, 1.0f, t.accent}.append_to(list);
+        graphics::Rectangle{x0, y0, 1.0f, y1 - y0, t.accent}.append_to(list);
+        graphics::Rectangle{x1 - 1.0f, y0, 1.0f, y1 - y0, t.accent}.append_to(list);
+    }
+
+    list.pop_clip();
+}
+
+// 菱形关键帧已在匿名命名空间定义。
+
+TimelineView::KeyHit TimelineView::hit_key(glm::vec2 pos) const
+{
+    if (timeline_ == nullptr) return {};
+    const auto row = row_at(pos);
+    if (!row.has_value() || row->header) return {};
+
+    const auto& tracks = timeline_->tracks();
+    if (row->track < 0 || row->track >= static_cast<int>(tracks.size())) return {};
+
+    for (const model::Keyframe& key : tracks[static_cast<std::size_t>(row->track)].keys()) {
+        if (std::fabs(pos.x - x_at_time(key.time)) <= 8.0f) {
+            return {row->track, key.time};
+        }
+    }
+    return {};
+}
+
+bool TimelineView::modifiers_extend() const
+{
+    const UIContext* ctx = context();
+    if (ctx == nullptr) return false;
+    return event::has_modifier(ctx->modifiers, event::Modifier::Shift)
+        || event::has_modifier(ctx->modifiers, event::Modifier::Control);
+}
+
+bool TimelineView::is_selected(int track, float time) const
+{
+    for (const KeyRef& ref : selection_) {
+        if (ref.track == track && std::fabs(ref.time - time) < 1.0e-4f) return true;
+    }
+    return false;
+}
+
+float TimelineView::snap_time(float seconds) const
+{
+    if (!snap_ || timeline_ == nullptr) return seconds;
+    constexpr float kSnapPixels = 6.0f;
+    const float tolerance = kSnapPixels / pps_;
+
+    // 先吸附整秒，再吸附其它关键帧。
+    const float nearest_second = std::round(seconds);
+    if (std::fabs(seconds - nearest_second) <= tolerance) return nearest_second;
+
+    float best = seconds;
+    float best_distance = tolerance;
+    for (const model::Track& track : timeline_->tracks()) {
+        for (const model::Keyframe& key : track.keys()) {
+            const float distance = std::fabs(key.time - seconds);
+            if (distance < best_distance) {
+                best_distance = distance;
+                best = key.time;
+            }
+        }
+    }
+    return best;
+}
+
+void TimelineView::capture_drag_origins()
+{
+    drag_origins_.clear();
+    if (timeline_ == nullptr) return;
+    const auto& tracks = timeline_->tracks();
+    for (const KeyRef& ref : selection_) {
+        if (ref.track < 0 || ref.track >= static_cast<int>(tracks.size())) continue;
+        drag_origins_.push_back(DragOrigin{ref.track, ref.time, ref.time});
+    }
+}
+
+void TimelineView::collect_box_selection()
+{
+    if (timeline_ == nullptr) return;
+
+    const float x0 = std::min(box_start_.x, box_end_.x);
+    const float x1 = std::max(box_start_.x, box_end_.x);
+    const float y0 = std::min(box_start_.y, box_end_.y);
+    const float y1 = std::max(box_start_.y, box_end_.y);
+
+    const auto& tracks = timeline_->tracks();
+    for (const Row& row : rows()) {
+        if (row.header) continue;
+        if (row.track < 0 || row.track >= static_cast<int>(tracks.size())) continue;
+        if (row.y + row.height < y0 || row.y > y1) continue;
+        for (const model::Keyframe& key : tracks[static_cast<std::size_t>(row.track)].keys()) {
+            const float x = x_at_time(key.time);
+            const float y = row.y + row.height * 0.5f;
+            if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
+                if (!is_selected(row.track, key.time)) {
+                    selection_.push_back(KeyRef{row.track, key.time});
+                }
+            }
+        }
+    }
+
+    if (!selection_.empty()) {
+        selected_track_ = selection_.front().track;
+        selected_time_ = selection_.front().time;
+    }
+}
+
+void TimelineView::emit_remove(const std::vector<KeyRef>& refs)
+{
+    if (refs.empty()) return;
+    if (remove_keys_) {
+        remove_keys_(refs);
+        return;
+    }
+    for (const KeyRef& ref : refs) {
+        if (remove_key_) remove_key_(ref.track, ref.time);
+    }
+}
+
+bool TimelineView::on_mouse_down(glm::vec2 pos, int button)
+{
+    if (button != 0) return false;
+
+    // 标尺优先：滚动时行可能盖到标尺区域。
+    if (pos.y < bounds_.pos.y + ruler_height()) {
+        if (pos.x < track_left()) return false;
+        scrubbing_ = true;
+        playhead_ = std::clamp(time_at_x(pos.x), 0.0f,
+                               timeline_ != nullptr ? timeline_->duration() : 5.0f);
+        if (on_seek_) on_seek_(playhead_);
+        return true;
+    }
+
+    const auto row = row_at(pos);
+    if (row.has_value() && row->header) {
+        selected_node_ = row->node;
+        toggle_collapsed(row->node);
+        return true;
+    }
+
+    if (pos.x < track_left()) {
+        if (row.has_value() && !row->header) {
+            selected_track_ = row->track;
+            selected_time_ = 0.0f;
+            selected_node_ = row->node;
+            return true;
+        }
+        return false;
+    }
+
+    const bool extend = modifiers_extend();
+    const KeyHit hit = hit_key(pos);
+    if (hit.valid()) {
+        if (extend) {
+            const auto it = std::find_if(selection_.begin(), selection_.end(),
+                                         [&](const KeyRef& ref) {
+                                             return ref.track == hit.track
+                                                 && std::fabs(ref.time - hit.time) < 1.0e-4f;
+                                         });
+            if (it != selection_.end()) selection_.erase(it);
+            else selection_.push_back(KeyRef{hit.track, hit.time});
+            selected_track_ = hit.track;
+            selected_time_ = hit.time;
+            return true;
+        }
+
+        if (!is_selected(hit.track, hit.time)) {
+            selection_.clear();
+            selection_.push_back(KeyRef{hit.track, hit.time});
+        }
+        selected_track_ = hit.track;
+        selected_time_ = hit.time;
+        input.dragging = true;
+        primary_origin_ = hit.time;
+        drag_start_time_ = time_at_x(pos.x);
+        capture_drag_origins();
+        return true;
+    }
+
+    // 轨道空白：框选（Shift/Ctrl 保留已有选择）。
+    box_selecting_ = true;
+    box_start_ = pos;
+    box_end_ = pos;
+    if (!extend) selection_.clear();
+    selected_track_ = -1;
+    return true;
+}
+
+bool TimelineView::on_mouse_move(glm::vec2 pos)
+{
+    if (scrubbing_) {
+        playhead_ = std::clamp(time_at_x(pos.x), 0.0f,
+                               timeline_ != nullptr ? timeline_->duration() : 5.0f);
+        if (on_seek_) on_seek_(playhead_);
+        return true;
+    }
+
+    if (box_selecting_) {
+        box_end_ = pos;
+        return true;
+    }
+
+    if (!input.dragging || timeline_ == nullptr || drag_origins_.empty()) return false;
+
+    const float duration = timeline_->duration();
+    float delta = time_at_x(pos.x) - drag_start_time_;
+    delta = snap_time(primary_origin_ + delta) - primary_origin_;
+
+    auto& tracks = timeline_->tracks();
+
+    // 防碰撞：向右拖时先移时间大的，向左拖时先移时间小的。
+    std::vector<DragOrigin*> ordered;
+    ordered.reserve(drag_origins_.size());
+    for (DragOrigin& entry : drag_origins_) ordered.push_back(&entry);
+    if (delta >= 0.0f) {
+        std::sort(ordered.begin(), ordered.end(),
+                  [](const DragOrigin* a, const DragOrigin* b) { return a->origin > b->origin; });
+    } else {
+        std::sort(ordered.begin(), ordered.end(),
+                  [](const DragOrigin* a, const DragOrigin* b) { return a->origin < b->origin; });
+    }
+
+    for (DragOrigin* entry : ordered) {
+        if (entry->track < 0 || entry->track >= static_cast<int>(tracks.size())) continue;
+        const float next = std::clamp(entry->origin + delta, 0.0f, duration);
+        model::Track& track = tracks[static_cast<std::size_t>(entry->track)];
+        if (track.set_key_time(entry->current, next)) entry->current = next;
+    }
+    selected_time_ = std::clamp(primary_origin_ + delta, 0.0f, duration);
+    for (std::size_t i = 0; i < selection_.size() && i < drag_origins_.size(); ++i) {
+        selection_[i].time = drag_origins_[i].current;
+    }
+
+    if (on_key_moved_) on_key_moved_();
+    return true;
+}
+
+bool TimelineView::on_mouse_up(glm::vec2, int)
+{
+    const bool handled = input.dragging || scrubbing_ || box_selecting_;
+    if (box_selecting_) {
+        box_selecting_ = false;
+        collect_box_selection();
+    }
+
+    if (input.dragging && move_end_) {
+        std::vector<KeyMove> moves;
+        for (const DragOrigin& entry : drag_origins_) {
+            if (std::fabs(entry.current - entry.origin) > 1.0e-4f) {
+                moves.push_back(KeyMove{entry.track, entry.origin, entry.current});
+            }
+        }
+        if (!moves.empty()) move_end_(moves);
+    }
+
+    input.dragging = false;
+    scrubbing_ = false;
+    drag_origins_.clear();
+    return handled;
+}
+
+bool TimelineView::on_right_click(glm::vec2 pos)
+{
+    if (timeline_ == nullptr || pos.x < track_left()) return false;
+    const KeyHit hit = hit_key(pos);
+    if (!hit.valid()) return false;
+
+    emit_remove({KeyRef{hit.track, hit.time}});
+    selected_track_ = -1;
+    selection_.clear();
+    return true;
+}
+
+bool TimelineView::on_double_click(glm::vec2 pos, int button)
+{
+    if (button != 0 || timeline_ == nullptr || pos.x < track_left()) return false;
+
+    const KeyHit hit = hit_key(pos);
+    if (hit.valid()) {
+        auto& tracks = timeline_->tracks();
+        auto& track = tracks[static_cast<std::size_t>(hit.track)];
+        const model::Easing* current = nullptr;
+        for (const model::Keyframe& key : track.keys()) {
+            if (key.time == hit.time) {
+                current = &key.easing;
+                break;
+            }
+        }
+        if (current == nullptr) return false;
+
+        const model::Easing from = *current;
+        const model::Easing to = next_easing(from);
+        if (cycle_easing_) cycle_easing_(hit.track, hit.time, from, to);
+        return true;
+    }
+
+    const auto row = row_at(pos);
+    if (!row.has_value() || row->header) return false;
+
+    const float duration = timeline_->duration();
+    const float time = std::clamp(time_at_x(pos.x), 0.0f, duration);
+    if (add_key_) add_key_(row->track, time);
+    return true;
+}
+
+bool TimelineView::on_scroll(glm::vec2 pos, glm::vec2 delta)
+{
+    if (!bounds_.contains(pos) || std::fabs(delta.y) < 1.0e-4f) return false;
+
+    const event::Modifier mods =
+        context() != nullptr ? context()->modifiers : event::Modifier::None;
+
+    if (event::has_modifier(mods, event::Modifier::Control)) {
+        const float anchor = time_at_x(pos.x);
+        pps_ = std::clamp(pps_ * std::pow(1.15f, delta.y), 10.0f, 1200.0f);
+        scroll_x_ = track_left() + 8.0f + anchor * pps_ - pos.x;
+        clamp_scroll();
+        mark_layout_dirty();
+        return true;
+    }
+    if (event::has_modifier(mods, event::Modifier::Shift)) {
+        scroll_x_ -= delta.y * 40.0f;
+        clamp_scroll();
+        mark_layout_dirty();
+        return true;
+    }
+
+    scroll_y_ -= delta.y * 30.0f;
+    clamp_scroll();
+    mark_layout_dirty();
+    return true;
+}
+
+bool TimelineView::on_key_down(event::KeyCode key, event::Modifier)
+{
+    if (key != event::KeyCode::Delete || selection_.empty()) return false;
+
+    const std::vector<KeyRef> refs = selection_;
+    emit_remove(refs);
+    selection_.clear();
+    selected_track_ = -1;
+    return true;
+}
+} // namespace xel::ui

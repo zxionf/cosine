@@ -41,7 +41,7 @@ InputEvent key(KeyCode code)
     return event;
 }
 
-glm::vec2 center(const xel::ui::Widget& widget)
+glm::vec2 center(const xel::ui::Node& widget)
 {
     const auto bounds = widget.bounds();
     return {bounds.pos.x + bounds.size.x * 0.5f, bounds.pos.y + bounds.size.y * 0.5f};

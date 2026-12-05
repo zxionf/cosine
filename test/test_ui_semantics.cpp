@@ -44,9 +44,9 @@ void check(bool ok, const char* name, const std::string& detail = std::string())
 }
 
 // 允许 Custom 的装饰控件（显式白名单）。
-bool is_decorative(ui::WidgetRole role, const char* type_name)
+bool is_decorative(ui::NodeRole role, const char* type_name)
 {
-    if (role != ui::WidgetRole::Custom) return false;
+    if (role != ui::NodeRole::Custom) return false;
     for (const char* allowed : {"ColorRect", "Spacer", "PreviewRuler", "Scrim", "TabBar",
                                 "MenuScrim", "SceneView", "TimelineView", "LinearLayout",
                                 "Grid", "Wrap", "ScrollPanel"}) {
@@ -75,7 +75,7 @@ struct Walk
     {
         ++checked;
         const ui::Semantics s = node.semantics();
-        if (node.focusable() && s.role == ui::WidgetRole::Custom) {
+        if (node.focusable() && s.role == ui::NodeRole::Custom) {
             ++focusable_without_role;
             if (first_offender.empty()) first_offender = std::string(ui::to_string(s.role));
         }
@@ -130,7 +130,7 @@ void test_tag_widget()
     tag.arrange({{10.0f, 10.0f}, {80.0f, 24.0f}});
 
     const ui::Semantics s = tag.semantics();
-    check(s.role == ui::WidgetRole::Button, "Tag reports Button role");
+    check(s.role == ui::NodeRole::Button, "Tag reports Button role");
     check(s.label == "hello", "Tag exposes its label");
     check(s.enabled, "Tag starts enabled");
     check(tag.focusable(), "Tag is focusable");
@@ -146,7 +146,7 @@ void test_tag_widget()
           "disabled Tag ignores keys");
 
     // 尺寸来自 preferred size（Node 的默认 measure）。
-    const glm::vec2 measured = ui::Widget::measure_child(tag, {500.0f, 500.0f});
+    const glm::vec2 measured = ui::Node::measure_child(tag, {500.0f, 500.0f});
     check(measured.x > 0.0f && measured.y > 0.0f, "Tag measures from its preferred size");
 }
 

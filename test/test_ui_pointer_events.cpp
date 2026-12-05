@@ -2,7 +2,7 @@
 #include "graphics/drawable.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/node.hpp"
 
 #include <cassert>
 #include <iostream>
@@ -15,7 +15,7 @@ namespace
 using namespace xel;
 
 // 固定尺寸的探针控件：记录收到的事件序列，不参与真实布局。
-struct Probe : ui::Widget
+struct Probe : ui::Node
 {
     std::vector<std::string> events;
     glm::vec2 fixed_origin{0.0f, 0.0f};
@@ -45,7 +45,7 @@ struct Probe : ui::Widget
 
 // 父容器：用于验证消费后不再冒泡。
 // UI-49：子项存储归基类（adopt），不再自持 kids 并覆写 children()。
-struct Parent : ui::Widget
+struct Parent : ui::Node
 {
     int double_seen = 0;
 

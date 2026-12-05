@@ -1,0 +1,52 @@
+#pragma once
+
+#include "document/document.hpp"
+#include "views/preview_pane.hpp"
+#include "views/timeline_view.hpp"
+#include "ui/widgets/primitives/checkbox.hpp"
+#include "ui/widgets/primitives/drag_float.hpp"
+
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace xel::editor
+{
+// 时间轴面板：工具条（缩放 / 时长 / 帧率 / 循环 / 吸附 / 增删关键帧）+ TimelineView。
+class TimelinePanel
+{
+public:
+    TimelinePanel(Document& document, std::function<void()> on_edited,
+                  std::function<void(std::string)> status, std::function<void(float)> on_seek);
+    ~TimelinePanel();
+
+    std::unique_ptr<ui::Node> take_widget() { return std::move(owned_); }
+
+    void set_time(float seconds);
+    ui::TimelineView& view() { return *view_; }
+
+private:
+    void bind(Document& document);
+    void build_toolbar();
+    void sync_options();
+
+    void add_key_at(int track, float time);
+    void add_key_for_selection();
+    void delete_selected_keys();
+    model::TimelineOptions current_options() const;
+    void push_options(model::TimelineOptions before);
+
+    Document* document_ = nullptr;
+    std::function<void()> on_edited_;
+    std::function<void(std::string)> status_;
+
+    std::unique_ptr<ui::Node> owned_;
+    PreviewPane* pane_ = nullptr;
+    ui::TimelineView* view_ = nullptr;
+    ui::DragFloat* duration_ = nullptr;
+    ui::DragFloat* fps_ = nullptr;
+    ui::Checkbox* loop_ = nullptr;
+    ui::Checkbox* snap_ = nullptr;
+    model::TimelineOptions options_before_{};
+};
+} // namespace xel::editor

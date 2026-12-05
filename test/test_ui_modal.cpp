@@ -18,7 +18,7 @@ using namespace xel;
 namespace
 {
 // 记录键盘/字符事件的焦点控件。
-struct KeyCounter : ui::Widget
+struct KeyCounter : ui::Node
 {
     int key_down = 0;
     int chars = 0;
@@ -36,7 +36,7 @@ struct KeyCounter : ui::Widget
 };
 
 // 记录各类指针手势的命中控件。
-struct GestureCounter : ui::Widget
+struct GestureCounter : ui::Node
 {
     int clicks = 0;
     int right_clicks = 0;
@@ -69,9 +69,9 @@ struct Fixture
         system->tick();
     }
 
-    void add(std::unique_ptr<ui::Widget> widget) { root->add(std::move(widget)); }
+    void add(std::unique_ptr<ui::Node> widget) { root->add(std::move(widget)); }
     void tick(float dt = 1.0f / 60.0f) { system->tick(dt); }
-    ui::Widget* focused() const { return system->focused(); }
+    ui::Node* focused() const { return system->focused(); }
 
     void key_down(event::KeyCode code)
     {
@@ -277,7 +277,7 @@ void test_dialog_over_modal_window()
     auto* host = ui::show_dialog(*f.root, std::move(dialog));
     f.tick();
 
-    assert(host->layer() == ui::Widget::Layer::Modal);
+    assert(host->layer() == ui::Node::Layer::Modal);
     assert(f.root->modal_top() == host); // 对话框成为最顶层模态
 
     // 对话框内按钮可命中（不被窗口 Scrim 盖住）。

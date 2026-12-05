@@ -12,7 +12,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/system/ui_system.hpp"
 #include "ui/widgets/views/tree_view.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/node.hpp"
 
 #include "graphics/text/font_atlas.hpp"
 
@@ -40,7 +40,7 @@ void check(bool ok, const char* name, const std::string& detail = std::string())
 }
 
 // 暴露受保护的缓存接口，用于断言命中语义。
-class CacheProbe : public ui::Widget
+class CacheProbe : public ui::Node
 {
 public:
     glm::vec2 measure(glm::vec2) override { return {10.0f, 10.0f}; }
@@ -88,7 +88,7 @@ struct AtlasRig
         atlas.add_glyph(U'a', bitmap.data(), 8, 10, 8, 0.6f, 0.1f, 0.7f, 16.0f);
         ctx.font_atlas = &atlas;
     }
-    void attach(ui::Widget& widget) { widget.set_context(&ctx); }
+    void attach(ui::Node& widget) { widget.set_context(&ctx); }
 };
 } // namespace
 
@@ -189,7 +189,7 @@ void test_cache_key_is_compact()
     static_assert(sizeof(ui::MeasureKey) <= 64, "MeasureKey 必须 ≤64 B（文本用哈希而非 std::string）");
     static_assert(sizeof(ui::MeasureCache) <= 96, "MeasureCache 必须 ≤96 B");
     check(sizeof(ui::MeasureKey) <= 64, "MeasureKey stays under 64 bytes");
-    check(sizeof(ui::Widget) <= 440, "Widget stays under 440 bytes with the unified cache");
+    check(sizeof(ui::Node) <= 440, "Widget stays under 440 bytes with the unified cache");
 }
 
 int main()

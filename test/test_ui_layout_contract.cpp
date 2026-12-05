@@ -7,7 +7,7 @@
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/composites/section.hpp"
 #include "ui/widgets/containers/vbox.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/node.hpp"
 
 #include <cmath>
 #include <cstdio>

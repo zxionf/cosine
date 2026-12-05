@@ -69,6 +69,8 @@ public:
         set_font_pixel_ratio(scale);
     }
 
+    float scale() const override { return pixel_scale_; }
+
     bool upload_texture(std::uint32_t image_index, std::uint32_t width, std::uint32_t height,
                         const unsigned char* rgba) override;
     void clear_texture(std::uint32_t image_index) override;

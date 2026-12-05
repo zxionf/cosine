@@ -37,7 +37,8 @@ src/backend/    window（GLFW+EventSource）、vulkan_context、surface、swap_c
 src/graphics/   DrawList/DrawBatch/Vertex（零 GPU 依赖）、图元、FontAtlas、SdfAtlas、FrameStats、DisplayScale
 src/ui/         Node 控件树、布局、事件、焦点、控件、主题、UISystem、UiRuntime（不依赖 model/backend）
 src/model/      scene/property/timeline/easing/player、Command/CommandStack、serialize
-src/cosine/     编辑器（cosine_editor + cosine 可执行），含 SceneView / TimelineView 等领域视图
+src/cosine/     编辑器：app（组合根/外壳/项目动作）、document（文档+撤销+选中）、
+                panels（场景树/属性/时间轴/预览）、views（SceneView/TimelineView）、util
 src/events/     InputEvent、KeyCode/Modifier
 interpreter/    XEL 解释器（与 UI 解耦，可嵌入）
 examples/       ui_demo / graphics_demo / font_lab / multi_window / moss
@@ -204,6 +205,35 @@ return app.run([&](float dt) { editor.tick(dt); });
 - `scene`（Scene/Node/NodeId）、`property`（PropertyId/PropertyValue）、`timeline`（Timeline/Track/Keyframe）、`easing`、`player`。
 - `Command`/`CommandStack` 撤销栈。
 - 序列化：二进制 `.cosine`（确定性、自校验、可演进），见 `docs/project_format.md`。
+
+## 编辑器
+
+- `document::Document` 是唯一真值：`Project` + `Player` + `CommandStack` + 选中 + dirty + 画布尺寸。
+  变更分三类通知（model / structure / selection），面板只读订阅，不存选中副本。
+- `app::Shell` 只装配菜单/工具栏/面板/状态栏，菜单按 id 绑定 `ActionMap`；
+  工具栏用 `ToolButton`（MTSDF 图标 + 文字），图标来自 `assets/sdf/ui_icons.*`；
+  状态栏分段（消息 / 项目名+dirty / 时间 / FPS）；`app::ProjectActions` 独占文件对话框与序列化。
+- 用户设置：`EditorSettings` 经 `settings/settings_io` 落盘到用户配置目录；
+  面板比例（tree/property/timeline）在关闭时写回，启动时读回。默认使用圆角主题。
+- 导出：`app/export` 离屏渲染当前帧（PNG）或整段帧序列，画布按导出尺寸等比缩放，
+  画布外用 `export_background` 填充；导出期间像素比例固定 1:1。最近项目存在设置文件里。
+- `ActionMap`：`id / label / shortcut / enabled / run` 一份定义，菜单、工具栏、快捷键共用；
+  快捷键由 `UISystem::set_global_key_handler` 在 KeyDown 首次派发，输入框聚焦时让路。
+- 编辑闭环：添加/删除/重命名节点与导入图片都走 `Command`；`dirty` 由 Document 维护，
+  关窗未保存时 `Application::set_close_handler` 先弹确认（可取消）。
+- `panels/` 每面板同时是视图与接线（ScenePanel / InspectorPanel / TimelinePanel / PreviewPanel）；
+  Inspector 按分组（Node / Transform / Appearance / 类型专属）显隐，字段元数据集中在一张
+  行表（label/范围/精度/单位/默认值/读写），拖拽与提交都合成 `SetNodeFieldCommand`。
+  `views/` 是依赖 model 的 UI 控件（`namespace xel::ui`，不进 `cosine_ui`）。
+  预览：`SceneView` 自带相机（fit / zoom / pan）、画布边框、网格/安全区、选区描边与点击命中；
+  工具条提供 Fit / 100% / 缩放切换；画布尺寸/底色与导出参数属于 `ProjectSettings`，随 `.cosine`（v1.2）保存。
+- 时间轴：`TimelineView` 按节点分组（可折叠）、缩放与双向滚动、双击轨道加帧、
+  右键/Delete 删帧、吸附开关；面板工具条提供时长 / 帧率 / 循环（`SetTimelineOptionsCommand`）
+  与增删关键帧按钮。
+- 约定：模型改动走 `Document::push`（命令入栈 + 通知）；改结构用 `touch_structure`。
+- 测试：`test_editor_document`（文档/命令/通知/画布）、`test_editor_actions`（快捷键解析与派发）、
+  `test_editor_inspector`（分组显隐与空选中引导）、`test_editor_settings`（设置往返）；
+  预览相机与命中在 `test_ui_scene_view`。
 
 ## 工程
 

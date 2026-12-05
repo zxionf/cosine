@@ -1,9 +1,11 @@
 #include "settings_window.hpp"
 
-#include "editor.hpp"
+#include "app/editor.hpp"
 #include "editor_settings.hpp"
+#include "model/command.hpp"
 #include "xel/version.hpp"
 
+#include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
 #include "ui/widgets/primitives/color_input.hpp"
 #include "ui/widgets/primitives/drag_float.hpp"
@@ -80,7 +82,7 @@ void SettingsWindow::build()
     view_ptr->set_padding(0.0f);
     view_ptr->set_on_change([this](int index) { current_ = index; });
 
-    constexpr const char* kGroupNames[] = {"General", "Preview", "Export", "About"};
+    constexpr const char* kGroupNames[] = {"Appearance", "Preview", "Export", "About"};
     constexpr int kGroupCount = 4;
     for (int i = 0; i < kGroupCount; ++i) {
         auto page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
@@ -227,12 +229,57 @@ void SettingsWindow::build_general(ui::Vbox& group)
         editor_->apply_settings();
     });
     add_row("Scroll", std::move(scroll));
+
+    auto reset = std::make_unique<ui::Button>("Reset layout", [this] { editor_->reset_layout(); });
+    group.add(std::move(reset));
+}
+
+namespace
+{
+bool same_settings(const model::ProjectSettings& a, const model::ProjectSettings& b)
+{
+    return a.canvas == b.canvas && a.background == b.background && a.export_size == b.export_size
+        && a.export_fps == b.export_fps && a.export_background == b.export_background;
+}
+} // namespace
+
+void SettingsWindow::begin_project_settings_edit()
+{
+    settings_before_ = editor_->document().project_settings();
+}
+
+void SettingsWindow::commit_project_settings_edit()
+{
+    const model::ProjectSettings after = editor_->document().project_settings();
+    if (same_settings(settings_before_, after)) return;
+    editor_->document().push(
+        std::make_unique<model::SetProjectSettingsCommand>(settings_before_, after));
 }
 
 void SettingsWindow::build_preview(ui::Vbox& group)
 {
     auto& settings = editor_->settings();
     group.add(std::make_unique<ui::Label>("Preview", 16.0f));
+
+    auto wire_drag = [this](ui::DragFloat* widget,
+                            std::function<void(model::ProjectSettings&, float)> write) {
+        widget->set_on_drag_begin([this] { begin_project_settings_edit(); });
+        widget->set_on_change([this, write](float value) {
+            model::ProjectSettings next = editor_->document().project_settings();
+            write(next, value);
+            editor_->document().set_project_settings(next);
+        });
+        widget->set_on_drag_end([this] { commit_project_settings_edit(); });
+        widget->set_on_commit([this, write](float before, float) {
+            const model::ProjectSettings after = editor_->document().project_settings();
+            model::ProjectSettings prev = after;
+            write(prev, before);
+            if (!same_settings(prev, after)) {
+                editor_->document().push(
+                    std::make_unique<model::SetProjectSettingsCommand>(prev, after));
+            }
+        });
+    };
 
     auto size_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
     size_row->set_padding(0.0f);
@@ -245,30 +292,31 @@ void SettingsWindow::build_preview(ui::Vbox& group)
     size_row->add(std::move(canvas_push));
     auto width = std::make_unique<ui::DragFloat>("", 100.0f);
     width->set_range(16.0f, 8192.0f);
-    width->set_value(settings.preview_canvas.x);
-    width->set_on_change([this](float value) {
-        editor_->settings().preview_canvas.x = value;
-    });
+    width->set_value(editor_->document().canvas_size().x);
+    wire_drag(width.get(), [](model::ProjectSettings& s, float v) { s.canvas.x = v; });
     size_row->add(std::move(width));
     auto height = std::make_unique<ui::DragFloat>("", 100.0f);
     height->set_range(16.0f, 8192.0f);
-    height->set_value(settings.preview_canvas.y);
-    height->set_on_change([this](float value) {
-        editor_->settings().preview_canvas.y = value;
-    });
+    height->set_value(editor_->document().canvas_size().y);
+    wire_drag(height.get(), [](model::ProjectSettings& s, float v) { s.canvas.y = v; });
     size_row->add(std::move(height));
     group.add(std::move(size_row));
 
-    auto fit = std::make_unique<ui::Dropdown>(
-        std::vector<std::string>{"Contain", "Cover", "Fill"}, settings.preview_fit);
-    fit->set_on_change([this](int index) { editor_->settings().preview_fit = index; });
-    group.add(std::move(fit));
-
     auto background = std::make_unique<ui::ColorInput>("Background", 250.0f);
-    background->set_value(settings.preview_background);
+    background->set_value(editor_->document().project_settings().background);
     background->set_on_change([this](glm::vec4 color) {
-        editor_->settings().preview_background = color;
-        editor_->apply_settings();
+        model::ProjectSettings next = editor_->document().project_settings();
+        next.background = color;
+        editor_->document().set_project_settings(next);
+    });
+    background->set_on_commit([this](glm::vec4 before, glm::vec4) {
+        const model::ProjectSettings after = editor_->document().project_settings();
+        model::ProjectSettings prev = after;
+        prev.background = before;
+        if (!same_settings(prev, after)) {
+            editor_->document().push(
+                std::make_unique<model::SetProjectSettingsCommand>(prev, after));
+        }
     });
     group.add(std::move(background));
 
@@ -284,6 +332,26 @@ void SettingsWindow::build_export(ui::Vbox& group)
     auto& settings = editor_->settings();
     group.add(std::make_unique<ui::Label>("Export", 16.0f));
 
+    auto wire_drag = [this](ui::DragFloat* widget,
+                            std::function<void(model::ProjectSettings&, float)> write) {
+        widget->set_on_drag_begin([this] { begin_project_settings_edit(); });
+        widget->set_on_change([this, write](float value) {
+            model::ProjectSettings next = editor_->document().project_settings();
+            write(next, value);
+            editor_->document().set_project_settings(next);
+        });
+        widget->set_on_drag_end([this] { commit_project_settings_edit(); });
+        widget->set_on_commit([this, write](float before, float) {
+            const model::ProjectSettings after = editor_->document().project_settings();
+            model::ProjectSettings prev = after;
+            write(prev, before);
+            if (!same_settings(prev, after)) {
+                editor_->document().push(
+                    std::make_unique<model::SetProjectSettingsCommand>(prev, after));
+            }
+        });
+    };
+
     auto size_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
     size_row->set_padding(0.0f);
     size_row->set_spacing(8.0f);
@@ -295,17 +363,13 @@ void SettingsWindow::build_export(ui::Vbox& group)
     size_row->add(std::move(size_push));
     auto width = std::make_unique<ui::DragFloat>("", 100.0f);
     width->set_range(16.0f, 8192.0f);
-    width->set_value(settings.export_size.x);
-    width->set_on_change([this](float value) {
-        editor_->settings().export_size.x = value;
-    });
+    width->set_value(editor_->document().project_settings().export_size.x);
+    wire_drag(width.get(), [](model::ProjectSettings& s, float v) { s.export_size.x = v; });
     size_row->add(std::move(width));
     auto height = std::make_unique<ui::DragFloat>("", 100.0f);
     height->set_range(16.0f, 8192.0f);
-    height->set_value(settings.export_size.y);
-    height->set_on_change([this](float value) {
-        editor_->settings().export_size.y = value;
-    });
+    height->set_value(editor_->document().project_settings().export_size.y);
+    wire_drag(height.get(), [](model::ProjectSettings& s, float v) { s.export_size.y = v; });
     size_row->add(std::move(height));
     group.add(std::move(size_row));
 
@@ -319,18 +383,30 @@ void SettingsWindow::build_export(ui::Vbox& group)
     fps_push->set_flex_grow(1.0f);
     fps_row->add(std::move(fps_push));
     auto fps = std::make_unique<ui::DragFloat>("", 100.0f);
-    fps->set_range(1.0f, 120.0f);
-    fps->set_value(static_cast<float>(settings.export_fps));
-    fps->set_on_change([this](float value) {
-        editor_->settings().export_fps = static_cast<int>(value + 0.5f);
+    fps->set_range(1.0f, 240.0f);
+    fps->set_precision(0);
+    fps->set_value(static_cast<float>(editor_->document().project_settings().export_fps));
+    wire_drag(fps.get(), [](model::ProjectSettings& s, float v) {
+        s.export_fps = static_cast<std::uint32_t>(std::max(1.0f, v + 0.5f));
     });
     fps_row->add(std::move(fps));
     group.add(std::move(fps_row));
 
     auto background = std::make_unique<ui::ColorInput>("Background", 250.0f);
-    background->set_value(settings.export_background);
+    background->set_value(editor_->document().project_settings().export_background);
     background->set_on_change([this](glm::vec4 color) {
-        editor_->settings().export_background = color;
+        model::ProjectSettings next = editor_->document().project_settings();
+        next.export_background = color;
+        editor_->document().set_project_settings(next);
+    });
+    background->set_on_commit([this](glm::vec4 before, glm::vec4) {
+        const model::ProjectSettings after = editor_->document().project_settings();
+        model::ProjectSettings prev = after;
+        prev.export_background = before;
+        if (!same_settings(prev, after)) {
+            editor_->document().push(
+                std::make_unique<model::SetProjectSettingsCommand>(prev, after));
+        }
     });
     group.add(std::move(background));
 

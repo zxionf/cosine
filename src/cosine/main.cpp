@@ -1,7 +1,7 @@
 // cosine 编辑器入口（M6.4a 骨架）。
 // 只做装配：Application + Editor + 主循环；所有界面逻辑在 src/cosine/editor.*。
 
-#include "editor.hpp"
+#include "app/editor.hpp"
 #include "xel/version.hpp"
 #include "xel_application.hpp"
 
@@ -26,6 +26,9 @@ int main(int argc, char** argv)
         // Editor 在 Application 之后构造，保证 root/uisys 已就绪；
         // 析构顺序相反，Editor 先销毁。
         xel::editor::Editor editor{app.ui().root(), app.ui().uisys(), app.gfx()};
+        editor.set_quit_callback([&app] { app.request_quit(); });
+        // 关窗拦截：未保存时先弹确认（返回 false 则取消关闭）。
+        app.set_close_handler([&editor] { return editor.request_close(); });
 
         // 离屏导出：完成一次布局后渲染到 PNG 并退出。
         if (const char* png = std::getenv("COSINE_EXPORT_PNG")) {

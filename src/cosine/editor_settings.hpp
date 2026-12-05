@@ -1,15 +1,19 @@
 #pragma once
 
+#include "ui/style/theme.hpp"
+
 #include <glm/glm.hpp>
 
 #include <string>
+#include <vector>
 
 namespace xel::editor
 {
-// 编辑器设置（内存态；持久化后续再做）。
+// 编辑器设置：内存态 + settings_io 持久化（用户配置目录）。
 struct EditorSettings
 {
-    bool rounded_style = false;
+    // 默认圆角主题（P5 起不再用直角经典样式）。
+    bool rounded_style = true;
     bool light_theme = false;
     float ui_text_size = 16.0f;
     // 0 = keyboard only, 1 = always, 2 = never
@@ -24,14 +28,15 @@ struct EditorSettings
     // 文字坐标是否对齐到整像素。
     bool pixel_snap = true;
 
-    glm::vec2 preview_canvas{1280.0f, 720.0f};
-    int preview_fit = 0; // 0=Contain, 1=Cover, 2=Fill
-    glm::vec4 preview_background{0.06f, 0.07f, 0.08f, 1.0f};
     bool show_ruler = true;
 
-    glm::vec2 export_size{1920.0f, 1080.0f};
-    int export_fps = 30;
-    glm::vec4 export_background{0.0f, 0.0f, 0.0f, 1.0f};
     std::string export_directory;
+    // 最近打开的项目（最多 8 条，最新在前）。
+    std::vector<std::string> recent_files;
+
+    // 面板布局（关闭时写回）。
+    float tree_width = 280.0f;
+    float property_width = 380.0f;
+    float timeline_ratio = 0.28f;
 };
 } // namespace xel::editor

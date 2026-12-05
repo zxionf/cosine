@@ -34,7 +34,7 @@ struct Fixture
         system->tick();
     }
 
-    void add(std::unique_ptr<ui::Widget> widget) { root->add(std::move(widget)); }
+    void add(std::unique_ptr<ui::Node> widget) { root->add(std::move(widget)); }
     void layout() { system->tick(); }
 
     void move(glm::vec2 pos)

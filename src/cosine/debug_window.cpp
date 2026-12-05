@@ -10,8 +10,6 @@
 #include "ui/widgets/primitives/tab_bar.hpp"
 #include "ui/widgets/primitives/text_input.hpp"
 #include "ui/widgets/views/file_browser.hpp"
-#include "scene_view.hpp"
-#include "timeline_view.hpp"
 #include "ui/widgets/views/tree_view.hpp"
 
 #include <algorithm>

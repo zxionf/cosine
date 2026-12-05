@@ -82,6 +82,11 @@ Project make_sample()
 void test_round_trip()
 {
     Project source = make_sample();
+    source.settings.canvas = {640.0f, 360.0f};
+    source.settings.background = {0.1f, 0.2f, 0.3f, 1.0f};
+    source.settings.export_size = {800.0f, 450.0f};
+    source.settings.export_fps = 24;
+    source.settings.export_background = {0.4f, 0.5f, 0.6f, 1.0f};
     const std::vector<std::uint8_t> bytes = serialize(source);
     assert(bytes.size() > 16);
     assert(std::memcmp(bytes.data(), "CSNP", 4) == 0);
@@ -166,6 +171,13 @@ void test_round_trip()
     const auto* label = restored.timeline.find_track(text, prop::Text);
     assert(label && label->keys().size() == 1);
     assert(std::get<std::string>(label->keys()[0].value) == "phase 1");
+
+    // 项目设置（v1.2）：画布 / 导出。
+    assert(restored.settings.canvas == source.settings.canvas);
+    assert(restored.settings.background == source.settings.background);
+    assert(restored.settings.export_size == source.settings.export_size);
+    assert(restored.settings.export_fps == source.settings.export_fps);
+    assert(restored.settings.export_background == source.settings.export_background);
 }
 
 // 同一项目重复保存必须产生完全相同的字节。

@@ -5,6 +5,7 @@
 //
 // 检查方式：直接读源文件做文本断言（不引入额外工具链，符合 AGENTS 第 9 条）。
 // 源码根目录由 CMake 通过 COSINE_SOURCE_DIR 传入。
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <filesystem>
@@ -17,7 +18,7 @@
 #include <vector>
 
 #include "ui/node.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/node.hpp"
 
 namespace fs = std::filesystem;
 
@@ -122,8 +123,8 @@ int count_code_lines_with(const fs::path& dir, const std::string& needle,
 } // namespace
 
 // D1：纯几何/布局工具层不得依赖控件树。
-// 注：`layout_utils.hpp` 不在此列——它的签名就是「对 某个 Widget 求内容区」（
-// content_rect(const Widget&) / place_positioned_children），属于「控件适配层」，
+// 注：`layout_utils.hpp` 不在此列——它的签名就是「对某个 Node 求内容区」（
+// content_rect(const Node&) / place_positioned_children），属于「控件适配层」，
 // 不是几何原语。真正该独立的原语是 rect / align / layout_metrics / layout_budget / measure_cache。
 void test_geometry_does_not_depend_on_nodes()
 {
@@ -137,16 +138,15 @@ void test_geometry_does_not_depend_on_nodes()
             continue;
         }
         const std::string text = read_file(p);
-        check(!contains(text, "#include \"ui/element/widget.hpp\"")
-                  && !contains(text, "#include \"ui/widget.hpp\""),
-              std::string("D1: geom/") + file + " does not include the widget tree");
+        check(!contains(text, "#include \"ui/node.hpp\""),
+              std::string("D1: geom/") + file + " does not include the node tree");
     }
     const fs::path cache = ui_root() / "layout" / "measure_cache.hpp";
     check(fs::exists(cache), "D1: layout/measure_cache.hpp exists");
     if (fs::exists(cache)) {
         const std::string text = read_file(cache);
-        check(!contains(text, "#include \"ui/element/widget.hpp\""),
-              "D1: layout/measure_cache.hpp does not include the widget tree");
+        check(!contains(text, "#include \"ui/node.hpp\""),
+              "D1: layout/measure_cache.hpp does not include the node tree");
     }
 }
 
@@ -287,21 +287,27 @@ void test_glfw_is_confined_to_backend()
           "hits=" + std::to_string(outside) + " first=" + first_hit);
 }
 
-// D5（UI-54/R8）：旧路径已彻底清除——src/ui 根目录不再有头文件，也没有转发头。
-// 保留这条断言是因为：一旦有人为了“方便”再建一个旧路径转发头，它会立即红。
+// D5（UI-54/R8）：旧路径已彻底清除——ui 根只留 Node 模块（node.hpp/node.cpp）与
+// 语义投影（semantics.hpp），没有 element/ 目录，也没有转发头。
 void test_shims_are_gone()
 {
-    int root_headers = 0;
+    std::vector<std::string> root_files;
     int shims = 0;
     for (const auto& entry : fs::directory_iterator(ui_root())) {
         if (!entry.is_regular_file()) continue;
         const auto ext = entry.path().extension().string();
-        if (ext == ".hpp" || ext == ".cpp") ++root_headers;
+        if (ext == ".hpp" || ext == ".cpp") {
+            root_files.push_back(entry.path().filename().string());
+        }
         if (ext != ".hpp") continue;
         if (contains(read_file(entry.path()), "兼容转发")) ++shims;
     }
-    check(root_headers == 0, "D5: src/ui root has no headers/sources (all moved into subdirs)",
-          "found=" + std::to_string(root_headers));
+    std::sort(root_files.begin(), root_files.end());
+    const std::vector<std::string> expected{"node.cpp", "node.hpp", "semantics.hpp"};
+    check(root_files == expected, "D5: ui root holds only node.* and semantics.hpp",
+          "found=" + std::to_string(root_files.size()));
+    check(!fs::exists(ui_root() / "element") && !fs::exists(ui_root() / "widget.hpp"),
+          "D5: element/ and widget.hpp are gone");
     check(shims == 0, "D5: no forwarding shims left", "found=" + std::to_string(shims));
 }
 
@@ -320,7 +326,7 @@ void test_lower_layers_do_not_include_upper_layers()
           "hits=" + std::to_string(containers_up));
 }
 
-// K2：树存储私有——只有 Node 的实现（node/node.hpp + node/node.cpp）能碰 children_。
+// K2：树存储私有——只有 Node 的实现（ui/node.hpp + ui/node.cpp）能碰 children_。
 void test_tree_storage_is_private()
 {
     int outside = 0;
@@ -330,7 +336,7 @@ void test_tree_storage_is_private()
         const auto ext = entry.path().extension().string();
         if (ext != ".hpp" && ext != ".cpp") continue;
         const std::string name = entry.path().filename().string();
-        const bool is_node_module = entry.path().parent_path().filename() == "element"
+        const bool is_node_module = entry.path().parent_path() == ui_root()
             && (name == "node.hpp" || name == "node.cpp");
         std::istringstream in(read_file(entry.path()));
         std::string line;
@@ -340,12 +346,12 @@ void test_tree_storage_is_private()
             else ++outside;
         }
     }
-    check(inside > 0, "K2: node/ (node.hpp + node.cpp) owns the child storage");
+    check(inside > 0, "K2: ui/node.{hpp,cpp} owns the child storage");
     check(outside == 0, "K2: no children_ access outside the node module",
           "hits=" + std::to_string(outside));
 }
 
-// K3：几何只能经 set_geometry 写（写点全部在 node/node.hpp 的入口函数里）。
+// K3：几何只能经 set_geometry 写（写点全部在 ui/node.hpp 的入口函数里）。
 void test_geometry_single_write_entry()
 {
     int outside = 0;
@@ -437,26 +443,23 @@ void test_layout_single_writer()
           "K7: Node only forwards to LayoutBox, never writes layout_ directly");
 }
 
-// K8：单类结构——Widget 是 Node 的别名；布局机制不再有第二个类。
+// K8：单类结构——`Node` 是唯一元素类型；布局机制不再有第二个类。
 // 「容纳子节点」直接在 Node 上抽象（add → adopt），LeafNode / ContainerNode 已删除。
 void test_node_single_class()
 {
-    static_assert(std::is_same_v<xel::ui::Widget, xel::ui::Node>,
-                  "Widget is an alias of Node");
-
-    // 树元素类型、布局节点、控件都是同一个类，不存在需要下行的分层。
-    check(sizeof(xel::ui::Node) == sizeof(xel::ui::Widget), "Node and Widget have one size",
-          "node=" + std::to_string(sizeof(xel::ui::Node)));
+    // 树元素、布局节点、控件都是同一个类，不存在需要下行的分层，也没有别名。
     check(sizeof(decltype(std::declval<const xel::ui::Node&>().children()))
               == sizeof(std::vector<std::unique_ptr<xel::ui::Node>>),
           "children() stores Node");
-    check(fs::exists(ui_root() / "element" / "node.hpp")
-              && !fs::exists(ui_root() / "element" / "layout_node.hpp"),
+    check(fs::exists(ui_root() / "node.hpp")
+              && !fs::exists(ui_root() / "node" / "layout_node.hpp"),
           "K8: node.hpp is the only node header (layout_node.hpp is gone)");
+    check(!fs::exists(ui_root() / "element"),
+          "K8: element/ is gone (node lives at ui/node.hpp)");
 
     // 中间基类不许复活：头文件不存在，源码里也没有引用。
-    check(!fs::exists(ui_root() / "element" / "leaf_node.hpp")
-              && !fs::exists(ui_root() / "element" / "container_node.hpp"),
+    check(!fs::exists(ui_root() / "node" / "leaf_node.hpp")
+              && !fs::exists(ui_root() / "node" / "container_node.hpp"),
           "K8: leaf_node.hpp / container_node.hpp are gone");
     const std::vector<std::string> exts{".hpp", ".cpp"};
     const int legacy = count_occurrences(ui_root(), "LeafNode", exts)
@@ -468,7 +471,7 @@ void test_node_single_class()
           "hits=" + std::to_string(classes));
 
     // 容纳子节点的能力在 Node：add() 默认转发到 adopt()。
-    const std::string node_text = read_file(ui_root() / "element" / "node.hpp");
+    const std::string node_text = read_file(ui_root() / "node.hpp");
     check(contains(node_text, "void add(std::unique_ptr<Node> child) { adopt(std::move(child)); }"),
           "K8: Node::add defaults to adopt() (containment lives on Node)");
 }

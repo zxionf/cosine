@@ -32,6 +32,7 @@ public:
     virtual std::vector<graphics::TextureResource> texture_resources() const = 0;
 
     virtual void set_scale(float scale) = 0;
+    virtual float scale() const = 0;
 
     virtual std::vector<unsigned char> capture(const graphics::Drawable& drawable,
                                                std::uint32_t width, std::uint32_t height) = 0;

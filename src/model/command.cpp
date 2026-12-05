@@ -217,6 +217,120 @@ void RemoveKeyCommand::revert(Project& project)
     project.timeline.ensure_track(node_, property_).add_key(captured_);
 }
 
+void RenameNodeCommand::apply(Project& project)
+{
+    auto* node = project.scene.find(node_);
+    if (node == nullptr) return;
+    if (!captured_) {
+        before_ = node->name;
+        captured_ = true;
+    }
+    node->name = after_;
+}
+
+void RenameNodeCommand::revert(Project& project)
+{
+    if (!captured_) return;
+    if (auto* node = project.scene.find(node_)) node->name = before_;
+}
+
+void SetNodeTextCommand::apply(Project& project)
+{
+    auto* node = project.scene.find(node_);
+    if (node == nullptr) return;
+    if (!captured_) {
+        before_ = node->text;
+        captured_ = true;
+    }
+    node->text = after_;
+}
+
+void SetNodeTextCommand::revert(Project& project)
+{
+    if (!captured_) return;
+    if (auto* node = project.scene.find(node_)) node->text = before_;
+}
+
+void SetNodeFlagCommand::apply(Project& project)
+{
+    auto* node = project.scene.find(node_);
+    if (node == nullptr) return;
+    if (!captured_) {
+        before_ = read_ ? read_(*node) : false;
+        captured_ = true;
+    }
+    if (write_) write_(*node, after_);
+}
+
+void SetNodeFlagCommand::revert(Project& project)
+{
+    if (!captured_) return;
+    if (auto* node = project.scene.find(node_)) {
+        if (write_) write_(*node, before_);
+    }
+}
+
+void SetNodeImageCommand::apply(Project& project)
+{
+    auto* node = project.scene.find(node_);
+    if (node == nullptr) return;
+    if (!before_.has_value()) {
+        before_ = Before{node->type, node->texture_path, node->texture_id, node->color};
+    }
+    node->type = scene::NodeType::Image;
+    node->texture_path = path_;
+    node->texture_id = texture_id_;
+    // 图片默认不叠色，否则默认 color 会把画面压暗。
+    node->color = glm::vec4{1.0f, 1.0f, 1.0f, 1.0f};
+}
+
+void SetNodeImageCommand::revert(Project& project)
+{
+    if (!before_.has_value()) return;
+    auto* node = project.scene.find(node_);
+    if (node == nullptr) return;
+    node->type = before_->type;
+    node->texture_path = before_->path;
+    node->texture_id = before_->texture_id;
+    node->color = before_->color;
+}
+
+void SetProjectSettingsCommand::apply(Project& project)
+{
+    if (!captured_) {
+        before_ = project.settings;
+        captured_ = true;
+    }
+    project.settings = after_;
+}
+
+void SetProjectSettingsCommand::revert(Project& project)
+{
+    if (!captured_) return;
+    project.settings = before_;
+}
+
+void SetTimelineOptionsCommand::apply(Project& project)
+{
+    Timeline& timeline = project.timeline;
+    if (!captured_) {
+        before_ = TimelineOptions{timeline.duration(), timeline.fps(), timeline.loop()};
+        captured_ = true;
+    }
+    timeline.set_duration(after_.duration);
+    timeline.set_fps(after_.fps);
+    timeline.set_loop(after_.loop);
+}
+
+void SetTimelineOptionsCommand::revert(Project& project)
+{
+    if (!captured_) return;
+    Timeline& timeline = project.timeline;
+    timeline.set_duration(before_.duration);
+    timeline.set_fps(before_.fps);
+    timeline.set_loop(before_.loop);
+}
+
 void CompoundCommand::apply(Project& project)
 {
     for (auto& child : children_) child->apply(project);

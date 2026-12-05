@@ -48,7 +48,7 @@ bool near(float a, float b)
 }
 
 // 计数用的最小控件：measure 返回固定自然尺寸，arrange 走常规写入。
-struct Counted : ui::Widget
+struct Counted : ui::Node
 {
     int measures = 0;
     glm::vec2 natural{10.0f, 10.0f};
@@ -65,7 +65,7 @@ struct Counted : ui::Widget
     void paint(ui::PaintContext&) const override {}
 };
 
-Counted* add_counted(ui::Widget& parent, glm::vec2 natural = {10.0f, 10.0f})
+Counted* add_counted(ui::Node& parent, glm::vec2 natural = {10.0f, 10.0f})
 {
     auto child = std::make_unique<Counted>();
     child->natural = natural;
@@ -375,7 +375,7 @@ void contract_hidden_child_does_not_reserve_space()
 
     // 重新可见后恢复占位，且 display 回到 Flow。
     b->set_visible(true);
-    check(near(box.measure({200.0f, 300.0f}).y, 40.0f) && b->display() == ui::Widget::Display::Flow,
+    check(near(box.measure({200.0f, 300.0f}).y, 40.0f) && b->display() == ui::Node::Display::Flow,
           "display=Flow restored after set_visible(true)",
           std::to_string(box.measure({200.0f, 300.0f}).y));
 }
@@ -388,7 +388,7 @@ void contract_positioned_not_in_flow_but_arranged()
     auto* a = add_counted(box, {10.0f, 20.0f});
     auto* p = add_counted(box, {10.0f, 20.0f});
     p->set_absolute_pos({30.0f, 40.0f});
-    check(p->display() == ui::Widget::Display::Positioned && p->absolute(),
+    check(p->display() == ui::Node::Display::Positioned && p->absolute(),
           "set_absolute_pos -> display=Positioned");
     box.arrange({{0.0f, 0.0f}, {200.0f, 300.0f}});
     check(near(box.measure({0.0f, 300.0f}).y, 20.0f) && near(p->x(), 30.0f) && near(p->y(), 40.0f),
@@ -400,11 +400,11 @@ void contract_positioned_not_in_flow_but_arranged()
 void contract_overflow_policy()
 {
     ui::Vbox plain(0.0f, 0.0f, 100.0f, 100.0f);
-    check(plain.overflow() == ui::Widget::Overflow::Visible && !plain.clips_children(),
+    check(plain.overflow() == ui::Node::Overflow::Visible && !plain.clips_children(),
           "default overflow = Visible (no clip)");
 
     ui::Panel panel(0.0f, 0.0f, 100.0f, 100.0f);
-    check(panel.overflow() == ui::Widget::Overflow::Clip && panel.clips_children(),
+    check(panel.overflow() == ui::Node::Overflow::Clip && panel.clips_children(),
           "Panel overflow = Clip -> clips_children");
 
     // content_overflows：内容比容器高时报告溢出。

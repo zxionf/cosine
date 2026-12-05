@@ -1,4 +1,4 @@
-#include "cosine/timeline_view.hpp"
+#include "cosine/views/timeline_view.hpp"
 #include "ui/system/uicontext.hpp"
 
 #include "model/easing.hpp"
@@ -58,6 +58,7 @@ void test_click_ruler_seeks()
     timeline.set_duration(5.0f);
 
     TimelineView view(&timeline);
+    view.set_group_by_node(false);
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
@@ -83,6 +84,7 @@ void test_drag_keyframe()
     track.add_key({1.0f, glm::vec2{0.0f, 0.0f}, Easing::Linear});
 
     TimelineView view(&timeline);
+    view.set_group_by_node(false);
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
@@ -112,6 +114,7 @@ void test_drag_playhead()
     timeline.set_duration(5.0f);
 
     TimelineView view(&timeline);
+    view.set_group_by_node(false);
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
@@ -137,6 +140,7 @@ void test_click_label_column_ignored()
 {
     Timeline timeline;
     TimelineView view(&timeline);
+    view.set_group_by_node(false);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
     float seeked = -1.0f;
@@ -154,6 +158,7 @@ void test_right_click_removes_key()
     track.add_key({1.0f, glm::vec2{0.0f, 0.0f}, Easing::Linear});
 
     TimelineView view(&timeline);
+    view.set_group_by_node(false);
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
@@ -186,6 +191,7 @@ void test_double_click_cycles_easing()
     track.add_key({1.0f, glm::vec2{0.0f, 0.0f}, Easing::Linear});
 
     TimelineView view(&timeline);
+    view.set_group_by_node(false);
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
@@ -221,6 +227,7 @@ void test_box_select_and_move()
     track.add_key({2.0f, glm::vec2{1.0f, 1.0f}, Easing::Linear});
 
     TimelineView view(&timeline);
+    view.set_group_by_node(false);
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
@@ -250,6 +257,7 @@ void test_drag_snaps_to_second()
     track.add_key({1.0f, glm::vec2{0.0f, 0.0f}, Easing::Linear});
 
     TimelineView view(&timeline);
+    view.set_group_by_node(false);
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
@@ -271,6 +279,7 @@ void test_batch_move_report()
     track.add_key({2.0f, glm::vec2{1.0f, 1.0f}, Easing::Linear});
 
     TimelineView view(&timeline);
+    view.set_group_by_node(false);
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
@@ -305,6 +314,7 @@ void test_shift_click_toggles_selection()
     track.add_key({2.0f, glm::vec2{1.0f, 1.0f}, Easing::Linear});
 
     TimelineView view(&timeline);
+    view.set_group_by_node(false);
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
@@ -342,6 +352,7 @@ void test_edit_then_round_trip()
     track.add_key({1.0f, glm::vec2{0.0f, 0.0f}, Easing::Linear});
 
     TimelineView view(&project.timeline);
+    view.set_group_by_node(false);
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
@@ -364,6 +375,58 @@ void test_edit_then_round_trip()
     assert(restored.timeline.tracks()[0].property() == prop::Position);
 }
 
+void test_grouped_rows_and_collapse()
+{
+    Project project;
+    project.timeline.set_duration(4.0f);
+    project.timeline.add_track(1, prop::Position).add_key({1.0f, glm::vec2{0.0f, 0.0f}});
+    project.timeline.add_track(1, prop::Scale).add_key({1.0f, glm::vec2{1.0f, 1.0f}});
+    project.timeline.add_track(2, prop::Position).add_key({2.0f, glm::vec2{0.0f, 0.0f}});
+
+    xel::scene::Scene scene;
+    TimelineView view(&project.timeline);
+    view.set_scene(&scene);
+    view.set_pixels_per_second(100.0f);
+    view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
+
+    // 2 个节点标题 + 3 条属性行。
+    assert(view.visible_row_count() == 5);
+
+    // 点第一行标题（y = ruler 34 + 11）折叠该节点。
+    assert(view.on_mouse_down({40.0f, 45.0f}, 0));
+    assert(view.is_collapsed(1));
+    assert(view.visible_row_count() == 3); // 2 标题 + 1 剩余属性行
+
+    // 再点一次展开。
+    assert(view.on_mouse_down({40.0f, 45.0f}, 0));
+    assert(!view.is_collapsed(1));
+    assert(view.visible_row_count() == 5);
+}
+
+void test_double_click_adds_key()
+{
+    Project project;
+    project.timeline.set_duration(4.0f);
+    project.timeline.add_track(1, prop::Position).add_key({1.0f, glm::vec2{0.0f, 0.0f}});
+
+    TimelineView view(&project.timeline);
+    view.set_group_by_node(false);
+    view.set_pixels_per_second(100.0f);
+    view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
+
+    int added_track = -1;
+    float added_time = -1.0f;
+    view.set_on_add_key([&](int track, float time) {
+        added_track = track;
+        added_time = time;
+    });
+
+    // 轨道行空白处双击 → 在该时间点添加关键帧。
+    assert(view.on_double_click({368.0f, 52.0f}, 0));
+    assert(added_track == 0);
+    assert(std::fabs(added_time - 2.0f) < kEps);
+}
+
 int main()
 {
     test_set_key_time_keeps_order();
@@ -376,6 +439,8 @@ int main()
     test_drag_snaps_to_second();
     test_box_select_and_move();
     test_edit_then_round_trip();
+    test_grouped_rows_and_collapse();
+    test_double_click_adds_key();
     test_batch_move_report();
     test_shift_click_toggles_selection();
     std::printf("test_ui_timeline_view: all passed\n");

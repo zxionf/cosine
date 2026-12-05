@@ -39,11 +39,15 @@ src/
 ├── ui/         Node（单类控件树）、布局、样式、语义、输入、滚动、控件
 │   └── widgets/  primitives / containers / composites / views
 ├── backend/    窗口、Vulkan 上下文、swapchain、Renderer（RenderBackend 实现）
-├── cosine/     编辑器产品层（含 SceneView / TimelineView 等领域视图）
+├── cosine/     编辑器产品层
+│   ├── app/          组合根、外壳、项目动作
+│   ├── document/     文档、撤销栈、选中（唯一真值）
+│   ├── panels/       场景树/属性/时间轴/预览
+│   └── views/        SceneView / TimelineView / PreviewPane（含 SceneView / TimelineView 等领域视图）
 └── xel_application.*  窗口 + Vulkan + UI 的装配与事件桥接
 
 examples/       ui_demo / graphics_demo / font_lab / moss / multi_window
-test/           CTest 用例（87 个）
+test/           CTest 用例（91 个）
 interpreter/    XEL 解释器（与 UI 解耦，可嵌入）
 scripts/        CI、打包、冒烟
 assets/         shader、字体与图集

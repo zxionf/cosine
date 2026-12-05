@@ -1,7 +1,22 @@
 add_library(cosine_editor STATIC
-    editor.cpp
+    app/action.cpp
+    app/editor.cpp
+    app/editor_actions.cpp
+    app/export.cpp
+    app/project_actions.cpp
+    app/shell.cpp
+    document/document.cpp
+    panels/inspector_panel.cpp
+    panels/preview_panel.cpp
+    views/scene_view.cpp
+    views/timeline_view.cpp
+    panels/scene_panel.cpp
+    panels/timeline_panel.cpp
+    settings/settings_io.cpp
+    shell/status_bar.cpp
+    shell/theme_builder.cpp
+    util/texture_cache.cpp
     debug_window.cpp
-    texture_cache.cpp
     resource_browser.cpp
     settings_window.cpp
 )

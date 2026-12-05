@@ -11,7 +11,7 @@
 #include "ui/widgets/primitives/progress.hpp"
 #include "ui/widgets/primitives/slider.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/node.hpp"
 #include "ui/style/theme.hpp"
 
 #include <cmath>
@@ -45,7 +45,7 @@ bool same_rect(ui::Rect a, ui::Rect b)
 }
 
 // 探针：故意对已降级的函数写同名实现，验证"经基类指针调用"不生效。
-class Probe : public ui::Widget
+class Probe : public ui::Node
 {
 public:
     glm::vec2 measure(glm::vec2) override { return {10.0f, 10.0f}; }
@@ -62,7 +62,7 @@ public:
 };
 
 // 探针：叶子，验证 Node 的默认 measure/arrange。
-class LeafProbe : public ui::Widget
+class LeafProbe : public ui::Node
 {
 public:
     LeafProbe()
@@ -79,7 +79,7 @@ public:
 void test_dead_virtuals_no_longer_dispatch()
 {
     Probe probe;
-    ui::Widget* base = &probe;
+    ui::Node* base = &probe;
 
     base->set_pos({7.0f, 9.0f});
     check(probe.shadowed_pos.x == 0.0f && probe.shadowed_pos.y == 0.0f,
@@ -139,12 +139,12 @@ void test_leaf_controls_keep_contract()
     ui::Progress progress;
     ui::Slider slider;
 
-    for (ui::Widget* w : {static_cast<ui::Widget*>(&button), static_cast<ui::Widget*>(&label),
-                          static_cast<ui::Widget*>(&progress), static_cast<ui::Widget*>(&slider)}) {
+    for (ui::Node* w : {static_cast<ui::Node*>(&button), static_cast<ui::Node*>(&label),
+                          static_cast<ui::Node*>(&progress), static_cast<ui::Node*>(&slider)}) {
         w->arrange({{3.0f, 4.0f}, {55.0f, 22.0f}});
         check(same_rect(w->bounds(), {{3.0f, 4.0f}, {55.0f, 22.0f}}),
               "migrated leaf accepts the given rect");
-        check(w->overflow() == ui::Widget::Overflow::Visible && !w->clips_children(),
+        check(w->overflow() == ui::Node::Overflow::Visible && !w->clips_children(),
               "migrated leaf keeps clips_children == false");
     }
 }

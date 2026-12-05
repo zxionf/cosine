@@ -13,7 +13,7 @@
 #include "ui/layout/layout_params.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/style_state.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/node.hpp"
 
 #include <cstdio>
 #include <string>
@@ -56,10 +56,10 @@ void test_parts_are_inline()
     // UI-56：Display 从布局意图移到 Node 层（可见性是节点身份属性）。
     check(sizeof(ui::LayoutParams) == 68, "LayoutParams holds layout intent only (Display moved to Node)");
     // 布局机制已合并进 Node：Widget 是同一个类型。
-    check(sizeof(ui::Node) == sizeof(ui::Widget), "Widget is Node (single class, no layout layer)");
+    check(sizeof(ui::Node) == sizeof(ui::Node), "Widget is Node (single class, no layout layer)");
     // UI-50 后 StyleState 内嵌 12 个 8 B 槽 + revision，总大小 ≤ 128 B。
     check(sizeof(ui::StyleState) <= 128, "StyleState stays under 128 bytes (inline, no heap)");
-    check(sizeof(ui::Widget) <= 440, "Widget stays under 440 bytes after inline transition state");
+    check(sizeof(ui::Node) <= 440, "Widget stays under 440 bytes after inline transition state");
 }
 
 // 状态映射与旧的优先级规则完全等价（UI-52 后自由函数已删除，参考实现就写在这里）。
@@ -155,11 +155,11 @@ void test_layout_part_derived_values()
     check(spec.min_size.x == 30.0f && spec.max_size.y == 40.0f,
           "layout_spec() snapshots LayoutParams");
 
-    widget.set_display(ui::Widget::Display::Hidden);
-    check(widget.display() == ui::Widget::Display::Hidden && !widget.visible(),
+    widget.set_display(ui::Node::Display::Hidden);
+    check(widget.display() == ui::Node::Display::Hidden && !widget.visible(),
           "Hidden display implies not visible");
-    widget.set_display(ui::Widget::Display::Flow);
-    check(widget.display() == ui::Widget::Display::Flow && widget.visible(),
+    widget.set_display(ui::Node::Display::Flow);
+    check(widget.display() == ui::Node::Display::Flow && widget.visible(),
           "Flow display implies visible");
     // UI-56：Display 从布局意图移到 Node 层（可见性是节点身份属性），布局部件里不再有它。
     check(widget.display() == ui::Display::Flow, "Display lives on Node, not in LayoutParams");

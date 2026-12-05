@@ -130,7 +130,7 @@ void test_measure_follows_children()
 void test_overflow_declaration()
 {
     Fixture f = make_splitter();
-    assert(f.splitter->overflow() == xel::ui::Widget::Overflow::Clip);
+    assert(f.splitter->overflow() == xel::ui::Node::Overflow::Clip);
     assert(f.splitter->clips_children());
     f.splitter->arrange({{0.0f, 0.0f}, {400.0f, 300.0f}});
     assert(!f.splitter->content_overflows());

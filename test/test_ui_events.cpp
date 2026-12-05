@@ -10,9 +10,9 @@ namespace
 {
 using xel::ui::Rect;
 using xel::ui::PaintContext;
-using xel::ui::Widget;
+using xel::ui::Node;
 
-class TestWidget : public Widget
+class TestWidget : public Node
 {
 public:
     TestWidget(float x, float y, float w, float h)
@@ -67,7 +67,7 @@ private:
     bool hit_testable_ = true;
 };
 
-class TestContainer : public Widget
+class TestContainer : public Node
 {
 public:
     TestContainer(float x, float y, float w, float h)
@@ -278,6 +278,41 @@ int main()
         ui.dispatch(down);
         assert(normal_ptr->down == 1);
         assert(pass_ptr->down == 0);
+    }
+
+    {
+        // 全局快捷键：KeyDown 先给 handler，返回 true 则不再进控件树。
+        auto root = std::make_unique<xel::ui::UIRoot>(0.0f, 0.0f, 200.0f, 200.0f);
+        auto target = std::make_unique<TestWidget>(0.0f, 0.0f, 200.0f, 200.0f);
+        auto* target_ptr = target.get();
+        root->add(std::move(target));
+
+        xel::ui::UISystem ui{std::move(root)};
+        int handled = 0;
+        ui.set_global_key_handler([&](const xel::event::InputEvent& event) {
+            if (event.key != xel::event::KeyCode::S) return false;
+            ++handled;
+            return true;
+        });
+        ui.tick();
+        ui.set_focus(target_ptr);
+
+        xel::event::InputEvent save;
+        save.type = xel::event::InputEvent::Type::KeyDown;
+        save.key = xel::event::KeyCode::S;
+        save.mods = xel::event::Modifier::Control;
+        ui.dispatch(save);
+        assert(handled == 1);
+        // 已被全局处理：控件不应收到 key down。
+        assert(target_ptr->key_down == 0);
+
+        // 未匹配的键照常进控件树。
+        xel::event::InputEvent other;
+        other.type = xel::event::InputEvent::Type::KeyDown;
+        other.key = xel::event::KeyCode::A;
+        ui.dispatch(other);
+        assert(handled == 1);
+        assert(target_ptr->key_down == 1);
     }
 
     std::cout << "ui event tests passed\n";

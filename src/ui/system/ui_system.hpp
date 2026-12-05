@@ -6,6 +6,7 @@
 #include "ui/system/ui_host.hpp"
 #include "events/event.hpp"
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -57,6 +58,14 @@ public:
 
     void dispatch(const event::InputEvent& event);
 
+    // 全局快捷键：KeyDown 先给宿主，返回 true 则不再派发给控件树。
+    // 用于编辑器菜单加速键（Ctrl+S / Space …）；输入框聚焦时由宿主自行让路。
+    using GlobalKeyHandler = std::function<bool(const event::InputEvent&)>;
+    void set_global_key_handler(GlobalKeyHandler handler)
+    {
+        global_key_ = std::move(handler);
+    }
+
     Node* focused() const { return router_.focused(); }
     Node* hovered() const { return router_.hovered(); }
     void set_focus(Node* widget);
@@ -81,6 +90,7 @@ private:
     std::unique_ptr<UIRoot> root_;
     // 指针/键盘派发 + 手势 + 焦点都在 ui/input/。
     input::EventRouter router_;
+    GlobalKeyHandler global_key_;
 
     // 指针手势的时间基准：用 tick(dt) 累加，不依赖系统时钟，保证可确定性测试。
     float elapsed_ = 0.0f;

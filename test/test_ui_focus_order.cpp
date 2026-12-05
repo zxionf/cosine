@@ -36,11 +36,11 @@ struct Fixture
         ui->tick();
     }
 
-    ui::Widget* focused() const { return ui->focused(); }
+    ui::Node* focused() const { return ui->focused(); }
 
-    std::vector<ui::Widget*> walk(std::size_t steps)
+    std::vector<ui::Node*> walk(std::size_t steps)
     {
-        std::vector<ui::Widget*> order;
+        std::vector<ui::Node*> order;
         for (std::size_t i = 0; i < steps; ++i) {
             ui->focus_next();
             order.push_back(focused());

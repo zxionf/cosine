@@ -23,13 +23,13 @@ InputEvent mouse(InputEvent::Type type, glm::vec2 pos)
     return event;
 }
 
-glm::vec2 center(const xel::ui::Widget& widget)
+glm::vec2 center(const xel::ui::Node& widget)
 {
     const auto bounds = widget.bounds();
     return {bounds.pos.x + bounds.size.x * 0.5f, bounds.pos.y + bounds.size.y * 0.5f};
 }
 
-std::unique_ptr<xel::ui::Widget> page_with_label(const std::string& text)
+std::unique_ptr<xel::ui::Node> page_with_label(const std::string& text)
 {
     auto panel = std::make_unique<xel::ui::Panel>(0.0f, 0.0f, 300.0f, 120.0f);
     panel->add(std::make_unique<xel::ui::Label>(text));

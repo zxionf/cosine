@@ -1,0 +1,112 @@
+#pragma once
+
+#include "app/action.hpp"
+#include "backend/render_backend.hpp"
+#include "document/document.hpp"
+#include "editor_settings.hpp"
+#include "graphics/text/sdf_atlas.hpp"
+#include "util/texture_cache.hpp"
+
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace xel::ui
+{
+class UIRoot;
+class UISystem;
+class DialogHost;
+} // namespace xel::ui
+
+namespace xel::editor
+{
+class Shell;
+class ProjectActions;
+class ResourceBrowser;
+class SettingsWindow;
+class DebugWindow;
+
+// 编辑器组合根：拥有文档、动作表、外壳、工具窗与纹理缓存。
+class Editor
+{
+public:
+    Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gfx);
+    ~Editor();
+
+    Editor(const Editor&) = delete;
+    Editor& operator=(const Editor&) = delete;
+
+    // 每帧：推进播放器，把时间同步到面板与标尺。
+    void tick(float dt);
+
+    Document& document() { return document_; }
+    const Document& document() const { return document_; }
+    model::Project& project() { return document_.project(); }
+    const model::Project& project() const { return document_.project(); }
+
+    EditorSettings& settings() { return settings_; }
+    const EditorSettings& settings() const { return settings_; }
+    const std::string& project_path() const { return document_.path(); }
+
+    void apply_settings();
+    void remember_recent(const std::string& path);
+    // 恢复默认面板比例（设置窗口“Reset layout”）。
+    void reset_layout();
+
+    // 窗口关闭回调：有未保存修改时先弹确认，返回 false 阻止关闭。
+    bool request_close();
+    // 确认丢弃后如何真正退出（由 main 注入 Application::request_quit）。
+    void set_quit_callback(std::function<void()> callback) { quit_ = std::move(callback); }
+
+    // 图片导入（资源浏览器回调）。
+    bool import_image(const std::string& path);
+    // 把指定节点绑定到一张图片（检查器改路径用）。
+    bool assign_image(scene::NodeId node, const std::string& path);
+
+private:
+    void build_actions();
+    bool handle_key(const event::InputEvent& event);
+
+    void toggle_playback();
+    void reset_time();
+    void step_frame(int direction);
+    void delete_selected();
+    void rename_selected();
+    void add_node(scene::NodeType type, const std::string& base_name);
+    void undo();
+    void redo();
+
+    void apply_theme();
+    void set_status(std::string text);
+    void sync_resource_directory(const std::string& project_path);
+    void rebind_textures();
+    void export_current_png();
+    void export_frame_sequence();
+
+    ui::UIRoot* root_ = nullptr;
+    ui::UISystem* uisys_ = nullptr;
+    backend::RenderBackend* gfx_ = nullptr;
+
+    Document document_;
+    ActionMap actions_;
+    EditorSettings settings_;
+    TextureCache texture_cache_;
+    graphics::SdfAtlas icon_atlas_;
+    int icon_slot_ = -1;
+
+    std::unique_ptr<ProjectActions> project_actions_;
+    std::unique_ptr<Shell> shell_;
+
+    std::unique_ptr<ResourceBrowser> resource_browser_;
+    std::unique_ptr<SettingsWindow> settings_window_;
+    std::unique_ptr<DebugWindow> debug_window_;
+
+    std::function<void()> quit_;
+    ui::DialogHost* close_dialog_ = nullptr;
+    ui::DialogHost* rename_dialog_ = nullptr;
+
+    int shape_counter_ = 0;
+    int group_counter_ = 0;
+    int text_counter_ = 0;
+};
+} // namespace xel::editor

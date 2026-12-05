@@ -58,7 +58,12 @@ bool Track::set_key_time(float old_time, float new_time)
 
 Keyframe* Track::find_key(float time)
 {
-    for (Keyframe& key : keys_) {
+    return const_cast<Keyframe*>(static_cast<const Track*>(this)->find_key(time));
+}
+
+const Keyframe* Track::find_key(float time) const
+{
+    for (const Keyframe& key : keys_) {
         if (key.time == time) return &key;
     }
     return nullptr;

@@ -25,9 +25,13 @@ using xel::model::MoveKeyCommand;
 using xel::model::Project;
 using xel::model::RemoveKeyCommand;
 using xel::model::RemoveNodeCommand;
+using xel::model::RenameNodeCommand;
 using xel::model::SetNodeColorCommand;
 using xel::model::SetNodeFieldCommand;
+using xel::model::SetNodeImageCommand;
 using xel::model::SetPropertyCommand;
+using xel::model::SetTimelineOptionsCommand;
+using xel::model::TimelineOptions;
 using xel::model::Track;
 
 constexpr float kEps = 1.0e-6f;
@@ -186,6 +190,89 @@ void test_remove_node_subtree()
     assert(p.scene.size() == 4);
 }
 
+void test_rename_node()
+{
+    Project p;
+    const auto node = p.scene.create(ns::NodeType::Shape, "before");
+
+    CommandStack stack;
+    stack.push(std::make_unique<RenameNodeCommand>(node, "after"), p);
+    assert(p.scene.find(node)->name == "after");
+
+    assert(stack.undo(p));
+    assert(p.scene.find(node)->name == "before");
+
+    assert(stack.redo(p));
+    assert(p.scene.find(node)->name == "after");
+}
+
+void test_set_node_image()
+{
+    Project p;
+    const auto node = p.scene.create(ns::NodeType::Shape, "card");
+    auto* target = p.scene.find(node);
+    target->texture_path = "old.png";
+    target->texture_id = 7;
+    target->color = {0.2f, 0.4f, 0.6f, 1.0f};
+
+    CommandStack stack;
+    stack.push(std::make_unique<SetNodeImageCommand>(node, "new.png", 3u), p);
+    assert(target->type == ns::NodeType::Image);
+    assert(target->texture_path == "new.png");
+    assert(target->texture_id == 3u);
+    assert(std::fabs(target->color.r - 1.0f) < kEps);
+
+    assert(stack.undo(p));
+    assert(target->type == ns::NodeType::Shape);
+    assert(target->texture_path == "old.png");
+    assert(target->texture_id == 7u);
+    assert(std::fabs(target->color.r - 0.2f) < kEps);
+
+    assert(stack.redo(p));
+    assert(target->type == ns::NodeType::Image);
+    assert(target->texture_path == "new.png");
+}
+
+void test_timeline_options()
+{
+    Project p;
+    p.timeline.set_duration(4.0f);
+    p.timeline.set_fps(30.0f);
+    p.timeline.set_loop(false);
+
+    CommandStack stack;
+    stack.push(std::make_unique<SetTimelineOptionsCommand>(
+                   TimelineOptions{8.0f, 60.0f, true}),
+               p);
+    assert(std::fabs(p.timeline.duration() - 8.0f) < kEps);
+    assert(std::fabs(p.timeline.fps() - 60.0f) < kEps);
+    assert(p.timeline.loop());
+
+    assert(stack.undo(p));
+    assert(std::fabs(p.timeline.duration() - 4.0f) < kEps);
+    assert(std::fabs(p.timeline.fps() - 30.0f) < kEps);
+    assert(!p.timeline.loop());
+
+    assert(stack.redo(p));
+    assert(std::fabs(p.timeline.duration() - 8.0f) < kEps);
+
+    // 显式 before：调用方已就地改过值，撤销要回到调用方给的前值。
+    Project live;
+    live.timeline.set_duration(3.0f);
+    live.timeline.set_fps(24.0f);
+    live.timeline.set_loop(true);
+    live.timeline.set_duration(7.0f); // 拖动中的实时预览
+    CommandStack live_stack;
+    live_stack.push(std::make_unique<SetTimelineOptionsCommand>(
+                        TimelineOptions{3.0f, 24.0f, true},
+                        TimelineOptions{7.0f, 24.0f, false}),
+                    live);
+    assert(!live.timeline.loop());
+    assert(live_stack.undo(live));
+    assert(std::fabs(live.timeline.duration() - 3.0f) < kEps);
+    assert(live.timeline.loop());
+}
+
 void test_key_commands()
 {
     Project p;
@@ -303,6 +390,9 @@ int main()
     test_add_node_undo_redo();
     test_add_node_with_explicit_id();
     test_remove_node_subtree();
+    test_rename_node();
+    test_set_node_image();
+    test_timeline_options();
     test_key_commands();
     test_push_clears_redo();
     test_limit_drops_oldest();

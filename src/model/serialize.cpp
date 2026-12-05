@@ -333,6 +333,13 @@ std::vector<std::uint8_t> serialize(const Project& project)
         }
     }
 
+    // 1.2：项目设置（画布 / 导出）。
+    put_vec2(out, project.settings.canvas);
+    put_vec4(out, project.settings.background);
+    put_vec2(out, project.settings.export_size);
+    put_u32(out, project.settings.export_fps);
+    put_vec4(out, project.settings.export_background);
+
     put_u32(out, kEndMarker);
     return out;
 }
@@ -489,6 +496,19 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
 
             loaded_keys.push_back(std::move(item));
         }
+    }
+
+    // 1.2：项目设置；1.0/1.1 文件用默认值。
+    if (minor >= 2) {
+        ProjectSettings settings;
+        std::uint32_t export_fps = 0;
+        if (!reader.vec2(settings.canvas) || !reader.vec4(settings.background)
+            || !reader.vec2(settings.export_size) || !reader.u32(export_fps)
+            || !reader.vec4(settings.export_background)) {
+            return finish(false);
+        }
+        settings.export_fps = export_fps;
+        project.settings = settings;
     }
 
     std::uint32_t end_marker = 0;

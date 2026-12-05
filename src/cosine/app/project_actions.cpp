@@ -1,0 +1,170 @@
+#include "project_actions.hpp"
+
+#include "model/serialize.hpp"
+#include "ui/widgets/composites/dialog.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/text_input.hpp"
+#include "ui/widgets/views/file_browser.hpp"
+
+#include <filesystem>
+#include <utility>
+
+namespace xel::editor
+{
+ProjectActions::ProjectActions(ui::UIRoot& root, Document& document, Hooks hooks)
+    : root_(&root), document_(&document), hooks_(std::move(hooks))
+{
+}
+
+ProjectActions::~ProjectActions() = default;
+
+void ProjectActions::new_project()
+{
+    document_->reset();
+    if (hooks_.on_reset) hooks_.on_reset();
+    if (hooks_.status) hooks_.status("new project");
+}
+
+void ProjectActions::open_dialog()
+{
+    if (root_ == nullptr || dialog_ != nullptr) return;
+
+    auto dialog = std::make_unique<ui::Dialog>("Open project", 640.0f);
+    ui::Dialog* dialog_ptr = dialog.get();
+
+    auto browser = std::make_unique<ui::FileBrowser>(glm::vec2{600.0f, 260.0f});
+    ui::FileBrowser* browser_ptr = browser.get();
+    std::error_code dir_ec;
+    const std::filesystem::path cwd = std::filesystem::current_path(dir_ec);
+    browser->set_directory(dir_ec ? std::string{"."} : cwd.string());
+    browser->set_extension_filter(".cos");
+
+    auto name = std::make_unique<ui::TextInput>("", 400.0f);
+    ui::TextInput* name_ptr = name.get();
+
+    browser->set_on_select([browser_ptr, name_ptr] {
+        const std::string& picked = browser_ptr->selected_name();
+        if (picked.empty() || picked == "..") return;
+        name_ptr->set_text(picked);
+    });
+    browser->set_on_activate([this, dialog_ptr, browser_ptr, name_ptr] {
+        const std::string picked = browser_ptr->selected_name();
+        if (picked.empty()) return;
+        name_ptr->set_text(picked);
+        const std::string path = browser_ptr->resolve(picked);
+        dialog_ptr->dismiss();
+        load(path);
+    });
+    dialog->add(std::move(browser));
+
+    auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 600.0f, 40.0f);
+    row->set_spacing(8.0f);
+    row->set_cross_align(ui::Align::center_left());
+    row->add(std::make_unique<ui::Label>("File", 18.0f));
+    row->add(std::move(name));
+    dialog->add(std::move(row));
+
+    dialog->add_action("Open", [this, dialog_ptr, browser_ptr, name_ptr] {
+        const std::string path = browser_ptr->resolve(std::string{name_ptr->text()});
+        dialog_ptr->dismiss();
+        if (path.empty()) {
+            if (hooks_.status) hooks_.status("open: no file selected");
+            return;
+        }
+        load(path);
+    }, true);
+    dialog->add_action("Cancel", [dialog_ptr] { dialog_ptr->dismiss(); });
+
+    dialog_ = ui::show_dialog(*root_, std::move(dialog), [this] { dialog_ = nullptr; });
+}
+
+void ProjectActions::save()
+{
+    if (document_->path().empty()) {
+        save_as_dialog();
+        return;
+    }
+    write(document_->path());
+}
+
+bool ProjectActions::write(const std::string& path)
+{
+    std::string error;
+    if (!model::save_project_file(path, document_->project(), &error)) {
+        if (hooks_.status) hooks_.status("save failed: " + error);
+        return false;
+    }
+    document_->set_path(path);
+    document_->mark_saved();
+    if (hooks_.on_saved) hooks_.on_saved(path);
+    if (hooks_.status) hooks_.status("saved " + path);
+    return true;
+}
+
+bool ProjectActions::load(const std::string& path)
+{
+    model::Project loaded;
+    std::string error;
+    if (!model::load_project_file(path, loaded, &error)) {
+        if (hooks_.status) hooks_.status("open failed: " + error);
+        return false;
+    }
+
+    document_->adopt(std::move(loaded), path);
+    if (hooks_.on_loaded) hooks_.on_loaded(path);
+    if (hooks_.status) hooks_.status("opened " + path);
+    return true;
+}
+
+void ProjectActions::save_as_dialog()
+{
+    if (root_ == nullptr || dialog_ != nullptr) return;
+
+    auto dialog = std::make_unique<ui::Dialog>("Save project", 640.0f);
+    ui::Dialog* dialog_ptr = dialog.get();
+
+    auto browser = std::make_unique<ui::FileBrowser>(glm::vec2{600.0f, 240.0f});
+    ui::FileBrowser* browser_ptr = browser.get();
+    const std::string start_dir = document_->path().empty()
+        ? std::filesystem::current_path().string()
+        : std::filesystem::path(document_->path()).parent_path().string();
+    browser->set_directory(start_dir);
+    browser->set_extension_filter(".cos");
+
+    const std::string initial_name = document_->path().empty()
+        ? std::string{"untitled.cos"}
+        : std::filesystem::path(document_->path()).filename().string();
+    auto name = std::make_unique<ui::TextInput>(initial_name, 400.0f);
+    ui::TextInput* name_ptr = name.get();
+
+    browser->set_on_select([browser_ptr, name_ptr] {
+        const std::string& picked = browser_ptr->selected_name();
+        if (picked.empty() || picked == "..") return;
+        name_ptr->set_text(picked);
+    });
+    dialog->add(std::move(browser));
+
+    auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 600.0f, 40.0f);
+    row->set_spacing(8.0f);
+    row->set_cross_align(ui::Align::center_left());
+    row->add(std::make_unique<ui::Label>("Name", 18.0f));
+    row->add(std::move(name));
+    dialog->add(std::move(row));
+
+    dialog->add_action("Save", [this, dialog_ptr, browser_ptr, name_ptr] {
+        std::string name_text{name_ptr->text()};
+        if (name_text.empty()) {
+            if (hooks_.status) hooks_.status("save: empty file name");
+            return;
+        }
+        if (std::filesystem::path(name_text).extension().empty()) name_text += ".cos";
+        const std::string path = browser_ptr->resolve(name_text);
+        dialog_ptr->dismiss();
+        write(path);
+    }, true);
+    dialog->add_action("Cancel", [dialog_ptr] { dialog_ptr->dismiss(); });
+
+    dialog_ = ui::show_dialog(*root_, std::move(dialog), [this] { dialog_ = nullptr; });
+}
+} // namespace xel::editor

@@ -1,0 +1,140 @@
+#include "export.hpp"
+
+#include "backend/render_backend.hpp"
+#include "platform/png_writer.hpp"
+#include "ui/system/uicontext.hpp"
+#include "ui/style/theme.hpp"
+#include "views/scene_view.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <format>
+#include <vector>
+
+namespace xel::editor
+{
+namespace
+{
+struct FrameSize
+{
+    std::uint32_t width = 1;
+    std::uint32_t height = 1;
+};
+
+FrameSize frame_size(const model::ProjectSettings& settings)
+{
+    FrameSize size;
+    size.width = static_cast<std::uint32_t>(
+        std::clamp(settings.export_size.x, 1.0f, 8192.0f));
+    size.height = static_cast<std::uint32_t>(
+        std::clamp(settings.export_size.y, 1.0f, 8192.0f));
+    return size;
+}
+
+// 离屏渲染一帧：画布按导出尺寸等比缩放，画布外填 export_background。
+std::vector<unsigned char> render_frame(backend::RenderBackend& gfx, model::Project& project,
+                                        float time)
+{
+    ui::UIContext context;
+    context.font_atlas = &gfx.font_atlas();
+    context.set_theme(ui::Theme::dark());
+
+    ui::SceneView view(&project.scene);
+    view.set_context(&context);
+
+    const FrameSize size = frame_size(project.settings);
+    view.set_canvas_size(project.settings.canvas);
+    view.set_background(project.settings.background);
+    view.set_letterbox_color(project.settings.export_background);
+    view.arrange({{0.0f, 0.0f}, {static_cast<float>(size.width), static_cast<float>(size.height)}});
+    const float zoom = std::min(static_cast<float>(size.width) / project.settings.canvas.x,
+                                static_cast<float>(size.height) / project.settings.canvas.y);
+    view.set_zoom(zoom);
+
+    project.timeline.apply(project.scene, time);
+    return gfx.capture(view, size.width, size.height);
+}
+
+// 导出期间固定 1:1 像素比例，结束后恢复。
+struct ScaleGuard
+{
+    backend::RenderBackend& gfx;
+    float saved = 1.0f;
+    explicit ScaleGuard(backend::RenderBackend& backend) : gfx(backend), saved(backend.scale())
+    {
+        gfx.set_scale(1.0f);
+    }
+    ~ScaleGuard() { gfx.set_scale(saved); }
+};
+} // namespace
+
+bool export_png(backend::RenderBackend& gfx, model::Project& project, const std::string& path,
+                std::string* error)
+{
+    if (path.empty()) {
+        if (error) *error = "empty export path";
+        return false;
+    }
+
+    ScaleGuard guard(gfx);
+    const float time = project.timeline.time();
+    const std::vector<unsigned char> pixels = render_frame(gfx, project, time);
+    if (pixels.empty()) {
+        if (error) *error = "offscreen render failed";
+        return false;
+    }
+
+    const FrameSize size = frame_size(project.settings);
+    if (!backend::write_png(path, size.width, size.height, pixels)) {
+        if (error) *error = "write PNG failed: " + path;
+        return false;
+    }
+    project.timeline.apply(project.scene, time);
+    return true;
+}
+
+bool export_sequence(backend::RenderBackend& gfx, model::Project& project,
+                     const std::string& directory, const std::string& base_name,
+                     std::uint32_t* frames, std::string* error)
+{
+    std::error_code ec;
+    const std::filesystem::path dir(directory.empty() ? "." : directory);
+    std::filesystem::create_directories(dir, ec);
+    if (ec) {
+        if (error) *error = "cannot create export directory: " + dir.string();
+        return false;
+    }
+
+    const std::uint32_t fps = std::clamp(project.settings.export_fps, 1u, 240u);
+    const float duration = project.timeline.duration();
+    const std::uint32_t count = std::max(1u, static_cast<std::uint32_t>(
+                                           std::ceil(duration * static_cast<float>(fps))));
+
+    ScaleGuard guard(gfx);
+    const float original_time = project.timeline.time();
+    const FrameSize size = frame_size(project.settings);
+    const std::string base = base_name.empty() ? "frame" : base_name;
+
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const float time = std::min(duration, static_cast<float>(i) / static_cast<float>(fps));
+        const std::vector<unsigned char> pixels = render_frame(gfx, project, time);
+        if (pixels.empty()) {
+            if (error) *error = "offscreen render failed at frame " + std::to_string(i);
+            project.timeline.apply(project.scene, original_time);
+            return false;
+        }
+
+        const std::filesystem::path path = dir / std::format("{}_{:04}.png", base, i);
+        if (!backend::write_png(path.string(), size.width, size.height, pixels)) {
+            if (error) *error = "write PNG failed: " + path.string();
+            project.timeline.apply(project.scene, original_time);
+            return false;
+        }
+    }
+
+    project.timeline.apply(project.scene, original_time);
+    if (frames) *frames = count;
+    return true;
+}
+} // namespace xel::editor

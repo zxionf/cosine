@@ -10,6 +10,11 @@ namespace
 {
 event::KeyCode map_key(int key)
 {
+    // A..Z 连续，按偏移一次映射。
+    if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z) {
+        return static_cast<event::KeyCode>(static_cast<int>(event::KeyCode::A)
+                                           + (key - GLFW_KEY_A));
+    }
     switch (key) {
         case GLFW_KEY_TAB:        return event::KeyCode::Tab;
         case GLFW_KEY_ENTER:      return event::KeyCode::Enter;
@@ -38,12 +43,6 @@ event::KeyCode map_key(int key)
         case GLFW_KEY_F10:        return event::KeyCode::F10;
         case GLFW_KEY_F11:        return event::KeyCode::F11;
         case GLFW_KEY_F12:        return event::KeyCode::F12;
-        case GLFW_KEY_A:          return event::KeyCode::A;
-        case GLFW_KEY_D:          return event::KeyCode::D;
-        case GLFW_KEY_G:          return event::KeyCode::G;
-        case GLFW_KEY_H:          return event::KeyCode::H;
-        case GLFW_KEY_R:          return event::KeyCode::R;
-        case GLFW_KEY_Z:          return event::KeyCode::Z;
         case GLFW_KEY_0:          return event::KeyCode::Digit0;
         case GLFW_KEY_1:          return event::KeyCode::Digit1;
         case GLFW_KEY_2:          return event::KeyCode::Digit2;
@@ -64,6 +63,9 @@ event::KeyCode map_key(int key)
 
 int glfw_key_of(event::KeyCode key)
 {
+    if (key >= event::KeyCode::A && key <= event::KeyCode::Z) {
+        return GLFW_KEY_A + (static_cast<int>(key) - static_cast<int>(event::KeyCode::A));
+    }
     switch (key) {
         case event::KeyCode::Tab:         return GLFW_KEY_TAB;
         case event::KeyCode::Enter:       return GLFW_KEY_ENTER;
@@ -92,12 +94,6 @@ int glfw_key_of(event::KeyCode key)
         case event::KeyCode::F10:         return GLFW_KEY_F10;
         case event::KeyCode::F11:         return GLFW_KEY_F11;
         case event::KeyCode::F12:         return GLFW_KEY_F12;
-        case event::KeyCode::A:           return GLFW_KEY_A;
-        case event::KeyCode::D:           return GLFW_KEY_D;
-        case event::KeyCode::G:           return GLFW_KEY_G;
-        case event::KeyCode::H:           return GLFW_KEY_H;
-        case event::KeyCode::R:           return GLFW_KEY_R;
-        case event::KeyCode::Z:           return GLFW_KEY_Z;
         case event::KeyCode::Digit0:      return GLFW_KEY_0;
         case event::KeyCode::Digit1:      return GLFW_KEY_1;
         case event::KeyCode::Digit2:      return GLFW_KEY_2;
@@ -276,6 +272,11 @@ bool Window::quit_requested() const
 void Window::request_quit()
 {
     glfwSetWindowShouldClose(window_, GLFW_TRUE);
+}
+
+void Window::cancel_quit()
+{
+    glfwSetWindowShouldClose(window_, GLFW_FALSE);
 }
 
 bool Window::key_down(event::KeyCode key) const

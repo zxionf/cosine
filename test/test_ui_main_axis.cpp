@@ -51,7 +51,7 @@ bool near(float a, float b)
 }
 
 // 固定自然尺寸的最小控件（不走 strip 之外的逻辑）。
-struct Counted : ui::Widget
+struct Counted : ui::Node
 {
     glm::vec2 natural{10.0f, 10.0f};
 
@@ -580,7 +580,7 @@ void test_baseline_alignment()
 // UI-36：LayoutSpec 快照 + 回写闭环。
 void test_layout_spec_roundtrip()
 {
-    ui::Widget::LayoutSpec spec;
+    ui::Node::LayoutSpec spec;
     spec.align = ui::Align::center();
     spec.flex_grow = 2.0f;
     spec.size_percent = {0.5f, 0.0f};
@@ -621,7 +621,7 @@ void test_layout_spec_roundtrip()
           "set_preferred_size goes through LayoutSpec (UI-37)");
 
     // 回写：直接改快照不应丢掉“没改的字段”。
-    ui::Widget::LayoutSpec tweak = all;
+    ui::Node::LayoutSpec tweak = all;
     tweak.flex_grow = 0.0f;
     leaf.set_layout_spec(tweak);
     const auto after = leaf.layout_spec();

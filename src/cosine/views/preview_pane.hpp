@@ -11,7 +11,7 @@
 
 namespace xel::editor
 {
-// 预览区容器：主体（SceneView）占满剩余高度，底部固定高度的标尺。
+// 预览区容器：可选工具条（头部）+ 主体 + 固定高度标尺。
 // `Vbox` 没有弹性子项，而预览必须跟随窗口拉伸，所以这里手写纵向排布。
 class PreviewPane : public xel::ui::Node
 {
@@ -33,8 +33,18 @@ public:
 
     xel::ui::Node* main() const { return main_; }
     xel::ui::Node* footer() const { return footer_; }
+    xel::ui::Node* header() const { return header_; }
 
-    // 标尺显隐：隐藏时主体占满全部高度。
+    // 头部工具条：高度固定，不参与主体伸缩。
+    void set_header(std::unique_ptr<xel::ui::Node> header, float height)
+    {
+        header_ = header.get();
+        header_height_ = std::max(0.0f, height);
+        if (header) adopt(std::move(header));
+        mark_layout_dirty();
+    }
+
+    // 标尺显隐：隐藏时主体占满剩余高度。
     void set_footer_visible(bool visible)
     {
         footer_visible_ = visible;
@@ -55,25 +65,37 @@ public:
     {
         set_geometry(slot);
 
-        const float footer_h = footer_visible_ ? std::min(footer_height_, slot.size.y) : 0.0f;
-        const float main_h = std::max(0.0f, slot.size.y - footer_h);
-        main_->arrange({{slot.pos.x, slot.pos.y}, {slot.size.x, main_h}});
-        footer_->set_visible(footer_visible_);
-        footer_->arrange(
-            {{slot.pos.x, slot.pos.y + main_h}, {slot.size.x, footer_h}});
+        const float header_h = header_ != nullptr ? std::min(header_height_, slot.size.y) : 0.0f;
+        const float footer_h = footer_visible_ && footer_ != nullptr
+            ? std::min(footer_height_, std::max(0.0f, slot.size.y - header_h))
+            : 0.0f;
+        const float main_h = std::max(0.0f, slot.size.y - header_h - footer_h);
+
+        if (header_ != nullptr) {
+            header_->arrange({{slot.pos.x, slot.pos.y}, {slot.size.x, header_h}});
+        }
+        main_->arrange({{slot.pos.x, slot.pos.y + header_h}, {slot.size.x, main_h}});
+        if (footer_ != nullptr) {
+            footer_->set_visible(footer_visible_);
+            footer_->arrange(
+                {{slot.pos.x, slot.pos.y + header_h + main_h}, {slot.size.x, footer_h}});
+        }
     }
 
     void paint(ui::PaintContext& ctx) const override
     {
         graphics::DrawList& list = ctx.list;
+        if (header_ != nullptr && header_->visible()) header_->append_to(list);
         main_->append_to(list);
-        footer_->append_to(list);
+        if (footer_ != nullptr && footer_visible_) footer_->append_to(list);
     }
 
 private:
     xel::ui::Node* main_ = nullptr;
     xel::ui::Node* footer_ = nullptr;
+    xel::ui::Node* header_ = nullptr;
     float footer_height_ = 0.0f;
+    float header_height_ = 0.0f;
     bool footer_visible_ = true;
 };
 } // namespace xel::editor

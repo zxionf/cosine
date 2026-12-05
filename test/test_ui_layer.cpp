@@ -15,18 +15,18 @@ using namespace xel;
 namespace
 {
 // 测试用控件：显式 layer 与 hit_testable，固定几何 100x100，点击计数。
-struct Layered : ui::Widget
+struct Layered : ui::Node
 {
-    ui::Widget::Layer layer_;
+    ui::Node::Layer layer_;
     bool hit_;
     int clicks = 0;
 
-    Layered(ui::Widget::Layer layer, bool hit = true) : layer_(layer), hit_(hit)
+    Layered(ui::Node::Layer layer, bool hit = true) : layer_(layer), hit_(hit)
     {
         set_size({100.0f, 100.0f});
     }
 
-    ui::Widget::Layer layer() const override { return layer_; }
+    ui::Node::Layer layer() const override { return layer_; }
     bool hit_testable() const override { return hit_; }
     glm::vec2 measure(glm::vec2) override { return {100.0f, 100.0f}; }
     void arrange(ui::Rect slot) override
@@ -54,7 +54,7 @@ struct Fixture
         system->tick();
     }
 
-    void add(std::unique_ptr<ui::Widget> widget) { root->add(std::move(widget)); }
+    void add(std::unique_ptr<ui::Node> widget) { root->add(std::move(widget)); }
     void tick() { system->tick(); }
 
     void click(glm::vec2 pos)
@@ -76,9 +76,9 @@ struct Fixture
 void test_layer_paint_order_basic()
 {
     Fixture f;
-    auto modal = std::make_unique<Layered>(ui::Widget::Layer::Modal);
-    auto floating = std::make_unique<Layered>(ui::Widget::Layer::Floating);
-    auto content = std::make_unique<Layered>(ui::Widget::Layer::Content);
+    auto modal = std::make_unique<Layered>(ui::Node::Layer::Modal);
+    auto floating = std::make_unique<Layered>(ui::Node::Layer::Floating);
+    auto content = std::make_unique<Layered>(ui::Node::Layer::Content);
     Layered* m = modal.get();
     Layered* fl = floating.get();
     Layered* c = content.get();
@@ -97,8 +97,8 @@ void test_layer_paint_order_basic()
 void test_layer_z_within_layer()
 {
     Fixture f;
-    auto low = std::make_unique<Layered>(ui::Widget::Layer::Content);
-    auto high = std::make_unique<Layered>(ui::Widget::Layer::Content);
+    auto low = std::make_unique<Layered>(ui::Node::Layer::Content);
+    auto high = std::make_unique<Layered>(ui::Node::Layer::Content);
     Layered* lo = low.get();
     Layered* hi = high.get();
     hi->set_z_index(5);
@@ -116,8 +116,8 @@ void test_layer_z_within_layer()
 void test_hit_floating_over_content()
 {
     Fixture f;
-    auto content = std::make_unique<Layered>(ui::Widget::Layer::Content);
-    auto floating = std::make_unique<Layered>(ui::Widget::Layer::Floating);
+    auto content = std::make_unique<Layered>(ui::Node::Layer::Content);
+    auto floating = std::make_unique<Layered>(ui::Node::Layer::Floating);
     Layered* c = content.get();
     Layered* fl = floating.get();
     content->set_pos(0.0f, 0.0f);
@@ -135,8 +135,8 @@ void test_hit_floating_over_content()
 void test_hit_modal_over_floating()
 {
     Fixture f;
-    auto floating = std::make_unique<Layered>(ui::Widget::Layer::Floating);
-    auto modal = std::make_unique<Layered>(ui::Widget::Layer::Modal);
+    auto floating = std::make_unique<Layered>(ui::Node::Layer::Floating);
+    auto modal = std::make_unique<Layered>(ui::Node::Layer::Modal);
     Layered* fl = floating.get();
     Layered* m = modal.get();
     floating->set_pos(0.0f, 0.0f);

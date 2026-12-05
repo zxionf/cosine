@@ -216,6 +216,11 @@ int Application::run(const FrameFn& frame)
             if (w->closed) continue;
 
             if (w->window->quit_requested()) {
+                // 未保存确认：拒绝时撤销关闭请求，继续渲染。
+                if (close_handler_ && !close_handler_()) {
+                    w->window->cancel_quit();
+                    continue;
+                }
                 w->closed = true;
                 w->window->hide();
                 continue;

@@ -6,8 +6,10 @@
 #include "timeline.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -251,6 +253,154 @@ private:
     Keyframe captured_{};
     bool has_captured_ = false;
 };
+// 重命名节点。before 在首次 apply 时记录。
+class RenameNodeCommand final : public Command
+{
+public:
+    RenameNodeCommand(scene::NodeId node, std::string after)
+        : node_(node), after_(std::move(after))
+    {}
+
+    // 显式 before：调用方已就地改过名字（输入框边输入边改），补记一条命令。
+    RenameNodeCommand(scene::NodeId node, std::string before, std::string after)
+        : node_(node), after_(std::move(after)), before_(std::move(before)), captured_(true)
+    {}
+
+    const char* name() const override { return "rename node"; }
+    void apply(Project& project) override;
+    void revert(Project& project) override;
+
+private:
+    scene::NodeId node_;
+    std::string after_;
+    std::string before_;
+    bool captured_ = false;
+};
+
+// 修改节点的文本内容（label 与 name 之外的字符串字段）。
+class SetNodeTextCommand final : public Command
+{
+public:
+    SetNodeTextCommand(scene::NodeId node, std::string after)
+        : node_(node), after_(std::move(after))
+    {}
+
+    SetNodeTextCommand(scene::NodeId node, std::string before, std::string after)
+        : node_(node), after_(std::move(after)), before_(std::move(before)), captured_(true)
+    {}
+
+    const char* name() const override { return "set node text"; }
+    void apply(Project& project) override;
+    void revert(Project& project) override;
+
+private:
+    scene::NodeId node_;
+    std::string after_;
+    std::string before_;
+    bool captured_ = false;
+};
+
+// 修改节点的布尔字段（visible / ellipse …），读写由调用方给出。
+class SetNodeFlagCommand final : public Command
+{
+public:
+    using Reader = std::function<bool(const scene::Node&)>;
+    using Writer = std::function<void(scene::Node&, bool)>;
+
+    SetNodeFlagCommand(scene::NodeId node, std::string label, Reader read, Writer write, bool after)
+        : node_(node), label_(std::move(label)), read_(std::move(read)), write_(std::move(write)),
+          after_(after)
+    {}
+
+    const char* name() const override { return label_.c_str(); }
+    void apply(Project& project) override;
+    void revert(Project& project) override;
+
+private:
+    scene::NodeId node_;
+    std::string label_;
+    Reader read_;
+    Writer write_;
+    bool after_ = false;
+    bool before_ = false;
+    bool captured_ = false;
+};
+
+// 把节点变为图片：type / texture_path / texture_id / color 一起改（可撤销）。
+class SetNodeImageCommand final : public Command
+{
+public:
+    SetNodeImageCommand(scene::NodeId node, std::string path, std::uint32_t texture_id)
+        : node_(node), path_(std::move(path)), texture_id_(texture_id)
+    {}
+
+    const char* name() const override { return "set node image"; }
+    void apply(Project& project) override;
+    void revert(Project& project) override;
+
+private:
+    struct Before
+    {
+        scene::NodeType type = scene::NodeType::Group;
+        std::string path;
+        std::uint32_t texture_id = 0;
+        glm::vec4 color{1.0f};
+    };
+
+    scene::NodeId node_;
+    std::string path_;
+    std::uint32_t texture_id_ = 0;
+    std::optional<Before> before_;
+};
+
+// 项目设置（画布 / 导出）：整组写入，撤销一次全部回滚。
+class SetProjectSettingsCommand final : public Command
+{
+public:
+    explicit SetProjectSettingsCommand(ProjectSettings after) : after_(after) {}
+
+    SetProjectSettingsCommand(ProjectSettings before, ProjectSettings after)
+        : after_(after), before_(before), captured_(true)
+    {}
+
+    const char* name() const override { return "project settings"; }
+    void apply(Project& project) override;
+    void revert(Project& project) override;
+
+private:
+    ProjectSettings after_{};
+    ProjectSettings before_{};
+    bool captured_ = false;
+};
+
+// 时间轴选项（时长 / 帧率 / 循环）：整组写入，撤销一次全部回滚。
+struct TimelineOptions
+{
+    float duration = 5.0f;
+    float fps = 60.0f;
+    bool loop = true;
+};
+
+class SetTimelineOptionsCommand final : public Command
+{
+public:
+    explicit SetTimelineOptionsCommand(TimelineOptions after) : after_(after) {}
+
+    // 显式 before：调用方已就地改过时间轴（拖动中实时预览）。
+    SetTimelineOptionsCommand(TimelineOptions before, TimelineOptions after)
+        : after_(after), before_(before), captured_(true)
+    {}
+
+    const char* name() const override { return "timeline options"; }
+    void apply(Project& project) override;
+    void revert(Project& project) override;
+
+private:
+    TimelineOptions after_;
+    TimelineOptions before_{};
+    bool captured_ = false;
+};
+
 // 把多个命令当成一个整体：apply 正序、revert 逆序。
 // 多选拖动多关键帧时用它，撤销一次就全部回滚。
 class CompoundCommand final : public Command

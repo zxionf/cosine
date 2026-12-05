@@ -482,7 +482,7 @@ void test_widget_migration()
 // 经典样式下所有「圆形/胶囊」控件必须回到直角：slider 轨道与手柄、progress、radio。
 void test_classic_shapes()
 {
-    auto draw = [](ui::Widget& widget) {
+    auto draw = [](ui::Node& widget) {
         graphics::DrawList list;
         list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
         widget.append_to(list);

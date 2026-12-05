@@ -14,7 +14,7 @@
 #include "ui/system/root.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/ui_system.hpp"
-#include "ui/element/widget.hpp"
+#include "ui/node.hpp"
 
 #include <cstdio>
 #include <memory>
@@ -55,7 +55,7 @@ public:
 };
 
 // 带浮层的容器：用于验证“浮层就是普通子项、遍历/调试一律覆盖”。
-class FloatingHost : public ui::Widget
+class FloatingHost : public ui::Node
 {
 public:
     FloatingHost()
@@ -73,12 +73,12 @@ public:
     void arrange(ui::Rect slot) override { set_geometry(slot); }
     void paint(ui::PaintContext&) const override {}
 
-    ui::Widget* child_ = nullptr;
-    ui::Widget* floating_ = nullptr;
+    ui::Node* child_ = nullptr;
+    ui::Node* floating_ = nullptr;
 };
 
 // 探针：自定义遍历入口不可用（children() 已是普通函数），只能经 for_each_child。
-class TraversalProbe : public ui::Widget
+class TraversalProbe : public ui::Node
 {
 public:
     int visited = 0;

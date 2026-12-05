@@ -25,6 +25,39 @@ target_link_libraries(test_text_display PRIVATE cosine_ui)
 add_executable(test_ui_text_input test_ui_text_input.cpp)
 target_link_libraries(test_ui_text_input PRIVATE cosine_ui)
 
+# 编辑器文档：只编译 document.cpp + cosine_model，不引入 UI/后端。
+add_executable(test_editor_document
+    test_editor_document.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/document/document.cpp
+)
+target_include_directories(test_editor_document PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
+target_link_libraries(test_editor_document PRIVATE cosine_model)
+
+# 编辑器动作：只编译 action.cpp + events。
+add_executable(test_editor_actions
+    test_editor_actions.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/app/action.cpp
+)
+target_include_directories(test_editor_actions PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
+target_link_libraries(test_editor_actions PRIVATE cosine_events)
+
+# 属性检查器：面板分组显隐与空选中引导（不需要窗口）。
+add_executable(test_editor_inspector
+    test_editor_inspector.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/document/document.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/panels/inspector_panel.cpp
+)
+target_include_directories(test_editor_inspector PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
+target_link_libraries(test_editor_inspector PRIVATE cosine_ui cosine_model)
+
+# 编辑器设置持久化：settings_io 往返。
+add_executable(test_editor_settings
+    test_editor_settings.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/settings/settings_io.cpp
+)
+target_include_directories(test_editor_settings PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
+target_link_libraries(test_editor_settings PRIVATE cosine_core)
+
 add_executable(test_ui_dropdown test_ui_dropdown.cpp)
 target_link_libraries(test_ui_dropdown PRIVATE cosine_ui)
 
@@ -173,7 +206,10 @@ target_link_libraries(test_ui_absolute_zindex PRIVATE cosine_ui)
 add_executable(test_ui_image test_ui_image.cpp)
 target_link_libraries(test_ui_image PRIVATE cosine_ui)
 
-add_executable(test_ui_scene_view test_ui_scene_view.cpp)
+add_executable(test_ui_scene_view
+    test_ui_scene_view.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/views/scene_view.cpp
+)
 target_link_libraries(test_ui_scene_view PRIVATE cosine_ui cosine_model)
 
 add_executable(test_ui_smooth_scroll test_ui_smooth_scroll.cpp)
@@ -212,7 +248,10 @@ target_link_libraries(test_ui_drag_float PRIVATE cosine_ui cosine_text)
 add_executable(test_ui_color_input test_ui_color_input.cpp)
 target_link_libraries(test_ui_color_input PRIVATE cosine_ui cosine_text)
 
-add_executable(test_ui_timeline_view test_ui_timeline_view.cpp)
+add_executable(test_ui_timeline_view
+    test_ui_timeline_view.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/views/timeline_view.cpp
+)
 target_link_libraries(test_ui_timeline_view PRIVATE cosine_ui cosine_model cosine_text)
 
 add_executable(test_ui_splitter test_ui_splitter.cpp)
@@ -396,6 +435,10 @@ set(COSINE_TEST_TARGETS
     test_ui_table
     test_ui_tree
     test_ui_tooltip
+    test_editor_document
+    test_editor_actions
+    test_editor_inspector
+    test_editor_settings
     test_interpreter_token
     test_intepreter_tree_structure
     test_intepreter_tree_evaluator
@@ -431,7 +474,7 @@ foreach(pch_test IN ITEMS test_ui_layout test_ui_controls test_text)
         <string>
         <vector>
         <glm/glm.hpp>
-        ${PROJECT_SOURCE_DIR}/src/ui/element/widget.hpp
+        ${PROJECT_SOURCE_DIR}/src/ui/node.hpp
         ${PROJECT_SOURCE_DIR}/src/ui/style/theme.hpp
     )
 endforeach()
@@ -523,6 +566,10 @@ add_test(NAME ui_widgets COMMAND test_ui_widgets)
 add_test(NAME ui_scrollbar COMMAND test_ui_scrollbar)
 add_test(NAME ui_dropdown COMMAND test_ui_dropdown)
 add_test(NAME ui_text_input COMMAND test_ui_text_input)
+add_test(NAME editor_document COMMAND test_editor_document)
+add_test(NAME editor_actions COMMAND test_editor_actions)
+add_test(NAME editor_inspector COMMAND test_editor_inspector)
+add_test(NAME editor_settings COMMAND test_editor_settings)
 add_test(NAME text_display COMMAND test_text_display)
 add_test(NAME ui_tab_view COMMAND test_ui_tab_view)
 add_test(NAME ui_dialog COMMAND test_ui_dialog)

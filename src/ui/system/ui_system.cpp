@@ -91,6 +91,8 @@ void UISystem::update_tree(Node* widget, float dt)
 
 void UISystem::dispatch(const event::InputEvent& event)
 {
+    // 全局快捷键优先：宿主吃掉后不再进控件树（返回 true 表示已处理）。
+    if (event.type == event::InputEvent::Type::KeyDown && global_key_ && global_key_(event)) return;
     router_.dispatch(event);
 }
 
