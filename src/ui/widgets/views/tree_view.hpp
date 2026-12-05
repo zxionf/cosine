@@ -466,7 +466,7 @@ private:
                                           row_radius, row_style.fill);
         } else if (striped_ && (index % 2) == 1) {
             graphics::append_rounded_rect(list, {row_rect.pos.x + 2.0f, row_rect.pos.y, row_rect.size.x - 4.0f, row_rect.size.y},
-                                          row_radius, {1.0f, 1.0f, 1.0f, 0.03f});
+                                          row_radius, t.row_stripe);
         }
 
         const float pad = t.padding;

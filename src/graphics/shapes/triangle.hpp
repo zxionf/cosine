@@ -18,10 +18,11 @@ public:
         list.set_texture(TextureSlot::White);
         auto& batch = list.batch();
         const glm::vec2 uv = kWhiteUv;
+        const glm::vec4 premultiplied = premultiply_color(color_);
         const uint32_t base = static_cast<uint32_t>(batch.vertices.size());
-        batch.add_vertex(p0_, color_, uv);
-        batch.add_vertex(p1_, color_, uv);
-        batch.add_vertex(p2_, color_, uv);
+        batch.add_vertex(p0_, premultiplied, uv);
+        batch.add_vertex(p1_, premultiplied, uv);
+        batch.add_vertex(p2_, premultiplied, uv);
 
         batch.indices.push_back(base);
         batch.indices.push_back(base + 1);

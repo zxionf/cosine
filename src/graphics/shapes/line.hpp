@@ -36,11 +36,12 @@ public:
         uint32_t base = static_cast<uint32_t>(batch.vertices.size());
 
         const glm::vec2 uv = kWhiteUv;
+        const glm::vec4 premultiplied = premultiply_color(color_);
 
-        batch.add_vertex({pa.x, pa.y}, color_, uv);
-        batch.add_vertex({pb.x, pb.y}, color_, uv);
-        batch.add_vertex({pc.x, pc.y}, color_, uv);
-        batch.add_vertex({pd.x, pd.y}, color_, uv);
+        batch.add_vertex({pa.x, pa.y}, premultiplied, uv);
+        batch.add_vertex({pb.x, pb.y}, premultiplied, uv);
+        batch.add_vertex({pc.x, pc.y}, premultiplied, uv);
+        batch.add_vertex({pd.x, pd.y}, premultiplied, uv);
 
         batch.indices.insert(batch.indices.end(), {
             base, static_cast<uint32_t>(base + 1), static_cast<uint32_t>(base + 2),

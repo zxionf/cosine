@@ -8,6 +8,11 @@
 
 namespace xel::graphics
 {
+// 预乘 alpha：管线按 One / OneMinusSrcAlpha 混合，顶点色必须先乘 alpha。
+inline glm::vec4 premultiply_color(glm::vec4 color)
+{
+    return {color.r * color.a, color.g * color.a, color.b * color.a, color.a};
+}
 enum class VertexKind : std::uint32_t
 {
     Sprite = 0,

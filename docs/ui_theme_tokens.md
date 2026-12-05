@@ -39,6 +39,7 @@
 | `elevated` | 窗口底 | 浮起层底色 | `Window` 直接读（窗口整体不是角色） |
 | `elevated_border` / `button_hover` | `Chrome` | 窗口外框 / 标题栏底色（`Checked` → accent 外框） | `Window` |
 | `tooltip_bg` | `Tooltip` | 浮层底 | — |
+| `row_stripe` | `Row` | 斑马纹行底色 | Table / TreeView |
 | `splitter` | （应用级） | 分割条本体色 | `Splitter` |
 
 > 读表方式：优先走 `visual_style(role, state)`；只要控件已有 `BoxStyle`，文字色就用 `style.text`

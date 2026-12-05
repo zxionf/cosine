@@ -117,6 +117,7 @@ Theme Theme::light()
     t.text_input_border_hover = srgb_hex(0x727880);
 
     t.tooltip_bg      = srgb_hex(0xF7F8FA, 0.98f);
+    t.row_stripe      = srgb_hex(0xE7EAED);
     t.inset_shadow    = {0.0f, 0.0f, 0.0f, 0.05f};
     return t;
 }

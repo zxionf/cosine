@@ -106,6 +106,8 @@ struct Theme
     glm::vec4 text_input_border_hover{srgb_hex(0x5A6169)};
 
     glm::vec4 tooltip_bg{srgb_hex(0x2C3034, 0.97f)};
+    // 斑马纹行底色 用主题令牌而不是白色低透明度叠色
+    glm::vec4 row_stripe{srgb_hex(0x292C30)};
 
     // 内阴影：只用于 Surface 上缘（Panel），多层半透明条模拟。
     glm::vec4 inset_shadow{0.0f, 0.0f, 0.0f, 0.06f};
