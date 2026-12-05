@@ -31,10 +31,13 @@ struct Grid::Plan
     float pad_t = 0.0f;
     float pad_b = 0.0f;
 
-    float content_width() const
+    float content_width(float spacing_x) const
     {
         float total = pad_l + pad_r;
         for (float w : columns.width) total += w;
+        if (columns.width.size() > 1) {
+            total += spacing_x * static_cast<float>(columns.width.size() - 1);
+        }
         return total;
     }
     float content_height(float spacing_y) const
@@ -247,7 +250,7 @@ glm::vec2 Grid::measure(glm::vec2 constraints)
     const Plan solved = plan(constraints);
     // content_extent 只在 arrange 写（真实占用）：measure 不应污染诊断数据。
     const glm::vec2 result =
-        clamp_size({solved.content_width(), solved.content_height(spacing_y_)});
+        clamp_size({solved.content_width(spacing_x_), solved.content_height(spacing_y_)});
     store_measure(constraints, result);
     return result;
 }

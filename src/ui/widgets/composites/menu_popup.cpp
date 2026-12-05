@@ -23,9 +23,9 @@ void MenuScrim::paint(PaintContext& ctx) const
     backdrop.append_to(list);
 }
 
-bool MenuScrim::on_mouse_down(glm::vec2, int)
+bool MenuScrim::on_mouse_down(glm::vec2, int button)
 {
-    if (dismiss_) dismiss_();
+    if (button == 0 && dismiss_) dismiss_();
     return true;
 }
 
@@ -64,6 +64,7 @@ void MenuPopup::set_items(std::vector<MenuItem> items)
     items_ = std::move(items);
     hovered_ = -1;
     keyboard_highlight_ = -1;
+    scroll_offset_ = 0.0f;
     const glm::vec2 size = {content_width(), content_height()};
     // 自然尺寸随内容走（浮层不用 measure 协商，measure() 报这个值）：
     // 不更新 preferred 的话，root 重排会把浮层按构造期的 0 高摆放。
@@ -107,7 +108,7 @@ float MenuPopup::content_height() const
 
 float MenuPopup::item_top(int index) const
 {
-    float y = bounds_.pos.y + owner_->ui_theme().padding;
+    float y = bounds_.pos.y + owner_->ui_theme().padding - scroll_offset_;
     const int count = std::min(index, static_cast<int>(items_.size()));
     for (int i = 0; i < count; ++i) {
         y += items_[static_cast<std::size_t>(i)].separator ? separator_height() : row_height();
@@ -115,10 +116,36 @@ float MenuPopup::item_top(int index) const
     return y;
 }
 
+float MenuPopup::max_scroll() const
+{
+    return std::max(0.0f, content_height() - bounds_.size.y);
+}
+
+void MenuPopup::ensure_visible(int index)
+{
+    if (index < 0) return;
+    const float top = item_top(index);
+    const float row = items_[static_cast<std::size_t>(index)].separator
+        ? separator_height()
+        : row_height();
+    const float view_top = bounds_.pos.y + owner_->ui_theme().padding;
+    const float view_bottom = bounds_.pos.y + bounds_.size.y - owner_->ui_theme().padding;
+    if (top < view_top) scroll_offset_ -= view_top - top;
+    else if (top + row > view_bottom) scroll_offset_ += top + row - view_bottom;
+    scroll_offset_ = std::clamp(scroll_offset_, 0.0f, max_scroll());
+}
+
+bool MenuPopup::on_scroll(glm::vec2, glm::vec2 delta)
+{
+    if (max_scroll() <= 0.0f) return false;
+    scroll_offset_ = std::clamp(scroll_offset_ - delta.y * row_height(), 0.0f, max_scroll());
+    return true;
+}
+
 int MenuPopup::index_at(glm::vec2 pos) const
 {
     if (!bounds_.contains(pos)) return -1;
-    float y = bounds_.pos.y + owner_->ui_theme().padding;
+    float y = bounds_.pos.y + owner_->ui_theme().padding - scroll_offset_;
     for (std::size_t i = 0; i < items_.size(); ++i) {
         const float row = items_[i].separator ? separator_height() : row_height();
         if (pos.y >= y && pos.y <= y + row) return items_[i].separator ? -1 : static_cast<int>(i);
@@ -141,13 +168,18 @@ void MenuPopup::paint(PaintContext& ctx) const
     }
 
     auto* atlas = owner_->font_atlas();
-    float y = bounds_.pos.y + t.padding;
+    float y = bounds_.pos.y + t.padding - scroll_offset_;
     const float line_h = atlas ? atlas->line_height(t.text_size) : t.text_size;
     const int highlighted_index = highlighted();
 
+    list.push_clip(bounds);
     for (std::size_t i = 0; i < items_.size(); ++i) {
         const auto& item = items_[i];
         const float row = item.separator ? separator_height() : row_height();
+        if (y + row < bounds_.pos.y || y > bounds_.pos.y + bounds_.size.y) {
+            y += row;
+            continue;
+        }
 
         if (item.separator) {
             graphics::Rectangle line{bounds_.pos.x + t.padding, y + row * 0.5f,
@@ -194,6 +226,7 @@ void MenuPopup::paint(PaintContext& ctx) const
         }
         y += row;
     }
+    list.pop_clip();
 }
 
 bool MenuPopup::on_mouse_move(glm::vec2 pos)

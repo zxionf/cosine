@@ -29,14 +29,18 @@ public:
         anchor_ = cursor_;
     }
 
-    void set_text(std::string text)
+    // 程序化设置默认不触发 on_change notify_change=true 时才当作一次编辑通知
+    void set_text(std::string text, bool notify_change = false)
     {
         text_ = std::move(text);
         cursor_ = text_.size();
         anchor_ = cursor_;
         scroll_y_ = 0.0f;
-        notify();
-        mark_layout_dirty();
+        if (notify_change) {
+            notify();
+        } else {
+            mark_layout_dirty();
+        }
     }
 
     const std::string& text() const { return text_; }

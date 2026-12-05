@@ -16,7 +16,7 @@ class UIRoot : public Node
 public:
     NodeRole semantics_role() const override { return NodeRole::Custom; }
     UIRoot(float x, float y, float width, float height);
-    ~UIRoot() = default;
+    ~UIRoot() override;
 
     // 延迟移除子项：事件派发期间仍可能持有指针，实际析构发生在下一次 layout() 的 purge_trash()。
     void remove(Node* child);
@@ -54,5 +54,7 @@ private:
     FocusGetter focus_getter_;
     FocusSetter focus_setter_;
     std::vector<std::unique_ptr<Node>> trash_;
+    // 析构期间 remove() 不再改 children_ 浮层 owner 的析构仍可安全访问 root
+    bool destroying_ = false;
 };
 } // namespace xel::ui

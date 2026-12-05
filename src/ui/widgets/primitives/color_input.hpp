@@ -88,6 +88,7 @@ public:
         }
 
         // 色块矩形统一走 swatch_rect()：像素取整，避免 2px 环落在半像素上造成厚薄不均。
+        list.push_clip(bounds);
         for (std::size_t i = 0; i < palette_.size(); ++i) {
             const glm::vec4 rect = swatch_rect(i);
             const float swatch_radius = std::min(radius, rect.z * 0.5f);
@@ -97,6 +98,7 @@ public:
                                               input.enabled ? t.accent : t.text_disabled);
             }
         }
+        list.pop_clip();
 
         // 右侧十六进制：空间不足时不画，避免和色块挤在一起。
         const std::string text = hex();
@@ -115,9 +117,9 @@ public:
 
     bool focusable() const override { return true; }
 
-    bool on_mouse_down(glm::vec2 pos, int) override
+    bool on_mouse_down(glm::vec2 pos, int button) override
     {
-        if (!is_enabled()) return false;
+        if (!is_enabled() || button != 0) return false;
         const int index = swatch_hit(pos);
         if (index < 0) return false;
 
@@ -176,7 +178,7 @@ private:
     {
         constexpr float kEps = 0.01f;
         return std::fabs(a.r - b.r) < kEps && std::fabs(a.g - b.g) < kEps
-            && std::fabs(a.b - b.b) < kEps;
+            && std::fabs(a.b - b.b) < kEps && std::fabs(a.a - b.a) < kEps;
     }
 
     std::string hex() const

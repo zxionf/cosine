@@ -119,6 +119,22 @@ int main()
     }());
     assert(table_ptr->scroll_offset() > before);
 
+    // 拖动滚动条滑块 不依赖滚轮也能滚动
+    table_ptr->set_scroll_value(0.0f);
+    ui.tick();
+    const float bar_w = table_ptr->ui_theme().scrollbar_width + 2.0f;
+    const float bar_x = bounds.pos.x + bounds.size.x - bar_w * 0.5f;
+    const float thumb_y = body_top + 8.0f;
+    ui.dispatch(mouse(InputEvent::Type::MouseButtonDown, {bar_x, thumb_y}));
+    ui.dispatch(mouse(InputEvent::Type::MouseMove, {bar_x, thumb_y + 60.0f}));
+    ui.dispatch(mouse(InputEvent::Type::MouseButtonUp, {bar_x, thumb_y + 60.0f}));
+    assert(table_ptr->scroll_offset() > 0.0f);
+
+    // 点击滚动条不应改变行选中
+    const int selected_before_bar = table_ptr->selected();
+    click(ui, {bar_x, body_top + 40.0f});
+    assert(table_ptr->selected() == selected_before_bar);
+
     // 键盘选择最后一行应自动滚动到可见。
     table_ptr->set_selected(11);
     assert(table_ptr->scroll_offset() > 0.0f);

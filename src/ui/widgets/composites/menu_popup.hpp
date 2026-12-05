@@ -3,6 +3,7 @@
 #include "ui/widgets/composites/menu_item.hpp"
 #include "ui/node.hpp"
 
+#include <algorithm>
 #include <functional>
 #include <vector>
 
@@ -45,13 +46,27 @@ public:
 
     glm::vec2 measure(glm::vec2) override { return clamp_size(preferred_size()); }
     // 宿主布局时每帧都会重新定位弹层：只写几何、不标脏。
-    void arrange(Rect slot) override { set_geometry(slot); }
+    void arrange(Rect slot) override
+    {
+        set_geometry(slot);
+        scroll_offset_ = std::max(0.0f, std::min(scroll_offset_, max_scroll()));
+    }
+    void set_extent(glm::vec2 size)
+    {
+        set_min_size(size);
+        set_max_size(size);
+        set_preferred_size(size);
+    }
     void paint(PaintContext& ctx) const override;
+    bool on_scroll(glm::vec2 pos, glm::vec2 delta) override;
     bool on_mouse_move(glm::vec2 pos) override;
     void on_mouse_leave() override { hovered_ = -1; }
     bool on_click(glm::vec2 pos, int) override;
     bool hit_testable() const override { return true; }
     Layer layer() const override { return Layer::Floating; }
+    float scroll_offset() const { return scroll_offset_; }
+    float max_scroll() const;
+    void ensure_visible(int index);
 
     // 内容源：顶层菜单或某层子菜单的拷贝（菜单项数量少，拷贝换来地址稳定）。
     const std::vector<MenuItem>& items() const { return items_; }
@@ -85,6 +100,7 @@ private:
     std::vector<MenuItem> items_;
     int hovered_ = -1;
     int keyboard_highlight_ = -1;
+    float scroll_offset_ = 0.0f;
 };
 
 const std::vector<MenuItem>& menu_items(const MenuBar& bar, int index);

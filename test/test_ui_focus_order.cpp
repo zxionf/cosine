@@ -160,6 +160,12 @@ void test_radio_group_roving()
     assert(g->on_key_down(event::KeyCode::Home, event::Modifier::None));
     assert(g->selected() == 0);
 
+    // 鼠标点击把焦点放到子 Radio 后 方向键切换仍把焦点环带到新选中项
+    ui.set_focus(g->option(1));
+    g->select(2);
+    assert(g->option(2)->is_focused());
+    assert(!g->option(1)->is_focused());
+
     // Tab 从组直接跳到下一个控件（不进入组内其它 Radio）。
     ui.set_focus(g);
     ui.focus_next();

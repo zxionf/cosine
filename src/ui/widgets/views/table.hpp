@@ -47,7 +47,7 @@ public:
     void set_rows(std::vector<std::vector<std::string>> rows)
     {
         rows_ = std::move(rows);
-        if (selected_ >= static_cast<int>(rows_.size())) selected_ = rows_.empty() ? -1 : 0;
+        if (selected_ >= static_cast<int>(rows_.size())) selected_ = -1;
         set_scroll_value(0.0f);
         mark_layout_dirty();
     }
@@ -59,7 +59,7 @@ public:
     void clear_rows()
     {
         rows_.clear();
-        selected_ = -1;
+        ListView::clear_selection(false);
         set_scroll_value(0.0f);
         mark_layout_dirty();
     }
@@ -73,6 +73,11 @@ public:
     std::size_t item_count() const override { return rows_.size(); }
     // 视口要去掉表头高度（ListView 默认用 bounds_.size.y）。
     float viewport_height() const override { return body_height(); }
+    Rect list_body() const override
+    {
+        return {{bounds_.pos.x, bounds_.pos.y + header_height_},
+                {bounds_.size.x, body_height()}};
+    }
     // 单行绘制：斑马纹/选中/悬停背景 + 列循环。行窗口/像素对齐由 ListView::append_rows 负责。
     void draw_row(graphics::DrawList& list, std::size_t index, Rect row, bool selected) const override
     {
@@ -223,6 +228,7 @@ public:
 
     bool on_click(glm::vec2 pos, int) override
     {
+        if (scrollbar_contains(pos)) return true;
         const int row = row_at(pos);
         if (row < 0) return false;
         set_selected(row);
@@ -310,6 +316,7 @@ private:
 
     int row_at(glm::vec2 pos) const
     {
+        if (scrollbar_contains(pos)) return -1;
         const float body_top = bounds_.pos.y + header_height_;
         if (pos.y < body_top || pos.y > bounds_.pos.y + bounds_.size.y) return -1;
         if (pos.x < bounds_.pos.x || pos.x > bounds_.pos.x + bounds_.size.x) return -1;

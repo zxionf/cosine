@@ -140,6 +140,28 @@ int main()
     host5->close();
     assert(close_calls == 5);
 
+    // 小视口 高度上限必须按 dialog_min_height 裁剪 不能溢出 root
+    {
+        auto small_root = std::make_unique<xel::ui::UIRoot>(0.0f, 0.0f, 320.0f, 160.0f);
+        xel::ui::UISystem small{std::move(small_root)};
+        small.tick();
+
+        auto tall = std::make_unique<xel::ui::Dialog>("Tall", 260.0f);
+        for (int i = 0; i < 16; ++i) {
+            tall->add(std::make_unique<xel::ui::Label>("row", 14.0f));
+        }
+        auto* tall_host = xel::ui::show_dialog(*small.root(), std::move(tall));
+        small.tick();
+
+        const float margin = small.root()->ui_theme().dialog_margin;
+        const auto bounds = tall_host->dialog()->bounds();
+        assert(bounds.size.y <= 160.0f - margin * 2.0f + 0.5f);
+        assert(bounds.pos.y >= margin - 0.5f);
+        assert(bounds.pos.y + bounds.size.y <= 160.0f - margin + 0.5f);
+        tall_host->close();
+        small.tick();
+    }
+
     std::cout << "dialog tests passed\n";
     return 0;
 }

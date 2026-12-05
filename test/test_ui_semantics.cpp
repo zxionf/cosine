@@ -145,9 +145,12 @@ void test_tag_widget()
     check(!tag.on_key_down(event::KeyCode::Enter, event::Modifier::None) && clicks == 2,
           "disabled Tag ignores keys");
 
-    // 尺寸来自 preferred size（Node 的默认 measure）。
+    // 尺寸来自字体测量 标签变化后首选尺寸跟着变
     const glm::vec2 measured = ui::Node::measure_child(tag, {500.0f, 500.0f});
-    check(measured.x > 0.0f && measured.y > 0.0f, "Tag measures from its preferred size");
+    check(measured.x > 0.0f && measured.y > 0.0f, "Tag measures its label");
+    tag.set_label("a much longer label");
+    const glm::vec2 wider = ui::Node::measure_child(tag, {500.0f, 500.0f});
+    check(wider.x > measured.x, "Tag grows after set_label");
 }
 
 int main()

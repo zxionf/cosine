@@ -30,7 +30,7 @@ public:
             auto radio = std::make_unique<Radio>(options[i], false, [this, i]() {
                 select(static_cast<int>(i), true);
             });
-            // roving tabindex：整个组只占一个 Tab 停靠点，组内用方向键切换。
+            // roving tabindex 整个组只占一个 Tab 停靠点 组内用方向键切换
             radio->set_tab_order(-1);
             radios_.push_back(radio.get());
             add(std::move(radio));
@@ -55,6 +55,7 @@ public:
         for (std::size_t i = 0; i < radios_.size(); ++i) {
             radios_[i]->set_selected(static_cast<int>(i) == selected_);
         }
+        sync_group_focus();
         if (notify && on_change_) on_change_(selected_);
     }
 
@@ -108,8 +109,10 @@ private:
     // 焦点框由选中的 Radio 自己绘制，所以只在选中项上打焦点标记。
     void sync_group_focus()
     {
+        bool active = is_focused();
+        for (const auto* radio : radios_) active = active || radio->is_focused();
         for (std::size_t i = 0; i < radios_.size(); ++i) {
-            radios_[i]->set_focused(is_focused() && static_cast<int>(i) == selected_);
+            radios_[i]->set_focused(active && static_cast<int>(i) == selected_);
         }
     }
 

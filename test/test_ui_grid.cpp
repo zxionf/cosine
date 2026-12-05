@@ -186,6 +186,21 @@ void test_padding_and_spacing()
     assert(nearly(c[1]->x(), 170.0f) && nearly(c[1]->width(), 140.0f));
     assert(nearly(c[0]->y(), 10.0f));
 }
+
+// 自然宽度必须包含列间距 两列固定 50 + 10 gap = 110
+void test_measure_includes_column_spacing()
+{
+    xel::ui::Grid grid{0.0f, 0.0f, 0.0f, 0.0f};
+    grid.set_padding(0.0f);
+    grid.set_column_widths({50.0f, 50.0f});
+    grid.set_spacing(10.0f, 5.0f);
+    grid.add(std::make_unique<xel::ui::ColorRect>(0, 0, 10, 20, glm::vec4{1.0f}));
+    grid.add(std::make_unique<xel::ui::ColorRect>(0, 0, 10, 20, glm::vec4{1.0f}));
+
+    const glm::vec2 measured = grid.measure({1000.0f, 1000.0f});
+    assert(nearly(measured.x, 110.0f));
+    assert(nearly(measured.y, 20.0f));
+}
 } // namespace
 
 int main()
@@ -200,6 +215,7 @@ int main()
     test_margin();
     test_empty_and_invalid_spec();
     test_padding_and_spacing();
+    test_measure_includes_column_spacing();
     std::cout << "test_ui_grid: all passed\n";
     return 0;
 }

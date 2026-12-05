@@ -104,9 +104,9 @@ public:
 
     bool focusable() const override { return true; }
 
-    bool on_mouse_down(glm::vec2 pos, int) override
+    bool on_mouse_down(glm::vec2 pos, int button) override
     {
-        if (!is_enabled()) return false;
+        if (!is_enabled() || button != 0) return false;
         input.dragging = true;
         drag_start_x_ = pos.x;
         drag_start_value_ = value_;
@@ -126,8 +126,9 @@ public:
     bool on_mouse_up(glm::vec2, int) override
     {
         const bool was_dragging = input.dragging;
+        const bool changed = std::fabs(value_ - drag_start_value_) > 1.0e-6f;
         input.dragging = false;
-        if (was_dragging && drag_end_) drag_end_();
+        if (was_dragging && changed && drag_end_) drag_end_();
         return was_dragging;
     }
 
@@ -157,7 +158,10 @@ public:
 
     void on_focus_lost() override
     {
+        const bool was_dragging = input.dragging;
+        const bool changed = std::fabs(value_ - drag_start_value_) > 1.0e-6f;
         input.dragging = false;
+        if (was_dragging && changed && drag_end_) drag_end_();
         Node::on_focus_lost();
     }
 

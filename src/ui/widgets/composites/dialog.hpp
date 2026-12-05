@@ -196,7 +196,7 @@ public:
         const auto& t = ui_theme();
         const float margin = t.dialog_margin;
         const float max_w = std::max(t.dialog_min_width, slot.size.x - margin * 2.0f);
-        const float max_h = std::max(t.dialog_min_width, slot.size.y - margin * 2.0f);
+        const float max_h = std::max(t.dialog_min_height, slot.size.y - margin * 2.0f);
         glm::vec2 size = Node::measure_child(*dialog_, {max_w, max_h});
         size.x = std::clamp(size.x, t.dialog_min_width, max_w);
         size.y = std::clamp(size.y, t.dialog_min_height, max_h);
@@ -222,13 +222,13 @@ public:
 
     bool hit_testable() const override { return true; }
 
-    bool on_mouse_down(glm::vec2 pos, int) override
+    bool on_mouse_down(glm::vec2 pos, int button) override
     {
         if (!dialog_) return true;
-        if (!dialog_->bounds().contains(pos) && dialog_->dismissable()) {
+        if (button == 0 && !dialog_->bounds().contains(pos) && dialog_->dismissable()) {
             dialog_->dismiss();
         }
-        // 无论命中与否都吞掉点击，避免穿透到下层控件。
+        // 无论命中与否都吞掉点击 避免穿透到下层控件
         return true;
     }
 

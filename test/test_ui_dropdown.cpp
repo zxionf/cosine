@@ -259,6 +259,61 @@ int main()
         ui.dispatch(move);
         assert(ui.hovered() == nullptr || ui.hovered() == box_ptr);
     }
+
+    // 回归 owner 在浮层打开时被销毁 析构必须把 scrim/list 一起摘掉
+    {
+        auto root = std::make_unique<xel::ui::UIRoot>(0.0f, 0.0f, 600.0f, 400.0f);
+        auto dropdown = std::make_unique<xel::ui::Dropdown>(
+            std::vector<std::string>{"A", "B"}, 0);
+        auto* ptr = dropdown.get();
+        ptr->set_pos(40.0f, 40.0f);
+        root->add(std::move(dropdown));
+
+        xel::ui::UISystem ui{std::move(root)};
+        ui.tick();
+        ptr->open();
+        ui.tick();
+        assert(floating(*ui.root()).size() == 2);
+
+        ui.root()->remove(ptr);
+        ui.tick();
+        assert(floating(*ui.root()).empty());
+    }
+
+    // root 在浮层打开时整体销毁 析构期间 remove() 不能修改 children_
+    {
+        auto root = std::make_unique<xel::ui::UIRoot>(0.0f, 0.0f, 600.0f, 400.0f);
+        auto dropdown = std::make_unique<xel::ui::Dropdown>(
+            std::vector<std::string>{"A", "B"}, 0);
+        auto* ptr = dropdown.get();
+        root->add(std::move(dropdown));
+        root->layout();
+        ptr->open();
+        root->layout();
+    }
+
+    // 靠近底部时向上翻转并限制高度 列表内部可滚动
+    {
+        auto root = std::make_unique<xel::ui::UIRoot>(0.0f, 0.0f, 300.0f, 200.0f);
+        auto dropdown = std::make_unique<xel::ui::Dropdown>(
+            std::vector<std::string>{"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}, 0);
+        auto* ptr = dropdown.get();
+        ptr->set_pos(20.0f, 160.0f);
+        root->add(std::move(dropdown));
+
+        xel::ui::UISystem ui{std::move(root)};
+        ui.tick();
+        ptr->open();
+        ui.tick();
+
+        auto* list = floating(*ui.root()).back();
+        const auto bounds = list->bounds();
+        assert(bounds.pos.y >= 0.0f);
+        assert(bounds.pos.y + bounds.size.y <= 200.0f);
+        assert(bounds.size.y < 10.0f * ptr->row_height());
+        assert(list->on_scroll({bounds.pos.x + 4.0f, bounds.pos.y + 4.0f}, {0.0f, -1.0f}));
+    }
+
     std::cout << "ui dropdown tests passed\n";
     return 0;
 }

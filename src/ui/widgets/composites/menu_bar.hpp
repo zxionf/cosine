@@ -2,6 +2,7 @@
 
 #include "ui/widgets/composites/menu_item.hpp"
 #include "ui/widgets/composites/menu_popup.hpp"
+#include "ui/widgets/composites/popup_placement.hpp"
 #include "ui/system/root.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
@@ -29,6 +30,7 @@ class MenuBar : public Node
 public:
     NodeRole semantics_role() const override { return NodeRole::Menu; }
     MenuBar() = default;
+    ~MenuBar() override { remove_overlays(); }
 
     int add_menu(std::string title, std::vector<MenuItem> items)
     {
@@ -76,9 +78,7 @@ public:
 
     void close()
     {
-        close_all_popups();
-        if (auto* root = find_root(); root && scrim_) root->remove(scrim_);
-        scrim_ = nullptr;
+        remove_overlays();
         open_ = -1;
         active_depth_ = 0;
         mark_layout_dirty();
@@ -211,6 +211,7 @@ public:
                     active_depth_ = std::min(active_depth_ + 1, static_cast<int>(popups_.size()) - 1);
                     if (auto* sub = active_popup()) {
                         sub->set_keyboard_highlight(first_actionable_of(sub->items()));
+                        sub->ensure_visible(sub->keyboard_highlight());
                     }
                     return true;
                 }
@@ -353,14 +354,18 @@ private:
     void update_popup_geometry()
     {
         if (popups_.empty() || open_ < 0) return;
-
-        const float x = title_left(open_);
-        const float y = bounds_.pos.y + bounds_.size.y + 2.0f;
-        popups_[0]->arrange({{x, y}, popups_[0]->bounds().size});
-
         auto* root = find_root();
-        // 无 root 时用"无界"宽度，而不是 1e9 这种另一个哨兵。
-        const float viewport_w = root ? root->bounds().size.x : kUnbounded;
+        const glm::vec2 viewport = root ? root->bounds().size
+                                        : glm::vec2{kUnbounded, kUnbounded};
+        const float margin = 4.0f;
+
+        const Rect anchor{{title_left(open_), bounds_.pos.y},
+                          {title_width(titles_[static_cast<std::size_t>(open_)]), bounds_.size.y}};
+        const glm::vec2 desired = {popups_[0]->content_width(), popups_[0]->content_height()};
+        Rect top = detail::place_popup(anchor, desired, viewport, 2.0f, margin);
+        popups_[0]->set_extent(top.size);
+        popups_[0]->arrange(top);
+        popups_[0]->ensure_visible(popups_[0]->keyboard_highlight());
 
         for (std::size_t depth = 1; depth < popups_.size(); ++depth) {
             auto* parent = popups_[depth - 1];
@@ -369,13 +374,23 @@ private:
             if (item < 0 || item >= static_cast<int>(parent->items().size())) break;
 
             const auto parent_bounds = parent->bounds();
-            const glm::vec2 sub_size = sub->bounds().size;
+            glm::vec2 size = {sub->content_width(), sub->content_height()};
+            const float max_w = std::max(1.0f, viewport.x - margin * 2.0f);
             float sub_x = parent_bounds.pos.x + parent_bounds.size.x - 4.0f;
-            // 右边界不够时翻到父菜单左侧。
-            if (sub_x + sub_size.x > viewport_w) {
-                sub_x = parent_bounds.pos.x - sub_size.x + 4.0f;
+            if (sub_x + size.x > viewport.x - margin) {
+                sub_x = parent_bounds.pos.x - size.x + 4.0f;
             }
-            sub->arrange({{sub_x, parent->item_top(item)}, sub_size});
+            sub_x = std::clamp(sub_x, margin, std::max(margin, viewport.x - margin - size.x));
+            float sub_y = parent->item_top(item);
+            if (sub_y + size.y > viewport.y - margin) {
+                sub_y = std::max(margin, viewport.y - margin - size.y);
+            }
+            sub_y = std::clamp(sub_y, margin, std::max(margin, viewport.y - margin - 1.0f));
+            size.x = std::min(size.x, max_w);
+            size.y = std::min(size.y, std::max(1.0f, viewport.y - margin - sub_y));
+            sub->set_extent(size);
+            sub->arrange({{sub_x, sub_y}, size});
+            sub->ensure_visible(sub->keyboard_highlight());
         }
     }
 
@@ -436,6 +451,19 @@ private:
         sub_items_.clear();
         popup_ = nullptr;
         active_depth_ = 0;
+    }
+
+    // 析构只摘浮层 不碰本控件的布局状态 此时父链可能正在销毁
+    void remove_overlays()
+    {
+        if (auto* root = find_root(); root) {
+            for (auto* popup : popups_) root->remove(popup);
+            if (scrim_ != nullptr) root->remove(scrim_);
+        }
+        popups_.clear();
+        sub_items_.clear();
+        popup_ = nullptr;
+        scrim_ = nullptr;
     }
 
     // 打开（或切换到）某一层菜单项的子菜单。
@@ -505,6 +533,7 @@ private:
             const auto& item = list[static_cast<std::size_t>(index)];
             if (!item.separator && item.enabled) {
                 active->set_keyboard_highlight(index);
+                active->ensure_visible(index);
                 return;
             }
         }
@@ -514,8 +543,10 @@ private:
     {
         auto* active = active_popup();
         if (!active) return;
-        active->set_keyboard_highlight(last ? last_actionable_of(active->items())
-                                            : first_actionable_of(active->items()));
+        const int index = last ? last_actionable_of(active->items())
+                               : first_actionable_of(active->items());
+        active->set_keyboard_highlight(index);
+        active->ensure_visible(index);
     }
 
     void activate(detail::MenuPopup* popup, int index)

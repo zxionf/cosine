@@ -11,7 +11,6 @@
 
 namespace xel::ui
 {
-// 密度档位：只缩放度量（间距、控件高度、字号、圆角），不改变布局规则。
 enum class Density
 {
     Compact,
@@ -19,16 +18,12 @@ enum class Density
     Spacious,
 };
 
-// 焦点绘制风格：
-// Outline = 外扩圆角环（圆角样式），Border = 贝控件内边缘的四条实心框（经典样式）。
 enum class FocusStyle
 {
     Outline,
     Border,
 };
 
-// 焦点显示时机：与 FocusStyle 正交，可任意组合。
-// Keyboard = 仅键盘操作期间显示，Always = 聚焦即显示，Never = 从不显示。
 enum class FocusPolicy
 {
     Keyboard,
@@ -36,7 +31,6 @@ enum class FocusPolicy
     Never,
 };
 
-// 一处解析结果：控件拿它直接绘制，不再自己写颜色分支。
 struct BoxStyle
 {
     glm::vec4 fill{0.0f, 0.0f, 0.0f, 0.0f};

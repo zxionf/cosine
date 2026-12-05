@@ -49,6 +49,10 @@ void test_ordering_and_filter()
     assert(browser.entry_name(3) == "alpha.cos" && !browser.entry_is_directory(3));
     assert(browser.entry_name(4) == "zeta.cos" && !browser.entry_is_directory(4));
 
+    // 扩展名过滤大小写不敏感
+    browser.set_extension_filter(".COS");
+    assert(browser.entry_count() == 5);
+
     // 去掉过滤后 .txt 也可见。
     browser.set_extension_filter("");
     assert(browser.entry_count() == 6);
@@ -281,6 +285,57 @@ void test_selection_preserved_on_filter()
 
     fs::remove_all(dir);
 }
+
+// 浏览器清空选择时 内部 Table 的选中行必须一起清掉
+void test_selection_cleared_with_directory()
+{
+    const fs::path dir = make_fixture();
+    FileBrowser browser(glm::vec2{400.0f, 300.0f});
+    browser.set_row_height(30.0f);
+    browser.set_extension_filter(".cos");
+    browser.set_directory(dir.string());
+    browser.arrange({{0.0f, 0.0f}, {400.0f, 300.0f}});
+
+    auto* table = dynamic_cast<xel::ui::Table*>(browser.children().front().get());
+    assert(table != nullptr);
+
+    assert(browser.on_mouse_down({20.0f, 3.0f * 30.0f + 15.0f}, 0));
+    assert(browser.selected_index() == 3);
+    assert(table->selected() == 3);
+
+    // 切到空目录 浏览器无选中 Table 也必须无选中
+    browser.set_directory((dir / "sub_a").string());
+    assert(browser.selected_index() == -1);
+    assert(table->selected() == -1);
+
+    fs::remove_all(dir);
+}
+
+// 隐藏文件开关 目录错误状态 以及 set_directory 的回调语义
+void test_hidden_error_and_directory_callback()
+{
+    const fs::path dir = make_fixture();
+    std::ofstream(dir / ".hidden.cos") << "h";
+
+    FileBrowser browser;
+    browser.set_extension_filter(".cos");
+    browser.set_directory(dir.string());
+    assert(browser.entry_count() == 5);
+
+    browser.set_show_hidden(true);
+    assert(browser.entry_count() == 6);
+    assert(browser.entry_name(3) == ".hidden.cos");
+
+    int changes = 0;
+    browser.set_on_directory_changed([&changes] { ++changes; });
+    browser.set_directory((dir / "sub_a").string());
+    assert(changes == 1);
+
+    browser.set_directory((dir / "missing").string());
+    assert(!browser.error().empty());
+
+    fs::remove_all(dir);
+}
 } // namespace
 
 int main()
@@ -294,6 +349,8 @@ int main()
     test_name_filter();
     test_keyboard_navigation();
     test_selection_preserved_on_filter();
+    test_selection_cleared_with_directory();
+    test_hidden_error_and_directory_callback();
     std::printf("test_ui_file_browser: all passed\n");
     return 0;
 }

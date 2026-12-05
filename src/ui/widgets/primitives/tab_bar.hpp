@@ -35,6 +35,7 @@ public:
 
     void set_tabs(std::vector<std::string> tabs)
     {
+        const int previous = selected_;
         tabs_ = std::move(tabs);
         if (tabs_.empty()) {
             selected_ = -1;
@@ -42,6 +43,7 @@ public:
             selected_ = 0;
         }
         mark_layout_dirty();
+        if (selected_ != previous && on_change_) on_change_(selected_);
     }
 
     void add_tab(std::string label)

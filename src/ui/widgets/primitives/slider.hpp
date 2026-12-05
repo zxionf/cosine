@@ -130,9 +130,9 @@ public:
 
     bool focusable() const override { return true; }
 
-    bool on_mouse_down(glm::vec2 pos, int) override
+    bool on_mouse_down(glm::vec2 pos, int button) override
     {
-        if (!is_enabled()) return false;
+        if (!is_enabled() || button != 0) return false;
         input.dragging = true;
         update_from_pos(pos);
         return true;

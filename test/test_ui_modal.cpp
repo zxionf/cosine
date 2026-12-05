@@ -384,6 +384,11 @@ void test_scrim_dismiss_callback()
     f.add(std::move(scrim));
     f.tick();
 
+    f.click({40.0f, 40.0f}, 1);
+    assert(dismiss_calls == 0);
+    f.click({40.0f, 40.0f}, 2);
+    assert(dismiss_calls == 0);
+
     f.click({40.0f, 40.0f});
     assert(dismiss_calls == 1);
     std::printf("scrim dismiss callback ok\n");

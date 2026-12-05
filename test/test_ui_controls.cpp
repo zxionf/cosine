@@ -152,6 +152,16 @@ int main()
     tooltip.hide();
     assert(!tooltip.visible());
 
+    // 纯色块不参与交互 hover / 滚轮不能改变颜色
+    const glm::vec4 red{1.0f, 0.0f, 0.0f, 1.0f};
+    xel::ui::ColorRect flat{0.0f, 0.0f, 20.0f, 20.0f, red};
+    flat.on_mouse_enter();
+    assert(flat.color() == red);
+    flat.on_scroll({5.0f, 5.0f}, {0.0f, 1.0f});
+    assert(flat.color() == red);
+    flat.on_mouse_leave();
+    assert(flat.color() == red);
+
     std::cout << "ui control tests passed\n";
     return 0;
 }

@@ -143,6 +143,29 @@ void test_focus_lost_stops_drag()
     drag.on_focus_lost();
     assert(!drag.on_mouse_move({100.0f, 0.0f}));
 }
+
+void test_drag_end_only_after_real_change()
+{
+    DragFloat drag("X", 100.0f);
+    drag.set_range(0.0f, 100.0f);
+    drag.set_value(50.0f);
+    drag.arrange({{0.0f, 0.0f}, {100.0f, 30.0f}});
+
+    int ends = 0;
+    drag.set_on_drag_end([&] { ++ends; });
+
+    // 只点击不拖动 不应生成空事务
+    assert(drag.on_mouse_down({10.0f, 10.0f}, 0));
+    assert(drag.on_mouse_up({10.0f, 10.0f}, 0));
+    assert(ends == 0);
+
+    // 拖动中失焦 必须补上 drag_end
+    assert(drag.on_mouse_down({10.0f, 10.0f}, 0));
+    assert(drag.on_mouse_move({30.0f, 10.0f}));
+    drag.on_focus_lost();
+    assert(ends == 1);
+    assert(!drag.on_mouse_move({60.0f, 10.0f}));
+}
 } // namespace
 
 int main()
@@ -154,6 +177,7 @@ int main()
     test_keyboard_commit();
     test_disabled_ignores_input();
     test_focus_lost_stops_drag();
+    test_drag_end_only_after_real_change();
     std::printf("test_ui_drag_float: all passed\n");
     return 0;
 }

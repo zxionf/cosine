@@ -46,9 +46,9 @@ public:
     // 只有命中最上层遮罩时才触发（下层遮罩被 z 覆盖，拿不到事件）。
     void set_on_dismiss(std::function<void()> handler) { on_dismiss_ = std::move(handler); }
 
-    bool on_mouse_down(glm::vec2, int) override
+    bool on_mouse_down(glm::vec2, int button) override
     {
-        if (on_dismiss_) on_dismiss_();
+        if (button == 0 && on_dismiss_) on_dismiss_();
         return true;
     }
     bool on_mouse_up(glm::vec2, int) override { return true; }

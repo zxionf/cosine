@@ -117,6 +117,7 @@ public:
     void clear_selection()
     {
         selected_path_.clear();
+        ListView::clear_selection(false);
     }
 
     void set_on_select(std::function<void(const std::vector<int>&)> handler)
@@ -241,6 +242,7 @@ public:
 
     bool on_click(glm::vec2 pos, int) override
     {
+        if (scrollbar_contains(pos)) return true;
         const int index = row_at(pos);
         if (index < 0) return false;
         const auto& rows = cached_visible_rows();
@@ -264,6 +266,7 @@ public:
     // 箭头区域由单击负责切换，双击不再重复切换，避免双击时切换两次。
     bool on_double_click(glm::vec2 pos, int) override
     {
+        if (scrollbar_contains(pos)) return true;
         const int index = row_at(pos);
         if (index < 0) return false;
         const auto& rows = cached_visible_rows();
@@ -437,6 +440,7 @@ private:
 
     int row_at(glm::vec2 pos) const
     {
+        if (scrollbar_contains(pos)) return -1;
         if (!bounds_.contains(pos)) return -1;
         // 统一用 ListView 的 row_at（基于 snapped_offset，与绘制一致）。
         return ListView::row_at(pos.y, bounds_.pos.y);

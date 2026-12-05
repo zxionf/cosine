@@ -69,9 +69,11 @@ public:
 
     void set_directory(std::string path)
     {
+        const bool changed = directory_ != path;
         directory_ = std::move(path);
         selected_ = -1;
         refresh();
+        if (changed && on_directory_changed_) on_directory_changed_();
     }
     const std::string& directory() const { return directory_; }
 
@@ -81,6 +83,15 @@ public:
         refresh();
     }
     const std::string& extension_filter() const { return extension_; }
+
+    void set_show_hidden(bool show)
+    {
+        if (show_hidden_ == show) return;
+        show_hidden_ = show;
+        refresh();
+    }
+    bool show_hidden() const { return show_hidden_; }
+    const std::string& error() const { return error_; }
 
     // 名字子串过滤：大小写不敏感，与扩展名过滤叠加；“..” 始终保留用于返回上级。
     void set_name_filter(std::string filter)
@@ -237,7 +248,6 @@ public:
             const std::filesystem::path current(directory_);
             if (!current.has_parent_path() || current.parent_path() == current) return true;
             set_directory(current.parent_path().string());
-            if (on_directory_changed_) on_directory_changed_();
             return true;
         }
         default:
@@ -251,6 +261,7 @@ public:
         const std::string keep_name = selected_name();
         const bool keep_is_dir = selected_is_directory();
         entries_.clear();
+        error_.clear();
         std::error_code ec;
         const std::filesystem::path base(directory_);
 
@@ -264,14 +275,14 @@ public:
         for (auto it = std::filesystem::directory_iterator(base, ec);
              !ec && it != std::filesystem::directory_iterator(); ++it) {
             const std::string name = it->path().filename().string();
-            if (name.empty() || name.front() == '.') continue;
+            if (name.empty() || (!show_hidden_ && name.front() == '.')) continue;
             if (!needle.empty() && ascii_lower(name).find(needle) == std::string::npos) continue;
 
             std::error_code entry_ec;
             const bool is_directory = it->is_directory(entry_ec);
             if (!is_directory && !extension_.empty()) {
-                const std::string ext = it->path().extension().string();
-                if (ext != extension_) continue;
+                const std::string ext = ascii_lower(it->path().extension().string());
+                if (ext != ascii_lower(extension_)) continue;
             }
             std::uintmax_t size = 0;
             if (!is_directory) {
@@ -280,6 +291,7 @@ public:
             }
             (is_directory ? dirs : files).push_back(Entry{name, is_directory, size});
         }
+        if (ec) error_ = ec.message();
 
         const auto by_name = [](const Entry& a, const Entry& b) { return a.name < b.name; };
         std::sort(dirs.begin(), dirs.end(), by_name);
@@ -372,12 +384,18 @@ private:
         table_->set_rows(std::move(rows));
         if (selected_ >= 0 && selected_ < static_cast<int>(entries_.size())) {
             table_->set_selected(selected_, false);
+        } else {
+            table_->clear_selection(false);
         }
     }
 
     int index_at(glm::vec2 pos) const
     {
         if (entries_.empty() || !bounds().contains(pos)) return -1;
+        const float viewport = std::max(0.0f, bounds_.size.y - header_height());
+        const float content = static_cast<float>(entries_.size()) * row_height();
+        const float bar = content > viewport ? ui_theme().scrollbar_width + 2.0f : 0.0f;
+        if (pos.x > bounds_.pos.x + bounds_.size.x - bar) return -1;
         const float offset = pos.y - bounds_.pos.y - header_height() +
                              (table_ != nullptr ? table_->scroll_offset() : 0.0f);
         if (offset < 0.0f) return -1;
@@ -398,7 +416,6 @@ private:
             } else {
                 set_directory(resolve(entry.name));
             }
-            if (on_directory_changed_) on_directory_changed_();
             return true;
         }
         if (on_activate_) on_activate_();
@@ -411,6 +428,8 @@ private:
     std::string directory_{"."};
     std::string extension_;
     std::string name_filter_;
+    bool show_hidden_ = false;
+    std::string error_;
     int selected_ = -1;
     float preferred_height_ = 372.0f;
     bool auto_width_ = false;

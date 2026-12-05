@@ -194,6 +194,57 @@ void test_rebuild_relayouts()
     assert(row->bounds().size.y > 0.0f);
     std::printf("rebuild relayouts ok\n");
 }
+
+// 折叠后内容必须真正隐藏 不能被点击 也不能保留键盘焦点
+void test_collapsed_section_blocks_children()
+{
+    Fixture f;
+    int clicks = 0;
+    auto section = std::make_unique<ui::Section>("S");
+    ui::Section* sec = section.get();
+    sec->set_pos(20.0f, 20.0f);
+    sec->set_size(240.0f, 220.0f);
+
+    auto button = std::make_unique<ui::Button>("hidden", [&clicks] { ++clicks; });
+    button->set_preferred_size({90.0f, 30.0f});
+    ui::Button* btn = button.get();
+    sec->add(std::move(button));
+    f.add(std::move(section));
+    f.layout();
+
+    const auto visible_in_tree = [](const ui::Node* node) {
+        for (const ui::Node* current = node; current != nullptr; current = current->parent()) {
+            if (!current->visible()) return false;
+        }
+        return true;
+    };
+
+    assert(visible_in_tree(btn));
+    const glm::vec2 inner{btn->x() + btn->width() * 0.5f, btn->y() + btn->height() * 0.5f};
+    f.click(inner);
+    assert(clicks == 1);
+
+    // 右键标题不切换折叠状态
+    f.click({sec->x() + 12.0f, sec->y() + 5.0f}, 1);
+    assert(sec->expanded());
+
+    f.system->set_focus(btn);
+    assert(f.system->focused() == btn);
+    sec->set_expanded(false);
+    f.layout();
+
+    assert(!visible_in_tree(btn));
+    assert(f.system->focused() == nullptr);
+    f.click(inner);
+    assert(clicks == 1);
+
+    sec->set_expanded(true);
+    f.layout();
+    assert(visible_in_tree(btn));
+    f.click(inner);
+    assert(clicks == 2);
+    std::printf("collapsed section blocks children ok\n");
+}
 } // namespace
 
 int main()
@@ -203,6 +254,7 @@ int main()
     test_drag_window_by_content();
     test_modal_blocks_outside();
     test_rebuild_relayouts();
+    test_collapsed_section_blocks_children();
     std::printf("ui dispatch tests passed\n");
     return 0;
 }

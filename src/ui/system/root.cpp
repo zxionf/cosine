@@ -14,6 +14,14 @@ UIRoot::UIRoot(float x, float y, float width, float height)
     install_modal_hooks();
 }
 
+UIRoot::~UIRoot()
+{
+    destroying_ = true;
+    // 先显式清空子树 子控件析构仍能访问 root 但 remove() 已变成 no-op
+    clear_children();
+    trash_.clear();
+}
+
 void UIRoot::install_modal_hooks()
 {
     modal_.set_hooks(ModalStack::Hooks{
@@ -32,7 +40,7 @@ void UIRoot::install_modal_hooks()
 
 void UIRoot::remove(Node* child)
 {
-    if (!child) return;
+    if (!child || destroying_) return;
     for (std::size_t i = 0; i < child_count(); ++i) {
         if (child_at(i) != child) continue;
         // 先移入 trash_ 延后销毁：事件回调里可能还在使用该控件。
@@ -58,7 +66,13 @@ void UIRoot::clear_focus_hooks()
 
 void UIRoot::purge_trash()
 {
-    trash_.clear();
+    // 析构期间控件可能继续 remove() 其它浮层 (MenuBar / Dropdown 析构)
+    // 直接 clear() 会在析构回调里修改同一个 vector 所以先换出再清
+    while (!trash_.empty()) {
+        std::vector<std::unique_ptr<Node>> pending;
+        pending.swap(trash_);
+        pending.clear();
+    }
 }
 
 void UIRoot::set_theme(const Theme& value)

@@ -168,6 +168,12 @@ int main()
     ui.dispatch(key(KeyCode::End));
     assert(tree_ptr->scroll_offset() > 0.0f);
 
+    // clear_selection 必须同时清路径和列表行号
+    assert(tree_ptr->selected() >= 0);
+    tree_ptr->clear_selection();
+    assert(tree_ptr->selected_path().empty());
+    assert(tree_ptr->selected() == -1);
+
     // 清空后键盘事件不崩，选中归空。
     tree_ptr->clear_roots();
     assert(tree_ptr->visible_count() == 0);

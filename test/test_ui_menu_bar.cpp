@@ -305,6 +305,61 @@ int main()
     assert(!bar_ptr->is_open());
     assert(floating(*root_ptr).empty());
 
+    // 回归 owner 在菜单打开时被销毁 析构必须摘掉 scrim/popup
+    {
+        auto owned_root = std::make_unique<xel::ui::UIRoot>(0.0f, 0.0f, 600.0f, 400.0f);
+        auto menu = std::make_unique<xel::ui::MenuBar>();
+        auto* menu_ptr = menu.get();
+        menu_ptr->add_menu("M", {xel::ui::MenuItem::make("Item", [] {})});
+        owned_root->add(std::move(menu));
+
+        xel::ui::UISystem ui{std::move(owned_root)};
+        ui.tick();
+        menu_ptr->open(0);
+        ui.tick();
+        assert(!floating(*ui.root()).empty());
+
+        ui.root()->remove(menu_ptr);
+        ui.tick();
+        assert(floating(*ui.root()).empty());
+    }
+
+    // root 在菜单打开时整体销毁
+    {
+        auto owned_root = std::make_unique<xel::ui::UIRoot>(0.0f, 0.0f, 600.0f, 400.0f);
+        auto menu = std::make_unique<xel::ui::MenuBar>();
+        auto* menu_ptr = menu.get();
+        menu_ptr->add_menu("M", {xel::ui::MenuItem::make("Item", [] {})});
+        owned_root->add(std::move(menu));
+        owned_root->layout();
+        menu_ptr->open(0);
+        owned_root->layout();
+    }
+
+    // 长菜单限制高度并可滚动
+    {
+        auto small_root = std::make_unique<xel::ui::UIRoot>(0.0f, 0.0f, 300.0f, 200.0f);
+        auto menu = std::make_unique<xel::ui::MenuBar>();
+        auto* menu_ptr = menu.get();
+        std::vector<xel::ui::MenuItem> items;
+        for (int i = 0; i < 20; ++i) {
+            items.push_back(xel::ui::MenuItem::make("item " + std::to_string(i), [] {}));
+        }
+        menu_ptr->add_menu("M", std::move(items));
+        small_root->add(std::move(menu));
+
+        xel::ui::UISystem ui{std::move(small_root)};
+        ui.tick();
+        menu_ptr->open(0);
+        ui.tick();
+
+        auto* popup = floating(*ui.root()).back();
+        const auto bounds = popup->bounds();
+        assert(bounds.pos.y >= 0.0f);
+        assert(bounds.pos.y + bounds.size.y <= 200.0f);
+        assert(popup->on_scroll({bounds.pos.x + 4.0f, bounds.pos.y + 4.0f}, {0.0f, -1.0f}));
+    }
+
     std::cout << "menu bar tests passed\n";
     return 0;
 }

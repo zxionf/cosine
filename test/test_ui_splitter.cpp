@@ -135,6 +135,29 @@ void test_overflow_declaration()
     f.splitter->arrange({{0.0f, 0.0f}, {400.0f, 300.0f}});
     assert(!f.splitter->content_overflows());
 }
+
+void test_cursor_and_button_semantics()
+{
+    Fixture f = make_splitter();
+    f.splitter->set_ratio(0.3f);
+    f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
+
+    assert(f.splitter->cursor_at({300.0f, 100.0f}) == xel::ui::CursorShape::ResizeEW);
+    assert(f.splitter->cursor_at({100.0f, 100.0f}) == xel::ui::CursorShape::Arrow);
+    assert(!f.splitter->on_mouse_down({300.0f, 100.0f}, 1));
+
+    f.splitter->set_enabled(false);
+    assert(f.splitter->cursor_at({300.0f, 100.0f}) == xel::ui::CursorShape::Arrow);
+    assert(!f.splitter->on_mouse_down({300.0f, 100.0f}, 0));
+}
+
+void test_vertical_cursor()
+{
+    Fixture f = make_splitter(Splitter::Orientation::Vertical);
+    f.splitter->set_ratio(0.3f);
+    f.splitter->arrange({{0.0f, 0.0f}, {300.0f, 1000.0f}});
+    assert(f.splitter->cursor_at({150.0f, 300.0f}) == xel::ui::CursorShape::ResizeNS);
+}
 } // namespace
 
 int main()
@@ -146,6 +169,8 @@ int main()
     test_min_size_is_respected();
     test_measure_follows_children();
     test_overflow_declaration();
+    test_cursor_and_button_semantics();
+    test_vertical_cursor();
     std::printf("test_ui_splitter: all passed\n");
     return 0;
 }

@@ -45,6 +45,11 @@ int main()
         // 点击标签栏外部不改变选中。
         assert(!tabs.on_click({900.0f, 10.0f}, 0));
         assert(tabs.selected() == 2);
+
+        // set_tabs 缩短列表导致选中重置时也要通知
+        tabs.set_tabs({"X", "Y"});
+        assert(tabs.selected() == 0);
+        assert(last == 0);
     }
 
     // ---------- Radio / RadioGroup ----------

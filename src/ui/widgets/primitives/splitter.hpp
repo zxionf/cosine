@@ -187,11 +187,18 @@ public:
         }
     }
 
-    bool on_mouse_down(glm::vec2 pos, int) override
+    bool on_mouse_down(glm::vec2 pos, int button) override
     {
-        if (!handle_rect().contains(pos)) return false;
+        if (!is_enabled() || button != 0 || !handle_rect().contains(pos)) return false;
         input.dragging = true;
         return true;
+    }
+
+    CursorShape cursor_at(glm::vec2 pos) const override
+    {
+        if (!is_enabled() || !handle_rect().contains(pos)) return CursorShape::Arrow;
+        return orientation_ == Orientation::Horizontal ? CursorShape::ResizeEW
+                                                       : CursorShape::ResizeNS;
     }
 
     bool on_mouse_move(glm::vec2 pos) override

@@ -214,6 +214,29 @@ void test_height_cap()
     const auto tall = input.measure({200.0f, 1000.0f});
     assert(tall.y > size.y);
 }
+
+void test_programmatic_set_text_is_silent()
+{
+    xel::ui::TextInput input("a", 200.0f);
+    int changes = 0;
+    std::string last;
+    input.set_on_change([&](const std::string& value) {
+        ++changes;
+        last = value;
+    });
+
+    input.set_text("b");
+    assert(input.text() == "b");
+    assert(changes == 0);
+
+    input.set_text("c", true);
+    assert(changes == 1);
+    assert(last == "c");
+
+    input.on_char(U'd');
+    assert(changes == 2);
+    assert(last == "cd");
+}
 } // namespace
 
 int main()
@@ -225,6 +248,7 @@ int main()
     test_multiline_newline_via_enter();
     test_height_cap();
     test_single_line_vertical_centering();
+    test_programmatic_set_text_is_silent();
 
     std::cout << "ui text input tests passed\n";
     return 0;

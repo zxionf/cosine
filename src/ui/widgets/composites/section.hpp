@@ -56,7 +56,9 @@ public:
 
     void set_expanded(bool on)
     {
+        if (expanded_ == on) return;
         expanded_ = on;
+        if (content_ != nullptr) content_->set_visible(on);
         mark_layout_dirty();
     }
     bool expanded() const { return expanded_; }
@@ -99,7 +101,11 @@ public:
         header_.set_title(title_);
         header_.set_expanded(expanded_);
         header_.arrange({slot.pos, {slot.size.x, hh}});
-        if (!expanded_) return;
+        if (!expanded_) {
+            if (content_->visible()) content_->set_visible(false);
+            return;
+        }
+        if (!content_->visible()) content_->set_visible(true);
         const float inset = ui_theme().section_inset;
         content_->arrange({{slot.pos.x + inset, slot.pos.y + hh},
                            {std::max(0.0f, slot.size.x - inset * 2.0f),
@@ -113,12 +119,10 @@ public:
         if (expanded_) content_->append_to(list);
     }
 
-    bool on_mouse_down(glm::vec2 pos, int) override
+    bool on_mouse_down(glm::vec2 pos, int button) override
     {
-        if (pos.y >= bounds_.pos.y + header_height()) return false;
-        expanded_ = !expanded_;
-        mark_layout_dirty();
-        if (auto* p = parent()) p->mark_layout_dirty();
+        if (button != 0 || pos.y >= bounds_.pos.y + header_height()) return false;
+        set_expanded(!expanded_);
         return true;
     }
 

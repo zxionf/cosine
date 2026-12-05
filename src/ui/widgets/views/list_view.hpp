@@ -3,6 +3,7 @@
 #include "events/event.hpp"
 #include "graphics/shapes/box.hpp"
 #include "ui/layout/scroll_state.hpp"
+#include "ui/scroll/scroll_bar.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/node.hpp"
@@ -42,6 +43,13 @@ public:
         selected_ = clamped;
         ensure_selected_visible();
         if (notify && on_select_) on_select_(selected_);
+    }
+    // 清空选中 set_selected(-1) 会按契约夹到第一行 不能用来清空
+    void clear_selection(bool notify = true)
+    {
+        if (selected_ < 0) return;
+        selected_ = -1;
+        if (notify && on_select_) on_select_(-1);
     }
     void set_on_select(std::function<void(int)> handler) { on_select_ = std::move(handler); }
 
@@ -99,7 +107,72 @@ public:
         }
     }
 
+    bool on_mouse_down(glm::vec2 pos, int button) override
+    {
+        if (button != 0 || !scrollbar_visible() || !scrollbar_track().contains(pos)) return false;
+        sync_scroll_range();
+        const Rect thumb = scrollbar_thumb();
+        if (thumb.contains(pos)) {
+            drag_.begin(ScrollBarDrag::Axis::Vertical, pos.y, scroll_.offset());
+        } else {
+            const float page = std::max(1.0f, viewport_height()) * 0.9f;
+            scroll_.scroll_by(pos.y < thumb.pos.y ? -page : page, true);
+        }
+        return true;
+    }
+
+    bool on_mouse_move(glm::vec2 pos) override
+    {
+        if (!drag_.active()) return false;
+        const ScrollBarGeometry geometry{scrollbar_track(), scrollbar_thumb()};
+        scroll_.jump_to(drag_.update(pos.y, scroll_.max_offset(), geometry));
+        return true;
+    }
+
+    bool on_mouse_up(glm::vec2, int) override
+    {
+        if (!drag_.active()) return false;
+        drag_.end();
+        return true;
+    }
+
 protected:
+    // 列表可绘制/可滚动区域 Table 会覆写为表头下方
+    virtual Rect list_body() const { return {bounds_.pos, bounds_.size}; }
+
+    float scrollbar_width() const
+    {
+        const Rect body = list_body();
+        return content_height() > body.size.y + 0.5f
+            ? ui_theme().scrollbar_width + 2.0f
+            : 0.0f;
+    }
+    bool scrollbar_visible() const { return scrollbar_width() > 0.0f; }
+    Rect scrollbar_track() const
+    {
+        const Rect body = list_body();
+        const float width = scrollbar_width();
+        return {{body.pos.x + body.size.x - width, body.pos.y}, {width, body.size.y}};
+    }
+    Rect scrollbar_thumb() const
+    {
+        const Rect track = scrollbar_track();
+        const auto& t = ui_theme();
+        const float content = content_height();
+        const float body_h = track.size.y;
+        const float max_scroll = std::max(0.0f, content - body_h);
+        const float ratio = std::min(1.0f, body_h / std::max(1.0f, content));
+        const float thumb_h = std::max(t.scrollbar_min_thumb, body_h * ratio);
+        const float travel = std::max(0.0f, body_h - thumb_h);
+        const float y = track.pos.y
+            + (max_scroll > 0.0f ? travel * (scroll_.offset() / max_scroll) : 0.0f);
+        return {{track.pos.x + 1.0f, y},
+                {std::max(1.0f, track.size.x - 2.0f), thumb_h}};
+    }
+    bool scrollbar_contains(glm::vec2 pos) const
+    {
+        return scrollbar_visible() && scrollbar_track().contains(pos);
+    }
     float content_height() const
     {
         return static_cast<float>(item_count()) * row_height_;
@@ -196,6 +269,7 @@ protected:
     }
 
     ScrollState scroll_;
+    ScrollBarDrag drag_;
     int selected_ = -1;
     float row_height_ = 32.0f;
     std::function<void(int)> on_select_;

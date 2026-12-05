@@ -42,6 +42,16 @@ void EventRouter::prune()
         return node != nullptr && contains(root_, node);
     };
 
+    // 隐藏子树里的焦点必须释放 否则 Section 折叠 / TabView 换页后
+    // 键盘事件仍会送给看不见的控件
+    auto focusable_now = [&in_tree](const Node* node) {
+        if (!in_tree(node)) return false;
+        for (const Node* current = node; current != nullptr; current = current->parent()) {
+            if (!current->visible()) return false;
+        }
+        return true;
+    };
+
     if (hovered_.node) {
         if (!hovered_.valid()) {
             hovered_.clear();
@@ -56,7 +66,7 @@ void EventRouter::prune()
         press_.clear();
     }
 
-    focus_.prune(in_tree);
+    focus_.prune(focusable_now);
 }
 
 void EventRouter::update()
@@ -182,9 +192,14 @@ void EventRouter::dispatch_mouse_button(const event::InputEvent& event)
     if (is_down) {
         press_.begin(gesture::Target{target}, event.mouse_pos, button, elapsed_);
         if (press_.pressed()) {
-            // 只有左键抢焦点：右键不应改变焦点，否则右键菜单与焦点关系无法推理。
-            if (button == kButtonLeft && press_.pressed()->focusable()) {
-                set_focus(press_.pressed());
+            // 只有左键抢焦点 右键不改变焦点 否则右键菜单与焦点关系无法推理
+            // 点中不可聚焦子项时交给最近的 focusable 祖先 例如 Radio -> RadioGroup
+            if (button == kButtonLeft) {
+                Node* focus_target = press_.pressed();
+                while (focus_target != nullptr && !focus_target->focusable()) {
+                    focus_target = focus_target->parent();
+                }
+                if (focus_target != nullptr) set_focus(focus_target);
             }
             raise(press_.pressed(), Event::button_event(Event::Kind::MouseDown, event.mouse_pos, button));
         }

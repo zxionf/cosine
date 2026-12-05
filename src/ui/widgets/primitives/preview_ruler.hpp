@@ -41,8 +41,9 @@ public:
     }
 
 
-    bool on_mouse_down(glm::vec2 pos, int) override
+    bool on_mouse_down(glm::vec2 pos, int button) override
     {
+        if (!is_enabled() || button != 0) return false;
         scrubbing_ = true;
         seek_to(pos.x);
         return true;
