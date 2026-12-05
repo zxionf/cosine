@@ -44,7 +44,7 @@ Windows 依赖系统 Vulkan 运行时（显卡驱动）与 MSVC 运行库。
 1. `COSINE_CJK_FONT` 指定的 TTF/TTC
 2. 系统字体（Noto CJK、Source Han Sans、微软雅黑等）
 
-打包不包含 CJK 字体，详见 `packaging.md`。
+打包不包含 CJK 字体，运行期从系统字体或 `COSINE_CJK_FONT` 取。
 
 ## 升级流程
 

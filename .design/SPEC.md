@@ -1,6 +1,6 @@
 # Spec
 
-> 当前设计事实：只写现状。历史见 git、`docs/history.md` 与 `docs/review/`。
+> 当前设计事实：只写现状。历史见 git 与 `docs/review/`。
 
 ## 项目定位
 
@@ -16,7 +16,7 @@
 - GLFW：Linux Wayland + Windows，X11 为可选项。
 - GLM、STB（固定 commit）、FreeType。
 - Shader：Slang 为主，glslc 回退。
-- UI：自研 Widget 树，不引入第三方 UI 库。
+- UI：自研控件树（`Node` 单类），不引入第三方 UI 库。
 - 脚本：XEL 解释器（token/lexer/parser/AST/evaluator/environment）。
 
 ## 约束
@@ -35,7 +35,7 @@ src/backend/    window（GLFW+EventSource）、vulkan_context、surface、swap_c
                 设备级：vulkan_context / vulkan_resources / font_atlas_owner；
                 每窗口：surface / swap_chain / frame_loop / renderer（支持多窗口）
 src/graphics/   DrawList/DrawBatch/Vertex（零 GPU 依赖）、图元、FontAtlas、SdfAtlas、FrameStats、DisplayScale
-src/ui/         Widget 树、布局、事件、焦点、控件、主题、UISystem、UiRuntime（不依赖 model/backend）
+src/ui/         Node 控件树、布局、事件、焦点、控件、主题、UISystem、UiRuntime（不依赖 model/backend）
 src/model/      scene/property/timeline/easing/player、Command/CommandStack、serialize
 src/cosine/     编辑器（cosine_editor + cosine 可执行），含 SceneView / TimelineView 等领域视图
 src/events/     InputEvent、KeyCode/Modifier
@@ -94,7 +94,7 @@ return app.run([&](float dt) { editor.tick(dt); });
 
 ## UI 架构
 
-### Widget 树与布局
+### 控件树与布局
 
 - `children_` + `adopt()` 是唯一挂载入口；`parent` 非拥有指针。
 - 布局契约：`measure(constraints)` / `arrange(slot)`；`fixed_size()` 忽略约束；`fills_parent()` 铺满父容器。
@@ -115,12 +115,12 @@ return app.run([&](float dt) { editor.tick(dt); });
 - 裸容器（Vbox/Hbox/Grid/Wrap）也跟随 `theme.padding/spacing`，显式 `set_padding/set_spacing` 仍优先。
 - 布局字面量收进 `Theme`（dialog/window/splitter/section 一组度量），随 density 缩放。
 - 布局内核：`LinearLayout(axis)` 被 `Vbox`/`Hbox` 复用；`ui/layout/layout_utils.hpp` 收敛内容区与 Positioned 子项摆放。
-- `Widget::LayoutSpec` 是 align/flex/pct/aspect/fill 的只读快照 + 回写转发；`Align::baseline_align()` 支持文字基线对齐。
+- `Node::LayoutSpec` 是 align/flex/pct/aspect/fill 的只读快照 + 回写转发；`Align::baseline_align()` 支持文字基线对齐。
 
 ### 样式
 
 - `StyleRole`（12 种）+ `ControlState`（5 种）+ `TextSize`（3 档）是语义样式入口：
-  `Widget::visual_style(role, state)`；令牌→角色对照表见 `docs/ui_theme_tokens.md`。
+  `Node::visual_style(role, state)`；令牌→角色对照表见 `docs/ui_theme_tokens.md`。
 - 过渡按**角色分槽**：`StyleTransition` = `std::array<StyleSlot, 12>`，各角色独立 `from/to/progress`；
   一个控件一帧内可驱动多个角色而不串色。主题 revision 变化时逐槽重建。
   **不变量**：同一帧内一个角色只能用一种状态（需要两种外观时拆角色，如 `Track` / `Thumb`）。
@@ -131,7 +131,7 @@ return app.run([&](float dt) { editor.tick(dt); });
 
 ### 层级与排序
 
-- `Layer{Content, Floating, Modal}`；`Widget::layer_paint_order()` 是子项的唯一排序入口（浮层不是单独列表）。
+- `Layer{Content, Floating, Modal}`；`Node::layer_paint_order()` 是子项的唯一排序入口（浮层不是单独列表）。
 - 排序键：layer 升序 → z 升序（稳定）；绘制正序、命中反序、Tab 正序；`z_index` 仅层内生效。
 - 归属：普通控件 `Content`；`Tooltip`/`MenuPopup`/`MenuScrim`/`DropdownList` `Floating`；`Scrim`/模态 `Window`/`DialogHost` `Modal`。
 
@@ -150,7 +150,7 @@ return app.run([&](float dt) { editor.tick(dt); });
 - 几何统一由 `Window::chrome()` 派生：**标题高 = 字体 line box 高度**（不加 padding），`glyph`/`icon`/`inset`/`resize_margin`/`keep_visible` 同源；**绘制与命中共用这份几何**；折叠/展开图标两臂均为 45°。
 - `set_content_inset(px)`（默认 **0**）：内容相对窗口边框的内缩，纯视觉布局。
 - resize 命中带由 `theme.resize_margin`（默认 **4px**）决定：不占用内容布局。控件自己覆写 `Node::cursor_at(pos)` 自报光标；`UISystem::pointer_owner_at()` 沿命中链（最深优先）取第一个非 `Arrow` 者，**优于内容子控件命中**，并把它转给 `UiHost::set_cursor`。
-- 置顶是插入序语义：`raise()` 把自己移到父容器子项末尾（`Widget::raise_child`），不改写兄弟的 `z_index`。
+- 置顶是插入序语义：`raise()` 把自己移到父容器子项末尾（`Node::raise_child`），不改写兄弟的 `z_index`。
 - 关闭：`close()` 只隐藏；`destroy()` 交给 `on_destroy_`，未注册时从 root 延迟移除；`request_close()` 先问 `on_close_`，通过后**延迟到下一次 `layout()`** 才真正 `destroy()`（避免事件派发期间销毁自身）。
 - Esc 只在 `esc_closable()` 为真时关闭（模态窗口自动开启，普通窗口默认关闭）。
 - 模态期间的置顶与 Esc 是临时的：打开前快照，`release_modal` 时还原。
@@ -209,5 +209,5 @@ return app.run([&](float dt) { editor.tick(dt); });
 
 - 版本号唯一来源：根 `CMakeLists.txt` 的 `project(cosine VERSION ...)`。
 - 测试：`ctest` + ASAN + lavapipe 冒烟。
-- 打包：Linux `tar.gz` + Windows `zip`（内置产品本体 `cosine`），见 `docs/packaging.md`。
+- 打包：Linux `tar.gz` + Windows `zip`（内置产品本体 `cosine`）。
 - 任务管理：`sele`（`sele status` / `sele tree`）；`.sele/` 只通过 sele 命令读写。

@@ -8,7 +8,7 @@
 
 | 层 | 令牌 | 消费方式 |
 |---|---|---|
-| **样式** | 颜色 + 圆角档位 | 经 `StyleRole` 解析（`Widget::visual_style`）或直接读令牌 |
+| **样式** | 颜色 + 圆角档位 | 经 `StyleRole` 解析（`Node::visual_style`）或直接读令牌 |
 | **度量** | 尺寸 / 字号 / 间距 | 控件直接读（无角色语义） |
 | **策略** | 滚动 / 焦点 / 密度 / 过渡 | 控件或系统按开关分支 |
 
@@ -99,10 +99,10 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 | 令牌 | 取值 | 消费方 |
 |---|---|---|
 | `scroll_mode` | Smooth / Fast / Line | `ScrollView`（未显式覆盖时）、`ScrollState`、`Table` |
-| `focus_style` | Outline / Border | `Widget::append_focus_ring` |
-| `focus_policy` | Keyboard / Always / Never | `Widget::focus_visible`、`Dropdown`、`Editor` |
-| `focus_thickness` / `focus_offset` | 2 / 2 | `Widget::append_focus_ring` |
-| `transition_ms` | 120 | `Widget::transition_duration` |
+| `focus_style` | Outline / Border | `Node::append_focus_ring` |
+| `focus_policy` | Keyboard / Always / Never | `Node::focus_visible`、`Dropdown`、`Editor` |
+| `focus_thickness` / `focus_offset` | 2 / 2 | `Node::append_focus_ring` |
+| `transition_ms` | 120 | `Node::transition_duration` |
 | `pixel_snap` | true | `Label`、`Editor` |
 | `density` | Compact / Normal / Spacious | `Theme::with_density`（**唯一密度机制**，UI-43） |
 | `name` | "dark" / "light" | **显示用途**（About 页）；不参与样式解析 |

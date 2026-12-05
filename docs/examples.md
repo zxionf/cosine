@@ -8,7 +8,7 @@ cmake --build build -j
 cd build/examples && ./ui_demo
 ```
 
-> 对外演示与打包用的是产品本体 `build/src/cosine/cosine`（见 `packaging.md`），
+> 对外演示与打包用的是产品本体 `build/src/cosine/cosine`，
 > 示例只用于开发期验证具体子系统。
 
 ## 通用约定
