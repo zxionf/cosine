@@ -18,7 +18,6 @@ namespace xel::ui
 class Button : public Node
 {
 public:
-    // 语义：让通用代码不必 dynamic_cast 就知道这是按钮。
     NodeRole semantics_role() const override { return NodeRole::Button; }
     std::string_view semantics_label() const override { return label_; }
     explicit Button(std::string label, std::function<void()> handler = {})

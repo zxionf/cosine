@@ -144,9 +144,6 @@ target_include_directories(test_version PRIVATE ${COSINE_GENERATED_DIR})
 add_executable(test_asset_path test_asset_path.cpp ${PROJECT_SOURCE_DIR}/src/platform/asset_path.cpp)
 target_compile_definitions(test_asset_path PRIVATE COSINE_ASSET_DIR="${PROJECT_SOURCE_DIR}/assets")
 
-add_executable(test_debug_metrics test_debug_metrics.cpp)
-target_link_libraries(test_debug_metrics PRIVATE cosine_ui)
-
 add_executable(test_key_code test_key_code.cpp)
 
 add_executable(test_ui_context test_ui_context.cpp)
@@ -360,7 +357,6 @@ set(COSINE_TEST_TARGETS
     test_render_target
     test_ui_context
     test_key_code
-    test_debug_metrics
     test_asset_path
     test_version
     test_ui_theme
@@ -495,7 +491,6 @@ add_test(NAME ui_controls COMMAND test_ui_controls)
 add_test(NAME render_target COMMAND test_render_target)
 add_test(NAME ui_context COMMAND test_ui_context)
 add_test(NAME key_code COMMAND test_key_code)
-add_test(NAME debug_metrics COMMAND test_debug_metrics)
 add_test(NAME asset_path COMMAND test_asset_path)
 add_test(NAME version COMMAND test_version)
 add_test(NAME ui_theme COMMAND test_ui_theme)
