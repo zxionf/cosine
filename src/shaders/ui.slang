@@ -6,7 +6,7 @@ struct VSInput {
     float2 inHalf;
     float2 inExtra;
     // 图元种类：0 sprite/text，1 圆角矩形，2 圆角环，3 MTSDF 图集。
-    nointerpolation uint inKind;
+    uint inKind;
 };
 
 struct VSOutput

@@ -42,7 +42,12 @@ Application::Application(Options options)
     windows_.push_back(create_instance(std::move(options)));
 }
 
-Application::~Application() = default;
+Application::~Application()
+{
+    if (vulkan_context_ && vulkan_context_->device_ready()) {
+        vulkan_context_->device().waitIdle();
+    }
+}
 
 std::unique_ptr<Application::WindowInstance> Application::create_instance(Options options)
 {
@@ -248,10 +253,10 @@ int Application::run(const FrameFn& frame)
         if (exit_after > 0.0f && total_time >= exit_after) request_quit();
     }
 
-    destroy_closed_windows();
     if (vulkan_context_ && vulkan_context_->device_ready()) {
         vulkan_context_->device().waitIdle();
     }
+    destroy_closed_windows();
     return 0;
 }
 
