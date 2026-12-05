@@ -28,6 +28,12 @@
 #include "ui/style/theme.hpp"
 #include "ui/system/root.hpp"
 
+namespace xel::ui
+{
+class UISystem;
+class DebugWindow;
+} // namespace xel::ui
+
 #include <functional>
 #include <memory>
 #include <string>
@@ -73,7 +79,7 @@ public:
     // set_ui_scale 由 main 注入（Application::set_ui_scale）；留空则不提供缩放开关。
     // upload_atlas 由 main 注入（Renderer::upload_texture）；留空则图标画占位。
     Demo(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
-         AtlasUploadFn upload_atlas = {});
+         AtlasUploadFn upload_atlas = {}, ui::UISystem* uisys = nullptr);
     ~Demo();
 
     Demo(const Demo&) = delete;
@@ -112,10 +118,14 @@ public:
     const graphics::SdfAtlas& sdf_atlas() const { return sdf_atlas_; }
     // 图集所在的图片槽（0 基）；-1 表示还没上传。
     int sdf_slot() const { return sdf_slot_; }
-    void set_sdf_slot(int slot) { sdf_slot_ = slot; }
-
-    // ── 交互反馈：任何分区都可以调用，写到状态栏 ──────────────────────
+    // 交互反馈 任何分区都可以调用 写到状态栏
     void note(std::string text);
+
+    // 调试窗口 首次打开时才创建 避免默认多一个 root 子项
+    void show_debug_window(int tab = -1);
+    void toggle_debug_window();
+    bool debug_window_visible() const;
+    ui::DebugWindow* debug_window() const;
 
     // ── 每帧（main 调用）：刷新状态栏 ──────────────────────────────
     void update(float dt, const graphics::FrameStats& stats, ui::Node* hovered,
@@ -133,6 +143,8 @@ private:
     Shell shell_;
     std::function<void(float)> set_ui_scale_;
     AtlasUploadFn upload_atlas_;
+    ui::UISystem* uisys_ = nullptr;
+    std::unique_ptr<ui::DebugWindow> debug_window_;
 
     bool dark_ = true;
     bool rounded_ = true;
@@ -153,7 +165,7 @@ private:
 
 // 创建演示台：构建外壳 + 显示首个分区（或 COSINE_DEMO_SECTION 指定的分区）。
 std::unique_ptr<Demo> create(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
-                             AtlasUploadFn upload_atlas = {});
+                             AtlasUploadFn upload_atlas = {}, ui::UISystem* uisys = nullptr);
 
 // ── 分区构建辅助（各 sections/*.cpp 共用）─────────────────────────
 // 说明文字（自动换行）。

@@ -16,6 +16,7 @@ namespace xel::ui
 class UIRoot;
 class UISystem;
 class DialogHost;
+class DebugWindow;
 } // namespace xel::ui
 
 namespace xel::editor
@@ -24,7 +25,6 @@ class Shell;
 class ProjectActions;
 class ResourceBrowser;
 class SettingsWindow;
-class DebugWindow;
 
 // 编辑器组合根：拥有文档、动作表、外壳、工具窗与纹理缓存。
 class Editor
@@ -99,7 +99,7 @@ private:
 
     std::unique_ptr<ResourceBrowser> resource_browser_;
     std::unique_ptr<SettingsWindow> settings_window_;
-    std::unique_ptr<DebugWindow> debug_window_;
+    std::unique_ptr<ui::DebugWindow> debug_window_;
 
     std::function<void()> quit_;
     ui::DialogHost* close_dialog_ = nullptr;

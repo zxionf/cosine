@@ -33,7 +33,8 @@ int main()
                     return -1;
                 }
                 return icon_slot;
-            });
+            },
+            &app.ui().uisys());
 
         // 离屏导出：定格一帧后写 PNG（用于文档截图与回归对比）。
         // COSINE_EXPORT_SIZE=WxH 可导出比窗口更高的画面，便于截下一屏之外的分区内容。

@@ -16,7 +16,6 @@ add_library(cosine_editor STATIC
     shell/status_bar.cpp
     shell/theme_builder.cpp
     util/texture_cache.cpp
-    debug_window.cpp
     resource_browser.cpp
     settings_window.cpp
 )

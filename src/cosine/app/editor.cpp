@@ -3,7 +3,7 @@
 #include "app/export.hpp"
 #include "app/project_actions.hpp"
 #include "app/shell.hpp"
-#include "debug_window.hpp"
+#include "ui/widgets/composites/debug_window.hpp"
 #include "platform/asset_path.hpp"
 #include "resource_browser.hpp"
 #include "settings/settings_io.hpp"
@@ -24,6 +24,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <string_view>
 #include <utility>
 
 namespace xel::editor
@@ -90,11 +91,22 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
     resource_browser_->set_on_status([this](const std::string& text) { set_status(text); });
 
     settings_window_ = std::make_unique<SettingsWindow>(*root_, *this);
-    debug_window_ = std::make_unique<DebugWindow>(*root_);
+    debug_window_ = std::make_unique<ui::DebugWindow>(*root_);
 
     if (std::getenv("COSINE_EDITOR_OPEN") != nullptr) project_actions_->open_dialog();
+    if (std::getenv("COSINE_DEBUG_TARGET") != nullptr && debug_window_ != nullptr
+        && !root_->children().empty()) {
+        debug_window_->set_target(root_->children().front().get());
+    }
     if (std::getenv("COSINE_EDITOR_DEBUG") != nullptr && debug_window_ != nullptr) {
         debug_window_->show();
+    }
+    if (const char* tab = std::getenv("COSINE_DEBUG_TAB")) {
+        const std::string_view name(tab);
+        const int index = name == "layout" ? 1
+            : (name == "font" || name == "text") ? 2
+            : name == "stats" ? 3 : 0;
+        debug_window_->set_active_tab(index);
     }
     if (const char* image = std::getenv("COSINE_EDITOR_IMAGE")) import_image(image);
     // 离屏导出冒烟：设了环境变量就导出一次（PNG 或帧序列）。
@@ -123,7 +135,10 @@ void Editor::tick(float dt)
         const float ms = gfx_->stats().frame_time_ms;
         shell_->set_fps(ms > 0.0f ? 1000.0f / ms : 0.0f);
     }
-    if (debug_window_ != nullptr) debug_window_->update(*uisys_, dt);
+    if (debug_window_ != nullptr) {
+        if (gfx_ != nullptr) debug_window_->set_frame_stats(gfx_->stats());
+        debug_window_->update(*uisys_, dt);
+    }
 }
 
 void Editor::toggle_playback()

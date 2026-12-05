@@ -4,6 +4,9 @@ include_directories(${PROJECT_SOURCE_DIR}/interpreter)
 add_executable(test_ui_table test_ui_table.cpp)
 target_link_libraries(test_ui_table PRIVATE cosine_ui)
 
+add_executable(test_ui_debug_window test_ui_debug_window.cpp)
+target_link_libraries(test_ui_debug_window PRIVATE cosine_ui)
+
 add_executable(test_ui_tree test_ui_tree.cpp)
 target_link_libraries(test_ui_tree PRIVATE cosine_ui)
 
@@ -109,6 +112,7 @@ add_executable(test_ui_demo
     ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/data.cpp
     ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/overlay.cpp
     ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/icons.cpp
+    ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/debug.cpp
 )
 target_include_directories(test_ui_demo PRIVATE
     ${PROJECT_SOURCE_DIR}/examples/ui_demo
@@ -433,6 +437,7 @@ set(COSINE_TEST_TARGETS
     test_ui_dialog
     test_ui_menu_bar
     test_ui_table
+    test_ui_debug_window
     test_ui_tree
     test_ui_tooltip
     test_editor_document
@@ -575,6 +580,7 @@ add_test(NAME ui_tab_view COMMAND test_ui_tab_view)
 add_test(NAME ui_dialog COMMAND test_ui_dialog)
 add_test(NAME ui_menu_bar COMMAND test_ui_menu_bar)
 add_test(NAME ui_table COMMAND test_ui_table)
+add_test(NAME ui_debug_window COMMAND test_ui_debug_window)
 add_test(NAME ui_tree COMMAND test_ui_tree)
 add_test(NAME ui_tooltip COMMAND test_ui_tooltip)
 add_test(NAME text_utf8 COMMAND test_text)

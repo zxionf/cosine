@@ -1,7 +1,7 @@
 #include "editor.hpp"
 
 #include "app/project_actions.hpp"
-#include "debug_window.hpp"
+#include "ui/widgets/composites/debug_window.hpp"
 #include "resource_browser.hpp"
 #include "settings_window.hpp"
 

@@ -8,6 +8,9 @@
 //   5. 状态栏：update() 后文本包含当前分区名与指标。
 #include "demo.hpp"
 
+#include "ui/widgets/composites/debug_window.hpp"
+
+#include "events/event.hpp"
 #include "ui/system/ui_system.hpp"
 
 #include <cstdio>
@@ -43,7 +46,7 @@ struct Fixture
     ui::UISystem ui{std::move(root)};
     std::unique_ptr<demo::Demo> demo;
 
-    Fixture() { demo = demo::create(*ui.root(), {}); }
+    Fixture() { demo = demo::create(*ui.root(), {}, {}, &ui); }
 };
 } // namespace
 
@@ -159,6 +162,44 @@ void test_status_line()
           "note() is surfaced in the status bar");
 }
 
+
+// 6) 调试窗口按需创建：默认不占 root，打开后作为第二个 root 子项存在。
+void test_debug_window_integration()
+{
+    Fixture fixture;
+    check(!fixture.demo->debug_window_visible(), "debug window starts hidden");
+    check(fixture.ui.root()->child_count() == 1, "debug window is lazy-created");
+    check(fixture.demo->debug_window() == nullptr, "no debug widget before first open");
+
+    fixture.demo->show_debug_window(3);
+    check(fixture.demo->debug_window_visible(), "debug window opens on demand");
+    check(fixture.demo->debug_window() != nullptr, "debug widget exists after open");
+    check(fixture.demo->debug_window()->active_tab() == 3, "debug window honors initial tab");
+    check(fixture.ui.root()->child_count() == 2, "debug window is attached to root");
+
+    fixture.demo->toggle_debug_window();
+    check(!fixture.demo->debug_window_visible(), "toggle hides the debug window");
+    check(fixture.ui.root()->child_count() == 2, "hidden window stays for reopening");
+
+    fixture.demo->show_debug_window(0);
+    check(fixture.demo->debug_window_visible(), "debug window reopens after hide");
+}
+
+// 7) F12 由 Demo 安装的全局快捷键打开 / 关闭调试窗口。
+void test_debug_window_shortcut()
+{
+    Fixture fixture;
+    event::InputEvent key;
+    key.type = event::InputEvent::Type::KeyDown;
+    key.key = event::KeyCode::F12;
+
+    check(!fixture.demo->debug_window_visible(), "shortcut starts with hidden debug window");
+    fixture.ui.dispatch(key);
+    check(fixture.demo->debug_window_visible(), "F12 opens the debug window");
+    fixture.ui.dispatch(key);
+    check(!fixture.demo->debug_window_visible(), "F12 closes the debug window");
+}
+
 int main()
 {
     test_section_registry();
@@ -166,6 +207,8 @@ int main()
     test_section_switching_is_lazy();
     test_theme_switches();
     test_status_line();
+    test_debug_window_integration();
+    test_debug_window_shortcut();
 
     std::printf("ui demo: %d passed, %d failed\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;

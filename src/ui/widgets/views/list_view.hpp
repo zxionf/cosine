@@ -56,6 +56,12 @@ public:
     void set_scroll_mode(ScrollMode mode) { scroll_.set_mode(mode); }
     void set_scroll_smoothing(float seconds) { scroll_.set_smoothing(seconds); }
     float scroll_offset() const { return scroll_.offset(); }
+    // 程序化恢复滚动位置 结构重建后使用
+    void set_scroll_offset(float offset)
+    {
+        sync_scroll_range();
+        scroll_.jump_to(offset);
+    }
 
     // 子类实现：条目总数与单行绘制（背景/斑马纹由子类决定，基类不介入）。
     virtual std::size_t item_count() const = 0;

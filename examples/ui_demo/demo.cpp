@@ -2,6 +2,9 @@
 #include "sections/sections.hpp"
 
 #include "platform/asset_path.hpp"
+#include "ui/widgets/composites/debug_window.hpp"
+#include "events/event.hpp"
+#include "ui/system/ui_system.hpp"
 #include "ui/widgets/composites/menu_bar.hpp"
 #include "ui/widgets/composites/scroll_panel.hpp"
 #include "ui/widgets/containers/panel.hpp"
@@ -41,6 +44,8 @@ const std::vector<Section>& registry()
          &sections::build_media},
         {"icons", "图标（MTSDF）", "同一份距离场图集在 16~64px 下的清晰度，以及无图集时的降级。",
          &sections::build_icons},
+        {"debug", "调试窗口", "内置 DebugWindow：控件树、属性编辑、布局、字体调试与运行统计。",
+         &sections::build_debug},
     };
     return kSections;
 }
@@ -134,8 +139,10 @@ void gap(ui::Node& parent, float height)
 
 
 // ── Demo ──────────────────────────────────────────────────────────
-Demo::Demo(ui::UIRoot& root, std::function<void(float)> set_ui_scale, AtlasUploadFn upload_atlas)
-: root_{&root}, set_ui_scale_(std::move(set_ui_scale)), upload_atlas_(std::move(upload_atlas))
+Demo::Demo(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
+           AtlasUploadFn upload_atlas, ui::UISystem* uisys)
+: root_{&root}, set_ui_scale_(std::move(set_ui_scale)), upload_atlas_(std::move(upload_atlas)),
+  uisys_(uisys)
 {
     // MTSDF 图集：缺失时只影响图标分区（画占位方块），不影响其它页面。
     {
@@ -160,9 +167,31 @@ Demo::Demo(ui::UIRoot& root, std::function<void(float)> set_ui_scale, AtlasUploa
     } else {
         show_section(0);
     }
+    if (uisys_ != nullptr) {
+        uisys_->set_global_key_handler([this](const xel::event::InputEvent& event) {
+            if (event.type == xel::event::InputEvent::Type::KeyDown
+                && event.key == xel::event::KeyCode::F12) {
+                toggle_debug_window();
+                return true;
+            }
+            return false;
+        });
+    }
+    if (std::getenv("COSINE_DEMO_DEBUG") != nullptr) {
+        int tab = -1;
+        if (const char* name = std::getenv("COSINE_DEMO_DEBUG_TAB")) {
+            const std::string_view value(name);
+            tab = value == "layout" ? 1 : (value == "text" || value == "font") ? 2
+                : value == "stats" ? 3 : 0;
+        }
+        show_debug_window(tab);
+    }
 }
 
-Demo::~Demo() = default;
+Demo::~Demo()
+{
+    if (uisys_ != nullptr) uisys_->set_global_key_handler({});
+}
 
 const Section& Demo::section() const
 {
@@ -240,6 +269,9 @@ void Demo::build_top_bar(ui::Vbox& column)
             section.title, [this, i] { show_section(static_cast<int>(i)); },
             i < 9 ? std::to_string(i + 1) : std::string{}));
     }
+    view_items.push_back(ui::MenuItem::separator_item());
+    view_items.push_back(
+        ui::MenuItem::make("调试窗口", [this] { toggle_debug_window(); }, "F12"));
 
     std::vector<ui::MenuItem> theme_items{
         ui::MenuItem::make("切换 暗色 / 亮色", [this] { toggle_dark(); }, "T"),
@@ -282,6 +314,10 @@ void Demo::build_top_bar(ui::Vbox& column)
     auto focus = std::make_unique<ui::Button>("焦点");
     focus->set_on_click([this] { cycle_focus_policy(); });
     bar_ref.add(std::move(focus));
+
+    auto debug = std::make_unique<ui::Button>("调试");
+    debug->set_on_click([this] { toggle_debug_window(); });
+    bar_ref.add(std::move(debug));
 
     column.add(std::move(bar));
 }
@@ -426,15 +462,59 @@ void Demo::set_ui_scale(float scale)
     note(text);
 }
 
+
+// ── 调试窗口 ──────────────────────────────────────────────────────
+ui::DebugWindow* Demo::debug_window() const
+{
+    return debug_window_.get();
+}
+
+bool Demo::debug_window_visible() const
+{
+    return debug_window_ != nullptr && debug_window_->visible();
+}
+
+void Demo::show_debug_window(int tab)
+{
+    if (debug_window_ == nullptr) {
+        ui::DebugWindow::Options options;
+        options.title = "UI Demo Debug";
+        options.position = {std::max(20.0f, root_->width() - 800.0f), 90.0f};
+        options.size = {760.0f, 620.0f};
+        options.follow_hover = true;
+        debug_window_ = std::make_unique<ui::DebugWindow>(*root_, options);
+    }
+    if (debug_window_->target() == nullptr && !root_->children().empty()) {
+        debug_window_->set_target(root_->children().front().get());
+        debug_window_->set_follow_hover(true);
+    }
+    if (tab >= 0) debug_window_->set_active_tab(tab);
+    if (!debug_window_->visible()) debug_window_->show();
+    if (uisys_ != nullptr) debug_window_->update(*uisys_, 0.0f);
+    note("调试窗口：打开（左树选控件 或 Pick hover 跟随）");
+}
+
+void Demo::toggle_debug_window()
+{
+    if (debug_window_visible()) {
+        debug_window_->hide();
+        note("调试窗口：关闭");
+        return;
+    }
+    show_debug_window();
+}
 // ── 反馈与每帧 ────────────────────────────────────────────────────
 void Demo::note(std::string text)
 {
     note_ = std::move(text);
 }
-
-void Demo::update(float /*dt*/, const graphics::FrameStats& stats, ui::Node* hovered,
+void Demo::update(float dt, const graphics::FrameStats& stats, ui::Node* hovered,
                   ui::Node* focused)
 {
+    if (debug_window_ != nullptr && uisys_ != nullptr && debug_window_->visible()) {
+        debug_window_->set_frame_stats(stats);
+        debug_window_->update(*uisys_, dt);
+    }
     if (shell_.status == nullptr) return;
 
     const Section& current = section();
@@ -457,8 +537,9 @@ void Demo::update(float /*dt*/, const graphics::FrameStats& stats, ui::Node* hov
 
 // ── 工厂 ──────────────────────────────────────────────────────────
 std::unique_ptr<Demo> create(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
-                             AtlasUploadFn upload_atlas)
+                             AtlasUploadFn upload_atlas, ui::UISystem* uisys)
 {
-    return std::make_unique<Demo>(root, std::move(set_ui_scale), std::move(upload_atlas));
+    return std::make_unique<Demo>(root, std::move(set_ui_scale), std::move(upload_atlas),
+                                  uisys);
 }
 } // namespace demo
