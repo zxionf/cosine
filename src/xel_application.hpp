@@ -97,7 +97,6 @@ private:
     std::unique_ptr<backend::vulkan::VulkanContext> vulkan_context_;
     std::unique_ptr<backend::vulkan::VulkanResources> resources_;
     std::unique_ptr<backend::vulkan::FontAtlasOwner> fonts_;
-    // 设备级：管线缓存 / pipeline / 布局只建一份，所有窗口的 Renderer 共用。
     std::unique_ptr<backend::vulkan::PipelineCache> pipeline_cache_;
 
     std::vector<std::unique_ptr<WindowInstance>> windows_;

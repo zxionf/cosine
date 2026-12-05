@@ -12,16 +12,6 @@
 
 namespace xel::ui::paint
 {
-// 绘制部件（设计 §4.7）：把每个控件 append_to 里反复抄的三件事收成一处。
-//
-// 之前的状态（实测）：`append_focus_ring` 13 处手写、"fill + 可选边框" 12 处重复、
-// "文字水平垂直居中" 6 处各写 4~6 行。它们都是**纯函数**（不持有状态、不做决策），
-// 所以做成自由函数而不是部件对象：零存储、零虚函数、编译器可内联。
-
-// 底 + 边框（边框宽度为 0 时自动跳过）。radius 传已算好的圆角档位。
-//
-// 两者都是解析 SDF（一个 quad），边缘 AA 在 fragment 里完成，
-// 所以不需要 fringe，也没有「填充与边框边带重叠」的问题。
 inline void box(graphics::DrawList& list, Rect bounds, const BoxStyle& style, float radius)
 {
     const glm::vec4 rect{bounds.pos.x, bounds.pos.y, bounds.size.x, bounds.size.y};
