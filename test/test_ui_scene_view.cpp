@@ -17,7 +17,7 @@ std::size_t vertex_count(const graphics::DrawList& list)
     return total;
 }
 
-// 场景坐标系与视图坐标系对齐（画布 200×200、1:1）。
+// 场景坐标系与视图坐标系对齐（画布 200×200、1:1）
 void identity_view(ui::SceneView& view, glm::vec2 size = {200.0f, 200.0f})
 {
     view.set_canvas_size(size);
@@ -78,7 +78,7 @@ void test_hidden_subtree_skipped()
     graphics::DrawList list;
     list.set_full_clip({0.0f, 0.0f, 800.0f, 600.0f});
     view.append_to(list);
-    // 只剩画布框，没有节点几何。
+    // 只剩画布框 没有节点几何
     assert(vertex_count(list) == frame_vertex_count());
 }
 
@@ -102,7 +102,7 @@ void test_parent_transform_accumulates()
 
     const graphics::Vertex* batch = vertex_with_color(list, {1.0f, 0.0f, 0.0f, 1.0f});
     assert(batch != nullptr);
-    // 父 (50,30) + 子 (10,5) = (60,35)。
+    // 父 (50,30) + 子 (10,5) = (60,35)
     assert(std::fabs(batch[0].pos.x - 60.0f) < 1e-3f);
     assert(std::fabs(batch[0].pos.y - 35.0f) < 1e-3f);
 }
@@ -126,7 +126,7 @@ void test_scale_accumulates()
 
     const graphics::Vertex* batch = vertex_with_color(list, {1.0f, 0.0f, 0.0f, 1.0f});
     assert(batch != nullptr);
-    // 矩形宽 = 10 * 2 = 20：第 2 个顶点 x = 20。
+    // 矩形宽 = 10 * 2 = 20：第 2 个顶点 x = 20
     assert(std::fabs(batch[1].pos.x - 20.0f) < 1e-3f);
 }
 
@@ -142,7 +142,7 @@ void test_empty_scene()
     assert(vertex_count(list) == frame_vertex_count());
 }
 
-// fit：画布按 padding 完整可见，居中。
+// fit：画布按 padding 完整可见 居中
 void test_fit_camera()
 {
     scene::Scene s;
@@ -156,12 +156,12 @@ void test_fit_camera()
     const ui::Rect rect = view.canvas_rect();
     assert(std::fabs(rect.size.x - 200.0f * expected) < 1e-3f);
     assert(std::fabs(rect.size.y - 100.0f * expected) < 1e-3f);
-    // 居中：左右/上下留白一致。
+    // 居中：左右/上下留白一致
     assert(std::fabs(rect.pos.x - (400.0f - rect.size.x) * 0.5f) < 1e-3f);
     assert(std::fabs(rect.pos.y - (200.0f - rect.size.y) * 0.5f) < 1e-3f);
 }
 
-// 缩放锚点：光标下的场景点缩放后仍在光标下。
+// 缩放锚点：光标下的场景点缩放后仍在光标下
 void test_zoom_at_keeps_anchor()
 {
     scene::Scene s;
@@ -177,7 +177,7 @@ void test_zoom_at_keeps_anchor()
     assert(std::fabs(view.zoom() - 2.0f) < 1e-4f);
 }
 
-// 命中：重叠时取后绘制的子节点；空白返回 invalid；画布外的节点仍按视图坐标命中。
+// 命中：重叠时取后绘制的子节点；空白返回 invalid；画布外的节点仍按视图坐标命中
 void test_pick_node()
 {
     scene::Scene s;

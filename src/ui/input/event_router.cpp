@@ -27,7 +27,7 @@ void EventRouter::set_focus(Node* node)
 
 void EventRouter::focus_next(bool backwards)
 {
-    // 模态时 Tab 只在最上层模态窗口内循环。
+    // 模态时 Tab 只在最上层模态窗口内循环
     Node* scope = root_ != nullptr ? root_->modal_top() : nullptr;
     focus_.next(root_, scope, backwards);
 }
@@ -36,8 +36,8 @@ void EventRouter::prune()
 {
     // 两种失效路径：
     // 1) 控件已被容器直接销毁（令牌过期）——不能再调用任何虚函数；
-    // 2) 控件还在，但已从树上移除（如 overlay 被移除，layout 时才销毁）——
-    //    先通知 leave/lost，再清理目标。
+    // 2) 控件还在 但已从树上移除（如 overlay 被移除 layout 时才销毁）——
+    //    先通知 leave/lost 再清理目标
     auto in_tree = [this](const Node* node) {
         return node != nullptr && contains(root_, node);
     };
@@ -87,7 +87,7 @@ Node* EventRouter::pointer_owner_at(glm::vec2 pos) const
 bool EventRouter::raise(Node* target, Event event) const
 {
     if (target == nullptr) return false;
-    // 派发统一走 on_event（Event 带 phase / consumed），冒泡遇到 consumed 即停。
+    // 派发统一走 on_event（Event 带 phase / consumed） 冒泡遇到 consumed 即停
     return bubble_to_root(target, [&](Node* node) {
         event.phase = node == target ? Event::Phase::Target : Event::Phase::Bubble;
         return node->on_event(event) || event.consumed;
@@ -103,7 +103,7 @@ void EventRouter::update_resize_cursor(glm::vec2 pos)
 
 void EventRouter::dispatch(const event::InputEvent& event)
 {
-    // 记录最新指针位置：长按/双击判定用。
+    // 记录最新指针位置：长按/双击判定用
     switch (event.type) {
         case event::InputEvent::Type::MouseMove:
         case event::InputEvent::Type::MouseButtonDown:
@@ -114,7 +114,7 @@ void EventRouter::dispatch(const event::InputEvent& event)
             break;
     }
 
-    // 输入来源决定焦点环是否可见：键盘操作期间显示，鼠标操作期间隐藏。
+    // 输入来源决定焦点环是否可见：键盘操作期间显示 鼠标操作期间隐藏
     if (context_ != nullptr) {
         switch (event.type) {
             case event::InputEvent::Type::KeyDown:
@@ -170,7 +170,7 @@ void EventRouter::dispatch_mouse_move(const event::InputEvent& event)
         raise(hovered_, Event::pointer(Event::Kind::MouseMove, event.mouse_pos));
     }
 
-    // 悬停时更新 resize 光标（拖动分支会提前 return，保持当前形状）。
+    // 悬停时更新 resize 光标（拖动分支会提前 return 保持当前形状）
     update_resize_cursor(event.mouse_pos);
 }
 
@@ -179,10 +179,10 @@ void EventRouter::dispatch_mouse_button(const event::InputEvent& event)
     const bool is_down = event.type == event::InputEvent::Type::MouseButtonDown;
     const int button = event.mouse_button;
 
-    // 让控件能读到 Shift/Ctrl：鼠标回调本身不携带修饰键。
+    // 让控件能读到 Shift/Ctrl：鼠标回调本身不携带修饰键
     if (context_ != nullptr) context_->modifiers = event.mods;
 
-    // 光标自报者优先：窗口 resize 边这类控件声明「这里的指针交互归我」。
+    // 光标自报者优先：窗口 resize 边这类控件声明「这里的指针交互归我」
     const auto path = hit_path(event.mouse_pos);
     Node* target = path.empty() ? nullptr : path.back();
     if (is_down) {
@@ -220,7 +220,7 @@ void EventRouter::dispatch_mouse_button(const event::InputEvent& event)
 
     if (pressed != target) return;
 
-    // 右键：只发 on_right_click，不触发 on_click，也不参与双击。
+    // 右键：只发 on_right_click 不触发 on_click 也不参与双击
     if (button == kButtonRight) {
         raise(pressed, Event::pointer(Event::Kind::RightClick, event.mouse_pos));
         return;
@@ -228,10 +228,10 @@ void EventRouter::dispatch_mouse_button(const event::InputEvent& event)
 
     raise(pressed, Event::button_event(Event::Kind::Click, event.mouse_pos, button));
 
-    // 双击判定：同目标 + 同按钮 + 时间/位置都在阈值内。
+    // 双击判定：同目标 + 同按钮 + 时间/位置都在阈值内
     if (press_.double_click().register_click(gesture::Target{pressed}, event.mouse_pos, button,
                                              elapsed_, thresholds_)) {
-        // 长按已经触发时不再追加双击，避免两套手势同时生效。
+        // 长按已经触发时不再追加双击 避免两套手势同时生效
         if (!long_fired) {
             raise(pressed, Event::button_event(Event::Kind::DoubleClick, event.mouse_pos, button));
         }

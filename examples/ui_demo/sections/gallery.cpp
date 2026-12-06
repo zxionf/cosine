@@ -1,4 +1,4 @@
-// 单页控件总览：按控件类别分组 不写说明文字。
+// 单页控件总览 按控件类别分组
 #include "sections/sections.hpp"
 
 #include "ui/widgets/composites/dialog.hpp"

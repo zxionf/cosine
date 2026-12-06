@@ -169,7 +169,7 @@ std::shared_ptr<Expr> Parser::assignment() {
             return std::make_shared<Assign>(name, value);
         }
 
-        error(equals, "Invalid assignment target."); 
+        error(equals, "Invalid assignment target.");
     }
     return expr;
 }
@@ -212,8 +212,8 @@ std::shared_ptr<Expr> Parser::equality() {
 
 /*
 * 假设当前 token 是 PLUS
-* match(PLUS, MINUS, STAR);  // 返回 true，token 被消费
-* match(NUMBER, STRING);     // 返回 false，token 未被消费
+* match(PLUS, MINUS, STAR);  // 返回 true token 被消费
+* match(NUMBER, STRING);     // 返回 false token 未被消费
 */
 template<typename... Type>
 bool Parser::match(Type... types) {

@@ -23,7 +23,7 @@ class Dropdown;
 
 namespace detail
 {
-// 下拉列表浮层：绘制选项、处理悬停与点击。
+// 下拉列表浮层：绘制选项、处理悬停与点击
 class DropdownList : public Node
 {
 public:
@@ -65,7 +65,7 @@ private:
 };
 } // namespace detail
 
-// 下拉选择：点击展开 overlay 列表，支持方向键、Home/End、Enter 选择与 Esc 关闭。
+// 下拉选择：点击展开 overlay 列表 支持方向键、Home/End、Enter 选择与 Esc 关闭
 class Dropdown : public Node
 {
 public:
@@ -123,7 +123,7 @@ public:
         const auto& t = ui_theme();
         const float row = row_height();
         const float width = std::max(bounds_.size.x, min_width());
-        // 上下各留一份 padding：否则行从顶部开始画，底部会多出空白、顶部贴边。
+        // 上下各留一份 padding：否则行从顶部开始画 底部会多出空白、顶部贴边
         const float height = static_cast<float>(options_.size()) * row + t.padding * 2.0f;
 
         auto scrim = std::make_unique<ui::Scrim>(0.0f);
@@ -265,12 +265,12 @@ public:
 
     void on_focus_lost() override
     {
-        // 必须先走基类：否则 focused_ 保持 true，边框会一直用强调色。
+        // 必须先走基类：否则 focused_ 保持 true 边框会一直用强调色
         Node::on_focus_lost();
         close();
     }
 
-    // 供列表浮层回调。
+    // 供列表浮层回调
     void commit(int index)
     {
         set_selected(index);
@@ -300,7 +300,7 @@ private:
                 text_w = std::max(text_w, graphics::FontAtlas::estimate_text_width(option, t.text_size));
             }
         }
-        // 列表至少 160px，避免选项较短时弹层过窄、与下层文本重叠。
+        // 列表至少 160px 避免选项较短时弹层过窄、与下层文本重叠
         return std::max(160.0f, text_w + t.padding * 4.0f + 24.0f);
     }
 

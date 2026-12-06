@@ -9,7 +9,7 @@ namespace gdemo
 {
 namespace
 {
-// 管线是预乘 alpha（One / OneMinusSrcAlpha）：半透明颜色必须先把 rgb 乘 alpha。
+// 管线是预乘 alpha（One / OneMinusSrcAlpha）：半透明颜色必须先把 rgb 乘 alpha
 glm::vec4 premultiply(glm::vec4 color)
 {
     return {color.r * color.a, color.g * color.a, color.b * color.a, color.a};
@@ -167,7 +167,7 @@ void Canvas::rounded_rect(glm::vec2 pos, glm::vec2 size, float radius, glm::vec4
         quad(a, {a.x + w, a.y}, {a.x + w, a.y + h}, {a.x, a.y + h}, color);
         return;
     }
-    // 中间十字 + 四条边 + 四个角扇。
+    // 中间十字 + 四条边 + 四个角扇
     quad({a.x + r, a.y}, {a.x + w - r, a.y}, {a.x + w - r, a.y + h}, {a.x + r, a.y + h}, color);
     quad({a.x, a.y + r}, {a.x + r, a.y + r}, {a.x + r, a.y + h - r}, {a.x, a.y + h - r}, color);
     quad({a.x + w - r, a.y + r}, {a.x + w, a.y + r}, {a.x + w, a.y + h - r},
@@ -229,7 +229,7 @@ void Canvas::dashed_line(glm::vec2 a, glm::vec2 b, float width, float dash, floa
     const float total = std::sqrt(delta.x * delta.x + delta.y * delta.y);
     if (total < 1e-6f) return;
     const glm::vec2 dir = delta / total;
-    // dash / gap 是世界长度：换算到屏幕，至少 1px 以免缩小时退化。
+    // dash / gap 是世界长度：换算到屏幕 至少 1px 以免缩小时退化
     const float dash_px = std::max(camera_.length_to_screen(dash), 1.0f);
     const float gap_px = std::max(camera_.length_to_screen(gap), 1.0f);
     const float step = dash_px + gap_px;
@@ -256,7 +256,7 @@ void Canvas::circle(glm::vec2 center, float radius, glm::vec4 color)
 {
     const float screen_radius = camera_.length_to_screen(radius);
     if (screen_radius < 0.25f) return;
-    // 屏幕半径越大，弧越圆；缩到很小时退化为多边形（正是要观察的现象）。
+    // 屏幕半径越大 弧越圆；缩到很小时退化为多边形（正是要观察的现象）
     const int segments = std::clamp(static_cast<int>(std::ceil(screen_radius * 0.35f)), 12, 180);
     fan(screen_of(center), screen_radius, segments, color);
 }
@@ -282,7 +282,7 @@ void Canvas::polyline(std::span<const glm::vec2> points, float width, glm::vec4 
 void Canvas::grid(glm::vec2 min, glm::vec2 max, float step, glm::vec4 color)
 {
     if (step <= 0.0f) return;
-    // 网格在屏幕上太密就不画（缩放实验里能明显看到「细节按缩放启用/消失」）。
+    // 网格在屏幕上太密就不画（缩放实验里能明显看到「细节按缩放启用/消失」）
     if (camera_.length_to_screen(step) < 3.0f) return;
     for (float x = min.x; x <= max.x + 0.001f; x += step) {
         line({x, min.y}, {x, max.y}, 1.0f, color);

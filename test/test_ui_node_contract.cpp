@@ -1,11 +1,11 @@
-// UI-47：Widget 减法的契约测试。
+// UI-47：Widget 减法的契约测试
 //
 // 三条不变量（对应 .design/ui-redesign.md K5 与 docs/todo-ui.md R1）：
-//   1. 16 个「从未被任何子类覆写」的虚函数已降级为普通函数——派生类即使写同名函数，
+//   1. 16 个「从未被任何子类覆写」的虚函数已降级为普通函数——派生类即使写同名函数
 //      经基类指针调用也不会被多态分派（这是「假扩展点」的反证）；
-//   2. 叶子默认 measure/arrange 与旧样板等价（首选取 clamp、arrange 只写几何），
+//   2. 叶子默认 measure/arrange 与旧样板等价（首选取 clamp、arrange 只写几何）
 //      二者现在是 Node 的默认实现（不再有 LeafNode / LayoutNode 中间基类）；
-//   3. clips_children() 由 overflow() 派生（不再是可覆写的独立开关）。
+//   3. clips_children() 由 overflow() 派生（不再是可覆写的独立开关）
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/progress.hpp"
@@ -44,7 +44,7 @@ bool same_rect(ui::Rect a, ui::Rect b)
         && std::fabs(a.size.x - b.size.x) < kEps && std::fabs(a.size.y - b.size.y) < kEps;
 }
 
-// 探针：故意对已降级的函数写同名实现，验证"经基类指针调用"不生效。
+// 探针：故意对已降级的函数写同名实现 验证"经基类指针调用"不生效
 class Probe : public ui::Node
 {
 public:
@@ -52,7 +52,7 @@ public:
     void arrange(ui::Rect slot) override { set_geometry(slot); }
     void paint(ui::PaintContext&) const override {}
 
-    // 这些在 UI-47 前是 virtual；现在必须是普通函数（写同名函数只遮蔽、不多态）。
+    // 这些在 UI-47 前是 virtual；现在必须是普通函数（写同名函数只遮蔽、不多态）
     void set_pos(glm::vec2 pos) { shadowed_pos = pos; }
     bool clips_children() const { return true; }
     void debug() { shadowed_debug = true; }
@@ -61,7 +61,7 @@ public:
     bool shadowed_debug = false;
 };
 
-// 探针：叶子，验证 Node 的默认 measure/arrange。
+// 探针：叶子 验证 Node 的默认 measure/arrange
 class LeafProbe : public ui::Node
 {
 public:
@@ -75,7 +75,7 @@ public:
 };
 } // namespace
 
-// 1) 已降级的虚函数不再参与多态分派。
+// 1) 已降级的虚函数不再参与多态分派
 void test_dead_virtuals_no_longer_dispatch()
 {
     Probe probe;
@@ -97,10 +97,10 @@ void test_dead_virtuals_no_longer_dispatch()
     base->debug();
     check(!probe.shadowed_debug && probe.is_debug(), "debug() is a plain function");
 
-    // clips_children 由 overflow() 派生：Probe 的同名遮蔽不生效。
+    // clips_children 由 overflow() 派生：Probe 的同名遮蔽不生效
     check(!base->clips_children(), "clips_children derives from overflow() (Visible -> false)");
 
-    // padding/margin 访问器不再是虚函数：值来自基类字段。
+    // padding/margin 访问器不再是虚函数：值来自基类字段
     base->set_padding(6.0f);
     check(base->padding_left() == 6.0f && base->padding_bottom() == 6.0f,
           "padding_* accessors are plain functions");
@@ -111,7 +111,7 @@ void test_dead_virtuals_no_longer_dispatch()
     check(base->parent() == nullptr, "parent() is a plain function");
 }
 
-// 2) 叶子的默认实现与旧样板等价（现居 Node）。
+// 2) 叶子的默认实现与旧样板等价（现居 Node）
 void test_leaf_defaults()
 {
     LeafProbe leaf;
@@ -120,7 +120,7 @@ void test_leaf_defaults()
     check(measured.x == 42.0f && measured.y == 18.0f,
           "Node::measure returns preferred size (clamped)");
 
-    // min/max clamp 生效：preferred 超出 max 时被截断。
+    // min/max clamp 生效：preferred 超出 max 时被截断
     leaf.set_preferred_size({500.0f, 500.0f});
     const glm::vec2 clamped = leaf.measure({1000.0f, 1000.0f});
     check(clamped.x == 100.0f && clamped.y == 40.0f, "Node::measure clamps to max_size");
@@ -131,7 +131,7 @@ void test_leaf_defaults()
     check(leaf.layout_dirty(), "Node::arrange does not clear the dirty flag by itself");
 }
 
-// 3) 叶子控件（直接继承 Widget）的契约仍是「arrange 只写几何」。
+// 3) 叶子控件（直接继承 Widget）的契约仍是「arrange 只写几何」
 void test_leaf_controls_keep_contract()
 {
     ui::Button button("b");
@@ -149,7 +149,7 @@ void test_leaf_controls_keep_contract()
     }
 }
 
-// 4) 容纳子节点是 Node 的能力：叶子控件同样能 add（默认转发 adopt）。
+// 4) 容纳子节点是 Node 的能力：叶子控件同样能 add（默认转发 adopt）
 void test_containment_lives_on_node()
 {
     ui::Spacer spacer(glm::vec2{8.0f, 8.0f});

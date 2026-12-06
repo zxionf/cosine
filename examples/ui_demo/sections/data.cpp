@@ -1,4 +1,4 @@
-// 数据视图：Table 与 TreeView。
+// 数据视图：Table 与 TreeView
 #include "sections/sections.hpp"
 
 #include "ui/widgets/primitives/label.hpp"
@@ -38,7 +38,7 @@ void build_data(Demo& demo, ui::Vbox& column)
     hint(table,
          "列宽可弹性（<=0）或固定；斑马纹帮助横向追踪；点击行选中，键盘上下也能移动。");
     auto view = std::make_unique<ui::Table>(480.0f, 220.0f);
-    // 宽度交给父级（fill_x），高度固定：Table 是 fixed_size 控件，靠 min/max 决定尺寸。
+    // 宽度交给父级（fill_x） 高度固定：Table 是 fixed_size 控件 靠 min/max 决定尺寸
     view->set_min_size({0.0f, 220.0f});
     view->set_max_size({10000.0f, 220.0f});
     view->set_columns({

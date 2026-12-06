@@ -16,8 +16,8 @@
 
 namespace xel::ui
 {
-// 带标签栏的页面容器：标签栏固定在上方，内容区显示当前选中的页面。
-// 内部 children()[0] 是 TabBar，其余为页面（page(i) == child_at(i + 1)）。
+// 带标签栏的页面容器：标签栏固定在上方 内容区显示当前选中的页面
+// 内部 children()[0] 是 TabBar 其余为页面（page(i) == child_at(i + 1)）
 class TabView : public Node
 {
 public:
@@ -36,7 +36,7 @@ public:
     TabBar& tab_bar() { return *static_cast<TabBar*>(child_at(0)); }
     const TabBar& tab_bar() const { return *static_cast<const TabBar*>(child_at(0)); }
 
-    // 返回页面下标（0 起，不含标签栏）。
+    // 返回页面下标（0 起 不含标签栏）
     int add_page(std::string label, std::unique_ptr<Node> page)
     {
         if (!page) return -1;
@@ -44,14 +44,14 @@ public:
         adopt(std::move(page));
         tab_bar().add_tab(std::move(label));
 
-        // 新增页面默认隐藏，除非它是唯一页面。
+        // 新增页面默认隐藏 除非它是唯一页面
         auto* added = pages_owner(index);
         added->set_visible(index == tab_bar().selected());
         mark_layout_dirty();
         return index;
     }
 
-    // 兼容 Node::add：作为新页面加入，标签名自动生成。
+    // 兼容 Node::add：作为新页面加入 标签名自动生成
     void add(std::unique_ptr<Node> child) override
     {
         add_page("Tab " + std::to_string(page_count() + 1), std::move(child));
@@ -88,7 +88,7 @@ public:
         Right,
     };
 
-    // 标签栏位置：Left/Right 会把 TabBar 切到竖向。
+    // 标签栏位置：Left/Right 会把 TabBar 切到竖向
     void set_bar_position(BarPosition position)
     {
         if (bar_position_ == position) return;
@@ -100,7 +100,7 @@ public:
     }
     BarPosition bar_position() const { return bar_position_; }
 
-    // 页面是否填满内容区（默认 true，符合标签页习惯）。
+    // 页面是否填满内容区（默认 true 符合标签页习惯）
     void set_page_fill(bool fill)
     {
         page_fill_ = fill;
@@ -108,8 +108,8 @@ public:
     }
     bool page_fill() const { return page_fill_; }
 
-    // 标签栏与页面之间的距离：负值 = 跟随主题 spacing（默认）。
-    // 页需要贴着标签栏铺满时（例如窗口内的调试页）设 0，否则会露出一条窗口底色缝。
+    // 标签栏与页面之间的距离：负值 = 跟随主题 spacing（默认）
+    // 页需要贴着标签栏铺满时（例如窗口内的调试页）设 0 否则会露出一条窗口底色缝
     void set_tab_gap(float gap)
     {
         tab_gap_ = gap;
@@ -120,13 +120,13 @@ public:
     void set_context(UIContext* context) override
     {
         Node::set_context(context);
-        // 与 Panel 同规则：显式 set_padding() 过就不再用主题值覆盖。
+        // 与 Panel 同规则：显式 set_padding() 过就不再用主题值覆盖
         if (context) apply_theme_padding(context->theme().padding);
     }
 
     void invalidate_measure() override
     {
-        // 子项无需递归：measure 缓存带布局轮次键，下一轮自然重算。
+        // 子项无需递归：measure 缓存带布局轮次键 下一轮自然重算
         Node::invalidate_measure();
     }
 
@@ -139,13 +139,13 @@ public:
         const glm::vec2 bar = tab_bar().measure(constraints);
 
         glm::vec2 content{0.0f, 0.0f};
-        // 无界轴保持无界（减 pad 会把它变成“有界”）。
+        // 无界轴保持无界（减 pad 会把它变成“有界”）
         const glm::vec2 inner{is_bounded(constraints.x) ? std::max(0.0f, constraints.x - pad)
                                                         : constraints.x,
                               is_bounded(constraints.y) ? std::max(0.0f, constraints.y - pad_v)
                                                         : constraints.y};
-        // 只测当前页：非当前页不参与尺寸协商，否则页面切回来时尺寸漂移。
-        // page_fill 下当前页直接吃满内容区，不必测。
+        // 只测当前页：非当前页不参与尺寸协商 否则页面切回来时尺寸漂移
+        // page_fill 下当前页直接吃满内容区 不必测
         for (std::size_t i = 1; i < child_count(); ++i) {
             if (static_cast<int>(i) - 1 != selected()) child_at(i)->mark_measured();
         }
@@ -158,7 +158,7 @@ public:
                            std::min(cs.y, is_bounded(inner.y) ? inner.y : cs.y)};
             }
         }
-        // 标签栏占交叉轴尺寸（侧边栏时为宽）。
+        // 标签栏占交叉轴尺寸（侧边栏时为宽）
         const bool side_bar = bar_position_ == BarPosition::Left || bar_position_ == BarPosition::Right;
         if (side_bar && page_fill_ && is_bounded(inner.y)) content.y = std::max(content.y, inner.y);
         if (!side_bar && page_fill_ && is_bounded(inner.x)) content.x = std::max(content.x, inner.x);
@@ -278,7 +278,7 @@ private:
 
     std::function<void(int)> on_change_;
     BarPosition bar_position_ = BarPosition::Top;
-    // 负值 = 跟随主题 spacing。见 set_tab_gap()。
+    // 负值 = 跟随主题 spacing 见 set_tab_gap()
     float tab_gap_ = -1.0f;
     bool page_fill_ = true;
 };

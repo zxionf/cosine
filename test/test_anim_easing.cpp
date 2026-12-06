@@ -24,7 +24,7 @@ void test_endpoints_and_clamp()
     for (auto mode : kModes) {
         assert(nearly(xel::model::ease(mode, 0.0f), 0.0f, 1e-6f));
         assert(nearly(xel::model::ease(mode, 1.0f), 1.0f, 1e-6f));
-        // 越界输入被 clamp，不会外插。
+        // 越界输入被 clamp 不会外插
         assert(nearly(xel::model::ease(mode, -2.0f), 0.0f, 1e-6f));
         assert(nearly(xel::model::ease(mode, 3.0f), 1.0f, 1e-6f));
     }
@@ -65,12 +65,12 @@ void test_custom_bezier()
     assert(nearly(custom(0.0f), 0.0f, 1e-6f));
     assert(nearly(custom(1.0f), 1.0f, 1e-6f));
 
-    // 控制点 y 偏高 → 中点进度大于 0.5。
+    // 控制点 y 偏高 → 中点进度大于 0.5
     const float mid = custom(0.5f);
     assert(mid > 0.5f);
     assert(nearly(xel::model::ease(xel::model::Easing::CubicBezier, 0.5f, custom), mid));
 
-    // 非 CubicBezier 模式忽略 custom。
+    // 非 CubicBezier 模式忽略 custom
     assert(nearly(xel::model::ease(xel::model::Easing::Linear, 0.25f, custom), 0.25f, 1e-6f));
 }
 

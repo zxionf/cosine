@@ -8,7 +8,7 @@
 
 namespace xel::editor
 {
-// 场景树面板：只读 Document，订阅结构/选中变化。
+// 场景树面板：只读 Document 订阅结构/选中变化
 class ScenePanel
 {
 public:
@@ -19,7 +19,7 @@ public:
     ui::Node* widget() const { return tree_; }
     ui::TreeView& view() { return *tree_; }
 
-    // 用当前场景重建树（保留选中路径由订阅方恢复）。
+    // 用当前场景重建树（保留选中路径由订阅方恢复）
     void refresh();
 
 private:

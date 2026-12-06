@@ -2,7 +2,7 @@
 
 namespace xel::ui
 {
-// 四边间距。聚合初始化顺序固定为 left / top / right / bottom。
+// 四边间距 聚合初始化顺序固定为 left / top / right / bottom
 struct Edges
 {
     float left = 0.0f;
@@ -11,10 +11,10 @@ struct Edges
     float bottom = 0.0f;
 };
 
-// 盒模型：内边距 / 外边距 + 「内边距是否被显式锁定」。
+// 盒模型：内边距 / 外边距 + 「内边距是否被显式锁定」
 //
-// set_padding() 是调用方的显式意图（锁定），apply_theme_padding() 只在未锁定时
-// 生效；所以 padding_override 必须和内边距放在一起。
+// set_padding() 是调用方的显式意图（锁定） apply_theme_padding() 只在未锁定时
+// 生效；所以 padding_override 必须和内边距放在一起
 struct BoxMetrics
 {
     Edges padding{};

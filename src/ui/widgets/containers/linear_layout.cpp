@@ -12,7 +12,7 @@ namespace xel::ui
 {
 namespace
 {
-// 流式子项的一次测量结果：measure 与 arrange 共用，避免两处各收集一遍。
+// 流式子项的一次测量结果：measure 与 arrange 共用 避免两处各收集一遍
 struct MeasuredChild
 {
     Node* child = nullptr;
@@ -36,7 +36,7 @@ std::vector<MainAxisItem> specs_of(const FlowMeasure& measured)
     return specs;
 }
 
-// 测量所有 Flow 子项并填主轴求解输入（隐藏 / Positioned 子项跳过）。
+// 测量所有 Flow 子项并填主轴求解输入（隐藏 / Positioned 子项跳过）
 FlowMeasure measure_flow_children(const LinearLayout& self, bool horizontal, glm::vec2 inner)
 {
     FlowMeasure out;
@@ -54,7 +54,7 @@ FlowMeasure measure_flow_children(const LinearLayout& self, bool horizontal, glm
         spec.fixed = child.fixed_size();
         spec.flex = child.flex_grow();
         const float natural = horizontal ? cross_size.x : cross_size.y;
-        // flex 子项主轴只按 min_size 计价：内容比容器大时不把容器自然尺寸撑爆。
+        // flex 子项主轴只按 min_size 计价：内容比容器大时不把容器自然尺寸撑爆
         spec.natural = child.flex_grow() > 0.0f
             ? std::max(horizontal ? child.min_size().x : child.min_size().y, 0.0f)
             : natural;
@@ -81,7 +81,7 @@ FlowMeasure measure_flow_children(const LinearLayout& self, bool horizontal, glm
 
 LinearLayout::LinearLayout(Axis axis) : axis_(axis)
 {
-    // 默认内边距 4：结构性默认值，不锁主题（见 Node::set_default_padding）。
+    // 默认内边距 4：结构性默认值 不锁主题（见 Node::set_default_padding）
     set_default_padding(4.0f);
 }
 
@@ -112,7 +112,7 @@ void LinearLayout::add(std::unique_ptr<Node> child)
 
 void LinearLayout::layout()
 {
-    // 重排用最近一次 arrange 的矩形，不要用 bounds_（历史坑：陈旧几何会把布局打回构造尺寸）。
+    // 重排用最近一次 arrange 的矩形 不要用 bounds_（历史坑：陈旧几何会把布局打回构造尺寸）
     arrange(bounds_);
 }
 
@@ -120,7 +120,7 @@ void LinearLayout::paint(PaintContext& ctx) const
 {
     graphics::DrawList& list = ctx.list;
     if (is_debug()) debug_rect(list);
-    // z-index 控制同层绘制顺序（大的在上）；没有非零 z 时保持加入顺序。
+    // z-index 控制同层绘制顺序（大的在上）；没有非零 z 时保持加入顺序
     for (Node* child : paint_order()) {
         if (child->visible()) child->append_to(list);
     }
@@ -161,7 +161,7 @@ glm::vec2 LinearLayout::measure(glm::vec2 constraints)
         total += specs[i].margin_before + main[i] + specs[i].margin_after;
     }
 
-    // content_extent 只在 arrange 写（真实占用）：measure 不应污染诊断数据。
+    // content_extent 只在 arrange 写（真实占用）：measure 不应污染诊断数据
     const glm::vec2 extent = horizontal ? glm::vec2{total, measured.cross_max}
                                         : glm::vec2{measured.cross_max, total};
     const glm::vec2 result = clamp_size(extent + glm::vec2{pad_l + pad_r, pad_t + pad_b});
@@ -191,7 +191,7 @@ void LinearLayout::arrange(Rect slot)
     const std::vector<MainAxisItem> specs = specs_of(measured);
     const std::vector<float> main = resolve_main_axis(available, spacing_, specs);
 
-    // 自然主轴总长（含 margin 与间距），用于主轴对齐。
+    // 自然主轴总长（含 margin 与间距） 用于主轴对齐
     float natural = spacing_ * static_cast<float>(items.empty() ? 0 : items.size() - 1);
     for (std::size_t i = 0; i < items.size(); ++i) {
         natural += items[i].spec.margin_before + main[i] + items[i].spec.margin_after;
@@ -219,7 +219,7 @@ void LinearLayout::arrange(Rect slot)
     const float cross_origin = horizontal ? inner_y : inner_x;
     const float cross_extent = horizontal ? inner_h : inner_w;
 
-    // 基线对齐：水平流下先算出本行最大基线，再逐项对齐。
+    // 基线对齐：水平流下先算出本行最大基线 再逐项对齐
     float row_baseline = 0.0f;
     if (horizontal) {
         for (const auto& m : items) {
@@ -250,7 +250,7 @@ void LinearLayout::arrange(Rect slot)
             if (stretch) size.x = cross_available;
         }
 
-        // stretch 后重 clamp；aspect 与 clamp 一起求解。
+        // stretch 后重 clamp；aspect 与 clamp 一起求解
         const float ratio = child.aspect_ratio();
         if (ratio > 0.0f) {
             const bool main_is_pct = horizontal
@@ -284,7 +284,7 @@ void LinearLayout::arrange(Rect slot)
     }
 
     // 内容实际占用尺寸 = 子项包围盒相对自身原点的范围：
-    // 用于 content_overflows() 诊断，取真实几何而不是自然尺寸。
+    // 用于 content_overflows() 诊断 取真实几何而不是自然尺寸
     glm::vec2 occupied{0.0f, 0.0f};
     for_each_child([&](Node& child) {
         if (child.display() == Display::Hidden) return;
@@ -294,7 +294,7 @@ void LinearLayout::arrange(Rect slot)
     });
     set_content_extent(occupied);
 
-    // 绝对定位子项：按自身坐标相对内容区放置，尺寸走同一套测量规则。
+    // 绝对定位子项：按自身坐标相对内容区放置 尺寸走同一套测量规则
     layout::place_positioned_children(*this, layout::content_rect(*this, slot), {inner_w, inner_h});
 }
 } // namespace xel::ui

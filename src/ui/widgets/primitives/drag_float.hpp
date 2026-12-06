@@ -15,9 +15,9 @@
 
 namespace xel::ui
 {
-// 拖动改值的数值框（属性面板用）。
-// 左键按住横向拖动改变数值；方向键微调；Home/End 到边界。
-// 显示 `label  value`，label 为空时只显示数值。
+// 拖动改值的数值框（属性面板用）
+// 左键按住横向拖动改变数值；方向键微调；Home/End 到边界
+// 显示 `label  value` label 为空时只显示数值
 class DragFloat : public Node
 {
 public:
@@ -34,7 +34,7 @@ public:
         set_value(value_);
     }
 
-    // 拖动灵敏度：每像素改变多少。<= 0 时按「200 像素走完全程」自动推导。
+    // 拖动灵敏度：每像素改变多少 <= 0 时按「200 像素走完全程」自动推导
     void set_step(float step) { step_ = std::max(0.0f, step); }
 
     void set_precision(int digits) { precision_ = std::clamp(digits, 0, 6); }
@@ -47,15 +47,15 @@ public:
     float value() const { return value_; }
 
     void set_on_change(std::function<void(float)> handler) { handler_ = std::move(handler); }
-    // 键盘微调：每次改动上报 (before, after)，供编辑器生成一条撤销命令。
+    // 键盘微调：每次改动上报 (before, after) 供编辑器生成一条撤销命令
     void set_on_commit(std::function<void(float, float)> handler) { commit_ = std::move(handler); }
-    // 拖动开始/结束：供编辑器把一次拖动合并成一条撤销命令。
+    // 拖动开始/结束：供编辑器把一次拖动合并成一条撤销命令
     void set_on_drag_begin(std::function<void()> handler) { drag_begin_ = std::move(handler); }
     void set_on_drag_end(std::function<void()> handler) { drag_end_ = std::move(handler); }
 
     glm::vec2 measure(glm::vec2 constraints) override
     {
-        // 面板变窄时跟随可用宽度，避免数值被挤出可视区。
+        // 面板变窄时跟随可用宽度 避免数值被挤出可视区
         const float available = constraints.x;
         const float width = (is_bounded(available) && available > 0.0f)
                                 ? std::min(preferred_width_, available)
@@ -68,7 +68,7 @@ public:
     {
         graphics::DrawList& list = ctx.list;
         const auto& t = ui_theme();
-        // 拖动 = Pressed，其余状态走 Interaction。
+        // 拖动 = Pressed 其余状态走 Interaction
         const ControlState state = input.state();
 
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
@@ -86,7 +86,7 @@ public:
         const float line = atlas->line_height(size);
         const float text_y = bounds_.pos.y + (bounds_.size.y - line) * 0.5f;
         const float pad = std::max(4.0f, t.padding * 0.5f);
-        // 文字色取 style.text（已按 Disabled 切换）。
+        // 文字色取 style.text（已按 Disabled 切换）
         const glm::vec4 label_color = style.text;
         const glm::vec4 value_color = input.dragging && is_enabled() ? t.accent_text : style.text;
 
@@ -172,7 +172,7 @@ private:
         return std::max(1.0e-4f, (max_value_ - min_value_) / 200.0f);
     }
 
-    // 键盘微调：只在值真的变化时通知并上报 commit。
+    // 键盘微调：只在值真的变化时通知并上报 commit
     void nudge(float target)
     {
         const float before = value_;

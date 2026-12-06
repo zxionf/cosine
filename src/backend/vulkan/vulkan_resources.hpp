@@ -8,7 +8,7 @@ namespace xel::backend::vulkan
 {
 // Vulkan 资源工具：image / buffer / 单次命令
 //
-// 无状态的纯工具层。不拥有任何「逻辑资源」
+// 无状态的纯工具层 不拥有任何「逻辑资源」
 class VulkanResources
 {
 public:
@@ -32,7 +32,7 @@ public:
                               const vk::raii::Buffer& buffer, vk::raii::Image& image,
                               uint32_t width, uint32_t height);
 
-    // 只覆盖三种常用转换；其他组合是编程错误，直接抛
+    // 只覆盖三种常用转换；其他组合是编程错误 直接抛
     void transition_image_layout(vk::raii::CommandBuffer& command_buffer,
                                  const vk::raii::Image& image,
                                  vk::ImageLayout old_layout, vk::ImageLayout new_layout);

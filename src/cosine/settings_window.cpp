@@ -70,7 +70,7 @@ void SettingsWindow::build()
     view->set_min_size({0.0f, 0.0f});
     view->set_max_size({10000.0f, 10000.0f});
 
-    // 左侧栏固定 160 宽：TabBar::measure() 会按 min/max 收窄。
+    // 左侧栏固定 160 宽：TabBar::measure() 会按 min/max 收窄
     ui::TabBar& bar = view->tab_bar();
     bar.set_min_size({160.0f, 0.0f});
     bar.set_max_size({160.0f, 10000.0f});
@@ -78,7 +78,7 @@ void SettingsWindow::build()
     ui::TabView* view_ptr = view.get();
     tab_view_ = view_ptr;
     stage->add(std::move(view));
-    // Window::add 会经 set_context 重新套 theme padding，这里覆盖回 0。
+    // Window::add 会经 set_context 重新套 theme padding 这里覆盖回 0
     view_ptr->set_padding(0.0f);
     view_ptr->set_on_change([this](int index) { current_ = index; });
 
@@ -123,11 +123,11 @@ void SettingsWindow::build_general(ui::Vbox& group)
         auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
         row->set_padding(0.0f);
         row->set_spacing(8.0f);
-        // 标签与控件按文字基线对齐：混排字号/控件高度时不会上下错位。
+        // 标签与控件按文字基线对齐：混排字号/控件高度时不会上下错位
         row->set_cross_align(ui::Align::baseline_align());
         row->set_fill(true, false);
         row->add(std::make_unique<ui::Label>(text, 16.0f));
-        // 标签靠左、控件靠右：中间用可伸缩 Spacer 吃掉剩余宽度。
+        // 标签靠左、控件靠右：中间用可伸缩 Spacer 吃掉剩余宽度
         auto push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
         push->set_flex_grow(1.0f);
         push->set_align(ui::Align::baseline_align());

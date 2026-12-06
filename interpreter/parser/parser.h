@@ -15,7 +15,7 @@ namespace xel
         public:
             // std::shared_ptr<Expr> parse();      // 解析
             std::list<std::shared_ptr<Stmt>> parse();       // 解析
-        
+
         private:
             // 对于语句
             std::shared_ptr<Stmt> statement();              // 语句

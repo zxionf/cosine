@@ -1,6 +1,6 @@
-// 属性检查器：分组按节点类型显隐、空选中给引导、字段随选中刷新。
+// 属性检查器：分组按节点类型显隐、空选中给引导、字段随选中刷新
 //
-// 只编译 inspector_panel.cpp + document.cpp + cosine_ui/model；不需要窗口。
+// 只编译 inspector_panel.cpp + document.cpp + cosine_ui/model；不需要窗口
 #include "cosine/document/document.hpp"
 #include "cosine/panels/inspector_panel.hpp"
 
@@ -65,18 +65,18 @@ int main()
     assert(shape_section != nullptr && text_section != nullptr && node_section != nullptr);
     assert(hint != nullptr);
 
-    // 默认选中演示卡片（Shape）：Shape 分组可见，Text 不可见，引导文字隐藏。
+    // 默认选中演示卡片（Shape）：Shape 分组可见 Text 不可见 引导文字隐藏
     assert(shape_section->visible());
     assert(!text_section->visible());
     assert(!hint->visible());
 
-    // 切到 Text：分组跟着选中走。
+    // 切到 Text：分组跟着选中走
     document.select(title);
     assert(!shape_section->visible());
     assert(text_section->visible());
     assert(!hint->visible());
 
-    // 空选中：所有分组隐藏，引导文字可见。
+    // 空选中：所有分组隐藏 引导文字可见
     document.select(xel::scene::kInvalidNode);
     assert(!shape_section->visible());
     assert(!text_section->visible());

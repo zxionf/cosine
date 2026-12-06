@@ -1,11 +1,11 @@
-// UI-58：语义覆盖与新控件成本实测。
+// UI-58：语义覆盖与新控件成本实测
 //
 // 两条契约（设计 §7 / §8）：
 //   1. 每个**可聚焦**的控件都必须有明确的语义角色（≠ Custom）——否则通用代码
 //      （调试面板、Tab 顺序、未来 a11y）无法回答"这是什么"；
-//   2. 纯装饰控件允许 Custom，但必须在白名单里显式列出（避免"忘了写 role"
+//   2. 纯装饰控件允许 Custom 但必须在白名单里显式列出（避免"忘了写 role"
 //      被误当成"故意装饰"）；
-//   3. 新增交互叶子控件的成本：Tag 实测 ≤70 行（其中 5 个事件钩子 24 行）。
+//   3. 新增交互叶子控件的成本：Tag 实测 ≤70 行（其中 5 个事件钩子 24 行）
 #include "ui/widgets/containers/vbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
@@ -43,7 +43,7 @@ void check(bool ok, const char* name, const std::string& detail = std::string())
     std::printf("FAIL    %s -- %s\n", name, detail.c_str());
 }
 
-// 允许 Custom 的装饰控件（显式白名单）。
+// 允许 Custom 的装饰控件（显式白名单）
 bool is_decorative(ui::NodeRole role, const char* type_name)
 {
     if (role != ui::NodeRole::Custom) return false;
@@ -55,7 +55,7 @@ bool is_decorative(ui::NodeRole role, const char* type_name)
     return false;
 }
 
-// 类型名只用于白名单比对：用 dynamic_cast 枚举已知装饰类型。
+// 类型名只用于白名单比对：用 dynamic_cast 枚举已知装饰类型
 const char* decorative_name(const ui::Node& node)
 {
     if (dynamic_cast<const ui::ColorRect*>(&node)) return "ColorRect";
@@ -64,7 +64,7 @@ const char* decorative_name(const ui::Node& node)
     return "";
 }
 
-// 遍历整棵树，收集 (role, 是否可聚焦, 名字)。
+// 遍历整棵树 收集 (role, 是否可聚焦, 名字)
 struct Walk
 {
     int focusable_without_role = 0;
@@ -84,7 +84,7 @@ struct Walk
 };
 } // namespace
 
-// 1) 交互控件必须有语义角色。
+// 1) 交互控件必须有语义角色
 void test_focusable_widgets_have_role()
 {
     ui::UIRoot root(0.0f, 0.0f, 800.0f, 600.0f);
@@ -110,7 +110,7 @@ void test_focusable_widgets_have_role()
           "visited=" + std::to_string(walk.checked));
 }
 
-// 2) 装饰控件允许 Custom，但要在白名单里。
+// 2) 装饰控件允许 Custom 但要在白名单里
 void test_decorative_widgets_are_whitelisted()
 {
     ui::ColorRect rect(0.0f, 0.0f, 10.0f, 10.0f, glm::vec4{1.0f});
@@ -122,7 +122,7 @@ void test_decorative_widgets_are_whitelisted()
     check(!is_decorative(label.semantics().role, "Label"), "Label is not decorative (has Label role)");
 }
 
-// 3) Tag：新控件成本实测 + 行为契约。
+// 3) Tag：新控件成本实测 + 行为契约
 void test_tag_widget()
 {
     int clicks = 0;

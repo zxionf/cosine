@@ -19,7 +19,7 @@ struct SdfDrawStats
     float step = 0.0f;
 };
 
-// screen_step 是希望的单格屏幕边长；上限 96×72 格，避免缩小时顶点爆炸。
+// screen_step 是希望的单格屏幕边长；上限 96×72 格 避免缩小时顶点爆炸
 template <typename DistanceFn>
 SdfDrawStats draw_sdf(Canvas& c, glm::vec2 origin, glm::vec2 size, float screen_step,
                       glm::vec4 color, DistanceFn distance)

@@ -20,7 +20,7 @@ model::Easing next_easing(model::Easing easing)
     return model::Easing::Linear;
 }
 
-// 菱形关键帧。
+// 菱形关键帧
 void append_diamond(graphics::DrawList& list, glm::vec2 center, float radius, glm::vec4 color)
 {
     list.set_texture_slot(static_cast<uint32_t>(graphics::TextureSlot::White));
@@ -228,7 +228,7 @@ void TimelineView::paint(PaintContext& ctx) const
     graphics::append_rounded_rect(list, {left, bounds_.pos.y, area, ruler}, 3.0f,
                                   track_style.fill);
 
-    // 刻度：只画可见时间窗，且不超出时长。
+    // 刻度：只画可见时间窗 且不超出时长
     const float t0 = std::max(0.0f, time_at_x(left));
     const float t1 = std::min(duration, time_at_x(left + area));
     const float step = tick_step();
@@ -247,7 +247,7 @@ void TimelineView::paint(PaintContext& ctx) const
         }
     }
 
-    // 行：节点标题 + 属性轨道。
+    // 行：节点标题 + 属性轨道
     const auto layout = rows();
     const bool has_tracks = timeline_ != nullptr && !timeline_->tracks().empty();
     for (const Row& row : layout) {
@@ -262,7 +262,7 @@ void TimelineView::paint(PaintContext& ctx) const
             graphics::Rectangle{bounds_.pos.x, row.y, bounds_.size.x, row.height, bg}
                 .append_to(list);
 
-            // 折叠三角：展开朝下，收起朝右。
+            // 折叠三角：展开朝下 收起朝右
             const float cx = bounds_.pos.x + 14.0f;
             const float cy = row.y + row.height * 0.5f;
             const glm::vec4 glyph = t.text_muted;
@@ -311,7 +311,7 @@ void TimelineView::paint(PaintContext& ctx) const
             }
         }
 
-        // 行分隔线与标签列分隔线。
+        // 行分隔线与标签列分隔线
         graphics::Rectangle{left, row.y + row.height - 1.0f, area, 1.0f,
                             glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.4f}}
             .append_to(list);
@@ -326,7 +326,7 @@ void TimelineView::paint(PaintContext& ctx) const
                            "No tracks - select a node and add a key", t.text_muted);
     }
 
-    // 播放头。
+    // 播放头
     const float head = x_at_time(playhead_);
     if (head >= left - 1.0f && head <= left + area + 1.0f) {
         graphics::Rectangle{head - 1.0f, bounds_.pos.y + ruler * 0.5f, 2.0f,
@@ -352,7 +352,7 @@ void TimelineView::paint(PaintContext& ctx) const
     list.pop_clip();
 }
 
-// 菱形关键帧已在匿名命名空间定义。
+// 菱形关键帧已在匿名命名空间定义
 
 TimelineView::KeyHit TimelineView::hit_key(glm::vec2 pos) const
 {
@@ -393,7 +393,7 @@ float TimelineView::snap_time(float seconds) const
     constexpr float kSnapPixels = 6.0f;
     const float tolerance = kSnapPixels / pps_;
 
-    // 先吸附整秒，再吸附其它关键帧。
+    // 先吸附整秒 再吸附其它关键帧
     const float nearest_second = std::round(seconds);
     if (std::fabs(seconds - nearest_second) <= tolerance) return nearest_second;
 
@@ -469,7 +469,7 @@ bool TimelineView::on_mouse_down(glm::vec2 pos, int button)
 {
     if (button != 0) return false;
 
-    // 标尺优先：滚动时行可能盖到标尺区域。
+    // 标尺优先：滚动时行可能盖到标尺区域
     if (pos.y < bounds_.pos.y + ruler_height()) {
         if (pos.x < track_left()) return false;
         scrubbing_ = true;
@@ -525,7 +525,7 @@ bool TimelineView::on_mouse_down(glm::vec2 pos, int button)
         return true;
     }
 
-    // 轨道空白：框选（Shift/Ctrl 保留已有选择）。
+    // 轨道空白：框选（Shift/Ctrl 保留已有选择）
     box_selecting_ = true;
     box_start_ = pos;
     box_end_ = pos;
@@ -556,7 +556,7 @@ bool TimelineView::on_mouse_move(glm::vec2 pos)
 
     auto& tracks = timeline_->tracks();
 
-    // 防碰撞：向右拖时先移时间大的，向左拖时先移时间小的。
+    // 防碰撞：向右拖时先移时间大的 向左拖时先移时间小的
     std::vector<DragOrigin*> ordered;
     ordered.reserve(drag_origins_.size());
     for (DragOrigin& entry : drag_origins_) ordered.push_back(&entry);

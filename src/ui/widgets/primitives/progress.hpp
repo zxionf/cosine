@@ -11,7 +11,7 @@
 
 namespace xel::ui
 {
-// 进度条：0..1 的确定进度，颜色跟随主题。
+// 进度条：0..1 的确定进度 颜色跟随主题
 class Progress : public Node
 {
 public:
@@ -28,7 +28,7 @@ public:
     float value() const { return value_; }
     void set_preferred_width(float width) { preferred_width_ = width; mark_layout_dirty(); }
 
-    // 不确定态：条带循环滑动，由 on_update(dt) 推进。
+    // 不确定态：条带循环滑动 由 on_update(dt) 推进
     void set_indeterminate(bool indeterminate)
     {
         indeterminate_ = indeterminate;
@@ -53,14 +53,14 @@ public:
         const Rect box_bounds{bounds_.pos, bounds_.size};
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
 
-        // 轨道用绘制部件（无边框 → 只画一层 fill）。
+        // 轨道用绘制部件（无边框 → 只画一层 fill）
         const BoxStyle track_style = visual_style(StyleRole::Track, ControlState::Normal);
         paint::box(list, box_bounds, track_style, radius);
 
         const BoxStyle fill_style = visual_style(StyleRole::Accent, ControlState::Normal);
         if (indeterminate_) {
-            // 条带保持完整宽度滑出，超出部分交给裁剪；
-            // 注意 x 是相对控件左边缘的偏移，必须加上 bounds.x 才是绝对坐标。
+            // 条带保持完整宽度滑出 超出部分交给裁剪；
+            // 注意 x 是相对控件左边缘的偏移 必须加上 bounds.x 才是绝对坐标
             const float band_w = std::max(24.0f, bounds.z * 0.3f);
             const float x = bounds.x + (bounds.z + band_w) * phase_ - band_w;
             list.push_clip(bounds);
@@ -74,7 +74,7 @@ public:
             }
         }
 
-        // 外描边用的是主题的 panel_border（不是角色的 border），所以单独画一层。
+        // 外描边用的是主题的 panel_border（不是角色的 border） 所以单独画一层
         if (t.border > 0.0f) {
             graphics::append_rounded_ring(list, bounds, radius, t.border, t.panel_border);
         }
@@ -89,7 +89,7 @@ protected:
         constexpr float kPeriod = 1.2f;
         phase_ = std::fmod(phase_ + dt / kPeriod, 1.0f);
         if (phase_ < 0.0f) phase_ += 1.0f;
-        // 浮点累积可能得到 0.9999999，归零避免相位卡在末尾。
+        // 浮点累积可能得到 0.9999999 归零避免相位卡在末尾
         if (phase_ >= 1.0f - 1e-4f) phase_ = 0.0f;
     }
 

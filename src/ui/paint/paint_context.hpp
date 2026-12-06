@@ -19,7 +19,7 @@ struct PaintContext
     // 物理像素对齐开关（主题级）
     bool snap = true;
 
-    // 主题里解析出来的派生值，集中算一次，避免每个控件重复查表
+    // 主题里解析出来的派生值 集中算一次 避免每个控件重复查表
     float transition_seconds() const { return theme.transition_ms > 0.0f ? theme.transition_ms / 1000.0f : 0.0f; }
 };
 } // namespace xel::ui

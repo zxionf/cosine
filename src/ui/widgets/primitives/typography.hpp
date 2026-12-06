@@ -7,7 +7,7 @@
 
 namespace xel::ui
 {
-// 排版角色：把「用途」映射到字号/颜色，布局与主题无关。
+// 排版角色：把「用途」映射到字号/颜色 布局与主题无关
 enum class TextRole
 {
     Display,
@@ -58,7 +58,7 @@ inline TextStyle text_style(TextRole role, const Theme& theme)
     return style;
 }
 
-// 语法糖：给已有 Label 套用角色。
+// 语法糖：给已有 Label 套用角色
 inline void apply_text_role(Label& label, TextRole role)
 {
     const TextStyle style = text_style(role, label.ui_theme());
@@ -97,7 +97,7 @@ private:
     int level_ = 1;
 };
 
-// 段落：默认开启换行，便于展示长文本排版。
+// 段落：默认开启换行 便于展示长文本排版
 class Paragraph : public Label
 {
 public:

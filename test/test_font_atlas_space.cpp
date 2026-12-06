@@ -35,23 +35,23 @@ void test_out_of_space_is_retryable()
     int calls = 0;
     atlas.set_glyph_loader([&calls](graphics::FontAtlas& target, char32_t codepoint, int pixel_size) {
         ++calls;
-        // 24×24：32×32 图集每行只能放一个。
+        // 24×24：32×32 图集每行只能放一个
         std::vector<unsigned char> bitmap = make_bitmap(24);
         return target.add_glyph(codepoint, bitmap.data(), 24, 24, 24, 0.5f, 0.0f, 0.5f,
                                 static_cast<float>(pixel_size));
     });
 
-    // 第一个字形应成功。
+    // 第一个字形应成功
     assert(atlas.ensure_glyph(U'A', 16));
 
-    // 第二个必然空间不足。
+    // 第二个必然空间不足
     const int before = calls;
     const bool second = atlas.ensure_glyph(U'B', 16);
     assert(!second);
     assert(atlas.last_add_out_of_space());
     assert(!atlas.has_glyph(U'B', 16));
 
-    // 关键：空间不足不能被永久记入 missing——再次请求应重新尝试 loader。
+    // 关键：空间不足不能被永久记入 missing——再次请求应重新尝试 loader
     atlas.ensure_glyph(U'B', 16);
     assert(calls >= before + 2);
 }
@@ -71,7 +71,7 @@ void test_missing_glyph_is_cached()
     assert(!atlas.ensure_glyph(U'\u4e00', 16));
     assert(calls == 1);
 
-    // 缺字应被缓存，不重复调用 loader。
+    // 缺字应被缓存 不重复调用 loader
     assert(!atlas.ensure_glyph(U'\u4e00', 16));
     assert(calls == 1);
 }
@@ -93,10 +93,10 @@ void test_dirty_rect_tracks_new_glyphs()
     assert(atlas.take_dirty_rect(x, y, w, h));
     assert(w == 8 && h == 8);
 
-    // 取出后清零。
+    // 取出后清零
     assert(!atlas.take_dirty_rect(x, y, w, h));
 
-    // 连续新增多个字形合并成一个包围盒。
+    // 连续新增多个字形合并成一个包围盒
     assert(atlas.add_glyph(U'B', bitmap.data(), 8, 8, 8, 0.5f, 0.0f, 0.5f, 16.0f));
     assert(atlas.add_glyph(U'C', bitmap.data(), 8, 8, 8, 0.5f, 0.0f, 0.5f, 16.0f));
     assert(atlas.take_dirty_rect(x, y, w, h));
@@ -109,7 +109,7 @@ void test_empty_glyph_has_no_dirty_rect()
     graphics::FontAtlas::Metrics metrics;
     atlas.begin_generated(64, metrics, false);
 
-    // 空白字形没有像素，不应产生脏区。
+    // 空白字形没有像素 不应产生脏区
     atlas.add_empty_glyph(U' ', 0.5f, 16.0f);
     int x = 0;
     int y = 0;
@@ -131,7 +131,7 @@ void test_add_glyph_resets_space_flag()
     assert(!atlas.add_glyph(U'B', big.data(), 24, 24, 24, 0.5f, 0.0f, 0.5f, 16.0f));
     assert(atlas.last_add_out_of_space());
 
-    // 后续成功添加（小字形放得下）应重置标志。
+    // 后续成功添加（小字形放得下）应重置标志
     std::vector<unsigned char> tiny = make_bitmap(2);
     assert(atlas.add_glyph(U'C', tiny.data(), 2, 2, 2, 0.5f, 0.0f, 0.5f, 16.0f));
     assert(!atlas.last_add_out_of_space());

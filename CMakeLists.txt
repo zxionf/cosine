@@ -3,14 +3,14 @@ project(cosine VERSION 0.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 
-# 可选编译器缓存：环境里装了 ccache 就自动启用，未安装时行为不变。
+# 可选编译器缓存：环境里装了 ccache 就自动启用 未安装时行为不变
 find_program(COSINE_CCACHE ccache)
 if(COSINE_CCACHE)
     set(CMAKE_CXX_COMPILER_LAUNCHER "${COSINE_CCACHE}")
     set(CMAKE_C_COMPILER_LAUNCHER "${COSINE_CCACHE}")
     message(STATUS "cosine: using ccache ${COSINE_CCACHE}")
-    # ccache 与 PCH 组合时，clean 后 PCH 文件重建会让大量对象缓存失效；
-    # 实测有 PCH 的热缓存 clean 21.8s，无 PCH 15.4s。默认让 ccache 优先。
+    # ccache 与 PCH 组合时 clean 后 PCH 文件重建会让大量对象缓存失效；
+    # 实测有 PCH 的热缓存 clean 21.8s 无 PCH 15.4s 默认让 ccache 优先
     if(NOT DEFINED CMAKE_DISABLE_PRECOMPILE_HEADERS)
         set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
     endif()
@@ -19,14 +19,14 @@ set(COSINE_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated" CACHE INTERNAL "Generat
 file(MAKE_DIRECTORY "${COSINE_GENERATED_DIR}")
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/src/version.hpp.in"
                "${COSINE_GENERATED_DIR}/xel/version.hpp" @ONLY)
-# 项目只在 Vulkan 头（import vulkan_hpp;）使用 C++ modules。
-# 默认关闭全局 module scan，避免普通测试/图形目标被 -fmodules-ts 和 CXX_SCAN 额外消耗内存；
-# 需要 modules 的 target 在 src/CMakeLists.txt 里单独打开 CXX_SCAN_FOR_MODULES。
+# 项目只在 Vulkan 头（import vulkan_hpp;）使用 C++ modules
+# 默认关闭全局 module scan 避免普通测试/图形目标被 -fmodules-ts 和 CXX_SCAN 额外消耗内存；
+# 需要 modules 的 target 在 src/CMakeLists.txt 里单独打开 CXX_SCAN_FOR_MODULES
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-# 只有编译器提供 import graph 依赖扫描时才打开 CXX_SCAN_FOR_MODULES，
-# 否则 CMake 生成阶段会直接报错（例如 Ubuntu 24.04 的 GCC 13）。
-# 已知支持：GCC >= 14、Clang >= 16、MSVC >= 19.34（VS 17.4）。
+# 只有编译器提供 import graph 依赖扫描时才打开 CXX_SCAN_FOR_MODULES
+# 否则 CMake 生成阶段会直接报错（例如 Ubuntu 24.04 的 GCC 13）
+# 已知支持：GCC >= 14、Clang >= 16、MSVC >= 19.34（VS 17.4）
 set(COSINE_CXX_MODULE_SCAN OFF)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 14)
     set(COSINE_CXX_MODULE_SCAN ON)
@@ -51,7 +51,7 @@ if(NOT COSINE_GLFW_WAYLAND AND NOT COSINE_GLFW_X11)
     message(FATAL_ERROR "At least one of COSINE_GLFW_WAYLAND / COSINE_GLFW_X11 must be ON")
 endif()
 
-# 可选 sanitizer（address/undefined/thread），只作用于自有 target，不污染第三方依赖。
+# 可选 sanitizer（address/undefined/thread） 只作用于自有 target 不污染第三方依赖
 set(COSINE_SANITIZE "" CACHE STRING "Sanitizers for project targets: address;undefined;thread")
 set_property(CACHE COSINE_SANITIZE PROPERTY STRINGS "" address undefined thread)
 
@@ -89,8 +89,8 @@ FetchContent_Declare(
 # 获取 GLFW
 FetchContent_MakeAvailable(glfw)
 
-# 项目只使用 Vulkan，不使用 OpenGL：让所有包含 GLFW 头的目标都阻止 glfw3.h 拉入
-# <GL/gl.h> 等客户端 API 头，否则缺少 GL 开发包的机器（如 CI）会编译失败。
+# 项目只使用 Vulkan 不使用 OpenGL：让所有包含 GLFW 头的目标都阻止 glfw3.h 拉入
+# <GL/gl.h> 等客户端 API 头 否则缺少 GL 开发包的机器（如 CI）会编译失败
 target_compile_definitions(glfw INTERFACE GLFW_INCLUDE_NONE)
 
 set(FT_DISABLE_ZLIB       TRUE CACHE BOOL "" FORCE)
@@ -106,8 +106,8 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(freetype)
 
-# stb 是单头库，用固定 commit。注意：**不能**同时给 GIT_SHALLOW TRUE，
-# 因为浅克隆拿不到任意提交（FetchContent 会报 "Failed to checkout tag"）。
+# stb 是单头库 用固定 commit 注意：**不能**同时给 GIT_SHALLOW TRUE
+# 因为浅克隆拿不到任意提交（FetchContent 会报 "Failed to checkout tag"）
 FetchContent_Declare(
     stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
@@ -124,7 +124,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(glm)
 
 # MTSDF 距离场生成（只取 core：不需要 freetype/libpng 扩展）
-# 用于 tools/mtsdf_gen 生成图标图集；运行时与测试都不依赖它。
+# 用于 tools/mtsdf_gen 生成图标图集；运行时与测试都不依赖它
 set(MSDFGEN_CORE_ONLY ON CACHE BOOL "" FORCE)
 set(MSDFGEN_BUILD_STANDALONE OFF CACHE BOOL "" FORCE)
 set(MSDFGEN_USE_VCPKG OFF CACHE BOOL "" FORCE)

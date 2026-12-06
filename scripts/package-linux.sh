@@ -4,7 +4,7 @@ set -euo pipefail
 # 打包 Linux 可执行目录：
 #   dist/cosine-<version>-linux-<arch>/
 #     cosine  assets/  run.sh  VERSION  README.md
-# 以及同名 .tar.gz。
+# 以及同名 .tar.gz
 #
 # 环境变量：
 #   COSINE_PACKAGE_BUILD_DIR  构建目录（默认 build-release）
@@ -50,7 +50,7 @@ printf '%s\n' "${version}" > "${stage}/VERSION"
 
 cat > "${stage}/run.sh" <<'RUN'
 #!/usr/bin/env sh
-# 从任意 cwd 启动；资源通过可执行文件旁的 assets/ 解析。
+# 从任意 cwd 启动；资源通过可执行文件旁的 assets/ 解析
 cd "$(dirname "$0")" || exit 1
 exec ./cosine "$@"
 RUN

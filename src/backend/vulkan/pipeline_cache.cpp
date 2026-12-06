@@ -170,7 +170,7 @@ vk::raii::Pipeline PipelineCache::create_pipeline(Entry& item, vk::Format color_
         .topology = desc.topology
     };
 
-    // 视口与 scissor 都是动态状态，每帧由命令缓冲覆盖；这里只满足创建期校验。
+    // 视口与 scissor 都是动态状态 每帧由命令缓冲覆盖；这里只满足创建期校验
     const vk::Viewport viewport{
         .x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f, .minDepth = 0.0f, .maxDepth = 1.0f
     };

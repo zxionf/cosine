@@ -23,14 +23,14 @@ int main()
         assert(tabs.selected() == 0);
         assert(tabs.measure({400.0f, 30.0f}).y == tabs.height());
 
-        // 点击第二个标签。
+        // 点击第二个标签
         const float second_x = tabs.bounds().pos.x + 60.0f;
         assert(tabs.on_click({second_x, 10.0f}, 0));
         assert(tabs.selected() == 1);
         assert(changes >= 1);
         assert(last == 1);
 
-        // 方向键切换，越界被 clamp。
+        // 方向键切换 越界被 clamp
         assert(tabs.on_key_down(xel::event::KeyCode::Right, xel::event::Modifier::None));
         assert(tabs.selected() == 2);
         assert(tabs.on_key_down(xel::event::KeyCode::Right, xel::event::Modifier::None));
@@ -42,7 +42,7 @@ int main()
         assert(tabs.on_key_down(xel::event::KeyCode::End, xel::event::Modifier::None));
         assert(tabs.selected() == 2);
 
-        // 点击标签栏外部不改变选中。
+        // 点击标签栏外部不改变选中
         assert(!tabs.on_click({900.0f, 10.0f}, 0));
         assert(tabs.selected() == 2);
 
@@ -65,7 +65,7 @@ int main()
         assert(group.option(0)->selected());
         assert(!group.option(1)->selected());
 
-        // 点击第二个单选项：组内单选语义。
+        // 点击第二个单选项：组内单选语义
         assert(group.option(1)->on_click({0.0f, 0.0f}, 0));
         assert(group.selected() == 1);
         assert(!group.option(0)->selected());
@@ -73,13 +73,13 @@ int main()
         assert(changes == 1);
         assert(last == 1);
 
-        // 直接 select 越界会 clamp。
+        // 直接 select 越界会 clamp
         group.select(99);
         assert(group.selected() == 2);
         group.select(-5);
         assert(group.selected() == 0);
 
-        // 空格键选中（焦点在 Radio 上）。
+        // 空格键选中（焦点在 Radio 上）
         group.select(2);
         assert(group.option(0)->on_key_down(xel::event::KeyCode::Space, xel::event::Modifier::None));
         assert(group.selected() == 0);

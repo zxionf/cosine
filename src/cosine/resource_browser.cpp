@@ -102,7 +102,7 @@ void ResourceBrowser::build()
     stage->set_spacing(0.0f);
     stage->set_cross_align(ui::Align::top_left());
 
-    // 顶部：Up / 目录 / 搜索 / Go。
+    // 顶部：Up / 目录 / 搜索 / Go
     auto top = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, kTopHeight);
     top->set_padding(ui::Edges{8.0f, 0.0f, 8.0f, 0.0f});
     top->set_spacing(4.0f);
@@ -158,7 +158,7 @@ void ResourceBrowser::build()
 
     stage->add(std::move(top));
 
-    // 中间：左分类 / 中列表 / 右预览。
+    // 中间：左分类 / 中列表 / 右预览
     auto middle = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 0.0f);
     middle->set_padding(0.0f);
     middle->set_spacing(12.0f);
@@ -206,7 +206,7 @@ void ResourceBrowser::build()
     list->set_directory(root_directory_);
     list->set_extension_filter(kExtensions[filter_]);
     list->set_on_select([this] { refresh_info(); });
-    // 双击文件不导入；目录双击由 FileBrowser 内部进入并触发 directory_changed。
+    // 双击文件不导入；目录双击由 FileBrowser 内部进入并触发 directory_changed
     list->set_on_activate([this] { refresh_info(); });
     list->set_on_directory_changed([this] {
         rebuild_address();
@@ -240,7 +240,7 @@ void ResourceBrowser::build()
 
     stage->add(std::move(middle));
 
-    // 底部：选中摘要 + Import。
+    // 底部：选中摘要 + Import
     auto bottom = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, kBottomHeight);
     bottom->set_padding(ui::Edges{8.0f, 0.0f, 8.0f, 0.0f});
     bottom->set_spacing(8.0f);

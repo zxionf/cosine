@@ -17,7 +17,7 @@ namespace xel::editor
 {
 // 运行时调试窗口：
 //   Node 页：悬停抓取控件、查看/编辑通用属性、开关 debug 绘制；
-//   Font 页：文字调试绘制（glyph boxes / line box / baseline）。
+//   Font 页：文字调试绘制（glyph boxes / line box / baseline）
 class DebugWindow
 {
 public:
@@ -28,7 +28,7 @@ public:
     void hide();
     bool visible() const;
 
-    // 在 uisys 处理完输入后调用；dt 用于 hover 停留计时。
+    // 在 uisys 处理完输入后调用；dt 用于 hover 停留计时
     void update(const ui::UISystem& uisys, float dt);
 
 private:
@@ -68,7 +68,7 @@ private:
     ui::Checkbox* debug_children_ = nullptr;
     ui::Checkbox* follow_box_ = nullptr;
 
-    // Layout 页：只读展示目标控件的布局状态（不提供编辑）。
+    // Layout 页：只读展示目标控件的布局状态（不提供编辑）
     ui::Label* layout_bounds_ = nullptr;
     ui::Label* layout_size_ = nullptr;
     ui::Label* layout_state_ = nullptr;

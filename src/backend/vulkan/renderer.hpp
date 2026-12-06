@@ -35,14 +35,14 @@ class Renderer : public RenderBackend
 public:
     constexpr static int MAX_FRAMES_IN_FLIGHT = FrameLoop::kFramesInFlight;
 
-    // 管线缓存与具体着色器无关（见 PipelineCache）；Renderer 只注册自己的规格。
+    // 管线缓存与具体着色器无关（见 PipelineCache）；Renderer 只注册自己的规格
     Renderer(VulkanContext& context, VulkanResources& resources, FontAtlasOwner& fonts,
              PipelineCache& pipelines);
     ~Renderer() override;
 
     graphics::FontAtlas& font_atlas() override { return fonts_.atlas(); }
     const graphics::FontAtlas& font_atlas() const { return fonts_.atlas(); }
-    // 设备级共享的管线缓存（多窗口下同一个对象）。
+    // 设备级共享的管线缓存（多窗口下同一个对象）
     PipelineCache& pipeline_cache() { return pipelines_; }
     PipelineId ui_pipeline_id() const { return ui_pipeline_; }
     const graphics::FrameStats& stats() const override { return frame_stats_; }
@@ -62,7 +62,7 @@ public:
     void set_pixel_scale(float scale) { pixel_scale_ = scale > 0.0f ? scale : 1.0f; }
     float pixel_scale() const { return pixel_scale_; }
     void set_font_pixel_ratio(float ratio) { fonts_.set_pixel_ratio(ratio); }
-    // RenderBackend：一个比例同时作用于渲染投影与字体栅格化。
+    // RenderBackend：一个比例同时作用于渲染投影与字体栅格化
     void set_scale(float scale) override
     {
         set_pixel_scale(scale);
@@ -197,7 +197,7 @@ private:
     FontAtlasOwner& fonts_;
     PipelineCache& pipelines_;
     PipelineId ui_pipeline_ = PipelineCache::kInvalid;
-    // 必须声明在 context_/resources_ 之后：它的构造要用到这两个引用。
+    // 必须声明在 context_/resources_ 之后：它的构造要用到这两个引用
     ImageSlots image_slots_{context_, resources_};
 };
 } // namespace xel::backend::vulkan

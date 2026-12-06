@@ -52,7 +52,7 @@ void test_keyboard_moves()
 
 void test_ensure_selected_visible_scrolls()
 {
-    TestListView list(50); // 50 * 20 = 1000 内容，视口 100
+    TestListView list(50); // 50 * 20 = 1000 内容 视口 100
     list.set_row_height(20.0f);
     list.arrange({{0.0f, 0.0f}, {200.0f, 100.0f}});
 
@@ -71,7 +71,7 @@ void test_scroll_clamped_to_content()
     list.arrange({{0.0f, 0.0f}, {200.0f, 100.0f}});
 
     list.set_scroll_mode(ui::ScrollMode::Line);
-    // 往下滚很多次，应停在 max = 1000 - 100 = 900
+    // 往下滚很多次 应停在 max = 1000 - 100 = 900
     for (int i = 0; i < 100; ++i) {
         list.on_scroll({10.0f, 10.0f}, {0.0f, -1.0f});
     }
@@ -93,7 +93,7 @@ void test_visible_range()
     TestListView list(50);
     list.set_row_height(20.0f);
     list.arrange({{0.0f, 0.0f}, {200.0f, 100.0f}});
-    // 视口 100 / 行高 20 = 5 行，多算一行 → 6
+    // 视口 100 / 行高 20 = 5 行 多算一行 → 6
     assert(list.visible_rows() == 6);
     assert(list.first_row() == 0);
     std::printf("visible range ok\n");

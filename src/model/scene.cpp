@@ -88,7 +88,7 @@ bool Scene::set_parent(NodeId child, NodeId parent)
     auto p = nodes_.find(parent);
     if (c == nodes_.end() || p == nodes_.end()) return false;
 
-    // parent 若是 child 的后代，会成环。
+    // parent 若是 child 的后代 会成环
     if (is_descendant(child, parent)) return false;
 
     if (auto* old_parent = find(c->second.parent)) {
@@ -108,13 +108,13 @@ bool Scene::destroy(NodeId id)
     const auto it = nodes_.find(id);
     if (it == nodes_.end()) return false;
 
-    // 先从父节点摘除。
+    // 先从父节点摘除
     if (auto* parent = find(it->second.parent)) {
         auto& list = parent->children;
         list.erase(std::remove(list.begin(), list.end(), id), list.end());
     }
 
-    // 迭代删除整棵子树，避免边遍历边删。
+    // 迭代删除整棵子树 避免边遍历边删
     std::vector<NodeId> stack{id};
     while (!stack.empty()) {
         const NodeId cur = stack.back();
@@ -143,7 +143,7 @@ void Scene::for_each(const std::function<void(const Node&)>& fn) const
 
         fn(it->second);
 
-        // 逆序压栈，弹出时才是 children 的正序。
+        // 逆序压栈 弹出时才是 children 的正序
         const auto& kids = it->second.children;
         for (auto rit = kids.rbegin(); rit != kids.rend(); ++rit) {
             stack.push_back(*rit);

@@ -81,11 +81,11 @@ public:
     void set_text_align(TextAlign align) { text_align_ = align; }
     TextAlign text_align() const { return text_align_; }
 
-    // 像素对齐：把绘制原点对齐到整数像素，避免线性采样造成的半像素模糊。
+    // 像素对齐：把绘制原点对齐到整数像素 避免线性采样造成的半像素模糊
     void set_pixel_snap(bool snap) { pixel_snap_ = snap; }
     bool pixel_snap() const { return pixel_snap_; }
 
-    // 行间额外间距（仅在多行/换行时生效）。
+    // 行间额外间距（仅在多行/换行时生效）
     void set_line_spacing(float spacing)
     {
         line_spacing_ = std::max(0.0f, spacing);
@@ -108,8 +108,8 @@ public:
             return {static_cast<float>(count) * advance, size};
         }
 
-        // 换行宽度取「可用宽度」与控件最大宽度中较小者，
-        // 这样测量与 arrange 后的实际宽度一致。
+        // 换行宽度取「可用宽度」与控件最大宽度中较小者
+        // 这样测量与 arrange 后的实际宽度一致
         const bool wrapping = wrap_ && is_bounded(constraints.x) && constraints.x > 0.0f;
         float wrap_width = -1.0f;
         if (wrapping) {
@@ -147,7 +147,7 @@ public:
         if (!atlas) return;
 
         const float size = text_size();
-        // 左对齐不需要文本宽度：跳过测量，避免每帧逐字形累加。
+        // 左对齐不需要文本宽度：跳过测量 避免每帧逐字形累加
         float offset_x = 0.0f;
         if (text_align_ != TextAlign::Left) {
             offset_x = align_offset(text_width(size, atlas), bounds_.size.x);
@@ -156,7 +156,7 @@ public:
         float tx = bounds_.pos.x + offset_x;
         float ty = bounds_.pos.y;
         // 对齐交给 append_text 内部的统一 snap（物理像素网格）；
-        // 这里只需把「控件级关闭」的命令下发给 DrawList。
+        // 这里只需把「控件级关闭」的命令下发给 DrawList
         const bool snap = pixel_snap_ && ui_theme().pixel_snap;
         const bool previous_snap = list.snap_enabled();
         if (!snap) list.set_snap(false);
@@ -185,7 +185,7 @@ public:
     }
     bool hit_testable() const override { return false; }
 
-    // 非换行时的文本宽度；只用于居中/右对齐。与 measure() 共用同一份缓存。
+    // 非换行时的文本宽度；只用于居中/右对齐 与 measure() 共用同一份缓存
     float text_width(float size, graphics::FontAtlas* atlas) const
     {
         if (wrap_) return bounds().size.x;
@@ -203,8 +203,8 @@ public:
         return width;
     }
 
-    // 基线对齐：文字行框在控件内垂直居中，基线按行高 80% 估算
-    // （无精确 ascent/descent 数据时的经验值，与字形渲染色块比例一致）。
+    // 基线对齐：文字行框在控件内垂直居中 基线按行高 80% 估算
+    // （无精确 ascent/descent 数据时的经验值 与字形渲染色块比例一致）
     float baseline_offset_for(float h) const override
     {
         auto* atlas = font_atlas();

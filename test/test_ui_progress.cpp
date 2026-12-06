@@ -59,7 +59,7 @@ void test_indeterminate_band_moves()
     progress.set_indeterminate(true);
     progress.arrange({{0.0f, 0.0f}, {200.0f, 10.0f}});
 
-    // 只采样 accent 色顶点（条带），跳过轨道与边框。
+    // 只采样 accent 色顶点（条带） 跳过轨道与边框
     const glm::vec4 accent = ui::Theme::dark().accent;
     const auto sample_band = [&]() {
         graphics::DrawList list;
@@ -83,19 +83,19 @@ void test_indeterminate_band_moves()
     progress.update(0.6f); // phase 0.75
     const auto later = sample_band();
 
-    // 条带整体右移，且始终 clamp 在控件范围内。
+    // 条带整体右移 且始终 clamp 在控件范围内
     assert(early.first < later.first);
     assert(early.second < later.second);
     assert(later.first >= 0.0f);
     assert(later.second <= 200.0f);
 
-    // 接近右边界时宽度保持不变（靠裁剪滑出，而不是被压缩），
-    // 否则看起来像“还没走出去就从头重来”。
+    // 接近右边界时宽度保持不变（靠裁剪滑出 而不是被压缩）
+    // 否则看起来像“还没走出去就从头重来”
     progress.update(0.18f); // phase 0.9
     const auto late = sample_band();
     assert(later.first < late.first);
     assert(std::fabs((late.second - late.first) - 60.0f) < 1.0f); // band_w = 200 * 0.3
-    assert(late.second > 200.0f); // 超出右边界，由 scissor 裁掉
+    assert(late.second > 200.0f); // 超出右边界 由 scissor 裁掉
 }
 
 void test_switch_back_to_determinate()
@@ -108,7 +108,7 @@ void test_switch_back_to_determinate()
 
     progress.set_indeterminate(false);
     progress.update(0.6f);
-    // 切回确定态后不再推进，但相位保留。
+    // 切回确定态后不再推进 但相位保留
     assert(progress.phase() == phase);
     assert(vertex_count(progress) > 0);
 }

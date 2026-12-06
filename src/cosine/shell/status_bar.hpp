@@ -13,7 +13,7 @@ namespace xel::ui { class ToneDot; }
 
 namespace xel::editor
 {
-// 状态栏：左侧消息（弹性）+ 右侧分段（项目 · 时间 · FPS）。
+// 状态栏：左侧消息（弹性）+ 右侧分段（项目 · 时间 · FPS）
 class StatusBar
 {
 public:

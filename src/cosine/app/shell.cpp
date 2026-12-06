@@ -22,12 +22,12 @@ Shell::Shell(ui::UIRoot& root, Document& document, const ActionMap& actions, She
 {
     build();
     apply_layout(layout);
-    // 数据变化（含撤销）后：预览重画 + 状态栏项目名/脏标记。
+    // 数据变化（含撤销）后：预览重画 + 状态栏项目名/脏标记
     document_->on_model_changed([this] {
         if (preview_) preview_->view().mark_layout_dirty();
         if (status_bar_) status_bar_->set_project(document_->display_name(), document_->dirty());
     });
-    // 订阅放在装配之后：首帧不覆盖状态栏的 "ready"。
+    // 订阅放在装配之后：首帧不覆盖状态栏的 "ready"
     auto describe_selection = [this]() {
         const scene::NodeId id = document_->selected();
         if (id == scene::kInvalidNode) {
@@ -72,7 +72,7 @@ ui::MenuItem Shell::recent_menu() const
 
 void Shell::build()
 {
-    // 顶层垂直外壳：菜单 / 工具栏 / 工作区 / 状态条。
+    // 顶层垂直外壳：菜单 / 工具栏 / 工作区 / 状态条
     auto chrome = std::make_unique<ui::Vbox>(0.0f, 0.0f, 1280.0f, 840.0f);
     chrome->set_padding(0.0f);
     chrome->set_spacing(0.0f);
@@ -81,7 +81,7 @@ void Shell::build()
     chrome_ = chrome.get();
     root_->add(std::move(chrome));
 
-    // 菜单 / 工具栏的底色就是它们所在的行。
+    // 菜单 / 工具栏的底色就是它们所在的行
     auto menu_bg = std::make_unique<ui::Panel>(0.0f, 0.0f, 1280.0f, metrics::kMenuHeight);
     menu_bg->set_padding(0.0f);
     menu_bg->set_spacing(0.0f);
@@ -185,7 +185,7 @@ void Shell::build_toolbar()
 }
 void Shell::build_panels()
 {
-    // 预览先建：Inspector 的首次 sync 会触发 on_edited（重画预览）。
+    // 预览先建：Inspector 的首次 sync 会触发 on_edited（重画预览）
     preview_ = std::make_unique<PreviewPanel>(*document_, [this](float seconds) {
         document_->player().seek(seconds);
         sync_time(seconds);
@@ -202,7 +202,7 @@ void Shell::build_panels()
             sync_time(seconds);
         });
 
-    // 预览 | 属性 → 树 | 右区 → 工作区 | 时间轴。
+    // 预览 | 属性 → 树 | 右区 → 工作区 | 时间轴
     auto right = std::make_unique<ui::Splitter>(0.0f, 0.0f, ui::Splitter::Orientation::Horizontal);
     right->set_fixed_second(metrics::kPropertyWidth);
     right->set_panes(preview_->take_widget(), inspector_->take_widget());
@@ -217,7 +217,7 @@ void Shell::build_panels()
         std::make_unique<ui::Splitter>(0.0f, 0.0f, ui::Splitter::Orientation::Vertical);
     root_split->set_ratio(1.0f - metrics::kTimelineRatio);
     root_split->set_panes(std::move(outer), timeline_->take_widget());
-    // 首帧 root 尺寸可能还是 0：给一个非零下限，避免轨道长度为 0。
+    // 首帧 root 尺寸可能还是 0：给一个非零下限 避免轨道长度为 0
     root_split->set_min_size({400.0f, 300.0f});
     root_split->set_flex_grow(1.0f);
     root_split->set_align(ui::Align::h_stretch());

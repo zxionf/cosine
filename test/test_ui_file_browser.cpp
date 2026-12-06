@@ -34,7 +34,7 @@ fs::path make_fixture()
     return dir;
 }
 
-// 目录在前、各自按名字升序；扩展名过滤只作用于文件。
+// 目录在前、各自按名字升序；扩展名过滤只作用于文件
 void test_ordering_and_filter()
 {
     const fs::path dir = make_fixture();
@@ -53,14 +53,14 @@ void test_ordering_and_filter()
     browser.set_extension_filter(".COS");
     assert(browser.entry_count() == 5);
 
-    // 去掉过滤后 .txt 也可见。
+    // 去掉过滤后 .txt 也可见
     browser.set_extension_filter("");
     assert(browser.entry_count() == 6);
 
     fs::remove_all(dir);
 }
 
-// 单击选中并回调；双击文件触发 activate，双击目录只换目录。
+// 单击选中并回调；双击文件触发 activate 双击目录只换目录
 void test_click_and_activate()
 {
     const fs::path dir = make_fixture();
@@ -75,7 +75,7 @@ void test_click_and_activate()
     browser.set_on_select([&selects] { ++selects; });
     browser.set_on_activate([&activates] { ++activates; });
 
-    // 第 3 行（0 基）是 alpha.cos。
+    // 第 3 行（0 基）是 alpha.cos
     const float file_y = 3.0f * 30.0f + 15.0f;
     assert(browser.on_mouse_down({20.0f, file_y}, 0));
     assert(selects == 1);
@@ -86,7 +86,7 @@ void test_click_and_activate()
     assert(browser.on_double_click({20.0f, file_y}, 0));
     assert(activates == 1);
 
-    // 双击目录 sub_a：进入，目录变化回调。
+    // 双击目录 sub_a：进入 目录变化回调
     int directory_changes = 0;
     browser.set_on_directory_changed([&directory_changes] { ++directory_changes; });
     const float dir_y = 1.0f * 30.0f + 15.0f;
@@ -95,7 +95,7 @@ void test_click_and_activate()
     assert(directory_changes == 1);
     assert(browser.directory() == (dir / "sub_a").string());
 
-    // 在空目录里双击 ".." 回到上级。
+    // 在空目录里双击 ".." 回到上级
     assert(browser.entry_name(0) == "..");
     assert(browser.on_double_click({20.0f, 15.0f}, 0));
     assert(browser.directory() == dir.string());
@@ -103,7 +103,7 @@ void test_click_and_activate()
     fs::remove_all(dir);
 }
 
-// 好路径拼接：相对名基于当前目录，绝对名原样返回。
+// 好路径拼接：相对名基于当前目录 绝对名原样返回
 void test_resolve()
 {
     const fs::path dir = make_fixture();
@@ -118,7 +118,7 @@ void test_resolve()
     fs::remove_all(dir);
 }
 
-// 行高不足时内容可滚动，且滚出边界被夹回。
+// 行高不足时内容可滚动 且滚出边界被夹回
 void test_scroll_clamped()
 {
     const fs::path dir = make_fixture();
@@ -131,10 +131,10 @@ void test_scroll_clamped()
 
     assert(browser.on_scroll({10.0f, 10.0f}, {0.0f, 5.0f}));
     assert(browser.on_scroll({10.0f, 10.0f}, {0.0f, 500.0f})); // 远超内容
-    // 再往回滚远超，偏移被夹到 0。
+    // 再往回滚远超 偏移被夹到 0
     assert(browser.on_scroll({10.0f, 10.0f}, {0.0f, -500.0f}));
 
-    // 高度足够时不吞滚轮。
+    // 高度足够时不吞滚轮
     FileBrowser tall(glm::vec2{400.0f, 400.0f});
     tall.set_directory(dir.string());
     tall.arrange({{0.0f, 0.0f}, {400.0f, 400.0f}});
@@ -142,7 +142,7 @@ void test_scroll_clamped()
 
     fs::remove_all(dir);
 }
-// 弹性宽度：默认固定；auto_width 时按父宽，并受 min/max 夹取。
+// 弹性宽度：默认固定；auto_width 时按父宽 并受 min/max 夹取
 void test_auto_width()
 {
     FileBrowser fixed(glm::vec2{400.0f, 300.0f});
@@ -154,11 +154,11 @@ void test_auto_width()
     flex.set_min_size({200.0f, 300.0f});
     flex.set_max_size({2000.0f, 300.0f});
     assert(!flex.fixed_size());
-    // 自然宽度 = min_size.x，由父容器 flex_grow 扩展。
+    // 自然宽度 = min_size.x 由父容器 flex_grow 扩展
     const glm::vec2 m = flex.measure({700.0f, 900.0f});
     assert(nearly(m.x, 200.0f) && nearly(m.y, 300.0f));
 
-    // 在 Hbox 中：100 固定 + 8 间距 + 弹性列表占剩余 292。
+    // 在 Hbox 中：100 固定 + 8 间距 + 弹性列表占剩余 292
     xel::ui::Hbox row{0.0f, 0.0f, 400.0f, 300.0f};
     row.set_padding(0.0f);
     row.set_spacing(8.0f);
@@ -175,7 +175,7 @@ void test_auto_width()
     assert(nearly(row.children().back()->width(), 292.0f));
 }
 
-// 开表头后：表头区域不命中，行号从表头下方开始。
+// 开表头后：表头区域不命中 行号从表头下方开始
 void test_header_hit_offset()
 {
     const fs::path dir = make_fixture();
@@ -196,7 +196,7 @@ void test_header_hit_offset()
     fs::remove_all(dir);
 }
 
-// 名字过滤：大小写不敏感、与扩展名叠加、".." 保留。
+// 名字过滤：大小写不敏感、与扩展名叠加、".." 保留
 void test_name_filter()
 {
     const fs::path dir = make_fixture();
@@ -223,7 +223,7 @@ void test_name_filter()
     fs::remove_all(dir);
 }
 
-// 键盘：Home / End / PageUp / PageDown。
+// 键盘：Home / End / PageUp / PageDown
 void test_keyboard_navigation()
 {
     const fs::path dir = make_fixture();
@@ -246,7 +246,7 @@ void test_keyboard_navigation()
     browser.on_key_down(KeyCode::PageDown, Modifier::None);
     assert(browser.selected_index() == 4);
 
-    // 小视口：60 / 30 = 2 行一页。
+    // 小视口：60 / 30 = 2 行一页
     FileBrowser small(glm::vec2{400.0f, 60.0f});
     small.set_row_height(30.0f);
     small.set_extension_filter(".cos");
@@ -261,7 +261,7 @@ void test_keyboard_navigation()
     fs::remove_all(dir);
 }
 
-// 过滤/刷新保留同名选中；切目录清空。
+// 过滤/刷新保留同名选中；切目录清空
 void test_selection_preserved_on_filter()
 {
     const fs::path dir = make_fixture();

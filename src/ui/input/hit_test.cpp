@@ -8,17 +8,17 @@ bool collect(Node* widget, glm::vec2 pos, std::vector<Node*>& path)
 {
     if (!widget || !widget->visible()) return false;
 
-    // 容器可以裁剪子控件：超出范围的内容不可命中。
+    // 容器可以裁剪子控件：超出范围的内容不可命中
     if (widget->clips_children() && !widget->bounds().contains(pos)) return false;
 
     path.push_back(widget);
 
-    // layer 降序 → z 降序：大的先命中。
+    // layer 降序 → z 降序：大的先命中
     const std::vector<Node*> order = widget->layer_paint_order();
     for (auto it = order.rbegin(); it != order.rend(); ++it) {
         if (collect(*it, pos, path)) return true;
     }
-    // 只在自己可命中时才返回自己。
+    // 只在自己可命中时才返回自己
     if (widget->hit_testable() && widget->bounds().contains(pos)) return true;
 
     path.pop_back();
@@ -45,7 +45,7 @@ bool contains(const Node* root, const Node* target)
 
 Node* pointer_owner_at(Node* root, glm::vec2 pos)
 {
-    // 最深命中优先：被遮住的控件不参与，边缘热区自然先于内容子控件。
+    // 最深命中优先：被遮住的控件不参与 边缘热区自然先于内容子控件
     const auto path = hit_path(root, pos);
     for (auto it = path.rbegin(); it != path.rend(); ++it) {
         if ((*it)->cursor_at(pos) != CursorShape::Arrow) return *it;

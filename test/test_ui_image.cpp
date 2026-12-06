@@ -97,7 +97,7 @@ void test_image_placement()
     assert(nearly(p.dst.size.x, 100.0f) && nearly(p.dst.size.y, 200.0f));
     assert(nearly(p.dst.pos.x, 0.0f) && nearly(p.dst.pos.y, -50.0f));
 
-    // 尺寸未知时回退 Fill。
+    // 尺寸未知时回退 Fill
     p = Image::compute_placement(rect, {0.0f, 0.0f}, Image::Fit::Cover);
     assert(nearly(p.dst.size.x, 100.0f) && nearly(p.dst.size.y, 100.0f));
 }
@@ -121,7 +121,7 @@ void test_texture_render_slot_and_uv()
         assert(batch.vertices.size() == 4);
         assert(nearly(batch.vertices[0].uv.x, 0.0f) && nearly(batch.vertices[0].uv.y, 0.0f));
         assert(nearly(batch.vertices[2].uv.x, 1.0f) && nearly(batch.vertices[2].uv.y, 1.0f));
-        // Contain：200×100 放进 100×100 → 100×50，垂直居中。
+        // Contain：200×100 放进 100×100 → 100×50 垂直居中
         assert(nearly(batch.vertices[0].pos.y, 25.0f));
         assert(nearly(batch.vertices[2].pos.y, 75.0f));
     }
@@ -147,7 +147,7 @@ void test_texture_tint_and_opacity()
         if (batch.texture_slot != xel::graphics::image_slot(0)) continue;
         found = true;
         const glm::vec4 c = batch.vertices[0].color;
-        // tint 预乘 (0.25, 0.125, 0.5, 0.5)，再乘 DrawList opacity 0.5。
+        // tint 预乘 (0.25, 0.125, 0.5, 0.5) 再乘 DrawList opacity 0.5
         assert(nearly(c.x, 0.125f) && nearly(c.y, 0.0625f));
         assert(nearly(c.z, 0.25f) && nearly(c.w, 0.25f));
     }
@@ -182,7 +182,7 @@ void test_texture_background_and_border_flags()
     list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
     image.append_to(list);
     assert(!list.batches().empty());
-    // 底板是纯色圆角矩形 → 白纹理槽；纹理本身走 image slot。
+    // 底板是纯色圆角矩形 → 白纹理槽；纹理本身走 image slot
     assert(list.batches().front().texture_slot ==
            static_cast<std::uint32_t>(xel::graphics::TextureSlot::White));
 

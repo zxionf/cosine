@@ -21,10 +21,10 @@
 
 namespace xel::ui
 {
-// 菜单项与浮层在 menu_item.hpp / menu_popup.hpp；本文件只留 MenuBar 的状态机与交互。
+// 菜单项与浮层在 menu_item.hpp / menu_popup.hpp；本文件只留 MenuBar 的状态机与交互
 
 
-// 菜单栏：点击标题展开 overlay 菜单；打开后可用方向键在菜单间移动。
+// 菜单栏：点击标题展开 overlay 菜单；打开后可用方向键在菜单间移动
 class MenuBar : public Node
 {
 public:
@@ -56,7 +56,7 @@ public:
 
     bool is_open() const { return open_ >= 0; }
     int open_menu() const { return open_; }
-    // 当前打开的子菜单层数（0 = 只有顶层菜单）。
+    // 当前打开的子菜单层数（0 = 只有顶层菜单）
     int submenu_depth() const
     {
         return popups_.empty() ? 0 : static_cast<int>(popups_.size()) - 1;
@@ -68,7 +68,7 @@ public:
         if (!ensure_overlay()) return;
         open_ = index;
         active_depth_ = 0;
-        // 切换菜单时复用同一个 popup widget，只换内容（overlay 生命周期保持不变）。
+        // 切换菜单时复用同一个 popup widget 只换内容（overlay 生命周期保持不变）
         close_deeper(1);
         popups_[0]->set_items(menus_[static_cast<std::size_t>(index)]);
         popups_[0]->set_keyboard_highlight(first_actionable_of(popups_[0]->items()));
@@ -90,7 +90,7 @@ public:
         else open(index);
     }
 
-    // 由遮罩转发：鼠标在菜单栏区域内移动时切换菜单（经典菜单栏行为）。
+    // 由遮罩转发：鼠标在菜单栏区域内移动时切换菜单（经典菜单栏行为）
     void hover_titles(glm::vec2 pos)
     {
         if (!is_open()) return;
@@ -191,7 +191,7 @@ public:
                 close();
                 return true;
             case event::KeyCode::Left: {
-                // 子菜单里 Left 退回父层；顶层时切换到上一个菜单。
+                // 子菜单里 Left 退回父层；顶层时切换到上一个菜单
                 if (active_depth_ > 0) {
                     close_deeper(active_depth_);
                     active_depth_--;
@@ -250,7 +250,7 @@ public:
     {
         Node::on_focus_lost();
         hovered_ = -1;
-        // 失焦时收起菜单：键盘 Tab 离开菜单栏不应该留下悬空的弹层。
+        // 失焦时收起菜单：键盘 Tab 离开菜单栏不应该留下悬空的弹层
         if (is_open()) close();
     }
 
@@ -317,7 +317,7 @@ private:
     float popup_height(int index) const
     {
         const auto& t = ui_theme();
-        // 上下都要留 padding，否则第一行上方有空隙、最后一行贴底。
+        // 上下都要留 padding 否则第一行上方有空隙、最后一行贴底
         float height = t.padding * 2.0f;
         for (const auto& item : menus_[static_cast<std::size_t>(index)]) {
             height += item.separator ? 9.0f : t.control_height;
@@ -466,7 +466,7 @@ private:
         scrim_ = nullptr;
     }
 
-    // 打开（或切换到）某一层菜单项的子菜单。
+    // 打开（或切换到）某一层菜单项的子菜单
     void open_submenu_from(detail::MenuPopup* parent, int item_index, int depth)
     {
         if (!parent) return;
@@ -481,7 +481,7 @@ private:
             return;
         }
 
-        // 已经是同一项：只更新几何。
+        // 已经是同一项：只更新几何
         const std::size_t next = static_cast<std::size_t>(depth + 1);
         if (next < popups_.size() && sub_items_[next] == item_index) {
             update_popup_geometry();
@@ -501,7 +501,7 @@ private:
         update_popup_geometry();
     }
 
-    // 鼠标悬停到某一层时调用：有子菜单就展开，否则收掉更深层。
+    // 鼠标悬停到某一层时调用：有子菜单就展开 否则收掉更深层
     void on_popup_hover(detail::MenuPopup* popup, int index)
     {
         const int depth = popup_depth(popup);
@@ -562,7 +562,7 @@ private:
             return;
         }
 
-        // 先关闭再执行回调：回调里可以安全地打开对话框或修改菜单结构。
+        // 先关闭再执行回调：回调里可以安全地打开对话框或修改菜单结构
         auto action = item.action;
         close();
         if (action) action();
@@ -577,10 +577,10 @@ private:
     int active_depth_ = 0;
     detail::MenuPopup* popup_ = nullptr; // == popups_[0]
     detail::MenuScrim* scrim_ = nullptr;
-    // 层级栈：popups_[0] 是顶层菜单，之后是逐层打开的子菜单。
-    // 所有权在 root 的 overlay 列表，这里只记裸指针。
+    // 层级栈：popups_[0] 是顶层菜单 之后是逐层打开的子菜单
+    // 所有权在 root 的 overlay 列表 这里只记裸指针
     std::vector<detail::MenuPopup*> popups_;
-    // popups_[d] 的来源项索引（d >= 1）；与 popups_ 对齐。
+    // popups_[d] 的来源项索引（d >= 1）；与 popups_ 对齐
     std::vector<int> sub_items_;
 };
 

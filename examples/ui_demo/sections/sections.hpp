@@ -1,4 +1,4 @@
-// 展示页构建函数声明。
+// 展示页构建函数声明
 #pragma once
 
 #include "demo.hpp"

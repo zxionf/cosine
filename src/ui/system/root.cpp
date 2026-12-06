@@ -43,7 +43,7 @@ void UIRoot::remove(Node* child)
     if (!child || destroying_) return;
     for (std::size_t i = 0; i < child_count(); ++i) {
         if (child_at(i) != child) continue;
-        // 先移入 trash_ 延后销毁：事件回调里可能还在使用该控件。
+        // 先移入 trash_ 延后销毁：事件回调里可能还在使用该控件
         if (auto owned = detach_child(i)) {
             trash_.push_back(std::move(owned));
             mark_layout_dirty();
@@ -77,11 +77,11 @@ void UIRoot::purge_trash()
 
 void UIRoot::set_theme(const Theme& value)
 {
-    // 主题可变性的单一入口：set_theme 推进本 context 的 revision，
-    // 所有依赖主题的派生缓存（样式过渡）据此重建。
+    // 主题可变性的单一入口：set_theme 推进本 context 的 revision
+    // 所有依赖主题的派生缓存（样式过渡）据此重建
     context_storage_.set_theme(value);
     set_context(&context_storage_);
-    // 度量缓存也要递归失效：主题会改变控件尺寸（行高/内边距/间距）。
+    // 度量缓存也要递归失效：主题会改变控件尺寸（行高/内边距/间距）
     invalidate_measure_recursive();
     mark_layout_dirty();
 }
@@ -89,9 +89,9 @@ void UIRoot::set_theme(const Theme& value)
 void UIRoot::paint(PaintContext& ctx) const
 {
     graphics::DrawList& list = ctx.list;
-    // 主题级开关：关掉后所有图元保留浮点坐标（亚像素绘制，用于对照）。
+    // 主题级开关：关掉后所有图元保留浮点坐标（亚像素绘制 用于对照）
     list.set_snap(ctx.snap);
-    // 统一按 layer 升序 → z 升序绘制；overlay 不再单独在 children 之上。
+    // 统一按 layer 升序 → z 升序绘制；overlay 不再单独在 children 之上
     for (Node* widget : layer_paint_order()) {
         if (widget->visible()) widget->append_to(list);
     }
@@ -100,15 +100,15 @@ void UIRoot::paint(PaintContext& ctx) const
 
 void UIRoot::layout_child(Node& child)
 {
-    // 隐藏子项完全不参与布局（仍保留已有几何，重新可见时会被重排）。
+    // 隐藏子项完全不参与布局（仍保留已有几何 重新可见时会被重排）
     if (child.display() == Node::Display::Hidden) return;
-    // 铺满父容器的控件（如模态遮罩）不做测量协商。
+    // 铺满父容器的控件（如模态遮罩）不做测量协商
     if (child.fills_parent()) {
         child.arrange({bounds_.pos, bounds_.size});
         return;
     }
-    // 顶层 Fill 模式：同时声明 fill_x/fill_y 的子项（顶层 Vbox 外壳）直接铺满 root，
-    // 其余子项（窗口/弹层）保留原有坐标语义。
+    // 顶层 Fill 模式：同时声明 fill_x/fill_y 的子项（顶层 Vbox 外壳）直接铺满 root
+    // 其余子项（窗口/弹层）保留原有坐标语义
     if (child.fill_x() && child.fill_y()) {
         child.arrange({bounds_.pos, bounds_.size});
         return;
@@ -123,15 +123,15 @@ void UIRoot::layout_child(Node& child)
 void UIRoot::layout()
 {
     purge_trash();
-    // 剔除悬空帧并归一化模态 z（窗口可能被父容器直接销毁，没走 pop_modal）。
+    // 剔除悬空帧并归一化模态 z（窗口可能被父容器直接销毁 没走 pop_modal）
     modal_.tidy([this](const Node* node) { return input::contains(this, node); });
 
-    // 整轮布局都在 LayoutPassScope 内：arrange 里的几何写入只失效缓存，不重新标记脏。
-    // 轮次推进：measure 缓存以它为键，保证只在本轮内命中。
+    // 整轮布局都在 LayoutPassScope 内：arrange 里的几何写入只失效缓存 不重新标记脏
+    // 轮次推进：measure 缓存以它为键 保证只在本轮内命中
     advance_layout_epoch();
     LayoutPassScope layout_pass;
     for (auto& child : children()) layout_child(*child);
-    // 收尾：清除整棵树的本轮脏标记（早退传播依赖它）。
+    // 收尾：清除整棵树的本轮脏标记（早退传播依赖它）
     clear_layout_dirty_recursive();
 }
 

@@ -29,14 +29,14 @@ enum class NodeRole : std::uint8_t
     TabView,
 };
 
-// 语义投影：**派生**出来的只读视图，不存第二份真值。
+// 语义投影：**派生**出来的只读视图 不存第二份真值
 //
-// 规则：除 role/label/checkable（控件常量）外，所有状态都从 Interaction 现读。
-// 禁止给 Semantics 加 setter，否则它会变成第二个状态所有者。
+// 规则：除 role/label/checkable（控件常量）外 所有状态都从 Interaction 现读
+// 禁止给 Semantics 加 setter 否则它会变成第二个状态所有者
 struct Semantics
 {
     NodeRole role = NodeRole::Custom;
-    std::string_view label;   // 控件名/无障碍名（指向控件自己的字符串，调用方不持有）
+    std::string_view label;   // 控件名/无障碍名（指向控件自己的字符串 调用方不持有）
     bool enabled = true;
     bool focused = false;
     bool selected = false;
@@ -72,7 +72,7 @@ inline const char* to_string(NodeRole role)
     return "custom";
 }
 
-// 角色属性：由 role 纯派生，不需要每个控件各写一个虚函数
+// 角色属性：由 role 纯派生 不需要每个控件各写一个虚函数
 inline bool role_is_checkable(NodeRole role)
 {
     return role == NodeRole::CheckBox || role == NodeRole::Radio;

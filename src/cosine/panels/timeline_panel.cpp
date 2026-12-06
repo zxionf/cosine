@@ -112,7 +112,7 @@ void TimelinePanel::build_toolbar()
     snap_ = snap.get();
     bar->add(std::move(snap));
 
-    // 工具条交给 pane：此时 pane 已构造，main 子项是 TimelineView。
+    // 工具条交给 pane：此时 pane 已构造 main 子项是 TimelineView
     if (pane_ != nullptr) pane_->set_header(std::move(bar), kToolbarHeight);
 }
 

@@ -1,10 +1,10 @@
-// UI-50：样式过渡索引化的契约测试。
+// UI-50：样式过渡索引化的契约测试
 //
 // 三条不变量（.design/ui-redesign.md K5 + docs/todo-ui.md R4）：
-//   1. 槽只存「状态对 + 进度」，颜色渲染时从 Theme 现算：8 B/槽、整块 ≤128 B、内嵌无堆；
+//   1. 槽只存「状态对 + 进度」 颜色渲染时从 Theme 现算：8 B/槽、整块 ≤128 B、内嵌无堆；
 //   2. 稳定态输出与 Theme::style(role, state) 逐字段一致（12 角色 × 5 状态）；
 //   3. 过渡语义不变：首帧吸附、中途反向不跳变、主题 revision 变化时逐槽重建；
-//      并锁住 UI-46 的教训——同一帧同一 role 只能一种状态（不同 role 互不影响）。
+//      并锁住 UI-46 的教训——同一帧同一 role 只能一种状态（不同 role 互不影响）
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/slider.hpp"
 #include "ui/style/style.hpp"
@@ -78,7 +78,7 @@ struct Fixture
 };
 } // namespace
 
-// 1) 内存：8 B/槽、整块 ≤128 B、可平凡析构（没有 unique_ptr → 不再堆分配）。
+// 1) 内存：8 B/槽、整块 ≤128 B、可平凡析构（没有 unique_ptr → 不再堆分配）
 void test_slot_is_compact()
 {
     static_assert(sizeof(ui::StyleSlot) == 8, "StyleSlot 必须是 8 B（状态对 + 进度）");
@@ -91,7 +91,7 @@ void test_slot_is_compact()
     check(std::is_trivially_destructible_v<ui::StyleState>, "StyleState has no heap ownership");
 }
 
-// 2) 稳定态：12 角色 × 5 状态，输出与 Theme::style() 逐字段一致。
+// 2) 稳定态：12 角色 × 5 状态 输出与 Theme::style() 逐字段一致
 void test_settled_style_matches_theme()
 {
     Fixture f(0.0f);
@@ -111,13 +111,13 @@ void test_settled_style_matches_theme()
     check(mismatches == 0, "settled slot equals Theme::style() for 12 roles x 5 states");
 }
 
-// 3) 过渡语义：首帧吸附、中间插值、补满到位、中途反向不跳变。
+// 3) 过渡语义：首帧吸附、中间插值、补满到位、中途反向不跳变
 void test_transition_semantics()
 {
     Fixture f(100.0f);
     const auto& theme = f.theme();
 
-    // 首帧吸附（不做淡入）。
+    // 首帧吸附（不做淡入）
     check(near_color(f.style(ui::StyleRole::Control, ui::ControlState::Normal).fill, theme.button_bg),
           "first use snaps to Normal");
 
@@ -130,7 +130,7 @@ void test_transition_semantics()
     check(mid.fill.r > theme.button_bg.r && mid.fill.r < theme.button_hover.r,
           "mid transition is strictly between the two colors");
 
-    // 反向：hover -> normal，进度往回走，颜色应落在 bg..hover 之间且朝 bg 移动。
+    // 反向：hover -> normal 进度往回走 颜色应落在 bg..hover 之间且朝 bg 移动
     f.button->set_hovered(false);
     const auto reversed = f.style(ui::StyleRole::Control, ui::ControlState::Normal);
     check(reversed.fill.r > theme.button_bg.r && reversed.fill.r < theme.button_hover.r,
@@ -146,7 +146,7 @@ void test_transition_semantics()
     check(!f.button->transition_active(), "transition is inactive after settling");
 }
 
-// 4) 一帧一角色一状态（UI-46 教训）：不同 role 互不影响，同 role 同帧只有最后一种状态。
+// 4) 一帧一角色一状态（UI-46 教训）：不同 role 互不影响 同 role 同帧只有最后一种状态
 void test_role_slots_are_independent()
 {
     Fixture f(0.0f);
@@ -160,7 +160,7 @@ void test_role_slots_are_independent()
           "Track slot keeps its own state (no cross-role contamination)");
 }
 
-// 5) 主题变化：revision 推进 → 逐槽重建，不做过渡。
+// 5) 主题变化：revision 推进 → 逐槽重建 不做过渡
 void test_theme_change_resets_slots()
 {
     Fixture f(100.0f);

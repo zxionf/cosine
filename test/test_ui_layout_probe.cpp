@@ -1,9 +1,9 @@
-// 布局探针（ui #3 评审的行为固化）。
+// 布局探针（ui #3 评审的行为固化）
 //
 // 两类用例：
-//   CONTRACT —— 期望行为，作为回归网（必须通过）。
-//   DEBT     —— 当前实现的已知缺陷，显式断言"现在就是这样"，并在注释里标明由哪个任务翻转。
-//               修好后把对应断言改成期望值（任务 step 里会点名本文件）。
+//   CONTRACT —— 期望行为 作为回归网（必须通过）
+//   DEBT     —— 当前实现的已知缺陷 显式断言"现在就是这样" 并在注释里标明由哪个任务翻转
+//               修好后把对应断言改成期望值（任务 step 里会点名本文件）
 #include "graphics/drawable.hpp"
 #include "ui/widgets/composites/section.hpp"
 #include "ui/widgets/composites/scroll_panel.hpp"
@@ -47,7 +47,7 @@ bool near(float a, float b)
     return std::fabs(a - b) < 0.01f;
 }
 
-// 计数用的最小控件：measure 返回固定自然尺寸，arrange 走常规写入。
+// 计数用的最小控件：measure 返回固定自然尺寸 arrange 走常规写入
 struct Counted : ui::Node
 {
     int measures = 0;
@@ -74,7 +74,7 @@ Counted* add_counted(ui::Node& parent, glm::vec2 natural = {10.0f, 10.0f})
     return ptr;
 }
 
-// 计数 Label：文字测量的代理指标（Label 有自己的单槽缓存，仍会计入调用次数）。
+// 计数 Label：文字测量的代理指标（Label 有自己的单槽缓存 仍会计入调用次数）
 struct CountedLabel : ui::Label
 {
     int measures = 0;
@@ -88,7 +88,7 @@ struct CountedLabel : ui::Label
 
 // ---------------------------------------------------------------- CONTRACT
 
-// 1) 单个百分比子项按容器可用宽计价。
+// 1) 单个百分比子项按容器可用宽计价
 void contract_pct_single_child()
 {
     ui::Vbox box(0.0f, 0.0f, 400.0f, 300.0f);
@@ -100,7 +100,7 @@ void contract_pct_single_child()
           std::to_string(child->width()));
 }
 
-// 2) aspect_ratio 由宽推高。
+// 2) aspect_ratio 由宽推高
 void contract_aspect_ratio()
 {
     ui::Vbox box(0.0f, 0.0f, 400.0f, 300.0f);
@@ -115,7 +115,7 @@ void contract_aspect_ratio()
           std::to_string(child->width()) + "x" + std::to_string(child->height()));
 }
 
-// 3) min/max 在百分比之后仍然生效。
+// 3) min/max 在百分比之后仍然生效
 void contract_min_max_over_pct()
 {
     ui::Vbox box(0.0f, 0.0f, 400.0f, 300.0f);
@@ -127,7 +127,7 @@ void contract_min_max_over_pct()
     check(near(child->width(), 150.0f), "pct 0.5 with max 150 -> 150", std::to_string(child->width()));
 }
 
-// 4) Hbox：宽度 = 子项宽 + spacing + margin。
+// 4) Hbox：宽度 = 子项宽 + spacing + margin
 void contract_hbox_spacing_and_margins()
 {
     ui::Hbox row(0.0f, 0.0f, 400.0f, 60.0f);
@@ -141,7 +141,7 @@ void contract_hbox_spacing_and_margins()
           std::to_string(m.x));
 }
 
-// 5) Grid：固定列 + 弹性列解析。
+// 5) Grid：固定列 + 弹性列解析
 void contract_grid_columns()
 {
     ui::Grid grid(0.0f, 0.0f, 300.0f, 100.0f);
@@ -156,7 +156,7 @@ void contract_grid_columns()
           std::to_string(a->width()) + "/" + std::to_string(b->width()));
 }
 
-// 6) Wrap：超宽折行（行数决定高度）。
+// 6) Wrap：超宽折行（行数决定高度）
 void contract_wrap_rows()
 {
     ui::Wrap wrap(0.0f, 0.0f, 200.0f, 100.0f);
@@ -168,7 +168,7 @@ void contract_wrap_rows()
     check(near(m.y, 45.0f), "wrap 5x60 wide in 200 -> 2 rows, h=45", std::to_string(m.y));
 }
 
-// 7) 布局脏标记沿 parent 传播（改了子项尺寸，root 必须知道）。
+// 7) 布局脏标记沿 parent 传播（改了子项尺寸 root 必须知道）
 void contract_dirty_propagates_to_root()
 {
     auto root = std::make_unique<ui::UIRoot>(0.0f, 0.0f, 400.0f, 300.0f);
@@ -182,7 +182,7 @@ void contract_dirty_propagates_to_root()
     check(root_ptr->layout_dirty(), "adding a child marks root dirty");
 }
 
-// 8) 文字测量基线（UI-34 用它对比"每轮布局的文本测量次数"）。
+// 8) 文字测量基线（UI-34 用它对比"每轮布局的文本测量次数"）
 void contract_text_measure_baseline()
 {
     ui::Vbox box(0.0f, 0.0f, 300.0f, 200.0f);
@@ -197,13 +197,13 @@ void contract_text_measure_baseline()
     box.arrange({{0.0f, 0.0f}, {300.0f, 200.0f}});
     int total = 0;
     for (auto* label : labels) total += label->measures;
-    // UI-34 后的基线：同一轮内 measure 结果被缓存，父 measure + 父 arrange 只测一次 → 每个 Label 1 次。
-    // （UI-30 时的基线是 6 = 每个 2 次；条数下降是本轮优化的验收点。）
+    // UI-34 后的基线：同一轮内 measure 结果被缓存 父 measure + 父 arrange 只测一次 → 每个 Label 1 次
+    // （UI-30 时的基线是 6 = 每个 2 次；条数下降是本轮优化的验收点 ）
     check(total == 3, "text measure baseline: 1 per label per layout (was 2)",
           std::to_string(total));
 }
 
-// 9) Section 内容按无界高度测量：pct_y 子项不再被算成 0 高（UI-30 修 -1 哨兵）。
+// 9) Section 内容按无界高度测量：pct_y 子项不再被算成 0 高（UI-30 修 -1 哨兵）
 void contract_section_content_unbounded_height()
 {
     auto plain = std::make_unique<ui::Section>("A");
@@ -220,7 +220,7 @@ void contract_section_content_unbounded_height()
           std::to_string(plain_h) + " vs " + std::to_string(pct_h));
 }
 
-// 10) Wrap 在无界宽度下排成一行。
+// 10) Wrap 在无界宽度下排成一行
 void contract_wrap_unbounded_single_row()
 {
     ui::Wrap wrap(0.0f, 0.0f, 200.0f, 100.0f);
@@ -232,7 +232,7 @@ void contract_wrap_unbounded_single_row()
           std::to_string(m.x) + "x" + std::to_string(m.y));
 }
 
-// 11) ScrollPanel 在无界约束下不会把 1e8 泄漏到测量结果。
+// 11) ScrollPanel 在无界约束下不会把 1e8 泄漏到测量结果
 void contract_scroll_panel_no_unbounded_leak()
 {
     auto panel = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
@@ -245,7 +245,7 @@ void contract_scroll_panel_no_unbounded_leak()
           std::to_string(bounded.x) + "/" + std::to_string(unbounded.x));
 }
 
-// 12) 无界判定本身：1e8 / 1e9 / -1 都算无界。
+// 12) 无界判定本身：1e8 / 1e9 / -1 都算无界
 void contract_is_bounded_semantics()
 {
     check(ui::is_bounded(0.0f) && ui::is_bounded(1.0e7f) && !ui::is_bounded(ui::kUnbounded)
@@ -253,7 +253,7 @@ void contract_is_bounded_semantics()
           "is_bounded: [0,1e8) 有界；-1/1e9 无界");
 }
 
-// 13) arrange 写几何：容器的 bounds 跟随最近一次 slot（UI-31 修）。
+// 13) arrange 写几何：容器的 bounds 跟随最近一次 slot（UI-31 修）
 void contract_container_bounds_follows_slot()
 {
     ui::Vbox box(0.0f, 0.0f, 100.0f, 100.0f);
@@ -266,7 +266,7 @@ void contract_container_bounds_follows_slot()
           std::to_string(box.bounds().size.x) + "@" + std::to_string(box.x()));
 }
 
-// 14) layout() 用最近 slot 重排，不会回退到构造矩形（UI-31 修）。
+// 14) layout() 用最近 slot 重排 不会回退到构造矩形（UI-31 修）
 void contract_layout_reuses_last_slot()
 {
     ui::Vbox box(0.0f, 0.0f, 100.0f, 100.0f);
@@ -279,7 +279,7 @@ void contract_layout_reuses_last_slot()
           std::to_string(child->width()));
 }
 
-// 15) 布局过程不再把树弄脏（UI-31 修：LayoutPassScope）。
+// 15) 布局过程不再把树弄脏（UI-31 修：LayoutPassScope）
 void contract_layout_does_not_leave_tree_dirty()
 {
     auto root = std::make_unique<ui::UIRoot>(0.0f, 0.0f, 400.0f, 300.0f);
@@ -292,7 +292,7 @@ void contract_layout_does_not_leave_tree_dirty()
     check(!root_ptr->layout_dirty(), "layout() leaves the tree clean");
 }
 
-// 16) margin 全轴参与测量：pct_y=1 + 上下 margin 不再溢出（UI-31）。
+// 16) margin 全轴参与测量：pct_y=1 + 上下 margin 不再溢出（UI-31）
 void contract_margin_on_main_axis()
 {
     ui::Vbox box(0.0f, 0.0f, 400.0f, 300.0f);
@@ -309,7 +309,7 @@ void contract_margin_on_main_axis()
           std::to_string(m.y) + " / " + std::to_string(child->height()));
 }
 
-// 18) Wrap 不再返回 > constraints（fill_x）：子项比容器宽时也只报可用宽。
+// 18) Wrap 不再返回 > constraints（fill_x）：子项比容器宽时也只报可用宽
 void contract_wrap_measure_within_constraints()
 {
     ui::Wrap wrap(0.0f, 0.0f, 200.0f, 100.0f);
@@ -322,25 +322,25 @@ void contract_wrap_measure_within_constraints()
 }
 
 // ------------------------------------------------------------------- DEBT
-// 每条都断言"当前缺陷仍然存在"。对应任务修好后把断言改成期望值。
+// 每条都断言"当前缺陷仍然存在" 对应任务修好后把断言改成期望值
 
-// D1 → UI-31 已修：见 contract_wrap_measure_within_constraints。
+// D1 → UI-31 已修：见 contract_wrap_measure_within_constraints
 
-// D2 → UI-32 已修：见 contract_pct_budget。
+// D2 → UI-32 已修：见 contract_pct_budget
 
-// D3 → UI-31 已修：见 contract_splitter_measures_panes。
+// D3 → UI-31 已修：见 contract_splitter_measures_panes
 
-// D4 → UI-31 已修：见 contract_container_bounds_follows_slot。
+// D4 → UI-31 已修：见 contract_container_bounds_follows_slot
 
-// D5 → UI-33 已修：见 contract_hidden_child_does_not_reserve_space。
+// D5 → UI-33 已修：见 contract_hidden_child_does_not_reserve_space
 
-// D6 → UI-34 已修：见 contract_measure_cache_reused_in_epoch。
+// D6 → UI-34 已修：见 contract_measure_cache_reused_in_epoch
 
-// D7 → UI-34 已修：见 contract_theme_change_refreshes_measure。
+// D7 → UI-34 已修：见 contract_theme_change_refreshes_measure
 
-// D8 → UI-31 已修：见 contract_layout_does_not_leave_tree_dirty。
+// D8 → UI-31 已修：见 contract_layout_does_not_leave_tree_dirty
 
-// 17) pct 主轴预算：两个 pct_y=1 按权重各拿一半（UI-32 修 P0-2）。
+// 17) pct 主轴预算：两个 pct_y=1 按权重各拿一半（UI-32 修 P0-2）
 void contract_pct_budget()
 {
     ui::Vbox box(0.0f, 0.0f, 400.0f, 300.0f);
@@ -358,7 +358,7 @@ void contract_pct_budget()
           std::to_string(a->height()) + "/" + std::to_string(b->height()));
 }
 
-// 19) display 三态（UI-33）：Hidden 不占位，Positioned 不占位但仍 arrange。
+// 19) display 三态（UI-33）：Hidden 不占位 Positioned 不占位但仍 arrange
 void contract_hidden_child_does_not_reserve_space()
 {
     ui::Vbox box(0.0f, 0.0f, 200.0f, 300.0f);
@@ -373,7 +373,7 @@ void contract_hidden_child_does_not_reserve_space()
           "display=Hidden: child no longer reserves space",
           std::to_string(before) + " -> " + std::to_string(after));
 
-    // 重新可见后恢复占位，且 display 回到 Flow。
+    // 重新可见后恢复占位 且 display 回到 Flow
     b->set_visible(true);
     check(near(box.measure({200.0f, 300.0f}).y, 40.0f) && b->display() == ui::Node::Display::Flow,
           "display=Flow restored after set_visible(true)",
@@ -407,7 +407,7 @@ void contract_overflow_policy()
     check(panel.overflow() == ui::Node::Overflow::Clip && panel.clips_children(),
           "Panel overflow = Clip -> clips_children");
 
-    // content_overflows：内容比容器高时报告溢出。
+    // content_overflows：内容比容器高时报告溢出
     ui::Vbox tall(0.0f, 0.0f, 100.0f, 40.0f);
     tall.set_padding(0.0f);
     add_counted(tall, {10.0f, 90.0f});
@@ -416,7 +416,7 @@ void contract_overflow_policy()
           std::to_string(tall.content_extent().y));
 }
 
-// 20) measure 缓存：同一轮布局内命中（UI-34）——父 measure + arrange 不再测两遍。
+// 20) measure 缓存：同一轮布局内命中（UI-34）——父 measure + arrange 不再测两遍
 void contract_measure_cache_reused_in_epoch()
 {
     ui::Vbox box(0.0f, 0.0f, 300.0f, 200.0f);
@@ -427,13 +427,13 @@ void contract_measure_cache_reused_in_epoch()
     check(child->measures == 1, "measure cache hits within an epoch (arrange reuses measure)",
           std::to_string(child->measures));
 
-    // 换约束则重算。
+    // 换约束则重算
     box.measure({150.0f, 200.0f});
     check(child->measures == 2, "different constraints recompute",
           std::to_string(child->measures));
 }
 
-// 21) 主题切换后 measure 立即反映新度量（UI-34：set_theme 递归失效）。
+// 21) 主题切换后 measure 立即反映新度量（UI-34：set_theme 递归失效）
 void contract_theme_change_refreshes_measure()
 {
     auto root = std::make_unique<ui::UIRoot>(0.0f, 0.0f, 400.0f, 300.0f);
@@ -461,7 +461,7 @@ void contract_theme_change_refreshes_measure()
 }
 
 // 22) 顶层 Fill 模式（UI-35）：同时 fill_x+fill_y 的子项直接铺满 root；
-//     内部 Vbox 的行按固定高 / flex 依次切开，不需要手写坐标。
+//     内部 Vbox 的行按固定高 / flex 依次切开 不需要手写坐标
 void contract_root_fill_child()
 {
     auto root = std::make_unique<ui::UIRoot>(0.0f, 0.0f, 400.0f, 300.0f);

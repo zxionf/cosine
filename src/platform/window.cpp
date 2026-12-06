@@ -10,7 +10,7 @@ namespace
 {
 event::KeyCode map_key(int key)
 {
-    // A..Z 连续，按偏移一次映射。
+    // A..Z 连续 按偏移一次映射
     if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z) {
         return static_cast<event::KeyCode>(static_cast<int>(event::KeyCode::A)
                                            + (key - GLFW_KEY_A));

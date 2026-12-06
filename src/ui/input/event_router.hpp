@@ -18,18 +18,18 @@ class UIRoot;
 
 namespace input
 {
-// 指针/键盘事件路由器：把 InputEvent 翻译成控件钩子调用。
+// 指针/键盘事件路由器：把 InputEvent 翻译成控件钩子调用
 //
 // 从 UISystem 抽出的原因：派发规则（悬停跟踪、按下捕获、冒泡、模态作用域、光标归属）
-// 是一整套独立协议，与视口尺寸 / DPI 无关。UISystem 只该做每帧编排。
+// 是一整套独立协议 与视口尺寸 / DPI 无关 UISystem 只该做每帧编排
 //
-// 它持有三份指针状态（hover / press / focus），因为它们的生命周期与「一次派发」绑定。
+// 它持有三份指针状态（hover / press / focus） 因为它们的生命周期与「一次派发」绑定
 class EventRouter
 {
 public:
     struct Hooks
     {
-        // 宿主在 resize 边等热区上自报光标；返回 nullptr 表示用默认箭头。
+        // 宿主在 resize 边等热区上自报光标；返回 nullptr 表示用默认箭头
         std::function<void(CursorShape)> set_cursor;
     };
 
@@ -48,13 +48,13 @@ public:
     void set_focus(Node* node);
     void focus_next(bool backwards);
 
-    // 每帧：推进长按；移除已失效的 hover / press / focus 目标。
+    // 每帧：推进长按；移除已失效的 hover / press / focus 目标
     void update();
     void prune();
 
     void dispatch(const event::InputEvent& event);
 
-    // resize 热区扫描：沿命中链（最深优先）找第一个自报非 Arrow 光标的控件。
+    // resize 热区扫描：沿命中链（最深优先）找第一个自报非 Arrow 光标的控件
     Node* pointer_owner_at(glm::vec2 pos) const;
 
 private:
@@ -66,9 +66,9 @@ private:
     void update_resize_cursor(glm::vec2 pos);
     void update_long_press();
     std::vector<Node*> hit_path(glm::vec2 pos) const;
-    // 派发一个语义事件（带 phase）：target → 冒泡到根，遇到 consumed 停。
+    // 派发一个语义事件（带 phase）：target → 冒泡到根 遇到 consumed 停
     bool raise(Node* target, Event event) const;
-    // 模态作用域：焦点不在最上层模态子树内时，键盘/字符输入忽略。
+    // 模态作用域：焦点不在最上层模态子树内时 键盘/字符输入忽略
     bool focus_in_modal_scope() const;
 
     static constexpr int kButtonLeft = 0;

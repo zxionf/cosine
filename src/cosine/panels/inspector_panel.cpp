@@ -20,7 +20,7 @@ constexpr float kRadToDeg = 180.0f / 3.14159265358979323846f;
 constexpr float kLimit = 4000.0f;
 } // namespace
 
-// 输入框：边输入边改值，失焦时把整次编辑补记成一条命令。
+// 输入框：边输入边改值 失焦时把整次编辑补记成一条命令
 class CommitTextInput final : public ui::TextInput
 {
 public:
@@ -178,7 +178,7 @@ void InspectorPanel::build()
         return raw;
     };
 
-    // Node：名称与可见性。
+    // Node：名称与可见性
     node_section_ = add_section("Node");
     auto name = std::make_unique<CommitTextInput>("", metrics::kPropertyRowWidth);
     name_input_ = name.get();
@@ -207,7 +207,7 @@ void InspectorPanel::build()
     visible_box_ = visible.get();
     node_section_->add(std::move(visible));
 
-    // Transform。
+    // Transform
     transform_section_ = add_section("Transform");
     rows_.push_back(make_row(*transform_section_, "Pos X", -kLimit, kLimit, 1, " px", 0.0f, true,
                              [](const scene::Node& n) { return n.transform.position.x; },
@@ -233,7 +233,7 @@ void InspectorPanel::build()
                              [](scene::Node& n, float v) { n.size.y = v; }));
     add_reset_button(*transform_section_);
 
-    // Appearance：色板（只改 RGB）+ 独立 alpha。
+    // Appearance：色板（只改 RGB）+ 独立 alpha
     appearance_section_ = add_section("Appearance");
     auto color = std::make_unique<ui::ColorInput>("Color", metrics::kPropertyRowWidth);
     color_ = color.get();
@@ -259,7 +259,7 @@ void InspectorPanel::build()
                              [](const scene::Node& n) { return n.color.a; },
                              [](scene::Node& n, float v) { n.color.a = v; }));
 
-    // Text：内容 + 字号。
+    // Text：内容 + 字号
     text_section_ = add_section("Text");
     auto content = std::make_unique<CommitTextInput>("", metrics::kPropertyRowWidth);
     content->set_multiline(true);
@@ -282,7 +282,7 @@ void InspectorPanel::build()
                              [](const scene::Node& n) { return n.text_size; },
                              [](scene::Node& n, float v) { n.text_size = v; }));
 
-    // Shape：椭圆开关。
+    // Shape：椭圆开关
     shape_section_ = add_section("Shape");
     auto ellipse = std::make_unique<ui::Checkbox>("Ellipse", false, [this](bool value) {
         const scene::NodeId id = document_->selected();
@@ -294,7 +294,7 @@ void InspectorPanel::build()
     ellipse_box_ = ellipse.get();
     shape_section_->add(std::move(ellipse));
 
-    // Image：纹理路径 + 槽信息。
+    // Image：纹理路径 + 槽信息
     image_section_ = add_section("Image");
     auto texture = std::make_unique<CommitTextInput>("", metrics::kPropertyRowWidth);
     texture_input_ = texture.get();
@@ -311,7 +311,7 @@ void InspectorPanel::build()
     texture_info_ = info.get();
     image_section_->add(std::move(info));
 
-    // Camera：缩放。
+    // Camera：缩放
     camera_section_ = add_section("Camera");
     rows_.push_back(make_row(*camera_section_, "Zoom", 0.01f, 100.0f, 2, " x", 1.0f, true,
                              [](const scene::Node& n) { return n.zoom; },

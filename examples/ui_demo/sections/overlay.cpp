@@ -1,4 +1,4 @@
-// 浮层与模态 / 媒体与时间 两个分区。
+// 浮层与模态 / 媒体与时间 两个分区
 #include "sections/sections.hpp"
 
 #include "ui/widgets/composites/dialog.hpp"

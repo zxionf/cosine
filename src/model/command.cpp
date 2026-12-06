@@ -47,8 +47,8 @@ void SetPropertyCommand::apply(Project& project)
         if (auto current = project.scene.get_property(node_, property_)) {
             before_ = std::move(*current);
         } else {
-            // 属性此前不存在：撤销时写回 after 等价于「无变化」，
-            // 因为 set_property 对不支持的类型会直接返回 false。
+            // 属性此前不存在：撤销时写回 after 等价于「无变化」
+            // 因为 set_property 对不支持的类型会直接返回 false
             before_ = after_;
         }
         has_before_ = true;
@@ -74,7 +74,7 @@ void AddNodeCommand::apply(Project& project)
         if (project.scene.insert(std::move(copy)) == scene::kInvalidNode) return;
     }
 
-    // 用快照覆盖 create/insert 产生的默认字段，但保留 id、parent 与已有子节点。
+    // 用快照覆盖 create/insert 产生的默认字段 但保留 id、parent 与已有子节点
     if (auto* target = project.scene.find(id)) {
         const scene::NodeId keep_id = target->id;
         const scene::NodeId keep_parent = target->parent;
@@ -102,7 +102,7 @@ void RemoveNodeCommand::apply(Project& project)
         if (node == nullptr) return;
 
         parent_ = node->parent;
-        // 深度优先、父在前收集子树。
+        // 深度优先、父在前收集子树
         std::vector<scene::NodeId> stack{node_};
         while (!stack.empty()) {
             const scene::NodeId current = stack.back();
@@ -123,7 +123,7 @@ void RemoveNodeCommand::revert(Project& project)
 {
     if (!captured_) return;
 
-    // 两遍：先按 id 插入（子节点列表先清空），再恢复层级。
+    // 两遍：先按 id 插入（子节点列表先清空） 再恢复层级
     for (const scene::Node& node : snapshot_) {
         scene::Node copy = node;
         copy.children.clear();
@@ -280,7 +280,7 @@ void SetNodeImageCommand::apply(Project& project)
     node->type = scene::NodeType::Image;
     node->texture_path = path_;
     node->texture_id = texture_id_;
-    // 图片默认不叠色，否则默认 color 会把画面压暗。
+    // 图片默认不叠色 否则默认 color 会把画面压暗
     node->color = glm::vec4{1.0f, 1.0f, 1.0f, 1.0f};
 }
 
@@ -338,7 +338,7 @@ void CompoundCommand::apply(Project& project)
 
 void CompoundCommand::revert(Project& project)
 {
-    // 逆序回滚：后应用的要先撤销。
+    // 逆序回滚：后应用的要先撤销
     for (auto it = children_.rbegin(); it != children_.rend(); ++it) (*it)->revert(project);
 }
 } // namespace xel::model

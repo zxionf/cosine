@@ -7,8 +7,8 @@
 
 namespace xel::ui
 {
-// 滚动状态：值 / 目标 / 可视与内容尺寸 / 平滑逼近。
-// 目的：把 Table、ScrollView、TextInput 各自实现的 clamp + 平滑收敛到一处。
+// 滚动状态：值 / 目标 / 可视与内容尺寸 / 平滑逼近
+// 目的：把 Table、ScrollView、TextInput 各自实现的 clamp + 平滑收敛到一处
 class ScrollState
 {
 public:
@@ -18,7 +18,7 @@ public:
     void set_smoothing(float seconds) { smoothing_ = std::max(0.0f, seconds); }
     float smoothing() const { return smoothing_; }
 
-    // 视口/内容尺寸变了就重新夹取，避免窗口缩小后停在越界位置。
+    // 视口/内容尺寸变了就重新夹取 避免窗口缩小后停在越界位置
     void set_range(float viewport, float content)
     {
         viewport_ = std::max(0.0f, viewport);
@@ -34,14 +34,14 @@ public:
     float offset() const { return offset_; }
     float target() const { return target_; }
 
-    // 立即到位（键盘、程序化设置、结构变化）。
+    // 立即到位（键盘、程序化设置、结构变化）
     void jump_to(float value)
     {
         offset_ = clamp(value);
         target_ = offset_;
     }
 
-    // 滚轮/拖拽：immediate=true 时直接到位，否则只改目标由 update() 逼近。
+    // 滚轮/拖拽：immediate=true 时直接到位 否则只改目标由 update() 逼近
     void scroll_by(float delta, bool immediate)
     {
         if (immediate) {
@@ -51,8 +51,8 @@ public:
         }
     }
 
-    // 平滑逼近目标（与 Table 的手感一致：指数衰减 + Fast 模式加速 + snap 阀值）。
-    // 返回是否仍在动画中。
+    // 平滑逼近目标（与 Table 的手感一致：指数衰减 + Fast 模式加速 + snap 阀值）
+    // 返回是否仍在动画中
     bool update(float dt)
     {
         if (mode_ == ScrollMode::Line || dt <= 0.0f) return false;
@@ -71,7 +71,7 @@ public:
         float tau = smoothing_;
         float snap = 0.25f;
         if (mode_ == ScrollMode::Fast) {
-            // 基础更快；停止输入 0.1s 后再加速收尾。
+            // 基础更快；停止输入 0.1s 后再加速收尾
             tau = std::max(0.03f, smoothing_ * 0.4f);
             snap = 0.5f;
             if (idle_ > 0.1f) tau *= 0.5f;

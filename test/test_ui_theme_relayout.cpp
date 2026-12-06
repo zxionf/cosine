@@ -1,7 +1,7 @@
-// UI-34：主题 / 密度 / 字号切换后的度量一致性。
+// UI-34：主题 / 密度 / 字号切换后的度量一致性
 //
-// 目标：切换 theme 之后，容器的 measure 与内容保持一致，且多次切换回到原档位时尺寸可回到原值
-// （不漂移、不缓存旧度量）。
+// 目标：切换 theme 之后 容器的 measure 与内容保持一致 且多次切换回到原档位时尺寸可回到原值
+// （不漂移、不缓存旧度量）
 #include "graphics/drawable.hpp"
 #include "ui/widgets/composites/scroll_panel.hpp"
 #include "ui/widgets/containers/hbox.hpp"
@@ -83,7 +83,7 @@ void test_density_cycle_is_stable()
     const float base_button = f.button->measure({480.0f, 360.0f}).y;
     const float base_label = f.label->measure({480.0f, 360.0f}).y;
 
-    // 依次切到 Compact / Spacious / Normal，再检查尺寸。
+    // 依次切到 Compact / Spacious / Normal 再检查尺寸
     for (const ui::Density d : {ui::Density::Compact, ui::Density::Spacious, ui::Density::Normal}) {
         f.root->set_theme(f.root->ui_theme().with_density(d));
         f.root->layout();
@@ -97,7 +97,7 @@ void test_density_cycle_is_stable()
           "density cycle returns to the original metrics",
           std::to_string(base_outer) + " -> " + std::to_string(back_outer));
 
-    // 容器高度 = 子项高度之和（button + panel 自然高度）。
+    // 容器高度 = 子项高度之和（button + panel 自然高度）
     const float panel_h = f.panel->measure({480.0f, 360.0f}).y;
     check(near(f.outer->measure({480.0f, 360.0f}).y, f.button->measure({480.0f, 360.0f}).y + panel_h),
           "outer.measure == button + panel",
@@ -141,7 +141,7 @@ void test_text_size_change_propagates()
 
     check(after > before + 1.0f, "text size change grows the nested container",
           std::to_string(before) + " -> " + std::to_string(after));
-    // arrange 之后子项落在父容器内。
+    // arrange 之后子项落在父容器内
     check(f.panel->bounds().pos.y + f.panel->bounds().size.y
               <= f.outer->bounds().pos.y + f.outer->bounds().size.y + 0.51f,
           "nested panel stays inside outer after text resize");
@@ -177,7 +177,7 @@ void test_measure_valid_after_layout()
     f.root->layout();
     check(f.outer->measure_valid() && f.button->measure_valid(),
           "layout leaves measure caches valid (early-out invariant)");
-    // 校验早退后仍能失效：改一下按钮尺寸，outer 必须重算。
+    // 校验早退后仍能失效：改一下按钮尺寸 outer 必须重算
     const float before = f.outer->measure({480.0f, 360.0f}).y;
     f.button->set_min_size({0.0f, 80.0f});
     const float after = f.outer->measure({480.0f, 360.0f}).y;

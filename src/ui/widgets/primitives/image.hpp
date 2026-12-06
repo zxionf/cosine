@@ -15,8 +15,8 @@
 
 namespace xel::ui
 {
-// 图像控件：texture_id 非 0 时按 fit 绘制真实纹理（直角、可选底板/边框），
-// 为 0 时画占位（圆角底色 + 边框 + 对角交叉 + 居中文案）。
+// 图像控件：texture_id 非 0 时按 fit 绘制真实纹理（直角、可选底板/边框）
+// 为 0 时画占位（圆角底色 + 边框 + 对角交叉 + 居中文案）
 class Image : public Node
 {
 public:
@@ -44,11 +44,11 @@ public:
     }
     const std::string& source() const { return source_; }
 
-    // 纹理句柄：图片槽索引 + 1（与 scene::Node::texture_id、TextureCache 一致）；0 = 无纹理。
+    // 纹理句柄：图片槽索引 + 1（与 scene::Node::texture_id、TextureCache 一致）；0 = 无纹理
     void set_texture_id(std::uint32_t id) { texture_id_ = id; }
     std::uint32_t texture_id() const { return texture_id_; }
 
-    // 纹理像素尺寸：Contain / Cover 需要宽高比；{0,0} 表示未知，按 Fill 处理。
+    // 纹理像素尺寸：Contain / Cover 需要宽高比；{0,0} 表示未知 按 Fill 处理
     void set_texture_size(glm::vec2 size)
     {
         texture_size_ = size;
@@ -56,7 +56,7 @@ public:
     }
     glm::vec2 texture_size() const { return texture_size_; }
 
-    // 透明 PNG 的可选底板：默认不画，调用 set_background 时自动开启。
+    // 透明 PNG 的可选底板：默认不画 调用 set_background 时自动开启
     void set_background(glm::vec4 color)
     {
         background_ = color;
@@ -71,14 +71,14 @@ public:
     }
     bool background_visible() const { return background_visible_; }
 
-    // 纹理模式下是否绘制外框（默认画，与占位一致）。
+    // 纹理模式下是否绘制外框（默认画 与占位一致）
     void set_border_visible(bool on) { border_visible_ = on; }
     bool border_visible() const { return border_visible_; }
 
     void set_fit(Fit fit) { fit_ = fit; }
     Fit fit() const { return fit_; }
 
-    // Fit 计算：只处理目标矩形与 UV，不依赖渲染层，便于单测。
+    // Fit 计算：只处理目标矩形与 UV 不依赖渲染层 便于单测
     struct Placement
     {
         Rect dst;
@@ -111,7 +111,7 @@ public:
         placeholder_ = std::move(text);
         mark_layout_dirty();
     }
-    // 未显式设置时取来源文件名；仍为空则回退 "image"。
+    // 未显式设置时取来源文件名；仍为空则回退 "image"
     std::string placeholder_text() const
     {
         if (!placeholder_.empty()) return placeholder_;
@@ -178,7 +178,7 @@ private:
         const std::string label = placeholder_text();
         const float size = ui_theme().text_size_of(TextSize::Small);
         const glm::vec2 text = atlas->measure(label, size);
-        if (text.x > bounds.z - 4.0f) return; // 放不下就不画，避免溢出
+        if (text.x > bounds.z - 4.0f) return; // 放不下就不画 避免溢出
 
         list.push_clip(bounds);
         atlas->append_text(list,
@@ -202,7 +202,7 @@ private:
         const Placement placement = compute_placement(rect, texture_size_, fit_);
         if (placement.dst.size.x <= 0.0f || placement.dst.size.y <= 0.0f) return;
 
-        // Cover 会超出 rect，统一用裁剪保证不溢出；Contain 的留白不绘制。
+        // Cover 会超出 rect 统一用裁剪保证不溢出；Contain 的留白不绘制
         list.push_clip(bounds);
         graphics::Sprite{placement.dst.pos.x, placement.dst.pos.y, placement.dst.size.x,
                          placement.dst.size.y, slot, tint_, placement.uv}

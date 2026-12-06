@@ -49,7 +49,7 @@ void test_get_set_all()
     assert(s.set_property(id, model::prop::Zoom, 1.5f));
     assert(s.set_property(id, model::prop::TextureId, static_cast<std::uint32_t>(7)));
 
-    // 写回节点字段本身。
+    // 写回节点字段本身
     assert(s.find(id)->transform.position.x == 10.0f);
     assert(s.find(id)->text == "hello");
     assert(s.find(id)->texture_id == 7u);
@@ -61,17 +61,17 @@ void test_type_mismatch_rejected()
     scene::Scene s;
     const auto id = s.create(scene::NodeType::Shape);
 
-    // position 是 vec2，传 float 必须失败。
+    // position 是 vec2 传 float 必须失败
     assert(!s.set_property(id, model::prop::Position, 1.0f));
-    // rotation 是 float，传 vec2 失败。
+    // rotation 是 float 传 vec2 失败
     assert(!s.set_property(id, model::prop::Rotation, glm::vec2{1.0f, 2.0f}));
-    // text 是 string，传 float 失败。
+    // text 是 string 传 float 失败
     assert(!s.set_property(id, model::prop::Text, 1.0f));
-    // 未知属性。
+    // 未知属性
     assert(!s.set_property(id, 999, 1.0f));
     assert(!s.get_property(id, 999).has_value());
 
-    // 不存在的节点。
+    // 不存在的节点
     assert(!s.set_property(9999, model::prop::Position, glm::vec2{1.0f, 2.0f}));
     assert(!s.get_property(9999, model::prop::Position).has_value());
 }

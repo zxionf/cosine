@@ -116,7 +116,7 @@ void PreviewPanel::set_time(float seconds, float duration)
     if (ruler_ == nullptr) return;
     if (ruler_->duration() != duration) ruler_->set_duration(duration);
     ruler_->set_time(seconds);
-    // 布局完成后 fit 比例才会变：每帧顺带刷新百分比。
+    // 布局完成后 fit 比例才会变：每帧顺带刷新百分比
     update_zoom_label();
 }
 } // namespace xel::editor

@@ -62,7 +62,7 @@ void test_set_property_undo_redo()
     assert(std::fabs(position_of(p, node).x - 5.0f) < kEps);
 }
 
-// 显式 before/after 的字段修改（拖动数值框的撤销单元）。
+// 显式 before/after 的字段修改（拖动数值框的撤销单元）
 void test_set_node_field_command()
 {
     Project p;
@@ -74,7 +74,7 @@ void test_set_node_field_command()
         node, "Pos X", [](ns::Node& n, float v) { n.transform.position.x = v; }, 10.0f, 50.0f);
     stack.push(std::move(command), p);
     assert(std::fabs(p.scene.find(node)->transform.position.x - 50.0f) < kEps);
-    // y 不受影响。
+    // y 不受影响
     assert(std::fabs(p.scene.find(node)->transform.position.y - 20.0f) < kEps);
 
     assert(stack.undo(p));
@@ -84,7 +84,7 @@ void test_set_node_field_command()
     assert(std::fabs(p.scene.find(node)->transform.position.x - 50.0f) < kEps);
 }
 
-// 颜色修改（vec4）单独一条命令。
+// 颜色修改（vec4）单独一条命令
 void test_set_node_color_command()
 {
     Project p;
@@ -130,7 +130,7 @@ void test_add_node_undo_redo()
     assert(stack.undo(p));
     assert(p.scene.size() == 1); // 只剩 root
 
-    // redo 复用同一 id。
+    // redo 复用同一 id
     assert(stack.redo(p));
     assert(p.scene.size() == 2);
     assert(p.scene.find(id) != nullptr);
@@ -183,7 +183,7 @@ void test_remove_node_subtree()
     assert(t->parent == child);
     assert(t->text == "hi");
 
-    // undo 后再次 redo，仍然干净。
+    // undo 后再次 redo 仍然干净
     assert(stack.redo(p));
     assert(p.scene.size() == 1);
     assert(stack.undo(p));
@@ -256,7 +256,7 @@ void test_timeline_options()
     assert(stack.redo(p));
     assert(std::fabs(p.timeline.duration() - 8.0f) < kEps);
 
-    // 显式 before：调用方已就地改过值，撤销要回到调用方给的前值。
+    // 显式 before：调用方已就地改过值 撤销要回到调用方给的前值
     Project live;
     live.timeline.set_duration(3.0f);
     live.timeline.set_fps(24.0f);
@@ -285,7 +285,7 @@ void test_key_commands()
     const Track* track = p.timeline.find_track(node, prop::Position);
     assert(track != nullptr && track->keys().size() == 1);
 
-    // 撤销后空轨道被移除。
+    // 撤销后空轨道被移除
     assert(stack.undo(p));
     assert(p.timeline.find_track(node, prop::Position) == nullptr);
 
@@ -294,7 +294,7 @@ void test_key_commands()
     assert(track != nullptr && track->keys().size() == 1);
     assert(track->keys()[0].easing == Easing::EaseIn);
 
-    // 删除关键帧后可用原值恢复。
+    // 删除关键帧后可用原值恢复
     CommandStack remove_stack;
     remove_stack.push(std::make_unique<RemoveKeyCommand>(node, prop::Position, 1.0f), p);
     assert(p.timeline.find_track(node, prop::Position) == nullptr);
@@ -347,7 +347,7 @@ void test_empty_stack()
     stack.clear();
     assert(stack.undo_count() == 0);
 }
-// 复合命令：一次 apply 全部生效，一次 undo 全部回滚（逆序）。
+// 复合命令：一次 apply 全部生效 一次 undo 全部回滚（逆序）
 void test_compound_command()
 {
     Project p;

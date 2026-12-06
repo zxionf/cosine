@@ -30,13 +30,13 @@ void FocusManager::collect_focusable(Node* node, std::vector<Node*>& out)
 {
     if (!node || !node->visible()) return;
     if (node->focusable()) out.push_back(node);
-    // 统一按 layer 升序 → z 升序收集 Tab 顺序。
+    // 统一按 layer 升序 → z 升序收集 Tab 顺序
     for (Node* child : node->layer_paint_order()) collect_focusable(child, out);
 }
 
 void FocusManager::next(Node* root, Node* scope, bool backwards)
 {
-    // 先按树序收集全部可聚焦控件（含 tab_order < 0 的），用于定位起点。
+    // 先按树序收集全部可聚焦控件（含 tab_order < 0 的） 用于定位起点
     std::vector<Node*> ordered;
     collect_focusable(scope != nullptr ? scope : root, ordered);
     if (ordered.empty()) return;
@@ -54,7 +54,7 @@ void FocusManager::next(Node* root, Node* scope, bool backwards)
     }
     if (tabbable.empty()) return;
 
-    // 显式 order 整体排在「按树序」之前；同值或未设时保持树序。
+    // 显式 order 整体排在「按树序」之前；同值或未设时保持树序
     std::stable_sort(tabbable.begin(), tabbable.end(), [](const Entry& a, const Entry& b) {
         const int ao = a.node->tab_order() > 0 ? a.node->tab_order() : kAutoTabOrder;
         const int bo = b.node->tab_order() > 0 ? b.node->tab_order() : kAutoTabOrder;
@@ -75,7 +75,7 @@ void FocusManager::next(Node* root, Node* scope, bool backwards)
                           : (current + 1) % tabbable.size();
     } else if (focused_.node != nullptr) {
         // 焦点在 tab_order < 0 的控件上（如 RadioGroup 内被点击的 Radio）：
-        // 按树序找其后第一个可 Tab 的目标，循环回绕。
+        // 按树序找其后第一个可 Tab 的目标 循环回绕
         std::size_t start = ordered.size();
         for (std::size_t i = 0; i < ordered.size(); ++i) {
             if (ordered[i] == focused_.node) {

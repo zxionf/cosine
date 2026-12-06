@@ -20,7 +20,7 @@ AssetLocation find_asset(const std::string& relative);
 // 兼容旧调用：返回找到的路径；找不到时返回第一个候选路径
 std::filesystem::path asset_path(const std::string& relative);
 
-// 找不到时抛 runtime_error，包含搜索目录与修复提示
+// 找不到时抛 runtime_error 包含搜索目录与修复提示
 std::filesystem::path require_asset(const std::string& relative);
 
 std::string format_asset_error(const AssetLocation& location);

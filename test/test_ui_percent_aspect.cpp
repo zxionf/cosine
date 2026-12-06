@@ -27,7 +27,7 @@ void test_percent_width_in_vbox()
 
     box.arrange({{0.0f, 0.0f}, {400.0f, 300.0f}});
     const auto& c = box.children();
-    // 宽 = 400 * 0.5 = 200；默认 top_center 居中。
+    // 宽 = 400 * 0.5 = 200；默认 top_center 居中
     assert(nearly(c[0]->width(), 200.0f));
     assert(nearly(c[0]->x(), 100.0f));
 }
@@ -42,7 +42,7 @@ void test_percent_beats_stretch()
     box.add(std::move(child));
 
     box.arrange({{0.0f, 0.0f}, {400.0f, 300.0f}});
-    // 声明了百分比就不再被 stretch 拉满。
+    // 声明了百分比就不再被 stretch 拉满
     assert(nearly(box.children()[0]->width(), 100.0f));
 }
 
@@ -55,7 +55,7 @@ void test_percent_ignored_when_unbounded()
     box.add(std::move(child));
 
     const glm::vec2 size = box.measure({1.0e9f, 1.0e9f});
-    // 无界约束下百分比不生效，退回自然宽。
+    // 无界约束下百分比不生效 退回自然宽
     assert(nearly(size.x, 50.0f));
 }
 
@@ -81,11 +81,11 @@ void test_aspect_from_height_percent()
     card->set_size_percent({0.0f, 0.5f});
     card->set_aspect_ratio(2.0f);
     box.add(std::move(card));
-    // Vbox 的高度百分比需要父级高度约束：measure 用 inner_h = 300。
+    // Vbox 的高度百分比需要父级高度约束：measure 用 inner_h = 300
     box.measure({400.0f, 300.0f});
     box.arrange({{0.0f, 0.0f}, {400.0f, 300.0f}});
     const auto& c = box.children();
-    // 高 = 300 * 0.5 = 150；宽 = 高 * 2 = 300。
+    // 高 = 300 * 0.5 = 150；宽 = 高 * 2 = 300
     assert(nearly(c[0]->height(), 150.0f));
     assert(nearly(c[0]->width(), 300.0f));
 }
@@ -103,9 +103,9 @@ void test_grid_cell_percent()
 
     grid.arrange({{0.0f, 0.0f}, {200.0f, 100.0f}});
     const auto& c = grid.children();
-    // 格宽 100，百分比 0.5 → 50。
+    // 格宽 100 百分比 0.5 → 50
     assert(nearly(c[0]->width(), 50.0f));
-    // 未声明百分比的子项被 h_stretch 拉满格宽。
+    // 未声明百分比的子项被 h_stretch 拉满格宽
     assert(nearly(c[1]->width(), 100.0f));
 }
 
@@ -142,7 +142,7 @@ void test_no_spec_unchanged()
     box.add(std::make_unique<xel::ui::ColorRect>(0, 0, 50, 20, glm::vec4{1.0f}));
 
     box.arrange({{0.0f, 0.0f}, {400.0f, 300.0f}});
-    // 未声明时保持自然尺寸（与迁移前一致）。
+    // 未声明时保持自然尺寸（与迁移前一致）
     assert(nearly(box.children()[0]->width(), 50.0f));
     assert(nearly(box.children()[0]->height(), 20.0f));
 }

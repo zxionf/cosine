@@ -39,7 +39,7 @@ inline std::string ascii_lower(std::string value)
     return value;
 }
 
-// 文件浏览器：目录列举 + 扩展名/名字过滤 + 选中/双击，渲染、滚动、行选中全部交给 Table。
+// 文件浏览器：目录列举 + 扩展名/名字过滤 + 选中/双击 渲染、滚动、行选中全部交给 Table
 class FileBrowser : public Node
 {
 public:
@@ -54,8 +54,8 @@ public:
         auto table = std::make_unique<Table>(size.x, size.y);
         table->set_text_size(18.0f);
         table->set_row_height(32.0f);
-        // FileBrowser 是纯列表：不要表头，否则行位置整体下移（
-        // 列宽仍然要定义，用来把尺寸列右对齐）。
+        // FileBrowser 是纯列表：不要表头 否则行位置整体下移（
+        // 列宽仍然要定义 用来把尺寸列右对齐）
         table->set_header_height(0.0f);
         columns_ = {{"Name", 0.0f}, {"Size", 88.0f, TableColumn::Align::Right}};
         table->set_columns(columns_);
@@ -93,7 +93,7 @@ public:
     bool show_hidden() const { return show_hidden_; }
     const std::string& error() const { return error_; }
 
-    // 名字子串过滤：大小写不敏感，与扩展名过滤叠加；“..” 始终保留用于返回上级。
+    // 名字子串过滤：大小写不敏感 与扩展名过滤叠加；“..” 始终保留用于返回上级
     void set_name_filter(std::string filter)
     {
         name_filter_ = std::move(filter);
@@ -108,7 +108,7 @@ public:
     }
     float row_height() const { return table_ != nullptr ? table_->row_height() : 32.0f; }
 
-    // 表头：默认 0（纯列表）。开启后行绘制/命中/滚动都会扣除表头高度。
+    // 表头：默认 0（纯列表） 开启后行绘制/命中/滚动都会扣除表头高度
     void set_header_height(float height)
     {
         if (table_ != nullptr) table_->set_header_height(height);
@@ -116,7 +116,7 @@ public:
     }
     float header_height() const { return table_ != nullptr ? table_->header_height() : 0.0f; }
 
-    // 列定义：FileBrowser 的行数据固定为 Name/Size 两列，这里只调整宽度与对齐。
+    // 列定义：FileBrowser 的行数据固定为 Name/Size 两列 这里只调整宽度与对齐
     void set_columns(std::vector<TableColumn> columns)
     {
         columns_ = std::move(columns);
@@ -124,9 +124,9 @@ public:
     }
     const std::vector<TableColumn>& columns() const { return columns_; }
 
-    // 弹性宽度：默认关闭（固定尺寸，保持 cosine 对话框行为）。
-    // 开启后 measure 返回 min_size 作为「自然宽度」，高度用 preferred_height_；
-    // 父容器（Hbox）用 set_flex_grow(1) 把剩余宽度分配进来。
+    // 弹性宽度：默认关闭（固定尺寸 保持 cosine 对话框行为）
+    // 开启后 measure 返回 min_size 作为「自然宽度」 高度用 preferred_height_；
+    // 父容器（Hbox）用 set_flex_grow(1) 把剩余宽度分配进来
     void set_auto_width(bool on)
     {
         auto_width_ = on;
@@ -205,7 +205,7 @@ public:
     }
     int selected_index() const { return selected_; }
 
-    // 一屏可见行数（已扣除表头），用于 PageUp/PageDown。
+    // 一屏可见行数（已扣除表头） 用于 PageUp/PageDown
     int page_rows() const
     {
         const float viewport = std::max(0.0f, height() - header_height());
@@ -257,7 +257,7 @@ public:
 
     void refresh()
     {
-        // 过滤/刷新不主动丢选中：同名同类型仍存在时恢复；set_directory 会先清空。
+        // 过滤/刷新不主动丢选中：同名同类型仍存在时恢复；set_directory 会先清空
         const std::string keep_name = selected_name();
         const bool keep_is_dir = selected_is_directory();
         entries_.clear();
@@ -347,7 +347,7 @@ public:
     bool on_scroll(glm::vec2, glm::vec2 delta) override
     {
         if (table_ == nullptr) return false;
-        // 内容不够高就不消费滚轮，让外层容器接手。
+        // 内容不够高就不消费滚轮 让外层容器接手
         const float viewport = std::max(0.0f, bounds_.size.y - header_height());
         const float content = static_cast<float>(entries_.size()) * row_height();
         if (content <= viewport) return false;

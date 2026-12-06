@@ -41,8 +41,8 @@ public:
         mark_layout_dirty();
     }
 
-    // 固定一侧的像素宽度（另一侧弹性）。传入非负值启用，-1 回到比例模式。
-    // 两者互斥：设一个会清掉另一个。
+    // 固定一侧的像素宽度（另一侧弹性） 传入非负值启用 -1 回到比例模式
+    // 两者互斥：设一个会清掉另一个
     void set_fixed_first(float pixels)
     {
         fixed_first_ = pixels >= 0.0f ? pixels : -1.0f;
@@ -59,7 +59,7 @@ public:
     float fixed_first() const { return fixed_first_; }
     float fixed_second() const { return fixed_second_; }
     float ratio() const { return ratio_; }
-    // 当前尺寸下可用的比例区间（由两个子项的 min_size 推导）。
+    // 当前尺寸下可用的比例区间（由两个子项的 min_size 推导）
     std::pair<float, float> ratio_limits() const
     {
         constexpr float kFallbackMin = 0.1f;
@@ -83,8 +83,8 @@ public:
 
     glm::vec2 measure(glm::vec2 constraints) override
     {
-        // 自然尺寸 = 两个 pane 的自然主轴尺寸 + handle（交叉轴取最大）。
-        // 它只是给父级参考；实际尺寸由 arrange 的 slot 决定。
+        // 自然尺寸 = 两个 pane 的自然主轴尺寸 + handle（交叉轴取最大）
+        // 它只是给父级参考；实际尺寸由 arrange 的 slot 决定
         const float handle = handle_size();
         const bool horizontal = orientation_ == Orientation::Horizontal;
         float first = 0.0f;
@@ -103,7 +103,7 @@ public:
         const glm::vec2 natural = horizontal
             ? glm::vec2{first + second + handle, cross}
             : glm::vec2{cross, first + second + handle};
-        // 没有任何 pane 时退回构造期推荐尺寸。
+        // 没有任何 pane 时退回构造期推荐尺寸
         if (child_count() == 0) return {preferred_width_, preferred_height_};
         return clamp_size(natural);
     }
@@ -116,7 +116,7 @@ public:
         const float handle = handle_size();
         if (child_count() < 2) {
             if (child_count() != 0) {
-                // 单 pane 也要走一遍测量：子项（ScrollView / Table）要靠它更新内部度量。
+                // 单 pane 也要走一遍测量：子项（ScrollView / Table）要靠它更新内部度量
                 Node::measure_child(*child_at(0), slot.size);
                 child_at(0)->arrange(slot);
                 set_content_extent(slot.size);
@@ -124,8 +124,8 @@ public:
             return;
         }
 
-        // 先测量（让孩子项按分配到的尺寸算内部度量），再按 pane 几何安排。
-        // 分配时两边都尊重子项 min_size（ratio 由 min_size 推导）。
+        // 先测量（让孩子项按分配到的尺寸算内部度量） 再按 pane 几何安排
+        // 分配时两边都尊重子项 min_size（ratio 由 min_size 推导）
         if (orientation_ == Orientation::Horizontal) {
             const float usable = std::max(0.0f, slot.size.x - handle);
             const float first_w = clamp_first(resolved_first(), usable, slot.size.y);
@@ -160,8 +160,8 @@ public:
         const float w = orientation_ == Orientation::Horizontal ? handle : bounds_.size.x;
         const float h = orientation_ == Orientation::Horizontal ? bounds_.size.y : handle;
 
-        // 手柄：常态用主题的 splitter 色（比面板亮一档），hover 提亮，拖动变强调色。
-        // 状态统一由 Interaction 推导（拖 = Pressed，hover = Hovered）。
+        // 手柄：常态用主题的 splitter 色（比面板亮一档） hover 提亮 拖动变强调色
+        // 状态统一由 Interaction 推导（拖 = Pressed hover = Hovered）
         const ControlState bar_state = Interaction{true, is_hovered(), input.dragging}.state();
         const BoxStyle bar_style = visual_style(StyleRole::Control, bar_state);
         glm::vec4 bar_color = t.splitter;
@@ -172,7 +172,7 @@ public:
         }
         const float bar_radius = corner_radius(t.radius_small);
         graphics::append_rounded_rect(list, {x, y, w, h}, bar_radius, bar_color);
-        // 拖动反馈：描边强调色细环。
+        // 拖动反馈：描边强调色细环
         if (input.dragging) {
             graphics::append_rounded_ring(list, {x, y, w, h}, bar_radius, 1.0f, t.accent);
         }
@@ -222,10 +222,10 @@ public:
     }
 
 private:
-    // 手柄厚度来自主题：density 变化时跟着缩放。
+    // 手柄厚度来自主题：density 变化时跟着缩放
     float handle_size() const { return std::max(1.0f, ui_theme().splitter_handle); }
 
-    // 把第一块像素尺寸夹到 [first_min, usable - second_min]，两侧都尊重 min_size。
+    // 把第一块像素尺寸夹到 [first_min, usable - second_min] 两侧都尊重 min_size
     float clamp_first(float first, float usable, float cross_extent) const
     {
         if (child_count() < 2) return std::clamp(first, 0.0f, usable);
@@ -239,7 +239,7 @@ private:
         return std::clamp(first, std::min(first_min, upper), upper);
     }
 
-    // 第一块的像素尺寸：固定模式优先，否则按比例。
+    // 第一块的像素尺寸：固定模式优先 否则按比例
     float resolved_first() const
     {
         const float handle = handle_size();
@@ -251,7 +251,7 @@ private:
         return usable * ratio_;
     }
 
-    // 拖动：固定模式改像素，比例模式改 ratio。
+    // 拖动：固定模式改像素 比例模式改 ratio
     void apply_drag(float first_px, float usable)
     {
         const float clamped = std::clamp(first_px, 0.0f, usable);

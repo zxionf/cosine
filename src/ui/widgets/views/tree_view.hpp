@@ -26,8 +26,8 @@ struct TreeNode
     bool has_children() const { return !children.empty(); }
 };
 
-// 树形列表：层级缩进、展开/折叠、键盘导航。滚动/可见行/行窗口由 ListView 提供。
-// 选中用「根索引路径」表示（如 {0, 2, 1}），展开/折叠不改变其含义。
+// 树形列表：层级缩进、展开/折叠、键盘导航 滚动/可见行/行窗口由 ListView 提供
+// 选中用「根索引路径」表示（如 {0, 2, 1}） 展开/折叠不改变其含义
 class TreeView : public ListView
 {
 public:
@@ -51,7 +51,7 @@ public:
     }
 
     // 测量失效（主题/密度/字号切换、invalidate_measure_recursive）也要丢掉行缓存：
-    // 行缓存必须挂在统一的失效路径上，不能自己维护一套。
+    // 行缓存必须挂在统一的失效路径上 不能自己维护一套
     void invalidate_measure() override
     {
         ListView::invalidate_measure();
@@ -131,7 +131,7 @@ public:
         if (!node || !node->has_children() || node->expanded == expanded) return;
         node->expanded = expanded;
 
-        // 折叠后子树不可见：选中若在其内部，上移到被折叠的节点。
+        // 折叠后子树不可见：选中若在其内部 上移到被折叠的节点
         if (!expanded && selected_path_.size() > path.size() &&
             std::equal(path.begin(), path.end(), selected_path_.begin())) {
             selected_path_ = path;
@@ -163,9 +163,9 @@ public:
     void set_striped(bool striped) { striped_ = striped; }
     bool striped() const { return striped_; }
 
-    // 滚动模式/平滑/offset 均继承自 ListView（ScrollState）。
+    // 滚动模式/平滑/offset 均继承自 ListView（ScrollState）
 
-    // 可见行（展开节点的前序遍历），交互与绘制共用同一份定义。
+    // 可见行（展开节点的前序遍历） 交互与绘制共用同一份定义
     struct VisibleRow
     {
         const TreeNode* node = nullptr;
@@ -181,7 +181,7 @@ public:
     }
     std::size_t visible_count() const { return cached_visible_rows().size(); }
 
-    // ListView 契约：行数 = 展开后的可见节点数。
+    // ListView 契约：行数 = 展开后的可见节点数
     std::size_t item_count() const override { return cached_visible_rows().size(); }
 
     glm::vec2 measure(glm::vec2 constraints) override
@@ -217,7 +217,7 @@ public:
         list.push_clip({std::round(bounds_.pos.x), std::round(bounds_.pos.y),
                         std::round(body_w), std::round(bounds_.size.y)});
 
-        // 行循环统一走 ListView::append_rows（像素对齐、可见窗口、裁剪都在基类）。
+        // 行循环统一走 ListView::append_rows（像素对齐、可见窗口、裁剪都在基类）
         append_rows(list, Rect{{bounds_.pos.x, bounds_.pos.y}, {body_w, bounds_.size.y}});
         list.pop_clip();
 
@@ -250,7 +250,7 @@ public:
 
         const auto& row = rows[static_cast<std::size_t>(index)];
         if (row.node && row.node->has_children()) {
-            // 箭头区域只切换展开状态，不改变选中。
+            // 箭头区域只切换展开状态 不改变选中
             const float arrow_left = bounds_.pos.x + ui_theme().padding +
                                      static_cast<float>(row.depth) * indent_;
             if (pos.x >= arrow_left && pos.x <= arrow_left + arrow_width()) {
@@ -262,8 +262,8 @@ public:
         return true;
     }
 
-    // 双击行：切换展开/折叠（与 Enter/Space 一致，叶子行不响应）。
-    // 箭头区域由单击负责切换，双击不再重复切换，避免双击时切换两次。
+    // 双击行：切换展开/折叠（与 Enter/Space 一致 叶子行不响应）
+    // 箭头区域由单击负责切换 双击不再重复切换 避免双击时切换两次
     bool on_double_click(glm::vec2 pos, int) override
     {
         if (scrollbar_contains(pos)) return true;
@@ -283,7 +283,7 @@ public:
         return true;
     }
 
-    // 滚轮/平滑滚动由 ListView 的 ScrollState 处理（on_scroll / on_update 不再覆写）。
+    // 滚轮/平滑滚动由 ListView 的 ScrollState 处理（on_scroll / on_update 不再覆写）
 
     bool on_key_down(event::KeyCode key, event::Modifier) override
     {
@@ -372,7 +372,7 @@ private:
         return visible_cache_;
     }
 
-    // 把 selected_path_ 映射为 ListView 的行号（结构变化后同步）。
+    // 把 selected_path_ 映射为 ListView 的行号（结构变化后同步）
     void sync_selection()
     {
         if (selected_path_.empty()) {
@@ -421,7 +421,7 @@ private:
     }
 
     // 选中路径可能因结构变化（set_roots / collapse_all）失效：
-    // 截断到仍然可见的最长前缀。
+    // 截断到仍然可见的最长前缀
     void validate_selection()
     {
         if (selected_path_.empty()) return;
@@ -442,7 +442,7 @@ private:
     {
         if (scrollbar_contains(pos)) return -1;
         if (!bounds_.contains(pos)) return -1;
-        // 统一用 ListView 的 row_at（基于 snapped_offset，与绘制一致）。
+        // 统一用 ListView 的 row_at（基于 snapped_offset 与绘制一致）
         return ListView::row_at(pos.y, bounds_.pos.y);
     }
 
@@ -456,7 +456,7 @@ private:
 
         const float row_radius = corner_radius(t.radius_small);
         if (selected) {
-            // 选中行走 RowSelected 角色（与 Table 一致）。
+            // 选中行走 RowSelected 角色（与 Table 一致）
             const BoxStyle sel = t.style(StyleRole::RowSelected, ControlState::Normal);
             graphics::append_rounded_rect(list, {row_rect.pos.x + 2.0f, row_rect.pos.y, row_rect.size.x - 4.0f, row_rect.size.y},
                                           row_radius, sel.fill);
@@ -484,7 +484,7 @@ private:
         const float text_y = atlas->centered_text_y(t.text_size, row_rect.pos.y, row_rect.size.y);
         const float clip_right = std::max(text_x, row_rect.pos.x + row_rect.size.x - pad * 0.5f);
         list.push_clip({text_x, row_rect.pos.y, std::max(0.0f, clip_right - text_x), row_rect.size.y});
-        // 行文字色取 Row 角色。
+        // 行文字色取 Row 角色
         atlas->append_text(list, text_x, text_y, t.text_size, row.node->title,
                            t.style(StyleRole::Row, ControlState::Normal).text);
         list.pop_clip();
@@ -498,7 +498,7 @@ private:
                        expanded, 1.5f, color);
     }
 
-    // 滚动条绘制由 ListView 基类提供（draw_scrollbar）。
+    // 滚动条绘制由 ListView 基类提供（draw_scrollbar）
 
     std::vector<TreeNode> roots_;
     std::vector<int> selected_path_;

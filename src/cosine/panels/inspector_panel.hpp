@@ -18,9 +18,9 @@ namespace xel::editor
 {
 class CommitTextInput;
 
-// 属性检查器：唯一的数据源是 Document 的选中节点。
+// 属性检查器：唯一的数据源是 Document 的选中节点
 // 分组（Node / Transform / Appearance / 类型专属）按节点类型显隐；
-// 行编辑直接写节点，提交/拖动结束后入命令栈（可撤销）。
+// 行编辑直接写节点 提交/拖动结束后入命令栈（可撤销）
 class InspectorPanel
 {
 public:
@@ -28,20 +28,20 @@ public:
                    std::function<void(std::string)> status);
     ~InspectorPanel();
 
-    // 交出面板控件（由外壳放进 Splitter）；之后本类只保留观察指针。
+    // 交出面板控件（由外壳放进 Splitter）；之后本类只保留观察指针
     std::unique_ptr<ui::Node> take_widget() { return std::move(owned_); }
 
-    // 从 Document 的当前选中刷新所有行（订阅变更时也会调用）。
+    // 从 Document 的当前选中刷新所有行（订阅变更时也会调用）
     void sync();
 
-    // 纹理路径提交：由编辑器上传并生成命令；返回是否成功。
+    // 纹理路径提交：由编辑器上传并生成命令；返回是否成功
     void set_on_texture_path(std::function<bool(scene::NodeId, const std::string&)> handler)
     {
         on_texture_path_ = std::move(handler);
     }
 
 private:
-    // 一个 float 字段：元数据 + 读写 + 控件。
+    // 一个 float 字段：元数据 + 读写 + 控件
     struct FloatRow
     {
         ui::Section* section = nullptr;
@@ -98,7 +98,7 @@ private:
 
     std::vector<FloatRow> rows_;
 
-    // 拖动开始时的值：整次拖动合成一条命令。
+    // 拖动开始时的值：整次拖动合成一条命令
     float pending_before_ = 0.0f;
 };
 } // namespace xel::editor

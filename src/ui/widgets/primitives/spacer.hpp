@@ -14,9 +14,9 @@ public:
 
     Spacer(float width, float height) : Spacer(glm::vec2{width, height}) {}
 
-    // 返回构造时的首选尺寸，而不是当前 arranged 尺寸：
-    // 否则 flex_grow 分配过一次后，下一次 measure 会把放大后的尺寸当成自然尺寸，
-    // 窗口缩小时无法再收缩。
+    // 返回构造时的首选尺寸 而不是当前 arranged 尺寸：
+    // 否则 flex_grow 分配过一次后 下一次 measure 会把放大后的尺寸当成自然尺寸
+    // 窗口缩小时无法再收缩
     glm::vec2 measure(glm::vec2) override { return preferred_; }
     void paint(PaintContext&) const override {}
     bool hit_testable() const override { return false; }

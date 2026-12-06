@@ -16,12 +16,12 @@
 
 namespace xel::ui
 {
-// 行列表的行为基元：滚动、选中、键盘、可见行计算。
-// 子类只实现「有多少行」和「怎么画一行」，多列/缩进/文件系统语义都留在子类。
+// 行列表的行为基元：滚动、选中、键盘、可见行计算
+// 子类只实现「有多少行」和「怎么画一行」 多列/缩进/文件系统语义都留在子类
 class ListView : public Node
 {
 public:
-    // 语义：列表类（Table / TreeView 会覆写为更具体的 role）。
+    // 语义：列表类（Table / TreeView 会覆写为更具体的 role）
     NodeRole semantics_role() const override { return NodeRole::List; }
     void set_row_height(float height)
     {
@@ -63,22 +63,22 @@ public:
         scroll_.jump_to(offset);
     }
 
-    // 子类实现：条目总数与单行绘制（背景/斑马纹由子类决定，基类不介入）。
+    // 子类实现：条目总数与单行绘制（背景/斑马纹由子类决定 基类不介入）
     virtual std::size_t item_count() const = 0;
     virtual void draw_row(graphics::DrawList& list, std::size_t index, Rect row,
                           bool selected) const = 0;
 
     bool focusable() const override { return true; }
 
-    // 视口高度：默认整块控件高度；带表头的子类（Table）覆写为内容区高度。
+    // 视口高度：默认整块控件高度；带表头的子类（Table）覆写为内容区高度
     virtual float viewport_height() const { return bounds_.size.y; }
 
-    // 基类不直接绘制：子类在 append_to 里用 draw_row 画自己的行。
-    // （Node 继承自 Drawable，append_to 是纯虚，这里必须给一个空实现）
+    // 基类不直接绘制：子类在 append_to 里用 draw_row 画自己的行
+    // （Node 继承自 Drawable append_to 是纯虚 这里必须给一个空实现）
     void paint(PaintContext&) const override {}
 
-    // 子类决定尺寸来源（Table 用 min_size，TreeView 用 min/max）。
-    // 默认（首选尺寸 + clamp）由 Node 提供。
+    // 子类决定尺寸来源（Table 用 min_size TreeView 用 min/max）
+    // 默认（首选尺寸 + clamp）由 Node 提供
 
     bool on_scroll(glm::vec2 pos, glm::vec2 delta) override
     {
@@ -187,28 +187,28 @@ protected:
 
     void sync_scroll_range() { scroll_.set_range(viewport_height(), content_height()); }
 
-    // 像素对齐的滚动偏移：行绘制与命中都用它，避免行停在半像素上多出一条溢出像素。
+    // 像素对齐的滚动偏移：行绘制与命中都用它 避免行停在半像素上多出一条溢出像素
     float snapped_offset() const { return std::round(scroll_.offset()); }
 
-    // 第一行可见行号（基于 snapped_offset，与绘制一致）。
+    // 第一行可见行号（基于 snapped_offset 与绘制一致）
     std::size_t first_visible_row() const
     {
         if (row_height_ <= 0.0f) return 0;
         const float snap = snapped_offset();
         return static_cast<std::size_t>(std::max(0.0f, snap) / row_height_);
     }
-    // 可见行数（多算一行，避免底部露出半行）。
+    // 可见行数（多算一行 避免底部露出半行）
     std::size_t visible_row_count() const
     {
         if (row_height_ <= 0.0f) return 0;
         return static_cast<std::size_t>(viewport_height() / row_height_) + 1;
     }
-    // 第 index 行的顶部 y（相对 body_top），与 first_visible_row 共用同一 snap。
+    // 第 index 行的顶部 y（相对 body_top） 与 first_visible_row 共用同一 snap
     float row_y(std::size_t index, float body_top) const
     {
         return body_top + static_cast<float>(index) * row_height_ - snapped_offset();
     }
-    // 命中测试：给定 body_top 与逻辑 y，返回行号（越界 -1）。与绘制共用同一 snap。
+    // 命中测试：给定 body_top 与逻辑 y 返回行号（越界 -1） 与绘制共用同一 snap
     int row_at(float y, float body_top) const
     {
         if (row_height_ <= 0.0f) return -1;
@@ -218,8 +218,8 @@ protected:
         return row;
     }
 
-    // 统一行绘制循环：子类在 append_to 里画完表头/背景后调用。
-    // 循环、可见窗口、像素对齐、越界裁剪都在基类，子类只填 draw_row。
+    // 统一行绘制循环：子类在 append_to 里画完表头/背景后调用
+    // 循环、可见窗口、像素对齐、越界裁剪都在基类 子类只填 draw_row
     void append_rows(graphics::DrawList& list, Rect body) const
     {
         for (std::size_t row = first_visible_row(); row < item_count(); ++row) {
@@ -247,8 +247,8 @@ protected:
         scroll_.jump_to(target);
     }
 
-    // 垂直滚动条：Table/TreeView 共用同一份绘制。body_top 为轨道顶部（表头下方），
-    // body_h 为轨道高度。
+    // 垂直滚动条：Table/TreeView 共用同一份绘制 body_top 为轨道顶部（表头下方）
+    // body_h 为轨道高度
     void draw_scrollbar(graphics::DrawList& list, float body_top, float body_h, float bar_w) const
     {
         if (bar_w <= 0.0f || body_h <= 0.0f) return;
@@ -259,7 +259,7 @@ protected:
 
         const float bar_radius = corner_radius(t.radius_pill);
         // 槽走 Track、滑块走独立的 Thumb 角色：
-        // 两者共用 Track 角色时，同帧内两次请求会互相覆盖过渡槽 → 滑块看不见。
+        // 两者共用 Track 角色时 同帧内两次请求会互相覆盖过渡槽 → 滑块看不见
         const BoxStyle track_style = t.style(StyleRole::Track, ControlState::Normal);
         graphics::append_rounded_rect(list, {track_x, body_top, bar_w, body_h}, bar_radius, track_style.fill);
 

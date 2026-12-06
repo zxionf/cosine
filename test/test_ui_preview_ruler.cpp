@@ -10,14 +10,14 @@ using xel::ui::PreviewRuler;
 
 constexpr float kEps = 1.0e-3f;
 
-// 时间与像素互转必须能往返，否则拖到哪儿都不会落在预期时间上。
+// 时间与像素互转必须能往返 否则拖到哪儿都不会落在预期时间上
 void test_time_x_round_trip()
 {
     PreviewRuler ruler;
     ruler.set_duration(4.0f);
     ruler.arrange({{0.0f, 0.0f}, {410.0f, 28.0f}});
 
-    // 左右各留 10px 边距，可用宽 390。
+    // 左右各留 10px 边距 可用宽 390
     assert(std::fabs(ruler.x_at_time(0.0f) - 10.0f) < kEps);
     assert(std::fabs(ruler.x_at_time(4.0f) - 400.0f) < kEps);
     assert(std::fabs(ruler.x_at_time(2.0f) - 205.0f) < kEps);
@@ -31,7 +31,7 @@ void test_time_x_round_trip()
     }
 }
 
-// 点击任意位置 seek 到对应时间，并夹在 [0, duration]。
+// 点击任意位置 seek 到对应时间 并夹在 [0, duration]
 void test_click_seek()
 {
     PreviewRuler ruler;
@@ -41,22 +41,22 @@ void test_click_seek()
     float seeked = -1.0f;
     ruler.set_on_seek([&seeked](float t) { seeked = t; });
 
-    // 可用宽 200（左右各 10），x=110 对应 0.5 → 时间 1.0s；x=115 → 1.05s。
+    // 可用宽 200（左右各 10） x=110 对应 0.5 → 时间 1.0s；x=115 → 1.05s
     assert(ruler.on_mouse_down({115.0f, 14.0f}, 0));
     assert(std::fabs(seeked - 1.05f) < 1.0e-2f);
     assert(ruler.on_mouse_up({115.0f, 14.0f}, 0));
 
-    // 拖出左边界 → 夹到 0。
+    // 拖出左边界 → 夹到 0
     ruler.on_mouse_down({100.0f, 14.0f}, 0);
     ruler.on_mouse_move({-50.0f, 14.0f});
     assert(seeked == 0.0f);
-    // 拖出右边界 → 夹到 duration。
+    // 拖出右边界 → 夹到 duration
     ruler.on_mouse_move({900.0f, 14.0f});
     assert(std::fabs(seeked - 2.0f) < kEps);
     ruler.on_mouse_up({900.0f, 14.0f}, 0);
 }
 
-// 未按下时移动不 seek。
+// 未按下时移动不 seek
 void test_move_without_press_ignored()
 {
     PreviewRuler ruler;
@@ -69,7 +69,7 @@ void test_move_without_press_ignored()
     assert(calls == 0);
 }
 
-// duration 为 0 时不应除零，且一切映射到左端。
+// duration 为 0 时不应除零 且一切映射到左端
 void test_zero_duration()
 {
     PreviewRuler ruler;
@@ -85,7 +85,7 @@ void test_zero_duration()
     assert(seeked == 0.0f);
 }
 
-// 高度固定 28，宽度跟随约束。
+// 高度固定 28 宽度跟随约束
 void test_measure()
 {
     PreviewRuler ruler;

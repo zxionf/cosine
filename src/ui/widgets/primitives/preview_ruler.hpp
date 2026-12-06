@@ -15,9 +15,9 @@
 
 namespace xel::ui
 {
-// 预览区底部的时间标尺（M6.4b）：刻度 + 读秒 + 播放头。
-// 语义与时间轴标尺一致（点击 / 拖动即 seek），但这里只表达总进度，
-// 单位是「占整个 duration 的比例」，因此不需要像素每秒，窗口缩放自适应。
+// 预览区底部的时间标尺（M6.4b）：刻度 + 读秒 + 播放头
+// 语义与时间轴标尺一致（点击 / 拖动即 seek） 但这里只表达总进度
+// 单位是「占整个 duration 的比例」 因此不需要像素每秒 窗口缩放自适应
 class PreviewRuler : public Node
 {
 public:
@@ -94,7 +94,7 @@ public:
         list.push_clip(bounds);
 
         auto* atlas = font_atlas();
-        // 标尺是辅助信息，字号走 Tooltip 角色的 Small 档（与提示同口径）。
+        // 标尺是辅助信息 字号走 Tooltip 角色的 Small 档（与提示同口径）
         const float small = t.style(StyleRole::Tooltip, ControlState::Normal).text_size;
         const std::string label = std::format("{:.2f} / {:.2f}s", time_, duration_);
         const float label_w = atlas != nullptr ? atlas->measure_width(label, small) : 0.0f;
@@ -107,7 +107,7 @@ public:
                                 track.border}
                 .append_to(list);
 
-            // 与右侧时间文本重叠的刻度文字不画（刻度线照旧），否则叠成一团。
+            // 与右侧时间文本重叠的刻度文字不画（刻度线照旧） 否则叠成一团
             if (atlas == nullptr || x + 4.0f + label_w > label_left - 8.0f) continue;
             atlas->append_text(list, x + 4.0f, bounds_.pos.y + 3.0f, small,
                                std::format("{:.1f}s", seconds), t.text);
@@ -117,7 +117,7 @@ public:
         graphics::Rectangle{head - 1.0f, bounds_.pos.y, 2.0f, bounds_.size.y, t.accent}
             .append_to(list);
 
-        // 当前时间 / 总时长：右侧带底色的标签，遵住下方刻度线不被文字穿插。
+        // 当前时间 / 总时长：右侧带底色的标签 遵住下方刻度线不被文字穿插
         if (atlas != nullptr) {
             const glm::vec4 pill{label_left - 8.0f, bounds_.pos.y + 1.0f, label_w + 14.0f,
                                  bounds_.size.y - 2.0f};
@@ -140,7 +140,7 @@ private:
         if (on_seek_) on_seek_(seconds);
     }
 
-    // 相邻刻度至少 72px（要给 “0.2s” 这种文字留出呼吸空间）。
+    // 相邻刻度至少 72px（要给 “0.2s” 这种文字留出呼吸空间）
     float tick_step() const
     {
         constexpr float kCandidates[] = {0.1f, 0.2f, 0.5f, 1.0f, 2.0f, 5.0f, 10.0f, 30.0f, 60.0f};

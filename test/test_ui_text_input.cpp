@@ -25,11 +25,11 @@ void test_single_line_regression()
     assert(input.text() == "hello");
     assert(input.cursor() == 5);
 
-    // 单行模式 Enter 不插入换行。
+    // 单行模式 Enter 不插入换行
     assert(!input.on_key_down(KeyCode::Enter, kNone));
     assert(input.text() == "hello");
 
-    // 单行模式 Up/Down 不处理。
+    // 单行模式 Up/Down 不处理
     assert(!input.on_key_down(KeyCode::Up, kNone));
     assert(!input.on_key_down(KeyCode::Down, kNone));
 
@@ -41,14 +41,14 @@ void test_single_line_regression()
     input.on_key_down(KeyCode::End, kNone);
     assert(input.cursor() == 6);
 
-    // Ctrl+A 全选后输入替换。
+    // Ctrl+A 全选后输入替换
     input.on_key_down(KeyCode::A, Modifier::Control);
     assert(input.selection_begin() == 0);
     assert(input.selection_end() == 6);
     input.on_char(U'X');
     assert(input.text() == "X");
 
-    // 测量仍是单行高度。
+    // 测量仍是单行高度
     const auto size = input.measure({300.0f, 300.0f});
     assert(size.x == 200.0f);
     assert(size.y > 0.0f);
@@ -66,19 +66,19 @@ void test_multiline_basics()
     assert(input.text() == "ab\nc");
     assert(input.cursor() == 4);
 
-    // 三行高度应大于两行。
+    // 三行高度应大于两行
     input.set_max_height(0.0f);
     const float three = input.measure({200.0f, 1000.0f}).y;
     input.set_text("ab\nc");
     assert(input.measure({200.0f, 1000.0f}).y == three);
 
-    // Backspace 能删除换行。
+    // Backspace 能删除换行
     assert(input.on_key_down(KeyCode::Backspace, kNone));
     assert(input.text() == "ab\n");
     assert(input.on_key_down(KeyCode::Backspace, kNone));
     assert(input.text() == "ab");
 
-    // 切回单行会把换行折叠成空格。
+    // 切回单行会把换行折叠成空格
     xel::ui::TextInput folded("a\nb", 200.0f);
     folded.set_multiline(true);
     folded.set_multiline(false);
@@ -93,20 +93,20 @@ void test_multiline_navigation()
     input.set_preferred_size({300.0f, 200.0f});
     input.arrange({{0.0f, 0.0f}, {300.0f, 200.0f}});
 
-    // 光标在末尾（第 3 行 "ij" 之后）。
+    // 光标在末尾（第 3 行 "ij" 之后）
     assert(input.cursor() == input.text().size());
 
     input.on_key_down(KeyCode::Up, kNone);
     std::size_t after_up = input.cursor();
     assert(after_up >= 4 && after_up <= 9); // 落在第二行 "defgh" 范围内（9 = 行尾）
 
-    // Home 到行首，End 到行尾。
+    // Home 到行首 End 到行尾
     input.on_key_down(KeyCode::Home, kNone);
     assert(input.cursor() == 4);
     input.on_key_down(KeyCode::End, kNone);
     assert(input.cursor() == 9);
 
-    // 顶部再 Up 保持不动。
+    // 顶部再 Up 保持不动
     input.on_key_down(KeyCode::Home, kNone);
     input.on_key_down(KeyCode::Up, kNone);
     input.on_key_down(KeyCode::Up, kNone);
@@ -115,7 +115,7 @@ void test_multiline_navigation()
     input.on_key_down(KeyCode::Up, kNone);
     assert(input.cursor() == 0);
 
-    // 底部再 Down 保持不动。
+    // 底部再 Down 保持不动
     input.on_key_down(KeyCode::End, kNone);
     input.on_key_down(KeyCode::Down, kNone);
     input.on_key_down(KeyCode::Down, kNone);
@@ -131,16 +131,16 @@ void test_multiline_selection()
     input.set_multiline(true);
     input.arrange({{0.0f, 0.0f}, {300.0f, 200.0f}});
 
-    // Ctrl+A 覆盖换行在内的全部内容。
+    // Ctrl+A 覆盖换行在内的全部内容
     input.on_key_down(KeyCode::A, Modifier::Control);
     assert(input.selection_begin() == 0);
     assert(input.selection_end() == 7);
 
-    // 输入替换整段。
+    // 输入替换整段
     input.on_char(U'z');
     assert(input.text() == "z");
 
-    // Shift+Home 选中当前行前半部分。
+    // Shift+Home 选中当前行前半部分
     input.set_text("hello world");
     input.on_key_down(KeyCode::End, kNone);
     input.on_key_down(KeyCode::Home, kShift);
@@ -165,7 +165,7 @@ void test_multiline_newline_via_enter()
 
 void test_single_line_vertical_centering()
 {
-    // 合成图集：行高 1.5em（> 字号），用于暴露「文字偏下」的回归。
+    // 合成图集：行高 1.5em（> 字号） 用于暴露「文字偏下」的回归
     xel::graphics::FontAtlas atlas;
     atlas.begin_generated(128, {1.15f, 0.35f, 1.5f}, true, 16);
     std::vector<unsigned char> bitmap(6 * 10, 220);
@@ -196,7 +196,7 @@ void test_single_line_vertical_centering()
     const float ink_center = (ink_min_y + ink_max_y) * 0.5f;
     assert(std::fabs(ink_center - box_center) <= 2.0f);
 
-    // 行高小于控件高度时，文字上方与下方留白应大致相等。
+    // 行高小于控件高度时 文字上方与下方留白应大致相等
     const float margin_top = ink_min_y - 20.0f;
     const float margin_bottom = 50.0f - ink_max_y;
     assert(std::fabs(margin_top - margin_bottom) <= 4.0f);
@@ -209,7 +209,7 @@ void test_height_cap()
     const auto size = input.measure({200.0f, 1000.0f});
     assert(size.y <= 80.0f + 0.01f);
 
-    // 未设上限时按行数增长。
+    // 未设上限时按行数增长
     input.set_max_height(0.0f);
     const auto tall = input.measure({200.0f, 1000.0f});
     assert(tall.y > size.y);

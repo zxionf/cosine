@@ -47,7 +47,7 @@ cosine.exe %*
 '@ | Set-Content -Path (Join-Path $stage "run.cmd") -Encoding ASCII
 
 if (-not $SkipStrip) {
-    # MSVC 没有 strip；用 /DEBUG:NONE 构建即可，这里保留分支便于后续替换符号发布策略。
+    # MSVC 没有 strip；用 /DEBUG:NONE 构建即可 这里保留分支便于后续替换符号发布策略
     Write-Host "skip strip: MSVC binaries are not stripped"
 }
 

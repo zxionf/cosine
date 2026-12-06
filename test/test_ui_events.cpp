@@ -281,7 +281,7 @@ int main()
     }
 
     {
-        // 全局快捷键：KeyDown 先给 handler，返回 true 则不再进控件树。
+        // 全局快捷键：KeyDown 先给 handler 返回 true 则不再进控件树
         auto root = std::make_unique<xel::ui::UIRoot>(0.0f, 0.0f, 200.0f, 200.0f);
         auto target = std::make_unique<TestWidget>(0.0f, 0.0f, 200.0f, 200.0f);
         auto* target_ptr = target.get();
@@ -303,10 +303,10 @@ int main()
         save.mods = xel::event::Modifier::Control;
         ui.dispatch(save);
         assert(handled == 1);
-        // 已被全局处理：控件不应收到 key down。
+        // 已被全局处理：控件不应收到 key down
         assert(target_ptr->key_down == 0);
 
-        // 未匹配的键照常进控件树。
+        // 未匹配的键照常进控件树
         xel::event::InputEvent other;
         other.type = xel::event::InputEvent::Type::KeyDown;
         other.key = xel::event::KeyCode::A;

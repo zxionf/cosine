@@ -1,4 +1,4 @@
-// ui_demo 结构契约测试 不需要窗口或 Vulkan。
+// ui_demo 结构契约测试 不需要窗口或 Vulkan
 //
 // 覆盖：
 //   1. 注册表只有一个展示页
@@ -50,7 +50,7 @@ struct Fixture
 };
 } // namespace
 
-// 1) 注册表本身：可扩展性的前提是每条记录都完整。
+// 1) 注册表本身：可扩展性的前提是每条记录都完整
 void test_section_registry()
 {
     const auto& list = demo::section_list();
@@ -68,7 +68,7 @@ void test_section_registry()
           "unique=" + std::to_string(ids.size()) + " total=" + std::to_string(list.size()));
 }
 
-// 2) 外壳 顶栏 / 单标签 TabView / 状态栏 首屏已构建。
+// 2) 外壳 顶栏 / 单标签 TabView / 状态栏 首屏已构建
 void test_shell_is_built()
 {
     Fixture fixture;
@@ -82,7 +82,7 @@ void test_shell_is_built()
     check(fixture.demo->built_page_count() == 1, "the only page is built up front");
 }
 
-// 3) 单页：重复 show_section 不重建，未知 id 只提示。
+// 3) 单页：重复 show_section 不重建 未知 id 只提示
 void test_single_page()
 {
     Fixture fixture;
@@ -98,7 +98,7 @@ void test_single_page()
     check(fixture.demo->current_index() == 0, "invalid section index is ignored");
     check(fixture.demo->built_page_count() == 1, "invalid section does not build a page");
 }
-// 4) 主题开关：revision 必须推进，否则样式过渡缓存不会重建。
+// 4) 主题开关：revision 必须推进 否则样式过渡缓存不会重建
 void test_theme_switches()
 {
     Fixture fixture;
@@ -123,7 +123,7 @@ void test_theme_switches()
     check(fixture.demo->ui_scale() == 1.0f, "scale is unchanged without a host hook");
 }
 
-// 5) 状态栏：update() 后带当前分区名与运行指标。
+// 5) 状态栏：update() 后带当前分区名与运行指标
 void test_status_line()
 {
     Fixture fixture;
@@ -170,7 +170,7 @@ void test_gallery_scrolls()
     check(scroll->on_scroll(point, {0.0f, -1.0f}), "gallery accepts wheel input");
     check(scroll->scroll_offset() > before, "gallery offset moves after wheel input");
 }
-// 6) 调试窗口按需创建：默认不占 root，打开后作为第二个 root 子项存在。
+// 6) 调试窗口按需创建：默认不占 root 打开后作为第二个 root 子项存在
 void test_debug_window_integration()
 {
     Fixture fixture;
@@ -192,7 +192,7 @@ void test_debug_window_integration()
     check(fixture.demo->debug_window_visible(), "debug window reopens after hide");
 }
 
-// 7) F12 由 Demo 安装的全局快捷键打开 / 关闭调试窗口。
+// 7) F12 由 Demo 安装的全局快捷键打开 / 关闭调试窗口
 void test_debug_window_shortcut()
 {
     Fixture fixture;

@@ -9,8 +9,8 @@
 
 namespace xel::ui
 {
-// 流式换行：子项按顺序从左到右排，放不下就换行。
-// 用于工具栏、标签云、卡片流这类「数量不定、宽度不一」的内容。
+// 流式换行：子项按顺序从左到右排 放不下就换行
+// 用于工具栏、标签云、卡片流这类「数量不定、宽度不一」的内容
 class Wrap : public Node
 {
 public:
@@ -48,7 +48,7 @@ public:
     float spacing_x() const { return spacing_x_; }
     float spacing_y() const { return spacing_y_; }
 
-    // 行内剩余宽的分配方式：Start 靠左（默认）/ Center / End / SpaceBetween。
+    // 行内剩余宽的分配方式：Start 靠左（默认）/ Center / End / SpaceBetween
     void set_row_align(MainAlign a)
     {
         row_align_ = a;
@@ -56,7 +56,7 @@ public:
     }
     MainAlign row_align() const { return row_align_; }
 
-    // 行内子项的垂直对齐；子项可用 set_align() 单独覆盖。
+    // 行内子项的垂直对齐；子项可用 set_align() 单独覆盖
     void set_cross_align(Align a)
     {
         cross_align_ = a;
@@ -66,7 +66,7 @@ public:
 
     Align resolve_align(const Node& child) const;
 
-    // 裸容器也要跟随主题度量：显式设过的值仍然优先。定义在 .cpp。
+    // 裸容器也要跟随主题度量：显式设过的值仍然优先 定义在 .cpp
     void set_context(UIContext* context) override;
 
 private:
@@ -78,7 +78,7 @@ private:
         float height = 0.0f;                 // 含 margin
     };
 
-    // 按可用宽折行；unbounded 为真时全部排成一行。
+    // 按可用宽折行；unbounded 为真时全部排成一行
     std::vector<Row> layout_rows(float inner_w, bool unbounded);
 
     float spacing_x_ = 4.0f;

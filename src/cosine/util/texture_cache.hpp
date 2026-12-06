@@ -8,16 +8,16 @@
 
 namespace xel::editor
 {
-// 图片槽分配：路径 → 槽索引 + 1（0 = 未绑定），与 scene::Node::texture_id 同一口径。
-// 只依赖 RenderBackend，不认识具体后端。
+// 图片槽分配：路径 → 槽索引 + 1（0 = 未绑定） 与 scene::Node::texture_id 同一口径
+// 只依赖 RenderBackend 不认识具体后端
 class TextureCache
 {
 public:
     explicit TextureCache(backend::RenderBackend& backend) : backend_(backend) {}
 
-    // 上传并返回句柄；同一路径复用。失败或槽位耗尽返回 0。
+    // 上传并返回句柄；同一路径复用 失败或槽位耗尽返回 0
     std::uint32_t load(const std::string& path);
-    // 路径已缓存则返回其句柄，否则返回 0（不触发上传）。
+    // 路径已缓存则返回其句柄 否则返回 0（不触发上传）
     std::uint32_t find(const std::string& path) const;
     void clear();
 

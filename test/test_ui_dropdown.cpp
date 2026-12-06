@@ -11,8 +11,8 @@
 
 namespace
 {
-// 浮层 = layer 非 Content 的 root 子项（弹层 / 菜单 / 模态 / 提示）。
-// 浮层不再是单独的 overlay 列表：它们就是 root 的普通子项，靠 Layer 叠在上面。
+// 浮层 = layer 非 Content 的 root 子项（弹层 / 菜单 / 模态 / 提示）
+// 浮层不再是单独的 overlay 列表：它们就是 root 的普通子项 靠 Layer 叠在上面
 std::vector<xel::ui::Node*> floating(const xel::ui::UIRoot& root)
 {
     std::vector<xel::ui::Node*> out;
@@ -83,7 +83,7 @@ int main()
         ui.set_focus(nullptr);
         const std::size_t base = floating(*ui.root()).size();
 
-        // 焦点转移必须真正清掉 focused：否则 Dropdown 选完后边框会一直是强调色。
+        // 焦点转移必须真正清掉 focused：否则 Dropdown 选完后边框会一直是强调色
         ui.set_focus(dd);
         assert(dd->is_focused());
         ui.set_focus(nullptr);
@@ -113,7 +113,7 @@ int main()
         ui.tick();
         assert(floating(*ui.root()).size() == base);
 
-        // Esc 关闭且不改变选择。
+        // Esc 关闭且不改变选择
         dd->open();
         ui.tick();
         assert(dd->is_open());
@@ -123,7 +123,7 @@ int main()
         ui.tick();
         assert(floating(*ui.root()).size() == base);
 
-        // Tab 关闭，不消费焦点事件。
+        // Tab 关闭 不消费焦点事件
         dd->open();
         ui.tick();
         assert(!dd->on_key_down(KeyCode::Tab, Modifier::None));
@@ -131,7 +131,7 @@ int main()
         ui.tick();
         assert(floating(*ui.root()).size() == base);
 
-        // 点击遮罩关闭。
+        // 点击遮罩关闭
         dd->open();
         ui.tick();
         assert(floating(*ui.root()).size() == base + 2);
@@ -141,7 +141,7 @@ int main()
         ui.tick();
         assert(floating(*ui.root()).size() == base);
 
-        // 点击列表选项提交。
+        // 点击列表选项提交
         dd->open();
         ui.tick();
         assert(floating(*ui.root()).size() == base + 2);
@@ -150,7 +150,7 @@ int main()
         assert(bounds.size.x >= 160.0f);
         assert(bounds.size.y > 0.0f);
 
-        // 弹层上下各留一份 padding：高度 = 行高 × 项数 + padding × 2（与 MenuBar 一致）。
+        // 弹层上下各留一份 padding：高度 = 行高 × 项数 + padding × 2（与 MenuBar 一致）
         const auto drop_theme = xel::ui::Theme::dark();
         const float pad = drop_theme.padding;
         const float row = drop_theme.control_height;
@@ -162,7 +162,7 @@ int main()
         ui.tick();
         assert(floating(*ui.root()).size() == base);
 
-        // 列表行悬停高亮。
+        // 列表行悬停高亮
         dd->open();
         ui.tick();
         list = floating(*ui.root())[base + 1];
@@ -252,11 +252,11 @@ int main()
         assert(dd->selected() == 1);
         assert(!dd->is_open());
 
-        // tick 会销毁已移除的 overlay，并把悬垂的 hover 目标清掉。
+        // tick 会销毁已移除的 overlay 并把悬垂的 hover 目标清掉
         ui.tick();
         assert(ui.hovered() == nullptr);
 
-        // 再次移动鼠标不能崩溃。
+        // 再次移动鼠标不能崩溃
         ui.dispatch(mouse(xel::event::InputEvent::Type::MouseMove, {300.0f, 300.0f}));
         assert(ui.hovered() == nullptr);
         ui.tick();
@@ -281,7 +281,7 @@ int main()
         ui.dispatch(move);
         assert(ui.hovered() == rect_ptr);
 
-        // 清空子项：下一次 tick 会销毁控件，hover 目标需要被清理。
+        // 清空子项：下一次 tick 会销毁控件 hover 目标需要被清理
         box_ptr->clear_children();
         ui.tick();
         assert(ui.hovered() == nullptr);

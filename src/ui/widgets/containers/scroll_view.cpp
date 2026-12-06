@@ -12,7 +12,7 @@ namespace xel::ui
 {
 ScrollView::ScrollView()
 {
-    // 双轴 fill：视口总是占据父级给的空间（内容超出时由内部滚动）。
+    // 双轴 fill：视口总是占据父级给的空间（内容超出时由内部滚动）
     set_fill(true, true);
 }
 
@@ -58,7 +58,7 @@ void ScrollView::update_metrics(glm::vec2 outer)
         if (need_v) reduced.x = std::max(1.0f, reduced.x - bar);
         if (need_h) reduced.y = std::max(1.0f, reduced.y - bar);
 
-        // 宽度变化可能影响换行内容，重新测量后再判定一次。
+        // 宽度变化可能影响换行内容 重新测量后再判定一次
         content_size_ = content_->measure(content_constraints(reduced));
         viewport_ = reduced;
         need_v = (axis_ == Axis::Vertical || axis_ == Axis::Both)
@@ -91,7 +91,7 @@ glm::vec2 ScrollView::clamp_offset(glm::vec2 offset) const
 
 void ScrollView::set_scroll_offset(glm::vec2 offset)
 {
-    // 程序化跳转：目标同步，立即生效（不排队过渡）。
+    // 程序化跳转：目标同步 立即生效（不排队过渡）
     offset_ = clamp_offset(offset);
     target_ = offset_;
     place_content();
@@ -139,15 +139,15 @@ Rect ScrollView::scrollbar_thumb_rect(bool vertical) const
 glm::vec2 ScrollView::measure(glm::vec2 constraints)
 {
     update_metrics(constraints);
-    // 报“自然尺寸”（内容尺寸）；双轴 fill 由 measure_child 在布置前覆成可用尺寸。
+    // 报“自然尺寸”（内容尺寸）；双轴 fill 由 measure_child 在布置前覆成可用尺寸
     return content_size_;
 }
 
 void ScrollView::place_content()
 {
     if (!content_) return;
-    // 像素对齐：内容位置取整，避免停留在半像素上；
-    // 滚动条 thumb 仍用原始 offset，保持滚动跟手的连续性。
+    // 像素对齐：内容位置取整 避免停留在半像素上；
+    // 滚动条 thumb 仍用原始 offset 保持滚动跟手的连续性
     content_->arrange({
         {bounds_.pos.x - std::round(offset_.x), bounds_.pos.y - std::round(offset_.y)},
         content_size_
@@ -178,7 +178,7 @@ bool ScrollView::on_scroll(glm::vec2 pos, glm::vec2 delta)
     target_ = clamp_offset(target_);
     idle_ = 0.0f;
 
-    // Line 模式立即到位；Smooth / Fast 由 on_update(dt) 推进。
+    // Line 模式立即到位；Smooth / Fast 由 on_update(dt) 推进
     if (scroll_mode_ == ScrollMode::Line) {
         offset_ = target_;
         place_content();
@@ -191,7 +191,7 @@ bool ScrollView::on_mouse_down(glm::vec2 pos, int button)
 {
     if (button != 0) return false;
 
-    // 先命中滑块，再命中轨道（翻页）。
+    // 先命中滑块 再命中轨道（翻页）
     for (bool vertical : {true, false}) {
         if (!scrollbar_visible(vertical)) continue;
         const ScrollBarGeometry geometry = scrollbar_geometry(vertical);
@@ -253,11 +253,11 @@ void ScrollView::on_update(float dt)
 
     idle_ += dt;
 
-    // 帧率无关的指数逼近：同样的总时长，不同 dt 分割不影响收敛轨迹。
+    // 帧率无关的指数逼近：同样的总时长 不同 dt 分割不影响收敛轨迹
     float tau = smoothing_;
     float snap = 0.25f;
     if (scroll_mode_ == ScrollMode::Fast) {
-        // 基础时间常数就比 Smooth 小；停止输入 0.1s 后再减半，做到「一停就定」。
+        // 基础时间常数就比 Smooth 小；停止输入 0.1s 后再减半 做到「一停就定」
         tau = std::max(0.03f, smoothing_ * 0.4f);
         snap = 0.5f;
         if (idle_ > 0.1f) tau *= 0.5f;
@@ -266,12 +266,12 @@ void ScrollView::on_update(float dt)
     const float k = tau > 0.0f ? (1.0f - std::exp(-dt / tau)) : 1.0f;
     offset_ += delta * k;
 
-    // 接近目标时吸附，避免无限逼近停在亚像素上。
+    // 接近目标时吸附 避免无限逼近停在亚像素上
     if (std::abs(target_.x - offset_.x) < snap) offset_.x = target_.x;
     if (std::abs(target_.y - offset_.y) < snap) offset_.y = target_.y;
 
     offset_ = clamp_offset(offset_);
-    // 只平移内容，不触发整树重排。
+    // 只平移内容 不触发整树重排
     place_content();
 }
 
@@ -280,9 +280,9 @@ void ScrollView::paint(PaintContext& ctx) const
     graphics::DrawList& list = ctx.list;
     if (!content_) return;
 
-    // 内容只画在可滚动区域内，滚动条区域留白。
-    // 裁剪边界对齐到像素网格：内容位置已取整（place_content），两者一致后
-    // 渲染层向外取整的 scissor 不会比内容区多出 1px。
+    // 内容只画在可滚动区域内 滚动条区域留白
+    // 裁剪边界对齐到像素网格：内容位置已取整（place_content） 两者一致后
+    // 渲染层向外取整的 scissor 不会比内容区多出 1px
     list.push_clip({std::round(bounds_.pos.x), std::round(bounds_.pos.y),
                     std::round(viewport_.x), std::round(viewport_.y)});
     content_->append_to(list);
@@ -297,8 +297,8 @@ void ScrollView::paint(PaintContext& ctx) const
 
         list.push_clip({bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y});
         const float bar_radius = corner_radius(t.radius_pill);
-        // 槽走 Track、滑块走独立的 Thumb 角色（同一 role 同一帧只能一个 state）。
-        // 槽是静态底色，直接读主题：不用过渡，也就不会和滑块抢同一个过渡槽。
+        // 槽走 Track、滑块走独立的 Thumb 角色（同一 role 同一帧只能一个 state）
+        // 槽是静态底色 直接读主题：不用过渡 也就不会和滑块抢同一个过渡槽
         const BoxStyle track_style = t.style(StyleRole::Track, ControlState::Normal);
         graphics::append_rounded_rect(list, {track.pos.x, track.pos.y, track.size.x, track.size.y},
                                       bar_radius, track_style.fill);

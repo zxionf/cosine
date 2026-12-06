@@ -29,7 +29,7 @@ namespace xel::editor
 {
 class ToolButton;
 
-// 可持久化的面板布局。
+// 可持久化的面板布局
 struct ShellLayout
 {
     float tree_width = 280.0f;
@@ -37,8 +37,8 @@ struct ShellLayout
     float timeline_ratio = 0.28f;
 };
 
-// 外壳：菜单 / 工具栏 / 面板布局 / 状态栏。
-// 菜单与工具栏只按 id 绑定 ActionMap，不持有任何编辑逻辑。
+// 外壳：菜单 / 工具栏 / 面板布局 / 状态栏
+// 菜单与工具栏只按 id 绑定 ActionMap 不持有任何编辑逻辑
 class Shell
 {
 public:
@@ -53,11 +53,11 @@ public:
 
     void set_status(std::string text, std::optional<ui::Tone> tone = std::nullopt);
     void set_playing(bool playing);
-    // 播放时间 → 时间轴播放头 + 预览标尺 + 状态栏。
+    // 播放时间 → 时间轴播放头 + 预览标尺 + 状态栏
     void sync_time(float seconds);
     void set_fps(float fps);
     void mark_layout_dirty();
-    // 当前布局（关闭时写回设置）。
+    // 当前布局（关闭时写回设置）
     ShellLayout layout() const;
     void apply_layout(ShellLayout layout);
 

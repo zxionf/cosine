@@ -55,7 +55,7 @@ namespace xel
             Environment* _globals ; // = {new Environment};
             Environment* _environment ; // = _globals;
 
-            // 环境由 Evaluator 统一持有：闭包可能在块结束后仍引用外层环境。
+            // 环境由 Evaluator 统一持有：闭包可能在块结束后仍引用外层环境
             Environment* alloc_environment(Environment* enclosing);
 
         private:

@@ -170,7 +170,7 @@ var Evaluator::visit_unary_expr(const std::shared_ptr<Unary>& expr) {
 bool Evaluator::is_truthy(const var& object) {
     return std::visit([](auto&& arg) -> bool {
         using T = std::decay_t<decltype(arg)>;
-        
+
         if (std::is_same_v<T, std::nullptr_t>) return false;
         if constexpr (std::is_same_v<T, bool>) return arg;
         if constexpr (std::is_same_v<T, double>) return arg != 0.0 && !std::isnan(arg);
@@ -199,7 +199,7 @@ bool Evaluator::is_equal(const var& a, const var& b) {
 
 var Evaluator::visit_binary_expr(const std::shared_ptr<Binary>& expr) {
     var left = evaluate(expr->_left);
-    var right = evaluate(expr->_right); 
+    var right = evaluate(expr->_right);
 
     switch (expr->_op.get_type()) {
         // != ==

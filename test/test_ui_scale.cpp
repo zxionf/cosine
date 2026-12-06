@@ -1,4 +1,4 @@
-// 缩放/坐标换算测试：framebuffer→logical、pointer_pos 更新、ui_scale 设置。
+// 缩放/坐标换算测试：framebuffer→logical、pointer_pos 更新、ui_scale 设置
 #include "events/event.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
@@ -33,7 +33,7 @@ void test_pointer_pos_updated_on_dispatch()
     auto root = std::make_unique<ui::UIRoot>(0.0f, 0.0f, 800.0f, 600.0f);
     ui::UISystem ui{std::move(root)};
 
-    // 初始为 (0,0)。
+    // 初始为 (0,0)
     assert(ui.pointer_pos().x == 0.0f && ui.pointer_pos().y == 0.0f);
 
     event::InputEvent move;
@@ -54,7 +54,7 @@ void test_ui_scale_setter()
     ui.set_ui_scale(3.0f);
     assert(ui.ui_scale() == 3.0f);
 
-    // 非法值（<= 0）回退到 1.0，保持旧行为。
+    // 非法值（<= 0）回退到 1.0 保持旧行为
     ui.set_ui_scale(0.0f);
     assert(ui.ui_scale() == 1.0f);
     std::printf("ui scale setter ok\n");

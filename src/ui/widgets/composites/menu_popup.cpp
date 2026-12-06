@@ -1,5 +1,5 @@
-// 菜单浮层的实现。MenuScrim / MenuPopup 是独立可测的浮层控件，
-// 与 MenuBar 的状态机不是一类东西，所以不放在 menu_bar.hpp 里。
+// 菜单浮层的实现 MenuScrim / MenuPopup 是独立可测的浮层控件
+// 与 MenuBar 的状态机不是一类东西 所以不放在 menu_bar.hpp 里
 #include "ui/widgets/composites/menu_popup.hpp"
 
 #include "ui/widgets/composites/menu_bar.hpp"
@@ -53,8 +53,8 @@ const std::vector<MenuItem>& menu_items(const MenuBar& bar, int index)
 MenuPopup::MenuPopup(MenuBar& owner, float width, float height)
     : owner_{&owner}
 {
-    // 尺寸由 arrange() 经 set_geometry 写入；不要设置 min/max_size，
-    // 否则 clamp_size 会把后续尺寸锁死在创建时的值上。
+    // 尺寸由 arrange() 经 set_geometry 写入；不要设置 min/max_size
+    // 否则 clamp_size 会把后续尺寸锁死在创建时的值上
     set_geometry({{0.0f, 0.0f}, {width, height}});
     set_preferred_size({width, height});
 }
@@ -66,8 +66,8 @@ void MenuPopup::set_items(std::vector<MenuItem> items)
     keyboard_highlight_ = -1;
     scroll_offset_ = 0.0f;
     const glm::vec2 size = {content_width(), content_height()};
-    // 自然尺寸随内容走（浮层不用 measure 协商，measure() 报这个值）：
-    // 不更新 preferred 的话，root 重排会把浮层按构造期的 0 高摆放。
+    // 自然尺寸随内容走（浮层不用 measure 协商 measure() 报这个值）：
+    // 不更新 preferred 的话 root 重排会把浮层按构造期的 0 高摆放
     set_preferred_size(size);
     set_geometry({bounds().pos, size});
 }
@@ -196,7 +196,7 @@ void MenuPopup::paint(PaintContext& ctx) const
                                           corner_radius(style.radius), style.fill);
         }
 
-        // 菜单项的文字色/字号统一从 MenuItem 角色取（Disabled 由角色自动切 text_disabled）。
+        // 菜单项的文字色/字号统一从 MenuItem 角色取（Disabled 由角色自动切 text_disabled）
         const BoxStyle item_style = t.style(StyleRole::MenuItem,
                                             item.enabled ? ControlState::Normal : ControlState::Disabled);
         const glm::vec4 color = item_style.text;
@@ -206,7 +206,7 @@ void MenuPopup::paint(PaintContext& ctx) const
             atlas->append_text(list, bounds_.pos.x + t.padding * 2.0f, text_y,
                                item_style.text_size, item.label, color);
             if (!item.shortcut.empty()) {
-                // 快捷键属于辅助信息，用 Small 档。
+                // 快捷键属于辅助信息 用 Small 档
                 const float sc_size = t.text_size_of(TextSize::Small);
                 const float shortcut_w = atlas->measure(item.shortcut, sc_size).x;
                 const float sc_y = y + (row - atlas->line_height(sc_size)) * 0.5f;
@@ -216,7 +216,7 @@ void MenuPopup::paint(PaintContext& ctx) const
             }
         }
 
-        // 子菜单标记：右侧向三角。
+        // 子菜单标记：右侧向三角
         if (item.has_submenu()) {
             const float ax = bounds_.pos.x + bounds_.size.x - t.padding - 4.0f;
             const float ay = y + row * 0.5f;

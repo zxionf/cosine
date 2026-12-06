@@ -63,7 +63,7 @@ void test_set_parent()
     assert(s.find(a)->children.size() == 1);
     assert(s.find(s.root())->children.size() == 2); // a, b
 
-    // 成环：a 是 c 的祖先，把 a 挂到 c 下必须失败。
+    // 成环：a 是 c 的祖先 把 a 挂到 c 下必须失败
     assert(!s.set_parent(a, c));
     // 自身
     assert(!s.set_parent(a, a));
@@ -89,7 +89,7 @@ void test_destroy_recursive()
     assert(s.find(c) == nullptr);
     assert(s.find(s.root())->children.empty());
 
-    // root 不可删；重复删除返回 false。
+    // root 不可删；重复删除返回 false
     assert(!s.destroy(s.root()));
     assert(!s.destroy(a));
 }

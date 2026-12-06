@@ -16,7 +16,7 @@
 namespace xel::ui
 {
 // DevTools 风格的折叠分组：标题行（折叠三角 + 标题）点击即展开/收起
-// 内容放在内部的 Vbox 里，add() 直接转发过去
+// 内容放在内部的 Vbox 里 add() 直接转发过去
 class Section : public Node
 {
 public:
@@ -32,8 +32,7 @@ public:
         auto content = std::make_unique<Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
         content->set_spacing(6.0f);
         content->set_cross_align(Align::top_left());
-        // content_ 是真正的子节点（adopt），不是“自己持有、别人看不见”的裸成员：
-        // 否则 Section 的 children_ 恒空，脏标记链会在 content_ 处断掉
+        // content_ 必须走 adopt 否则 children_ 为空 脏标记链会断
         content_ = content.get();
         adopt(std::move(content));
         // Section 横向铺满父级（标题栏/内容卡都是全宽）
@@ -43,7 +42,7 @@ public:
     void add(std::unique_ptr<Node> child) override
     {
         content_->add(std::move(child));
-        // measure() 会把 content_ 的缓存高度传给父容器，不失效就一直是旧值
+        // measure() 会把 content_ 的缓存高度传给父容器 不失效就一直是旧值
         content_->invalidate_measure();
         mark_layout_dirty();
     }
@@ -64,7 +63,7 @@ public:
     bool expanded() const { return expanded_; }
     void set_spacing(float spacing) { content_->set_spacing(spacing); }
 
-    // 切换页时整块重建用：清掉内容但保留分组本身
+    // 切换页时清空内容 保留分组本身
     void clear()
     {
         content_->clear_children();
@@ -76,12 +75,12 @@ public:
 
     glm::vec2 measure(glm::vec2 constraints) override
     {
-        // 报“自然尺寸”：宽度 = 标题与内容的最大自然宽（实际宽度由 fill_x 在 arrange 里拉满）
+        // 报自然尺寸 宽度取标题与内容最大值 实际宽度由 fill_x 拉满
         const float avail_w = is_bounded(constraints.x) ? constraints.x : bounds_.size.x;
         const glm::vec2 head = header_.measure({avail_w, kUnbounded});
         float natural_w = head.x;
         float body = 0.0f;
-        // 内容高度永远由内容决定（无界），不能传 -1 让子项把百分比算成负值
+        // 内容高度永远由内容决定（无界） 不能传 -1 让子项把百分比算成负值
         if (expanded_) {
             const glm::vec2 inner = content_->measure({avail_w, kUnbounded});
             body = inner.y;
@@ -96,7 +95,7 @@ public:
     {
         set_geometry(slot);
         const float hh = header_height();
-        // header_ 不在 children_ 里，不会有人替它设 context——必须自己传
+        // header_ 不在 children_ 里 不会有人替它设 context——必须自己传
         header_.set_context(context());
         header_.set_title(title_);
         header_.set_expanded(expanded_);

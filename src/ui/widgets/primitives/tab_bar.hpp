@@ -13,7 +13,7 @@
 
 namespace xel::ui
 {
-// 标签栏：水平或竖向排列。水平时选中项下方有强调线，竖向时强调线在左侧。
+// 标签栏：水平或竖向排列 水平时选中项下方有强调线 竖向时强调线在左侧
 class TabBar : public Node
 {
 public:

@@ -20,7 +20,7 @@ public:
         float dx = b.x - a.x;
         float dy = b.y - a.y;
         float len = std::sqrt(dx * dx + dy * dy);
-        if (len < 1e-6f) return;  // 退化线段，跳过
+        if (len < 1e-6f) return;  // 退化线段 跳过
 
         float ux = dx / len;
         float uy = dy / len;

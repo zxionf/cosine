@@ -20,25 +20,25 @@
 
 namespace xel::editor
 {
-// 资源浏览器：独立 Assets 窗口。
-// 三栏：分类（固定 110）/ 文件列表（弹性）/ 预览（固定 240），
-// 顶部地址栏与搜索，底部选中摘要 + Import。
+// 资源浏览器：独立 Assets 窗口
+// 三栏：分类（固定 110）/ 文件列表（弹性）/ 预览（固定 240）
+// 顶部地址栏与搜索 底部选中摘要 + Import
 //
 // 只负责浏览、预览与“请求导入”；真正把图片绑定到场景节点由调用方
-// 通过 set_on_import 决定。双击文件不会导入。
+// 通过 set_on_import 决定 双击文件不会导入
 class ResourceBrowser
 {
 public:
     ResourceBrowser(ui::UIRoot& root, TextureCache& cache);
     ~ResourceBrowser();
 
-    // 打开项目后调用：切换根目录并刷新。
+    // 打开项目后调用：切换根目录并刷新
     void set_root_directory(std::string directory);
     const std::string& root_directory() const { return root_directory_; }
 
-    // Import 按钮 / 外部触发；参数是选中文件的绝对路径。
+    // Import 按钮 / 外部触发；参数是选中文件的绝对路径
     void set_on_import(std::function<void(const std::string&)> handler);
-    // 状态文字回调（可选）：用于编辑器状态栏。未设置时只更新窗口内状态栏。
+    // 状态文字回调（可选）：用于编辑器状态栏 未设置时只更新窗口内状态栏
     void set_on_status(std::function<void(const std::string&)> handler);
 
     void show();

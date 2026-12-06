@@ -7,13 +7,13 @@
 
 namespace xel::ui
 {
-// 布局部件：布局意图（LayoutParams）+ 盒模型（BoxMetrics）+ 尺寸边界。
+// 布局部件：布局意图（LayoutParams）+ 盒模型（BoxMetrics）+ 尺寸边界
 //
-// 纯数据 + 访问器，不依赖树，也不负责「变了要标脏」——那由宿主（Node）在转发方法里做。
-// 一个控件把这一整块当作一个可替换的部件持有，而不是把字段散在 Node 里。
+// 纯数据 + 访问器 不依赖树 也不负责「变了要标脏」——那由宿主（Node）在转发方法里做
+// 一个控件把这一整块当作一个可替换的部件持有 而不是把字段散在 Node 里
 //
-// 布局意图的写入收敛到 set_layout_spec（快照回写，归一化只写一份）；absolute_pos 是
-// 几何偏移、不进快照，单独写。
+// 布局意图的写入收敛到 set_layout_spec（快照回写 归一化只写一份）；absolute_pos 是
+// 几何偏移、不进快照 单独写
 class LayoutBox
 {
 public:
@@ -92,7 +92,7 @@ public:
         set_layout_spec(spec);
     }
 
-    // ── 绝对定位（几何偏移，不进 LayoutSpec）──
+    // ── 绝对定位（几何偏移 不进 LayoutSpec）──
     glm::vec2 absolute_pos() const { return layout_.absolute_pos; }
     void set_absolute_pos(glm::vec2 pos) { layout_.absolute_pos = pos; }
 
@@ -123,13 +123,13 @@ public:
     void set_padding(float all) { set_padding(Edges{all, all, all, all}); }
     Edges padding() const { return box_.padding; }
     bool padding_override() const { return box_.padding_override; }
-    // 主题套用：只在未显式锁定时生效。
+    // 主题套用：只在未显式锁定时生效
     void apply_theme_padding(float all)
     {
         if (box_.padding_override) return;
         box_.padding = {all, all, all, all};
     }
-    // 构造期结构性默认内边距：不锁主题。
+    // 构造期结构性默认内边距：不锁主题
     void set_default_padding(float all) { box_.padding = {all, all, all, all}; }
 
     // ── 外边距 ──

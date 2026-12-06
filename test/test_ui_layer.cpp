@@ -1,5 +1,5 @@
-// Layer 排序契约测试：layer 是子项的主排序键，z 仅在层内生效。
-// 覆盖：layer_paint_order 顺序、命中优先级、模态盖浮层、嵌套模态 z、悬空帧清理。
+// Layer 排序契约测试：layer 是子项的主排序键 z 仅在层内生效
+// 覆盖：layer_paint_order 顺序、命中优先级、模态盖浮层、嵌套模态 z、悬空帧清理
 #include "events/event.hpp"
 #include "ui/widgets/containers/vbox.hpp"
 #include "ui/widgets/composites/window.hpp"
@@ -14,7 +14,7 @@ using namespace xel;
 
 namespace
 {
-// 测试用控件：显式 layer 与 hit_testable，固定几何 100x100，点击计数。
+// 测试用控件：显式 layer 与 hit_testable 固定几何 100x100 点击计数
 struct Layered : ui::Node
 {
     ui::Node::Layer layer_;
@@ -188,7 +188,7 @@ void test_stale_modal_frame_pruned()
     f.tick();
     assert(f.root->modal_top() == w);
 
-    // 直接销毁窗口（绕过 release_modal）：layout 应剔除悬空帧并移除残留 scrim。
+    // 直接销毁窗口（绕过 release_modal）：layout 应剔除悬空帧并移除残留 scrim
     vb->clear_children();
     f.tick();
     assert(f.root->modal_top() == nullptr);

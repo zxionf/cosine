@@ -1,4 +1,4 @@
-// GPU 图像资源页：把后端当前绑定的每一个纹理槽列出来，并把它们本身画出来。
+// GPU 图像资源页：把后端当前绑定的每一个纹理槽列出来 并把它们本身画出来
 
 #include "pages.hpp"
 
@@ -66,7 +66,7 @@ void draw_table(Canvas& c, std::span<const graphics::TextureResource> textures)
     }
 }
 
-// 一张预览卡片：底板 + 采样该槽的图像 + 标题。
+// 一张预览卡片：底板 + 采样该槽的图像 + 标题
 void draw_card(Canvas& c, const graphics::TextureResource& resource, glm::vec2 origin,
                const char* caption)
 {

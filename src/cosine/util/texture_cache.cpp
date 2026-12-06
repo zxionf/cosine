@@ -38,8 +38,8 @@ std::uint32_t TextureCache::find(const std::string& path) const
 
 void TextureCache::clear()
 {
-    // 槽位由 backend 持有：这里只清映射，不主动回收 GPU 资源。
-    // 重新加载项目时会走 load() 重新上传（槽索引从 0 重新分配）。
+    // 槽位由 backend 持有：这里只清映射 不主动回收 GPU 资源
+    // 重新加载项目时会走 load() 重新上传（槽索引从 0 重新分配）
     by_path_.clear();
     next_slot_ = 0;
 }

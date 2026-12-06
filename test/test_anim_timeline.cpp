@@ -30,7 +30,7 @@ void test_lerp_property()
                                         PropertyValue{glm::vec4{1.0f, 1.0f, 1.0f, 0.0f}}, 0.5f);
     assert(nearly(std::get<glm::vec4>(v4).x, 0.5f));
 
-    // 阶跃类型：不到终点保持前值。
+    // 阶跃类型：不到终点保持前值
     assert(std::get<bool>(model::lerp_property(PropertyValue{true}, PropertyValue{false}, 0.99f)));
     assert(!std::get<bool>(model::lerp_property(PropertyValue{true}, PropertyValue{false}, 1.0f)));
     assert(std::get<std::string>(model::lerp_property(PropertyValue{std::string{"a"}},
@@ -40,26 +40,26 @@ void test_lerp_property()
 
 void test_track_sample()
 {
-    // 空轨道返回默认值。
+    // 空轨道返回默认值
     model::Track empty(scene::kInvalidNode, model::prop::Position);
     assert(nearly(std::get<float>(empty.sample(0.0f)), 0.0f));
 
-    // 单帧：恒定。
+    // 单帧：恒定
     model::Track one(scene::kInvalidNode, model::prop::Position);
     one.add_key({1.0f, glm::vec2{5.0f, 0.0f}, model::Easing::Linear});
     assert(nearly(std::get<glm::vec2>(one.sample(0.0f)).x, 5.0f));
     assert(nearly(std::get<glm::vec2>(one.sample(99.0f)).x, 5.0f));
 
-    // 两帧线性。
+    // 两帧线性
     model::Track two(scene::kInvalidNode, model::prop::Position);
     two.add_key({0.0f, glm::vec2{0.0f, 0.0f}, model::Easing::Linear});
     two.add_key({2.0f, glm::vec2{100.0f, 0.0f}, model::Easing::Linear});
     assert(nearly(std::get<glm::vec2>(two.sample(1.0f)).x, 50.0f));
-    // 两端外推取端点。
+    // 两端外推取端点
     assert(nearly(std::get<glm::vec2>(two.sample(-5.0f)).x, 0.0f));
     assert(nearly(std::get<glm::vec2>(two.sample(50.0f)).x, 100.0f));
 
-    // 乱序添加也会排序。
+    // 乱序添加也会排序
     model::Track unsorted(scene::kInvalidNode, model::prop::Position);
     unsorted.add_key({2.0f, glm::vec2{100.0f, 0.0f}, model::Easing::Linear});
     unsorted.add_key({0.0f, glm::vec2{0.0f, 0.0f}, model::Easing::Linear});
@@ -126,13 +126,13 @@ void test_timeline_apply_is_deterministic()
     assert(nearly(first.x, 50.0f));
     assert(nearly(first.y, 20.0f));
 
-    // 再次采样同一时间，结果必须完全一致（确定性 seek）。
+    // 再次采样同一时间 结果必须完全一致（确定性 seek）
     timeline.apply(s);
     const auto second = std::get<glm::vec2>(*s.get_property(node, model::prop::Position));
     assert(nearly(second.x, first.x));
     assert(nearly(second.y, first.y));
 
-    // 直接按时间 apply 等价于 seek + apply。
+    // 直接按时间 apply 等价于 seek + apply
     timeline.apply(s, 1.0f);
     const auto third = std::get<glm::vec2>(*s.get_property(node, model::prop::Position));
     assert(nearly(third.x, first.x));

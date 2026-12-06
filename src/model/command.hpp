@@ -15,9 +15,9 @@
 
 namespace xel::model
 {
-// 可撤销编辑操作。
-// 约定：CommandStack::push 会调用一次 apply；undo 调 revert，redo 再调 apply。
-// 因此 apply/revert 必须可重复执行且成对（幂等）。
+// 可撤销编辑操作
+// 约定：CommandStack::push 会调用一次 apply；undo 调 revert redo 再调 apply
+// 因此 apply/revert 必须可重复执行且成对（幂等）
 class Command
 {
 public:
@@ -27,7 +27,7 @@ public:
     virtual void revert(Project& project) = 0;
 };
 
-// 撤销/重做栈。push 会清空 redo 分支；超过上限时丢弃最旧的 undo。
+// 撤销/重做栈 push 会清空 redo 分支；超过上限时丢弃最旧的 undo
 class CommandStack
 {
 public:
@@ -50,7 +50,7 @@ private:
     std::size_t limit_ = 256;
 };
 
-// 修改节点属性。before 在首次 apply 时自动记录。
+// 修改节点属性 before 在首次 apply 时自动记录
 class SetPropertyCommand final : public Command
 {
 public:
@@ -70,8 +70,8 @@ private:
     bool has_before_ = false;
 };
 
-// 显式记录 before/after 的属性修改。用于「值已经改完、只需补记一条命令」的场景
-// （如拖动数值框：拖动开始时记 before，结束时 push）。
+// 显式记录 before/after 的属性修改 用于「值已经改完、只需补记一条命令」的场景
+// （如拖动数值框：拖动开始时记 before 结束时 push）
 class SetPropertyValueCommand final : public Command
 {
 public:
@@ -91,8 +91,8 @@ private:
     PropertyValue after_;
 };
 
-// 修改节点的任意 float 字段（位置分量、缩放、尺寸、颜色分量……）。
-// write 由调用方提供，不关心具体属性 id；用于「拖动数值框」这类已改完值再补记的场景。
+// 修改节点的任意 float 字段（位置分量、缩放、尺寸、颜色分量……）
+// write 由调用方提供 不关心具体属性 id；用于「拖动数值框」这类已改完值再补记的场景
 class SetNodeFieldCommand final : public Command
 {
 public:
@@ -124,8 +124,8 @@ private:
     float after_ = 0.0f;
 };
 
-// 添加节点。node.id 为 0 时由 apply 分配；否则按指定 id 插入（redo 复用同一 id）。
-// 子节点不随命令添加（由后续命令负责）。
+// 添加节点 node.id 为 0 时由 apply 分配；否则按指定 id 插入（redo 复用同一 id）
+// 子节点不随命令添加（由后续命令负责）
 class AddNodeCommand final : public Command
 {
 public:
@@ -141,7 +141,7 @@ private:
     scene::Node node_;
 };
 
-// 删除节点及其整棵子树。apply 时保存子树快照（父在前），revert 时逐层恢复。
+// 删除节点及其整棵子树 apply 时保存子树快照（父在前） revert 时逐层恢复
 class RemoveNodeCommand final : public Command
 {
 public:
@@ -158,7 +158,7 @@ private:
     bool captured_ = false;
 };
 
-// 修改节点颜色（vec4）。字段命令只能处理 float，颜色单独一条。
+// 修改节点颜色（vec4） 字段命令只能处理 float 颜色单独一条
 class SetNodeColorCommand final : public Command
 {
 public:
@@ -176,7 +176,7 @@ private:
     glm::vec4 after_{};
 };
 
-// 移动关键帧。apply 在 push 时可能找不到 from（已在 to），幂等返回 false。
+// 移动关键帧 apply 在 push 时可能找不到 from（已在 to） 幂等返回 false
 class MoveKeyCommand final : public Command
 {
 public:
@@ -195,7 +195,7 @@ private:
     float to_ = 0.0f;
 };
 
-// 修改关键帧插值。
+// 修改关键帧插值
 class SetKeyEasingCommand final : public Command
 {
 public:
@@ -216,7 +216,7 @@ private:
     Easing to_ = Easing::Linear;
 };
 
-// 添加关键帧。key.time 用于定位与撤销。
+// 添加关键帧 key.time 用于定位与撤销
 class AddKeyCommand final : public Command
 {
 public:
@@ -234,7 +234,7 @@ private:
     Keyframe key_;
 };
 
-// 删除关键帧。apply 时记录被删关键帧的内容，revert 时按原值恢复。
+// 删除关键帧 apply 时记录被删关键帧的内容 revert 时按原值恢复
 class RemoveKeyCommand final : public Command
 {
 public:
@@ -253,7 +253,7 @@ private:
     Keyframe captured_{};
     bool has_captured_ = false;
 };
-// 重命名节点。before 在首次 apply 时记录。
+// 重命名节点 before 在首次 apply 时记录
 class RenameNodeCommand final : public Command
 {
 public:
@@ -261,7 +261,7 @@ public:
         : node_(node), after_(std::move(after))
     {}
 
-    // 显式 before：调用方已就地改过名字（输入框边输入边改），补记一条命令。
+    // 显式 before：调用方已就地改过名字（输入框边输入边改） 补记一条命令
     RenameNodeCommand(scene::NodeId node, std::string before, std::string after)
         : node_(node), after_(std::move(after)), before_(std::move(before)), captured_(true)
     {}
@@ -277,7 +277,7 @@ private:
     bool captured_ = false;
 };
 
-// 修改节点的文本内容（label 与 name 之外的字符串字段）。
+// 修改节点的文本内容（label 与 name 之外的字符串字段）
 class SetNodeTextCommand final : public Command
 {
 public:
@@ -300,7 +300,7 @@ private:
     bool captured_ = false;
 };
 
-// 修改节点的布尔字段（visible / ellipse …），读写由调用方给出。
+// 修改节点的布尔字段（visible / ellipse …） 读写由调用方给出
 class SetNodeFlagCommand final : public Command
 {
 public:
@@ -326,7 +326,7 @@ private:
     bool captured_ = false;
 };
 
-// 把节点变为图片：type / texture_path / texture_id / color 一起改（可撤销）。
+// 把节点变为图片：type / texture_path / texture_id / color 一起改（可撤销）
 class SetNodeImageCommand final : public Command
 {
 public:
@@ -353,7 +353,7 @@ private:
     std::optional<Before> before_;
 };
 
-// 项目设置（画布 / 导出）：整组写入，撤销一次全部回滚。
+// 项目设置（画布 / 导出）：整组写入 撤销一次全部回滚
 class SetProjectSettingsCommand final : public Command
 {
 public:
@@ -373,7 +373,7 @@ private:
     bool captured_ = false;
 };
 
-// 时间轴选项（时长 / 帧率 / 循环）：整组写入，撤销一次全部回滚。
+// 时间轴选项（时长 / 帧率 / 循环）：整组写入 撤销一次全部回滚
 struct TimelineOptions
 {
     float duration = 5.0f;
@@ -386,7 +386,7 @@ class SetTimelineOptionsCommand final : public Command
 public:
     explicit SetTimelineOptionsCommand(TimelineOptions after) : after_(after) {}
 
-    // 显式 before：调用方已就地改过时间轴（拖动中实时预览）。
+    // 显式 before：调用方已就地改过时间轴（拖动中实时预览）
     SetTimelineOptionsCommand(TimelineOptions before, TimelineOptions after)
         : after_(after), before_(before), captured_(true)
     {}
@@ -401,8 +401,8 @@ private:
     bool captured_ = false;
 };
 
-// 把多个命令当成一个整体：apply 正序、revert 逆序。
-// 多选拖动多关键帧时用它，撤销一次就全部回滚。
+// 把多个命令当成一个整体：apply 正序、revert 逆序
+// 多选拖动多关键帧时用它 撤销一次就全部回滚
 class CompoundCommand final : public Command
 {
 public:

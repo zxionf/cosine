@@ -7,7 +7,7 @@
 
 namespace xel::ui::layout
 {
-// 内容区（扣掉 padding）——只此一份，别在容器里重算。
+// 内容区（扣掉 padding）——只此一份 别在容器里重算
 inline Rect content_rect(const Node& widget, Rect slot)
 {
     const float pad_l = widget.padding_left();
@@ -19,7 +19,7 @@ inline Rect content_rect(const Node& widget, Rect slot)
     };
 }
 
-// 摆放 Positioned（absolute）子项：相对内容区原点，尺寸走 measure_child 的统一规则。
+// 摆放 Positioned（absolute）子项：相对内容区原点 尺寸走 measure_child 的统一规则
 inline void place_positioned_children(Node& parent, Rect content, glm::vec2 constraints)
 {
     parent.for_each_child([&](Node& child) {

@@ -1,15 +1,15 @@
-// mtsdf_gen：把内置几何烘焙成 MTSDF 图标图集。
+// mtsdf_gen：把内置几何烘焙成 MTSDF 图标图集
 //
 // 为什么要内置几何而不是 SVG：
-//   第一版只需验证「图集 → shader median 重建 → 1px AA」这条链路，
-//   几何用代码写比引 SVG 解析器（nanosvg/msdfgen-ext）少一个依赖。
-//   要换成 SVG 时，只改 make_shape 这一段即可。
+//   第一版只需验证「图集 → shader median 重建 → 1px AA」这条链路
+//   几何用代码写比引 SVG 解析器（nanosvg/msdfgen-ext）少一个依赖
+//   要换成 SVG 时 只改 make_shape 这一段即可
 //
 // 输出：
-//   <out>.png   图集（RGBA8，UNORM：RGB = MSDF 三通道，A = 真 SDF）
+//   <out>.png   图集（RGBA8 UNORM：RGB = MSDF 三通道 A = 真 SDF）
 //   <out>.json  元数据（尺寸 / cell / padding / px_range / 每个图标的行列）
 //
-// 距离场由 msdfgen（MIT）生成：generateMTSDF 会把距离除以 px_range，输出到 [-1, 1]。
+// 距离场由 msdfgen（MIT）生成：generateMTSDF 会把距离除以 px_range 输出到 [-1, 1]
 
 #include <msdfgen.h>
 
@@ -28,16 +28,16 @@ namespace
 {
 constexpr int kDefaultCell = 96;
 constexpr int kDefaultPadding = 8;
-// 描边/发光的上限受它限制：A 通道的有效范围是 ±range/2 像素。
-// 默认 8 能容纳 3px 描边（留 1px 余量），更粗的描边需要重新烘焙更大的 range。
+// 描边/发光的上限受它限制：A 通道的有效范围是 ±range/2 像素
+// 默认 8 能容纳 3px 描边（留 1px 余量） 更粗的描边需要重新烘焙更大的 range
 constexpr double kDefaultRange = 8.0;
 constexpr int kColumns = 5;
-// 折线逼近圆弧的段数：96px cell 下远超所需（弦高 << 0.1px）。
+// 折线逼近圆弧的段数：96px cell 下远超所需（弦高 << 0.1px）
 constexpr int kArcSegments = 48;
 
 using Points = std::vector<msdfgen::Point2>;
 
-// ── 内置几何（单位空间，y 向上；msdfgen 会自动 normalize）──────────
+// ── 内置几何（单位空间 y 向上；msdfgen 会自动 normalize）──────────
 inline void add_edges(msdfgen::Contour& contour, const Points& points)
 {
     for (std::size_t i = 0; i < points.size(); ++i) {
@@ -51,8 +51,8 @@ Points rounded_rect_points(double half_x, double half_y, double radius, int segm
     const double hy = half_y - radius;
     constexpr double kPi = 3.14159265358979323846;
     // y 向上坐标系里的四个圆角（逆时针）：
-    //   右下 270°→360°，右上 0°→90°，左上 90°→180°，左下 180°→270°
-    // 相邻弧之间自然留下四条直边。
+    //   右下 270°→360° 右上 0°→90° 左上 90°→180° 左下 180°→270°
+    // 相邻弧之间自然留下四条直边
     const double centers[4][2] = {
         {hx, -hy},
         {hx, hy},
@@ -90,7 +90,7 @@ void build_circle(msdfgen::Shape& shape)
 
 void build_play(msdfgen::Shape& shape)
 {
-    // 朝右的播放三角形（有明显尖角：MSDF 的意义就在这里）。
+    // 朝右的播放三角形（有明显尖角：MSDF 的意义就在这里）
     add_edges(shape.addContour(), Points{
         {-0.55, -0.85},
         {0.85, 0.0},
@@ -98,8 +98,8 @@ void build_play(msdfgen::Shape& shape)
     });
 }
 
-// 朝右的尖括号粗线带（chevron）：外轮廓 + 内轮廓共 6 点，简单多边形、不自交。
-// 左端面在 x = -0.85 上，从上到下：P5(0.45) → P0(0.85) 与 P3(-0.45) → P2(-0.85)。
+// 朝右的尖括号粗线带（chevron）：外轮廓 + 内轮廓共 6 点 简单多边形、不自交
+// 左端面在 x = -0.85 上 从上到下：P5(0.45) → P0(0.85) 与 P3(-0.45) → P2(-0.85)
 void build_chevron(msdfgen::Shape& shape)
 {
     add_edges(shape.addContour(), Points{
@@ -112,8 +112,8 @@ void build_chevron(msdfgen::Shape& shape)
     });
 }
 
-// 双折角（双层 chevron / 折叠箭头）：8 点简单多边形，外轮廓 + 内轮廓。
-// 名称沿用手写时的 "oilk"，如果这是笔误可以改。
+// 双折角（双层 chevron / 折叠箭头）：8 点简单多边形 外轮廓 + 内轮廓
+// 名称沿用手写时的 "oilk" 如果这是笔误可以改
 void build_oilk(msdfgen::Shape& shape)
 {
     add_edges(shape.addContour(), Points{
@@ -124,7 +124,7 @@ void build_oilk(msdfgen::Shape& shape)
 
 void build_plus(msdfgen::Shape& shape)
 {
-    // 加号：12 点凹多边形（中心在内、四角在外），用来验证凹角与 MSDF 保尖角。
+    // 加号：12 点凹多边形（中心在内、四角在外） 用来验证凹角与 MSDF 保尖角
     add_edges(shape.addContour(), Points{
         { 0.30,  0.90}, { 0.30,  0.30}, { 0.90,  0.30}, { 0.90, -0.30},
         { 0.30, -0.30}, { 0.30, -0.90}, {-0.30, -0.90}, {-0.30, -0.30},
@@ -134,7 +134,7 @@ void build_plus(msdfgen::Shape& shape)
 
 void build_arrow(msdfgen::Shape& shape)
 {
-    // 右箭头：杆 + 头（尖角 + 内凹角）。
+    // 右箭头：杆 + 头（尖角 + 内凹角）
     add_edges(shape.addContour(), Points{
         {-0.9, 0.22}, {0.1, 0.22}, {0.1, 0.62}, {0.9, 0.0},
         {0.1, -0.62}, {0.1, -0.22}, {-0.9, -0.22},
@@ -143,7 +143,7 @@ void build_arrow(msdfgen::Shape& shape)
 
 void build_gear(msdfgen::Shape& shape)
 {
-    // 8 齿的简化齿轮：外轮廓由 8 段齿顶 + 8 段齿根构成。
+    // 8 齿的简化齿轮：外轮廓由 8 段齿顶 + 8 段齿根构成
     Points points;
     constexpr int kTeeth = 8;
     constexpr double kPi = 3.14159265358979323846;
@@ -178,7 +178,7 @@ const IconDef kIcons[] = {
     {"oilk", &build_oilk},
 };
 
-// generateMTSDF 已经把距离经 DistanceMapping 归一化到 [0,1]（0.5 = 边界）。
+// generateMTSDF 已经把距离经 DistanceMapping 归一化到 [0,1]（0.5 = 边界）
 unsigned char quantize(float value)
 {
     return static_cast<unsigned char>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
@@ -248,12 +248,12 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    // 未使用的 cell 填成「外部」（RGB=1、A=1），这样误采样也不会画出黑色。
+    // 未使用的 cell 填成「外部」（RGB=1、A=1） 这样误采样也不会画出黑色
     std::vector<unsigned char> atlas(
         static_cast<std::size_t>(atlas_size) * atlas_size * 4, 255);
     msdfgen::Bitmap<float, 4> cell_bitmap(options.cell, options.cell);
 
-    // 图形占据 cell 内的可用区域：留出 padding + px_range 的距离余量。
+    // 图形占据 cell 内的可用区域：留出 padding + px_range 的距离余量
     const double margin = static_cast<double>(options.padding) + options.range;
     const double scale = static_cast<double>(options.cell) * 0.5 - margin;
     const double center = static_cast<double>(options.cell) * 0.5;
@@ -263,26 +263,26 @@ int main(int argc, char** argv)
         msdfgen::Shape shape;
         kIcons[index].build(shape);
         shape.normalize();
-        // 方向交给下面的「中心像素自检 + reverse」处理，不调用 orientContours()。
+        // 方向交给下面的「中心像素自检 + reverse」处理 不调用 orientContours()
         if (!shape.validate()) {
             std::fprintf(stderr, "%s: invalid shape\n", kIcons[index].name);
             return 1;
         }
 
-        // y 向上 → 图集坐标：投影不翻转，写行时翻转（见下面的 row 计算）。
-        // 注意：msdfgen 的 Projection::project(p) = scale * (p + translate)，
-        // translate 在缩放**之前**生效（shape 坐标系），所以要传像素偏移 / scale。
+        // y 向上 → 图集坐标：投影不翻转 写行时翻转（见下面的 row 计算）
+        // 注意：msdfgen 的 Projection::project(p) = scale * (p + translate)
+        // translate 在缩放**之前**生效（shape 坐标系） 所以要传像素偏移 / scale
         const msdfgen::Vector2 translation(center / scale, center / scale);
         const msdfgen::Projection projection(msdfgen::Vector2(scale, scale), translation);
-        // 距离在 shape 空间计算，range 也要用 shape 单位（像素范围 / 缩放）。
+        // 距离在 shape 空间计算 range 也要用 shape 单位（像素范围 / 缩放）
         const double shape_range = options.range / scale;
         msdfgen::generateMTSDF(cell_bitmap, shape, projection, shape_range);
 
-        // 轮廓方向约定在不同版本/输入下不一致，烘完再自检。
-        // 方向自检：四角应在外部，且内部像素占比要合理（不空不满）。
-        // 不能用「中心在内」：像 chevron 这种开口形状，cell 中心恰好落在
-        // 开口的内侧（外部），会被误判为方向反了。
-        // 四角 + 占比对凸/凹/开口形状都成立，对圆环也成立。
+        // 轮廓方向约定在不同版本/输入下不一致 烘完再自检
+        // 方向自检：四角应在外部 且内部像素占比要合理（不空不满）
+        // 不能用「中心在内」：像 chevron 这种开口形状 cell 中心恰好落在
+        // 开口的内侧（外部） 会被误判为方向反了
+        // 四角 + 占比对凸/凹/开口形状都成立 对圆环也成立
         const auto direction_ok = [&]() {
             const int e = options.cell - 1;
             const float corners[4] = {cell_bitmap(2, 2)[3], cell_bitmap(e - 2, 2)[3],
@@ -380,8 +380,8 @@ int main(int argc, char** argv)
          << "  \"size\": " << atlas_size << ",\n"
          << "  \"cell\": " << options.cell << ",\n"
          << "  \"padding\": " << options.padding << ",\n"
-         // margin = padding + px_range：cell 边缘到内容的空环。渲染时 UV 必须
-         // 跳过它（见 SdfAtlas::icon_uv），否则图标会比目标尺寸小一圈。
+         // margin = padding + px_range：cell 边缘到内容的空环 渲染时 UV 必须
+         // 跳过它（见 SdfAtlas::icon_uv） 否则图标会比目标尺寸小一圈
          << "  \"margin\": " << static_cast<int>(margin) << ",\n"
          << "  \"px_range\": " << options.range << ",\n"
          << "  \"icons\": [\n";

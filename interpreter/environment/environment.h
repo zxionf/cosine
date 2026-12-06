@@ -13,7 +13,7 @@ namespace xel
             void define(const std::string& name, const var& value);
             var get(const Token& name);
             void assign(const Token& name, const var& value);
-            
+
         private:
             Environment* _enclosing;
             std::unordered_map<std::string, var> _values;

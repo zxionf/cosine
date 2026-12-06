@@ -8,8 +8,8 @@
 #include <memory>
 #include <vector>
 
-// Release（NDEBUG）下 assert 会被裁掉；带副作用的调用不能直接写进 assert，
-// 否则测试在 Release 构建里什么都不做，甚至因后续空指针崩溃。
+// Release（NDEBUG）下 assert 会被裁掉；带副作用的调用不能直接写进 assert
+// 否则测试在 Release 构建里什么都不做 甚至因后续空指针崩溃
 #define CHECK(expr)            \
     do {                       \
         const bool ok__ = (expr); \
@@ -21,8 +21,8 @@ namespace
 {
 using namespace xel;
 
-// 浮层 = layer 非 Content 的 root 子项（弹层 / 菜单 / 模态 / 提示）。
-// 浮层不再是单独的 overlay 列表：它们就是 root 的普通子项，靠 Layer 叠在上面。
+// 浮层 = layer 非 Content 的 root 子项（弹层 / 菜单 / 模态 / 提示）
+// 浮层不再是单独的 overlay 列表：它们就是 root 的普通子项 靠 Layer 叠在上面
 std::vector<ui::Node*> floating(const ui::UIRoot& root)
 {
     std::vector<ui::Node*> out;
@@ -105,13 +105,13 @@ void test_hover_opens_submenus_level_by_level()
     auto* export_popup = f.popup_at(2);
     assert(export_popup != nullptr);
     const auto export_bounds = export_popup->bounds();
-    // 子菜单应贴在父菜单右侧。
+    // 子菜单应贴在父菜单右侧
     assert(export_bounds.pos.x >= top_bounds.pos.x + top_bounds.size.x - 8.0f);
     export_popup->on_mouse_move({export_bounds.pos.x + 10.0f, export_popup->item_top(1) + 5.0f});
     assert(f.overlay_count() == 4); // + Video
     assert(f.bar->submenu_depth() == 2);
 
-    // 悬停回无子菜单的项：收起更深层。
+    // 悬停回无子菜单的项：收起更深层
     top->on_mouse_move({top_bounds.pos.x + 10.0f, top->item_top(0) + 5.0f});
     assert(f.overlay_count() == 2);
     assert(f.bar->submenu_depth() == 0);
@@ -153,11 +153,11 @@ void test_keyboard_enter_and_leave_submenus()
     assert(f.bar->submenu_depth() == 1);
     assert(f.overlay_count() == 3);
 
-    // 新层的高亮落在第一个可执行项。
+    // 新层的高亮落在第一个可执行项
     auto* export_popup = f.popup_at(2);
     assert(export_popup->keyboard_highlight() == 0);
 
-    // Right 进入 Video，Left 只退一层。
+    // Right 进入 Video Left 只退一层
     export_popup->set_keyboard_highlight(1);
     CHECK(f.bar->on_key_down(event::KeyCode::Right, event::Modifier::None));
     assert(f.bar->submenu_depth() == 2);
@@ -171,7 +171,7 @@ void test_keyboard_enter_and_leave_submenus()
     assert(f.bar->submenu_depth() == 0);
     assert(f.overlay_count() == 2);
 
-    // Esc 关闭整条链。
+    // Esc 关闭整条链
     CHECK(f.bar->on_key_down(event::KeyCode::Escape, event::Modifier::None));
     assert(f.overlay_count() == 0);
     assert(!f.bar->is_open());
@@ -198,7 +198,7 @@ void test_focus_loss_closes_menu()
     f.ui->tick();
     assert(f.bar->is_open());
 
-    // 焦点转到别处（如 Tab 离开菜单栏）时菜单必须收起。
+    // 焦点转到别处（如 Tab 离开菜单栏）时菜单必须收起
     f.ui->set_focus(nullptr);
     assert(!f.bar->is_open());
     assert(f.overlay_count() == 0);

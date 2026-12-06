@@ -1,6 +1,6 @@
-# 示例程序：每个都是「建树 + app.run()」的最小外壳，主循环在 Application 内。
+# 示例程序：每个都是「建树 + app.run()」的最小外壳 主循环在 Application 内
 #
-# UI 展示台：单页控件总览（外壳 demo.cpp + 内容 sections/gallery.cpp）。
+# UI 展示台：单页控件总览（外壳 demo.cpp + 内容 sections/gallery.cpp）
 add_executable(ui_demo
     ui_demo/main.cpp
     ui_demo/demo.cpp
@@ -16,8 +16,8 @@ if(COSINE_CXX_MODULE_SCAN)
 endif()
 add_dependencies(ui_demo shaders copy_assets)
 
-# 图形实验台：不依赖 UI，只通过 RenderBackend + FontAtlas 画图元与 HUD。
-# 新增一页 = 在 pages/ 下加一个 .cpp + 在 pages.hpp 声明 + 在 scene.cpp 注册。
+# 图形实验台：不依赖 UI 只通过 RenderBackend + FontAtlas 画图元与 HUD
+# 新增一页 = 在 pages/ 下加一个 .cpp + 在 pages.hpp 声明 + 在 scene.cpp 注册
 file(GLOB GRAPHICS_DEMO_PAGES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/graphics_demo/pages/*.cpp)
 add_executable(graphics_demo
@@ -38,7 +38,7 @@ if(COSINE_CXX_MODULE_SCAN)
 endif()
 add_dependencies(graphics_demo shaders copy_assets)
 
-# 字体实验室（EX-6）：字符串预览、字号、文字调试与测量。
+# 字体实验室（EX-6）：字符串预览、字号、文字调试与测量
 add_executable(font_lab
     font_lab/main.cpp
 )
@@ -51,7 +51,7 @@ if(COSINE_CXX_MODULE_SCAN)
 endif()
 add_dependencies(font_lab shaders copy_assets)
 
-# moss: 手写冒烟用例（Window → Panel → ScrollView → ColorRect 最小链路）。
+# moss: 手写冒烟用例（Window → Panel → ScrollView → ColorRect 最小链路）
 add_executable(moss
     moss/main.cpp
 )
@@ -69,9 +69,9 @@ cosine_apply_sanitizers(graphics_demo)
 cosine_apply_sanitizers(font_lab)
 cosine_apply_sanitizers(moss)
 
-# 多窗口验证（P2）：一个 device 驱动 N 个窗口，各自独立 UI 树。
-# 存在的意义是目视验证 Window/Renderer/FrameLoop 的 per-window 归属，
-# 以及 FontAtlasOwner / pipeline 缓存 / VulkanResources 的设备级共享。
+# 多窗口验证（P2）：一个 device 驱动 N 个窗口 各自独立 UI 树
+# 存在的意义是目视验证 Window/Renderer/FrameLoop 的 per-window 归属
+# 以及 FontAtlasOwner / pipeline 缓存 / VulkanResources 的设备级共享
 add_executable(multi_window
     multi_window/main.cpp
 )

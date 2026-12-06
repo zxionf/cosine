@@ -1,9 +1,9 @@
 #pragma once
 
-// ── XEL UI Demo：单页控件总览 ──────────────────────────────────────
+// ── XEL UI Demo 单页控件总览 ──────────────────────────────────────
 //
-// 外壳 顶栏菜单 + 单标签 TabView + 状态栏。
-// TabView 只有一个页面 所有控件都在 sections/gallery.cpp。
+// 外壳 顶栏菜单 + 单标签 TabView + 状态栏
+// TabView 只有一个页面 所有控件都在 sections/gallery.cpp
 
 #include "graphics/frame_stats.hpp"
 #include "graphics/text/sdf_atlas.hpp"
@@ -30,17 +30,17 @@ class DebugWindow;
 
 namespace demo
 {
-// 本 demo 全部代码都在 namespace demo 内，用别名避免每处写 xel::。
+// 本 demo 全部代码都在 namespace demo 内 用别名避免每处写 xel::
 namespace ui = xel::ui;
 namespace graphics = xel::graphics;
 
 class Demo;
 
-// 图集上传：由 main 注入（需要 Application::renderer），返回图片槽号，失败返回 -1。
-// 放在构造期间执行，这样展示页里构建的图标一出生就有 slot。
+// 图集上传：由 main 注入（需要 Application::renderer） 返回图片槽号 失败返回 -1
+// 放在构造期间执行 这样展示页里构建的图标一出生就有 slot
 using AtlasUploadFn = std::function<int(graphics::SdfAtlas&)>;
 
-// 展示页注册项 目前只保留 widgets 一页。
+// 展示页注册项 目前只保留 widgets 一页
 using BuildFn = void (*)(Demo&, ui::Vbox& column);
 
 struct Section
@@ -51,10 +51,10 @@ struct Section
     BuildFn build = nullptr;
 };
 
-// 展示页注册表（实现见 demo.cpp）。
+// 展示页注册表（实现见 demo.cpp）
 const std::vector<Section>& section_list();
 
-// 外壳里需要被外部读写的部分（main 每帧刷新状态栏）。
+// 外壳里需要被外部读写的部分（main 每帧刷新状态栏）
 struct Shell
 {
     ui::TabView* tabs = nullptr;  // 单标签页容器
@@ -62,12 +62,12 @@ struct Shell
     ui::Label* status = nullptr;  // 底部状态栏文本
 };
 
-// 演示台状态：主题 DPI 交互反馈。
+// 演示台状态：主题 DPI 交互反馈
 class Demo
 {
 public:
-    // set_ui_scale 由 main 注入（Application::set_ui_scale）；留空则不提供缩放开关。
-    // upload_atlas 由 main 注入（Renderer::upload_texture）；留空则图标画占位。
+    // set_ui_scale 由 main 注入（Application::set_ui_scale）；留空则不提供缩放开关
+    // upload_atlas 由 main 注入（Renderer::upload_texture）；留空则图标画占位
     Demo(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
          AtlasUploadFn upload_atlas = {}, ui::UISystem* uisys = nullptr);
     ~Demo();
@@ -83,7 +83,7 @@ public:
     void show_section(int index);
     void show_section(const std::string& id);
     int current_index() const { return current_; }
-    // 单页是否已构建。
+    // 单页是否已构建
     int built_page_count() const;
 
     // ── 主题（广度：明暗 / 圆角 / 焦点策略 / 过渡 / 密度）──────────────
@@ -101,12 +101,12 @@ public:
     float ui_scale() const { return ui_scale_; }
 
     // ── MTSDF 图标图集 ────────────────────────────────────────────
-    // 加载在构造时完成（assets/sdf/ui_icons.*）；贴图上传由 main 负责，
-    // 因为只有 Application 才拿得到 Renderer。未加载时 valid()==false，
-    // 图标会画占位方块而不是崩。
+    // 加载在构造时完成（assets/sdf/ui_icons.*）；贴图上传由 main 负责
+    // 因为只有 Application 才拿得到 Renderer 未加载时 valid()==false
+    // 图标会画占位方块而不是崩
     graphics::SdfAtlas& sdf_atlas() { return sdf_atlas_; }
     const graphics::SdfAtlas& sdf_atlas() const { return sdf_atlas_; }
-    // 图集所在的图片槽（0 基）；-1 表示还没上传。
+    // 图集所在的图片槽（0 基）；-1 表示还没上传
     int sdf_slot() const { return sdf_slot_; }
     // 交互反馈 任何页面都可以调用 写到状态栏
     void note(std::string text);
@@ -125,7 +125,7 @@ private:
     void build_shell();
     void build_top_bar(ui::Vbox& column);
     void build_status_bar(ui::Vbox& column);
-    // 构建唯一展示页。
+    // 构建唯一展示页
     void ensure_page(int index);
     void apply_theme();
 
@@ -153,17 +153,17 @@ private:
     std::string note_;
 };
 
-// 创建演示台：构建外壳与唯一展示页。
+// 创建演示台：构建外壳与唯一展示页
 std::unique_ptr<Demo> create(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
                              AtlasUploadFn upload_atlas = {}, ui::UISystem* uisys = nullptr);
 
 // ── 构建辅助 ─────────────────────────────────────────────────────
-// 说明文字（自动换行）。
+// 说明文字（自动换行）
 ui::Paragraph& hint(ui::Node& parent, std::string text);
-// 水平行：交叉轴居中、横向铺满；返回可继续 add 的 Hbox。
+// 水平行：交叉轴居中、横向铺满；返回可继续 add 的 Hbox
 ui::Hbox& row(ui::Node& parent, float spacing = 8.0f);
-// 分组卡片：标题行 + 内容列，**不可折叠**（返回内容列，直接往里 add）。
+// 分组卡片：标题行 + 内容列 **不可折叠**（返回内容列 直接往里 add）
 ui::Vbox& group(ui::Vbox& column, std::string title);
-// 间距块。
+// 间距块
 void gap(ui::Node& parent, float height);
 } // namespace demo

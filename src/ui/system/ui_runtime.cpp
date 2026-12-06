@@ -13,9 +13,9 @@ UiRuntime::~UiRuntime() = default;
 void UiRuntime::bind_host(Hooks hooks)
 {
     hooks_ = std::move(hooks);
-    // 光标下沉给调度器（它自己只认识 UiHost 回调，不认识窗口）。
+    // 光标下沉给调度器（它自己只认识 UiHost 回调 不认识窗口）
     uisys_.bind_host(UiHost{hooks_.set_cursor});
-    // 先注入再补一次：宿主可能在 set_ui_scale 之后才绑定，否则渲染缩放会漏一次。
+    // 先注入再补一次：宿主可能在 set_ui_scale 之后才绑定 否则渲染缩放会漏一次
     apply_render_scale();
 }
 
@@ -32,7 +32,7 @@ void UiRuntime::set_viewport(glm::vec2 framebuffer_size)
 
 void UiRuntime::set_display_scale(const graphics::DisplayScale& scale)
 {
-    // 夹取口径已在 DisplayScale::make 里做（单一实现）；这里只判是否需要重新扇出。
+    // 夹取口径已在 DisplayScale::make 里做（单一实现）；这里只判是否需要重新扇出
     if (scale == scale_) return;
     scale_ = scale;
     uisys_.set_ui_scale(scale_.ui_scale); // 逻辑像素换算（root 尺寸 / 输入映射）

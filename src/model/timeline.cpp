@@ -23,7 +23,7 @@ PropertyValue lerp_property(const PropertyValue& a, const PropertyValue& b, floa
         if (const auto* pb = std::get_if<glm::vec4>(&b)) return glm::mix(*pa, *pb, u);
     }
 
-    // bool / string / uint32：阶跃，到终点才切换。
+    // bool / string / uint32：阶跃 到终点才切换
     return u < 1.0f ? a : b;
 }
 

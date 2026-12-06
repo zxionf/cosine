@@ -5,6 +5,6 @@
 
 namespace xel::editor
 {
-// settings → Theme 的纯函数：主题派生只在这里定义一次。
+// settings → Theme 的纯函数：主题派生只在这里定义一次
 ui::Theme build_theme(const EditorSettings& settings);
 } // namespace xel::editor

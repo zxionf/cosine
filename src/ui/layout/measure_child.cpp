@@ -11,7 +11,7 @@ glm::vec2 measure_child(Node& child, glm::vec2 constraints)
     if (child.measure_cache_hit(constraints)) return child.measure_cached();
 
     const auto available_axis = [](float extent, float before, float after) {
-        if (!is_bounded(extent)) return extent; // 无界轴保持无界，否则减完 margin 会变成"有界"
+        if (!is_bounded(extent)) return extent; // 无界轴保持无界 否则减完 margin 会变成"有界"
         return std::max(0.0f, extent - before - after);
     };
     const glm::vec2 available{
@@ -36,7 +36,7 @@ glm::vec2 measure_child(Node& child, glm::vec2 constraints)
     if (const float ratio = child.aspect_ratio(); ratio > 0.0f) {
         if (pct_y && !pct_x) size.x = size.y * ratio;
         else size.y = size.x / ratio;
-        // aspect 与 clamp 一起求解：clamp 截断任一轴后回算另一轴保持比例。
+        // aspect 与 clamp 一起求解：clamp 截断任一轴后回算另一轴保持比例
         result = apply_aspect_clamp(size, ratio, child.min_size(), child.max_size());
     }
     child.mark_measured(); // 已测量：失效传播早退的不变量

@@ -28,7 +28,7 @@ target_link_libraries(test_text_display PRIVATE cosine_ui)
 add_executable(test_ui_text_input test_ui_text_input.cpp)
 target_link_libraries(test_ui_text_input PRIVATE cosine_ui)
 
-# 编辑器文档：只编译 document.cpp + cosine_model，不引入 UI/后端。
+# 编辑器文档：只编译 document.cpp + cosine_model 不引入 UI/后端
 add_executable(test_editor_document
     test_editor_document.cpp
     ${PROJECT_SOURCE_DIR}/src/cosine/document/document.cpp
@@ -36,7 +36,7 @@ add_executable(test_editor_document
 target_include_directories(test_editor_document PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
 target_link_libraries(test_editor_document PRIVATE cosine_model)
 
-# 编辑器动作：只编译 action.cpp + events。
+# 编辑器动作：只编译 action.cpp + events
 add_executable(test_editor_actions
     test_editor_actions.cpp
     ${PROJECT_SOURCE_DIR}/src/cosine/app/action.cpp
@@ -44,7 +44,7 @@ add_executable(test_editor_actions
 target_include_directories(test_editor_actions PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
 target_link_libraries(test_editor_actions PRIVATE cosine_events)
 
-# 属性检查器：面板分组显隐与空选中引导（不需要窗口）。
+# 属性检查器：面板分组显隐与空选中引导（不需要窗口）
 add_executable(test_editor_inspector
     test_editor_inspector.cpp
     ${PROJECT_SOURCE_DIR}/src/cosine/document/document.cpp
@@ -53,7 +53,7 @@ add_executable(test_editor_inspector
 target_include_directories(test_editor_inspector PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
 target_link_libraries(test_editor_inspector PRIVATE cosine_ui cosine_model)
 
-# 编辑器设置持久化：settings_io 往返。
+# 编辑器设置持久化：settings_io 往返
 add_executable(test_editor_settings
     test_editor_settings.cpp
     ${PROJECT_SOURCE_DIR}/src/cosine/settings/settings_io.cpp
@@ -98,11 +98,11 @@ add_executable(test_ui_architecture test_ui_architecture.cpp)
 target_link_libraries(test_ui_architecture PRIVATE cosine_ui)
 target_compile_definitions(test_ui_architecture PRIVATE COSINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
-# UiRuntime 契约：只链接 cosine_ui（无 backend/vulkan）——测试能编过就证明 UI 运行时不依赖平台。
+# UiRuntime 契约：只链接 cosine_ui（无 backend/vulkan）——测试能编过就证明 UI 运行时不依赖平台
 add_executable(test_ui_runtime test_ui_runtime.cpp)
 target_link_libraries(test_ui_runtime PRIVATE cosine_ui)
 
-# DisplayScale 是纯值对象：只链接 cosine_text（无 ui、无 backend）。
+# DisplayScale 是纯值对象：只链接 cosine_text（无 ui、无 backend）
 add_executable(test_ui_demo
     test_ui_demo.cpp
     ${PROJECT_SOURCE_DIR}/src/platform/asset_path.cpp
@@ -115,7 +115,7 @@ target_include_directories(test_ui_demo PRIVATE
 )
 target_link_libraries(test_ui_demo PRIVATE cosine_ui)
 
-# MTSDF 图集图标端到端（需要 GPU）。
+# MTSDF 图集图标端到端（需要 GPU）
 add_executable(test_graphics_sdf_icon test_graphics_sdf_icon.cpp)
 target_link_libraries(test_graphics_sdf_icon PRIVATE cosine_app)
 target_compile_definitions(test_graphics_sdf_icon PRIVATE COSINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
@@ -126,7 +126,7 @@ target_link_libraries(test_ui_pixel_grid PRIVATE cosine_text)
 add_executable(test_graphics_sdf test_graphics_sdf.cpp)
 target_link_libraries(test_graphics_sdf PRIVATE cosine_text)
 
-# graphics_demo 的纯逻辑测试（相机/画布/场景），无窗口无 GPU。
+# graphics_demo 的纯逻辑测试（相机/画布/场景） 无窗口无 GPU
 file(GLOB GRAPHICS_DEMO_PAGES CONFIGURE_DEPENDS
     ${PROJECT_SOURCE_DIR}/examples/graphics_demo/pages/*.cpp)
 add_executable(test_graphics_demo
@@ -278,11 +278,11 @@ add_executable(test_ui_scale test_ui_scale.cpp)
 target_link_libraries(test_ui_scale PRIVATE cosine_ui)
 
 # 整页像素快照（Table）：与 test_ui_style_snapshot 分工——
-# 那个测控件矩阵的样式回归，这个测一整页（含滚动行、斑马纹）的像素漂移。
+# 那个测控件矩阵的样式回归 这个测一整页（含滚动行、斑马纹）的像素漂移
 add_executable(test_ui_render_snapshot test_ui_render_snapshot.cpp)
 target_link_libraries(test_ui_render_snapshot PRIVATE cosine_app)
 
-# 样式快照安全网（UI-38）：语义断言进 ctest；像素/哈希部分无 Vulkan 时自行 skip。
+# 样式快照安全网（UI-38）：语义断言进 ctest；像素/哈希部分无 Vulkan 时自行 skip
 add_executable(test_ui_style_snapshot test_ui_style_snapshot.cpp)
 target_link_libraries(test_ui_style_snapshot PRIVATE cosine_app)
 
@@ -301,7 +301,7 @@ target_link_libraries(test_ui_main_axis PRIVATE cosine_ui cosine_text)
 add_executable(test_ui_theme_relayout test_ui_theme_relayout.cpp)
 target_link_libraries(test_ui_theme_relayout PRIVATE cosine_ui cosine_text)
 
-# UI-42：主题可变性边界（per-context revision、多 root 隔离）。
+# UI-42：主题可变性边界（per-context revision、多 root 隔离）
 add_executable(test_ui_theme_boundary test_ui_theme_boundary.cpp)
 target_link_libraries(test_ui_theme_boundary PRIVATE cosine_ui cosine_text)
 add_executable(test_ui_scroll_state test_ui_scroll_state.cpp)
@@ -337,7 +337,7 @@ file(GLOB_RECURSE interpreter_test
 )
 list(FILTER interpreter_test EXCLUDE REGEX "main.cpp")
 
-# interpreter 测试源复用：token/lexer 只编译一次，三个 target 共享对象。
+# interpreter 测试源复用：token/lexer 只编译一次 三个 target 共享对象
 add_library(interpreter_test_support OBJECT ${interpreter_test})
 target_include_directories(interpreter_test_support PRIVATE
     ${PROJECT_SOURCE_DIR}/interpreter
@@ -347,7 +347,7 @@ add_executable(test_interpreter_token test_interpreter_token.cpp $<TARGET_OBJECT
 add_executable(test_intepreter_tree_structure test_intepreter_tree_structure.cpp $<TARGET_OBJECTS:interpreter_test_support>)
 add_executable(test_intepreter_tree_evaluator test_intepreter_tree_evaluator.cpp $<TARGET_OBJECTS:interpreter_test_support>)
 
-# 测试不使用 C++ modules；显式关闭，避免额外 CXX_SCAN 进程和 -fmodules-ts 开销。
+# 测试不使用 C++ modules；显式关闭 避免额外 CXX_SCAN 进程和 -fmodules-ts 开销
 set(COSINE_TEST_TARGETS
     testglfwinit
     test_ui_layout
@@ -445,11 +445,11 @@ set(COSINE_TEST_TARGETS
 )
 set_target_properties(${COSINE_TEST_TARGETS} PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 
-# 测试断言必须在 Release 下也生效（UI-45）。
-# 背景：ctest 用 Release 构建，`NDEBUG` 会把 <cassert> 的 assert 展开成 ((void)0)，
-# 连表达式都不求值——曾有 63 个测试文件、1939 条断言完全不执行，
-# 连"引用了已删除的成员"这种编译期错误都被掩盖。
-# -UNDEBUG 只作用于测试 target，不影响库与示例。
+# 测试断言必须在 Release 下也生效（UI-45）
+# 背景：ctest 用 Release 构建 `NDEBUG` 会把 <cassert> 的 assert 展开成 ((void)0)
+# 连表达式都不求值——曾有 63 个测试文件、1939 条断言完全不执行
+# 连"引用了已删除的成员"这种编译期错误都被掩盖
+# -UNDEBUG 只作用于测试 target 不影响库与示例
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     set(COSINE_TEST_NDEBUG_FLAG -UNDEBUG)
 elseif(MSVC)
@@ -463,7 +463,7 @@ if(COSINE_TEST_NDEBUG_FLAG)
     endforeach()
 endif()
 
-# PCH 实验：先覆盖三个代表性 UI 测试，测量 clean 构建收益。
+# PCH 实验：先覆盖三个代表性 UI 测试 测量 clean 构建收益
 foreach(pch_test IN ITEMS test_ui_layout test_ui_controls test_text)
     target_precompile_headers(${pch_test} PRIVATE
         <algorithm>

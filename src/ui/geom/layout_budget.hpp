@@ -1,18 +1,18 @@
 #pragma once
 
-// 主轴（流式方向）尺寸分配的统一接口：所有容器共用，别各处手写 flex 分配。
+// 主轴（流式方向）尺寸分配的统一接口：所有容器共用 别各处手写 flex 分配
 //
 // 规则（详见 docs/ui_architecture.md「布局契约」）：
-//   1. fixed 子项（fixed_size()）直接用 natural，不参与预算 / flex / stretch / shrink；
+//   1. fixed 子项（fixed_size()）直接用 natural 不参与预算 / flex / stretch / shrink；
 //   2. pct / fill 子项先认领预算：fill 视为 pct = 1；每个预算子项的认领额 =
 //      pct × (available − 自身主轴 margin)；多个预算子项总和超出可用内容空间时
-//      按认领额等比压缩，保证总和 ≤ 可用；
-//   3. 其余子项取 natural；flex 子项的 natural 由调用方传 min_size（主轴），
+//      按认领额等比压缩 保证总和 ≤ 可用；
+//   3. 其余子项取 natural；flex 子项的 natural 由调用方传 min_size（主轴）
 //      这样 ScrollPanel 这类「内容远大于可视区」的 flex 子项不会把容器自然尺寸撑爆；
 //   4. 剩余空间按 flex 分配：extra > 0 增长（上限 max_size）、extra < 0 收缩（下限 min_size）；
-//   5. 结果统一 clamp 到 [min_size, max_size]。
+//   5. 结果统一 clamp 到 [min_size, max_size]
 //
-// spacing 是相邻子项间距；margin 参与主轴自然尺寸与预算（全轴语义）。
+// spacing 是相邻子项间距；margin 参与主轴自然尺寸与预算（全轴语义）
 
 #include "ui/geom/layout_metrics.hpp"
 
@@ -38,7 +38,7 @@ struct MainAxisItem
 };
 
 // distribute_flex = false 用于容器自身的 measure（自然尺寸）：
-// 只算 pct 预算与普通子项，不让 flex 子项把容器撑到可用尺寸。
+// 只算 pct 预算与普通子项 不让 flex 子项把容器撑到可用尺寸
 inline std::vector<float> resolve_main_axis(float available, float spacing,
                                             const std::vector<MainAxisItem>& items,
                                             bool distribute_flex = true)
@@ -47,7 +47,7 @@ inline std::vector<float> resolve_main_axis(float available, float spacing,
     std::vector<float> out(n, 0.0f);
     if (n == 0) return out;
 
-    // 无界主轴：不做预算 / flex 分配，直接返回自然尺寸（clamp）。
+    // 无界主轴：不做预算 / flex 分配 直接返回自然尺寸（clamp）
     if (!is_bounded(available)) {
         for (std::size_t i = 0; i < n; ++i) {
             out[i] = glm::clamp(items[i].natural, items[i].min_size, items[i].max_size);
@@ -69,7 +69,7 @@ inline std::vector<float> resolve_main_axis(float available, float spacing,
         }
     }
 
-    // 非预算子项（固定 / 普通 / flex）先占位；flex 用调用方传入的 natural（min_size）。
+    // 非预算子项（固定 / 普通 / flex）先占位；flex 用调用方传入的 natural（min_size）
     float base_total = spacing * static_cast<float>(n - 1);
     float budget_margin_total = 0.0f;
     float budget_content_want = 0.0f;
@@ -86,7 +86,7 @@ inline std::vector<float> resolve_main_axis(float available, float spacing,
         }
     }
 
-    // 预算可用内容空间 = 剩余空间 − 预算子项自身 margin。
+    // 预算可用内容空间 = 剩余空间 − 预算子项自身 margin
     const float budget_content_available = available - base_total - budget_margin_total;
     float budget_scale = 1.0f;
     if (budget_content_want > budget_content_available + 1e-3f && budget_content_want > 1e-6f) {
@@ -102,7 +102,7 @@ inline std::vector<float> resolve_main_axis(float available, float spacing,
         base_total += it.margin_before + out[i] + it.margin_after;
     }
 
-    // flex 分配剩余（grow / shrink），迭代处理 clamp 到边界后剩余不归零的情况。
+    // flex 分配剩余（grow / shrink） 迭代处理 clamp 到边界后剩余不归零的情况
     if (distribute_flex && flex_sum > 0.0f) {
         float extra = available - base_total;
         for (int pass = 0; pass < 4 && std::fabs(extra) > 1e-3f; ++pass) {

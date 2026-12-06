@@ -82,10 +82,10 @@ function validateDocument(document: TextDocument): void {
     // 1. 检查未闭合的字符串
     let inString = false;
     let stringStart = 0;
-    
+
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        
+
         for (let j = 0; j < line.length; j++) {
             if (line[j] === '"' && (j === 0 || line[j-1] !== '\\')) {
                 if (!inString) {
@@ -96,7 +96,7 @@ function validateDocument(document: TextDocument): void {
                 }
             }
         }
-        
+
         if (inString) {
             diagnostics.push({
                 severity: DiagnosticSeverity.Error,
@@ -113,29 +113,29 @@ function validateDocument(document: TextDocument): void {
     // 2. 检查未声明的变量
     const declaredVars = new Set<string>();
     const usedVars = new Set<string>();
-    
+
     // 简单解析变量声明
     const varDeclRegex = /\b(var|let|const)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*[=;]/g;
     const varUseRegex = /\b([a-zA-Z_][a-zA-Z0-9_]*)\b(?!\s*[=])/g;
-    
+
     let match;
     while ((match = varDeclRegex.exec(text)) !== null) {
         declaredVars.add(match[2]);
     }
-    
+
     while ((match = varUseRegex.exec(text)) !== null) {
         const varName = match[1];
         if (!KEYWORDS.has(varName) && !BUILTINS.has(varName)) {
             usedVars.add(varName);
         }
     }
-    
+
     for (const usedVar of usedVars) {
         if (!declaredVars.has(usedVar)) {
             const index = text.indexOf(usedVar);
             const line = text.substring(0, index).split('\n').length - 1;
             const column = index - text.lastIndexOf('\n', index) - 1;
-            
+
             diagnostics.push({
                 severity: DiagnosticSeverity.Warning,
                 range: {
@@ -155,28 +155,28 @@ function validateDocument(document: TextDocument): void {
 function analyzeDocument(document: TextDocument): void {
     const text = document.getText();
     const uri = document.uri;
-    
+
     // 清空该文件的旧变量定义
     for (const [name, infos] of variables) {
         variables.set(name, infos.filter(info => info.uri !== uri));
     }
-    
+
     // 查找变量定义
     const varDeclRegex = /\b(var|let|const)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*[=;]/g;
     let match;
-    
+
     while ((match = varDeclRegex.exec(text)) !== null) {
         const varName = match[2];
         const startPos = document.positionAt(match.index + match[0].indexOf(varName));
         const endPos = document.positionAt(match.index + match[0].indexOf(varName) + varName.length);
-        
+
         const info: VariableInfo = {
             name: varName,
             uri: uri,
             range: Range.create(startPos, endPos),
             type: 'variable'
         };
-        
+
         if (!variables.has(varName)) {
             variables.set(varName, []);
         }
@@ -187,7 +187,7 @@ function analyzeDocument(document: TextDocument): void {
 // 代码补全
 connection.onCompletion((): CompletionItem[] => {
     const completions: CompletionItem[] = [];
-    
+
     // 1. 添加关键字
     for (const keyword of KEYWORDS) {
         completions.push({
@@ -197,7 +197,7 @@ connection.onCompletion((): CompletionItem[] => {
             documentation: `${keyword} - language keyword`
         });
     }
-    
+
     // 2. 添加内置函数
     for (const [name, desc] of BUILTINS) {
         completions.push({
@@ -207,13 +207,13 @@ connection.onCompletion((): CompletionItem[] => {
             documentation: desc
         });
     }
-    
+
     // 3. 添加变量（来自所有文件）
     for (const [varName, infos] of variables) {
-        const locations = infos.map(info => 
+        const locations = infos.map(info =>
             `${info.uri.split('/').pop()}:${info.range.start.line + 1}`
         ).join(', ');
-        
+
         completions.push({
             label: varName,
             kind: CompletionItemKind.Variable,
@@ -221,7 +221,7 @@ connection.onCompletion((): CompletionItem[] => {
             documentation: `Defined in: ${locations}`
         });
     }
-    
+
     return completions;
 });
 
@@ -229,13 +229,13 @@ connection.onCompletion((): CompletionItem[] => {
 connection.onHover((params): Hover | null => {
     const document = documents.get(params.textDocument.uri);
     if (!document) return null;
-    
+
     // const position = params.position;
     // const wordRange = document.getWordRangeAtPosition(position);
     // if (!wordRange) return null;
-    
+
     // const word = document.getText(wordRange);
-    
+
     // // 检查是否是关键字
     // if (KEYWORDS.has(word)) {
     //     return {
@@ -245,7 +245,7 @@ connection.onHover((params): Hover | null => {
     //         }
     //     };
     // }
-    
+
     // // 检查是否是内置函数
     // if (BUILTINS.has(word)) {
     //     return {
@@ -255,14 +255,14 @@ connection.onHover((params): Hover | null => {
     //         }
     //     };
     // }
-    
+
     // // 检查是否是变量
     // if (variables.has(word)) {
     //     const infos = variables.get(word)!;
-    //     const locations = infos.map(info => 
+    //     const locations = infos.map(info =>
     //         `- ${info.uri.split('/').pop()}: line ${info.range.start.line + 1}`
     //     ).join('\n');
-        
+
     //     return {
     //         contents: {
     //             kind: 'markdown',
@@ -270,7 +270,7 @@ connection.onHover((params): Hover | null => {
     //         }
     //     };
     // }
-    
+
     return null;
 });
 
@@ -278,13 +278,13 @@ connection.onHover((params): Hover | null => {
 connection.onDefinition((params): Definition | null => {
     const document = documents.get(params.textDocument.uri);
     if (!document) return null;
-    
+
     // const position = params.position;
     // const wordRange = document.getWordRangeAtPosition(position);
     // if (!wordRange) return null;
-    
+
     // const word = document.getText(wordRange);
-    
+
     // if (variables.has(word)) {
         // const infos = variables.get(word)!;
         // 返回第一个定义位置
@@ -295,7 +295,7 @@ connection.onDefinition((params): Definition | null => {
             // };
         // }
     // }
-    
+
     return null;
 });
 
@@ -303,19 +303,19 @@ connection.onDefinition((params): Definition | null => {
 connection.onDocumentSymbol((params): SymbolInformation[] => {
     const document = documents.get(params.textDocument.uri);
     if (!document) return [];
-    
+
     const symbols: SymbolInformation[] = [];
     const text = document.getText();
-    
+
     // 查找函数定义
     const funcRegex = /\bfunc\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/g;
     let match;
-    
+
     while ((match = funcRegex.exec(text)) !== null) {
         const funcName = match[1];
         const startPos = document.positionAt(match.index);
         const endPos = document.positionAt(match.index + match[0].length);
-        
+
         symbols.push({
             name: funcName,
             kind: SymbolKind.Function,
@@ -325,15 +325,15 @@ connection.onDocumentSymbol((params): SymbolInformation[] => {
             }
         });
     }
-    
+
     // 查找变量定义
     const varRegex = /\b(var|let|const)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*[=;]/g;
-    
+
     while ((match = varRegex.exec(text)) !== null) {
         const varName = match[2];
         const startPos = document.positionAt(match.index);
         const endPos = document.positionAt(match.index + match[0].length);
-        
+
         symbols.push({
             name: varName,
             kind: SymbolKind.Variable,
@@ -343,7 +343,7 @@ connection.onDocumentSymbol((params): SymbolInformation[] => {
             }
         });
     }
-    
+
     return symbols;
 });
 

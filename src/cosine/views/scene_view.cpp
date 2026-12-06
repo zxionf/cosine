@@ -61,7 +61,7 @@ void append_rotated_rect(graphics::DrawList& list, glm::vec2 top_left, glm::vec2
                         glm::vec4{white.x, white.y, white.x, white.y});
 }
 
-// 旋转矩形的轴对齐包围盒：选区轮廓与命中都用它。
+// 旋转矩形的轴对齐包围盒：选区轮廓与命中都用它
 Rect rotated_aabb(glm::vec2 top_left, glm::vec2 size, float angle)
 {
     if (std::fabs(angle) < 1.0e-5f) return {top_left, size};
@@ -96,7 +96,7 @@ Rect union_rect(const Rect& a, const Rect& b)
 
 float rect_scale_step(float scale)
 {
-    // 网格步长：屏幕上保持 24px 以上，按 1/2/5 递增。
+    // 网格步长：屏幕上保持 24px 以上 按 1/2/5 递增
     for (const float base : {10.0f, 20.0f, 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f}) {
         if (base * scale >= 24.0f) return base;
     }
@@ -177,7 +177,7 @@ void SceneView::zoom_at(glm::vec2 view_pos, float factor)
     fitted_ = false;
     zoom_ = clamp_zoom(zoom_ * factor);
 
-    // 缩放后让 anchor 仍落在光标下：反推 pan。
+    // 缩放后让 anchor 仍落在光标下：反推 pan
     const glm::vec2 size = canvas_ * zoom_;
     const glm::vec2 center = bounds_.pos + bounds_.size * 0.5f;
     pan_ = view_pos - anchor * zoom_ + size * 0.5f - center;
@@ -257,7 +257,7 @@ scene::NodeId SceneView::hit_node(scene::NodeId id, const World& parent,
 
     const World world = child_world(*node, parent);
 
-    // 子节点后绘制 → 先命中。
+    // 子节点后绘制 → 先命中
     for (auto it = node->children.rbegin(); it != node->children.rend(); ++it) {
         const scene::NodeId hit = hit_node(*it, world, scene_pos);
         if (hit != scene::kInvalidNode) return hit;
@@ -297,7 +297,7 @@ void SceneView::draw_node(graphics::DrawList& list, scene::NodeId id, const Worl
         case scene::NodeType::Shape: {
             const glm::vec2 size = node->size * world.scale * scale;
             if (node->ellipse) {
-                // 椭圆暂不参与旋转（M6.2 只保证矩形）。
+                // 椭圆暂不参与旋转（M6.2 只保证矩形）
                 graphics::append_rounded_rect(list, {screen.x, screen.y, size.x, size.y},
                                               std::min(size.x, size.y) * 0.5f, node->color);
             } else if (std::fabs(world.rotation) < 1.0e-4f) {

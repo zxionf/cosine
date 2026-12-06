@@ -7,8 +7,8 @@
 
 namespace
 {
-// 浮层 = layer 非 Content 的 root 子项（弹层 / 菜单 / 模态 / 提示）。
-// 浮层不再是单独的 overlay 列表：它们就是 root 的普通子项，靠 Layer 叠在上面。
+// 浮层 = layer 非 Content 的 root 子项（弹层 / 菜单 / 模态 / 提示）
+// 浮层不再是单独的 overlay 列表：它们就是 root 的普通子项 靠 Layer 叠在上面
 std::vector<xel::ui::Node*> floating(const xel::ui::UIRoot& root)
 {
     std::vector<xel::ui::Node*> out;
@@ -51,7 +51,7 @@ int main()
     auto* root_ptr = ui.root();
     ui.tick();
 
-    // 构造对话框卡片：标题 + 正文 + 两个操作按钮。
+    // 构造对话框卡片：标题 + 正文 + 两个操作按钮
     auto dialog = std::make_unique<xel::ui::Dialog>("Delete project?", 420.0f);
     dialog->set_message("This removes 3 keyframes. You can undo it later.");
     auto* dialog_ptr = dialog.get();
@@ -76,20 +76,20 @@ int main()
     assert(!host->closed());
     assert(host->dialog() == dialog_ptr);
 
-    // 对话框内容区位于窗口中央。
+    // 对话框内容区位于窗口中央
     const auto bounds = dialog_ptr->bounds();
     assert(bounds.size.x >= 420.0f - 0.5f);
     assert(bounds.pos.x > 200.0f && bounds.pos.x < 300.0f);
     assert(bounds.pos.y > 100.0f);
 
-    // 点击遮罩关闭。
+    // 点击遮罩关闭
     ui.dispatch(mouse(InputEvent::Type::MouseButtonDown, {6.0f, 6.0f}));
     ui.dispatch(mouse(InputEvent::Type::MouseButtonUp, {6.0f, 6.0f}));
     assert(close_calls == 1);
     ui.tick();
     assert(floating(*root_ptr).empty());
 
-    // 点击操作按钮：先触发回调，再由调用方关闭。
+    // 点击操作按钮：先触发回调 再由调用方关闭
     auto dialog2 = std::make_unique<xel::ui::Dialog>("Confirm", 360.0f);
     dialog2->set_message("Proceed?");
     xel::ui::DialogHost* host2 = nullptr;
@@ -107,7 +107,7 @@ int main()
     ui.tick();
     assert(floating(*root_ptr).empty());
 
-    // Esc 关闭（按键从焦点控件冒泡到宿主）。
+    // Esc 关闭（按键从焦点控件冒泡到宿主）
     auto dialog3 = std::make_unique<xel::ui::Dialog>("Escape test", 320.0f);
     auto* host3 = xel::ui::show_dialog(*root_ptr, std::move(dialog3), [&close_calls] { ++close_calls; });
     ui.tick();
@@ -118,7 +118,7 @@ int main()
     ui.tick();
     assert(floating(*root_ptr).empty());
 
-    // 不可关闭的对话框：点击遮罩与 Esc 都无效。
+    // 不可关闭的对话框：点击遮罩与 Esc 都无效
     auto dialog4 = std::make_unique<xel::ui::Dialog>("Must answer", 320.0f);
     dialog4->set_dismissable(false);
     auto* host4 = xel::ui::show_dialog(*root_ptr, std::move(dialog4), [&close_calls] { ++close_calls; });
@@ -132,7 +132,7 @@ int main()
     assert(floating(*root_ptr).empty());
     assert(close_calls == 4);
 
-    // 关闭事件本身能让宿主安全移除自己（不重复回调）。
+    // 关闭事件本身能让宿主安全移除自己（不重复回调）
     auto dialog5 = std::make_unique<xel::ui::Dialog>("Once", 300.0f);
     auto* host5 = xel::ui::show_dialog(*root_ptr, std::move(dialog5), [&close_calls] { ++close_calls; });
     ui.tick();

@@ -28,7 +28,7 @@ public:
     int width() const { return width_; }
     int height() const { return height_; }
     int cell() const { return cell_; }
-    // 图集烘焙时的距离范围（像素）；描边/发光需要它，AA 本身不需要
+    // 图集烘焙时的距离范围（像素）；描边/发光需要它 AA 本身不需要
     float px_range() const { return px_range_; }
     int margin() const { return margin_; }
     uint64_t revision() const { return revision_; }

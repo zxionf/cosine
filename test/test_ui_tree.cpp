@@ -89,32 +89,32 @@ int main()
     assert(tree_ptr->visible_count() == 3);
     assert(tree_ptr->selected_path().empty());
 
-    // 点击行选中（第三行 README.md）。
+    // 点击行选中（第三行 README.md）
     click(ui, {bounds.pos.x + 100.0f, bounds.pos.y + row_h * 2.5f});
     assert(tree_ptr->selected_path() == std::vector<int>{2});
     assert(select_calls == 1);
     assert(last_path == std::vector<int>{2});
 
-    // 点击 src 的箭头展开：不改选中，只改可见行。
+    // 点击 src 的箭头展开：不改选中 只改可见行
     const float root_arrow_x = bounds.pos.x + pad + 7.0f;
     click(ui, {root_arrow_x, bounds.pos.y + row_h * 0.5f});
     assert(tree_ptr->is_expanded({0}));
     assert(tree_ptr->visible_count() == 5);
     assert(tree_ptr->selected_path() == std::vector<int>{2});
 
-    // 展开 ui（第 3 行，depth 1）：多出两个子节点。
+    // 展开 ui（第 3 行 depth 1）：多出两个子节点
     const float child_arrow_x = bounds.pos.x + pad + indent + 7.0f;
     click(ui, {child_arrow_x, bounds.pos.y + row_h * 2.5f});
     assert(tree_ptr->is_expanded({0, 1}));
     assert(tree_ptr->visible_count() == 7);
 
-    // 点击折叠箭头。
+    // 点击折叠箭头
     click(ui, {child_arrow_x, bounds.pos.y + row_h * 2.5f});
     assert(!tree_ptr->is_expanded({0, 1}));
     assert(tree_ptr->visible_count() == 5);
     tree_ptr->set_expanded({0, 1}, true);
 
-    // 键盘导航。
+    // 键盘导航
     ui.set_focus(tree_ptr);
     ui.dispatch(key(KeyCode::Home));
     assert(tree_ptr->selected_path() == std::vector<int>{0});
@@ -126,40 +126,40 @@ int main()
     assert(tree_ptr->selected_path() == std::vector<int>{1});
     ui.dispatch(key(KeyCode::Home));
 
-    // Right：已展开则进入第一个子节点。
+    // Right：已展开则进入第一个子节点
     ui.dispatch(key(KeyCode::Right));
     assert((tree_ptr->selected_path() == std::vector<int>{0, 0}));
-    // Left：折叠状态下跳到父节点。
+    // Left：折叠状态下跳到父节点
     ui.dispatch(key(KeyCode::Left));
     assert(tree_ptr->selected_path() == std::vector<int>{0});
-    // Left：已展开则折叠当前节点。
+    // Left：已展开则折叠当前节点
     ui.dispatch(key(KeyCode::Left));
     assert(!tree_ptr->is_expanded({0}));
     assert(tree_ptr->visible_count() == 3);
-    // Right：折叠状态下只展开，不移动选中。
+    // Right：折叠状态下只展开 不移动选中
     ui.dispatch(key(KeyCode::Right));
     assert(tree_ptr->is_expanded({0}));
     assert(tree_ptr->selected_path() == std::vector<int>{0});
 
-    // Space / Enter 切换当前节点。
+    // Space / Enter 切换当前节点
     ui.dispatch(key(KeyCode::Space));
     assert(!tree_ptr->is_expanded({0}));
     ui.dispatch(key(KeyCode::Enter));
     assert(tree_ptr->is_expanded({0}));
 
-    // 折叠父级时，子树内的选中上移到被折叠节点。
+    // 折叠父级时 子树内的选中上移到被折叠节点
     tree_ptr->set_expanded({0, 1}, true);
     tree_ptr->set_selected_path({0, 1, 0});
     assert(tree_ptr->selected_node() && tree_ptr->selected_node()->title == "widget.hpp");
     tree_ptr->set_expanded({0}, false);
     assert(tree_ptr->selected_path() == std::vector<int>{0});
 
-    // 无子节点的行按 Enter 不产生变化。
+    // 无子节点的行按 Enter 不产生变化
     tree_ptr->set_selected_path({2});
     ui.dispatch(key(KeyCode::Enter));
     assert(tree_ptr->selected_path() == std::vector<int>{2});
 
-    // 自动保持选中可见：追加大量根节点后 End 选中最后一行，应滚动。
+    // 自动保持选中可见：追加大量根节点后 End 选中最后一行 应滚动
     for (int i = 0; i < 30; ++i) {
         tree_ptr->add_root(node("item_" + std::to_string(i)));
     }
@@ -174,7 +174,7 @@ int main()
     assert(tree_ptr->selected_path().empty());
     assert(tree_ptr->selected() == -1);
 
-    // 清空后键盘事件不崩，选中归空。
+    // 清空后键盘事件不崩 选中归空
     tree_ptr->clear_roots();
     assert(tree_ptr->visible_count() == 0);
     assert(tree_ptr->selected_path().empty());

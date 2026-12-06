@@ -62,7 +62,7 @@ public:
         const float track_x = bounds_.pos.x + radius;
         const float track_w = std::max(0.0f, bounds_.size.x - radius * 2.0f);
         const float center_y = bounds_.pos.y + bounds_.size.y * 0.5f;
-        // 胶囊轨道：modern 取半高，classic（radius_pill=0）为直角。
+        // 胶囊轨道：modern 取半高 classic（radius_pill=0）为直角
         const float track_radius = std::min(t.radius_pill, t.slider_height * 0.5f);
 
         const float track_y = center_y - t.slider_height * 0.5f;
@@ -79,11 +79,11 @@ public:
         }
 
         const glm::vec4 handle_bounds{track_x + fill_w - radius, center_y - radius, radius * 2.0f, radius * 2.0f};
-        // 手柄走 Knob 角色（拖动 = Checked 态）。
+        // 手柄走 Knob 角色（拖动 = Checked 态）
         const BoxStyle handle_style = visual_style(StyleRole::Knob, input.state(input.dragging));
         graphics::append_rounded_rect(list, handle_bounds, draw_radius, handle_style.fill);
 
-        // 拖动反馈：手柄外圈一条强调色环（不依赖 FocusPolicy，仅表示正在拖拽）。
+        // 拖动反馈：手柄外圈一条强调色环（不依赖 FocusPolicy 仅表示正在拖拽）
         if (input.dragging && is_enabled()) {
             graphics::append_rounded_ring(list,
                                           {handle_bounds.x - 1.0f, handle_bounds.y - 1.0f,
@@ -93,7 +93,7 @@ public:
 
         append_focus_ring(list, handle_bounds, draw_radius);
 
-        // 拖动中的数值气泡：clamp 在控件内，避开父级裁剪。
+        // 拖动中的数值气泡：clamp 在控件内 避开父级裁剪
         if (input.dragging && is_enabled()) {
             if (auto* atlas = font_atlas()) {
                 const std::string text = step_ >= 1.0f

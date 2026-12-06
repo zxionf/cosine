@@ -50,7 +50,7 @@ Project make_sample()
     tnode->text_size = 22.0f;
     tnode->visible = false;
 
-    // 1.1 新增的图片字段：路径是稳定标识，texture_id 是运行时槽号。
+    // 1.1 新增的图片字段：路径是稳定标识 texture_id 是运行时槽号
     const auto cover = p.scene.create(ns::NodeType::Image, "cover");
     p.scene.set_parent(cover, group);
     auto* cnode = p.scene.find(cover);
@@ -98,7 +98,7 @@ void test_round_trip()
     if (!ok) std::fprintf(stderr, "round-trip failed: %s\n", error.c_str());
     assert(ok);
 
-    // 图片路径与槽句柄必须原样回来。
+    // 图片路径与槽句柄必须原样回来
     const ns::Node* cover_node = nullptr;
     ns::NodeId cover_id = ns::kInvalidNode;
     for (const auto& entry : restored.scene.nodes()) {
@@ -143,18 +143,18 @@ void test_round_trip()
     assert(!t->visible);
     assert(t->parent == shape);
 
-    // 父子关系与顺序（group 挂在 root 下）。
+    // 父子关系与顺序（group 挂在 root 下）
     assert(r->children.size() == 1 && r->children[0] == group);
     assert(g->children.size() == 2 && g->children[0] == shape && g->children[1] == cover_id);
     assert(s->children.size() == 1 && s->children[0] == text);
 
-    // 时间轴元数据。
+    // 时间轴元数据
     assert(std::fabs(restored.timeline.duration() - 3.5f) < kEps);
     assert(std::fabs(restored.timeline.fps() - 30.0f) < kEps);
     assert(!restored.timeline.loop());
     assert(std::fabs(restored.timeline.time_scale() - 1.5f) < kEps);
 
-    // 轨道与关键帧。
+    // 轨道与关键帧
     assert(restored.timeline.tracks().size() == 3);
     const auto* position = restored.timeline.find_track(shape, prop::Position);
     assert(position && position->keys().size() == 2);
@@ -172,7 +172,7 @@ void test_round_trip()
     assert(label && label->keys().size() == 1);
     assert(std::get<std::string>(label->keys()[0].value) == "phase 1");
 
-    // 项目设置（v1.2）：画布 / 导出。
+    // 项目设置（v1.2）：画布 / 导出
     assert(restored.settings.canvas == source.settings.canvas);
     assert(restored.settings.background == source.settings.background);
     assert(restored.settings.export_size == source.settings.export_size);
@@ -180,7 +180,7 @@ void test_round_trip()
     assert(restored.settings.export_background == source.settings.export_background);
 }
 
-// 同一项目重复保存必须产生完全相同的字节。
+// 同一项目重复保存必须产生完全相同的字节
 void test_deterministic()
 {
     Project source = make_sample();
@@ -192,7 +192,7 @@ void test_deterministic()
     assert(first == second);
 }
 
-// 空项目也能往返（0 节点、0 轨道）。
+// 空项目也能往返（0 节点、0 轨道）
 void test_empty_round_trip()
 {
     Project empty;
@@ -220,7 +220,7 @@ void expect_fail(const std::vector<std::uint8_t>& bytes, const char* needle, int
 
 #define EXPECT_FAIL(bytes, needle) expect_fail((bytes), (needle), __LINE__)
 
-// 手工拼一个最小文件：只写节点表，便于构造非法层级。
+// 手工拼一个最小文件：只写节点表 便于构造非法层级
 std::vector<std::uint8_t> make_raw(const std::vector<std::pair<std::uint64_t, std::vector<std::uint64_t>>>& nodes)
 {
     std::vector<std::uint8_t> out;
@@ -286,7 +286,7 @@ void test_error_paths()
 {
     const auto valid = serialize(make_sample());
 
-    // 空输入 / 截断。
+    // 空输入 / 截断
     EXPECT_FAIL(std::vector<std::uint8_t>{}, "unexpected end of file");
     {
         auto bytes = valid;
@@ -298,36 +298,36 @@ void test_error_paths()
                || error.find("missing end marker") != std::string::npos);
     }
 
-    // 坏魔术。
+    // 坏魔术
     {
         auto bytes = valid;
         bytes[0] = 'X';
         EXPECT_FAIL(bytes, "bad magic");
     }
 
-    // guard 被文本模式污染。
+    // guard 被文本模式污染
     {
         auto bytes = valid;
         bytes[4] = 0x00;
         EXPECT_FAIL(bytes, "text-mode");
     }
 
-    // 主版本不支持。
+    // 主版本不支持
     {
         auto bytes = valid;
         bytes[8] = 2;
-        bytes[9] = 0; // 断言的是 "2.0"，次版本也要对齐
+        bytes[9] = 0; // 断言的是 "2.0" 次版本也要对齐
         EXPECT_FAIL(bytes, "unsupported project version 2.0");
     }
 
-    // 次版本比当前新。
+    // 次版本比当前新
     {
         auto bytes = valid;
         bytes[9] = static_cast<std::uint8_t>(xel::model::kFormatMinor + 1);
         EXPECT_FAIL(bytes, "newer than this build");
     }
 
-    // 缺结束标记。
+    // 缺结束标记
     {
         auto bytes = valid;
         bytes.resize(bytes.size() - 4);
@@ -338,22 +338,22 @@ void test_error_paths()
                || error.find("missing end marker") != std::string::npos);
     }
 
-    // 自引用成环。
+    // 自引用成环
     EXPECT_FAIL(make_raw({{1, {1}}}), "cycle");
 
-    // 两个节点互相引用。
+    // 两个节点互相引用
     EXPECT_FAIL(make_raw({{1, {2}}, {2, {1}}}), "cycle");
 
-    // 多重父。
+    // 多重父
     EXPECT_FAIL(make_raw({{1, {3}}, {2, {3}}, {3, {}}}), "multiple parents");
 
-    // 引用不存在的子节点。
+    // 引用不存在的子节点
     EXPECT_FAIL(make_raw({{1, {9}}}), "unknown child");
 }
 
 void test_hierarchy_rebuild()
 {
-    // 合法层级：1 → 2 → 3。
+    // 合法层级：1 → 2 → 3
     const auto bytes = make_raw({{1, {2}}, {2, {3}}, {3, {}}});
     Project out;
     std::string error;
@@ -363,7 +363,7 @@ void test_hierarchy_rebuild()
     assert(out.scene.find(3)->parent == 2);
     assert(out.scene.find(1)->children.size() == 1);
 }
-// 文件级读写：round-trip 一致，且落盘内容与 serialize() 字节相同。
+// 文件级读写：round-trip 一致 且落盘内容与 serialize() 字节相同
 void test_file_round_trip()
 {
     Project source;
@@ -392,8 +392,8 @@ void test_file_round_trip()
     assert(restored != nullptr && restored->keys().size() == 2);
     assert(std::fabs(restored->keys()[1].time - 1.5f) < 1.0e-6f);
 
-    // 读回字节：必须限定作用域，Windows 下句柄未关时 std::filesystem::remove 会失败（
-    // Linux 允许删除打开中的文件，所以这个缺陷以前只在 Windows + assert 生效时才暴露）。
+    // 读回字节：必须限定作用域 Windows 下句柄未关时 std::filesystem::remove 会失败（
+    // Linux 允许删除打开中的文件 所以这个缺陷以前只在 Windows + assert 生效时才暴露）
     {
         std::ifstream in(path, std::ios::binary);
         const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)),
@@ -406,7 +406,7 @@ void test_file_round_trip()
     assert(!ec);
 }
 
-// 打不开的文件要给可读原因，而不是静默失败。
+// 打不开的文件要给可读原因 而不是静默失败
 void test_file_error_paths()
 {
     Project p;

@@ -84,7 +84,7 @@ DebugWindow::DebugWindow(ui::UIRoot& root) : root_(&root)
     window_->set_visible(false);
     build();
 
-    // 验证用：COSINE_DEBUG_TARGET=1 直接抓 root 的第一个子项作为目标（离屏截图核对 Layout 页）。
+    // 验证用：COSINE_DEBUG_TARGET=1 直接抓 root 的第一个子项作为目标（离屏截图核对 Layout 页）
     if (std::getenv("COSINE_DEBUG_TARGET") != nullptr && !root.children().empty()) {
         target_ = root.children().front().get();
         rebuild_children();
@@ -116,8 +116,8 @@ bool DebugWindow::is_own(const ui::Node* widget) const
 void DebugWindow::build()
 {
     ui::Vbox* content = window_->content();
-    // body 是 Vbox，构造函数默认 padding = 4；不清零的话窗口内四周会留 4px 边。
-    // 显式 set_padding 会锁住该值，主题重刷（density/明暗切换）不会再覆盖回 theme.padding。
+    // body 是 Vbox 构造函数默认 padding = 4；不清零的话窗口内四周会留 4px 边
+    // 显式 set_padding 会锁住该值 主题重刷（density/明暗切换）不会再覆盖回 theme.padding
     content->set_padding(4.0f);
     content->set_spacing(0.0f);
     content->set_cross_align(ui::Align::top_left());
@@ -129,13 +129,13 @@ void DebugWindow::build()
     view->set_max_size({10000.0f, 10000.0f});
     ui::TabView* view_ptr = view.get();
     content->add(std::move(view));
-    // Window::add 会经 set_context 套 theme padding；这里覆盖回 0（显式值优先后不会被再次覆盖）。
+    // Window::add 会经 set_context 套 theme padding；这里覆盖回 0（显式值优先后不会被再次覆盖）
     view_ptr->set_padding(0.0f);
-    // 标签栏与页面之间不留缝：页面 Panel 自己就是窗口内容区。
+    // 标签栏与页面之间不留缝：页面 Panel 自己就是窗口内容区
     view_ptr->set_tab_gap(4.0f);
 
     auto widget_page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
-    // 页面贴满标签内容区：显式 0 在 add_page 的 set_context 之后仍然生效。
+    // 页面贴满标签内容区：显式 0 在 add_page 的 set_context 之后仍然生效
     widget_page->set_padding(4.0f);
     widget_page->set_min_size({0.0f, 0.0f});
     widget_page->set_max_size({10000.0f, 10000.0f});
@@ -143,7 +143,7 @@ void DebugWindow::build()
     view_ptr->add_page("Node", std::move(widget_page));
 
     auto font_page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
-    // 同 Node 页：显式 0 优先后主题只会影响未设定过的面板。
+    // 同 Node 页：显式 0 优先后主题只会影响未设定过的面板
     font_page->set_padding(4.0f);
     font_page->set_min_size({0.0f, 0.0f});
     font_page->set_max_size({10000.0f, 10000.0f});
@@ -157,7 +157,7 @@ void DebugWindow::build()
     build_layout_page(*layout_page);
     view_ptr->add_page("Layout", std::move(layout_page));
 
-    // 验证用：COSINE_DEBUG_TAB=widget|font|layout 选初始页（离屏截图核对用）。
+    // 验证用：COSINE_DEBUG_TAB=widget|font|layout 选初始页（离屏截图核对用）
     int initial = 0;
     if (const char* tab = std::getenv("COSINE_DEBUG_TAB")) {
         if (std::string_view(tab) == "font") initial = 1;
@@ -411,7 +411,7 @@ void DebugWindow::update_layout_page()
         if (!has) {
             layout_size_->set_text("measured: -");
         } else {
-            // measure 是 const 语义上的缓存查询：同轮已测过就直接取缓存，不会重算。
+            // measure 是 const 语义上的缓存查询：同轮已测过就直接取缓存 不会重算
             const glm::vec2 m = target_->measure({target_->width(), target_->height()});
             layout_size_->set_text(std::format("measured: {:.0f}x{:.0f}", m.x, m.y));
         }
@@ -463,7 +463,7 @@ void DebugWindow::update(const ui::UISystem& uisys, float dt)
 {
     if (window_ == nullptr || !window_->visible()) return;
 
-    // 目标被销毁、移出 root 或指向调试窗口自身时清空。
+    // 目标被销毁、移出 root 或指向调试窗口自身时清空
     if (target_ != nullptr && (!widget_in_tree(root_, target_) || is_own(target_))) {
         target_ = nullptr;
         rebuild_children();

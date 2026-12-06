@@ -52,7 +52,7 @@ bool LongPress::update(float now, glm::vec2 pointer_pos, const Thresholds& thres
         active_ = false;
         return false;
     }
-    // 指针移出目标就取消，避免拖动时误触。
+    // 指针移出目标就取消 避免拖动时误触
     if (!target_->bounds().contains(pointer_pos)) {
         active_ = false;
         return false;

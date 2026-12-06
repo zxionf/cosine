@@ -8,7 +8,7 @@ int main(){
 
     std::shared_ptr<Lexer> lexer = std::make_shared<Lexer>("test.xel");
     std::shared_ptr<Parser> parser = std::make_shared<Parser>(lexer->get_tokens());
-    
+
     auto stmts = parser->parse();
 
     ASTPrinter printer;

@@ -11,10 +11,10 @@
 
 namespace xel::ui
 {
-// 场景预览：把 scene::Scene 渲染成 DrawList，并提供相机、命中与选区叠加。
+// 场景预览：把 scene::Scene 渲染成 DrawList 并提供相机、命中与选区叠加
 //
-// 相机：fit 模式随控件尺寸自动适配画布；一旦缩放/平移就转为手动模式。
-// 交互：滚轮缩放（以光标为锚点）、中键拖拽平移、左键点选、双击适配。
+// 相机：fit 模式随控件尺寸自动适配画布；一旦缩放/平移就转为手动模式
+// 交互：滚轮缩放（以光标为锚点）、中键拖拽平移、左键点选、双击适配
 class SceneView : public Node
 {
 public:
@@ -26,7 +26,7 @@ public:
     void set_canvas_size(glm::vec2 size);
     glm::vec2 canvas_size() const { return canvas_; }
 
-    // 画布底色；letterbox 默认用主题 window_bg，导出时可单独指定。
+    // 画布底色；letterbox 默认用主题 window_bg 导出时可单独指定
     void set_background(glm::vec4 color);
     void set_letterbox_color(glm::vec4 color);
     glm::vec4 background() const { return background_; }
@@ -48,7 +48,7 @@ public:
     glm::vec2 scene_to_view(glm::vec2 scene_pos) const;
     glm::vec2 view_to_scene(glm::vec2 view_pos) const;
 
-    // 命中：返回画布上最上层的节点；空白/画布外返回 kInvalidNode。
+    // 命中：返回画布上最上层的节点；空白/画布外返回 kInvalidNode
     scene::NodeId node_at(glm::vec2 view_pos) const;
 
     void set_show_grid(bool show) { show_grid_ = show; }

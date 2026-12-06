@@ -1,5 +1,5 @@
-// 字体实验室（EX-6）：左边属性、中间字符串预览、文字调试绘制与测量。
-// 与产品代码解耦；只用于观察 FontAtlas 的度量与调试几何。
+// 字体实验室（EX-6）：左边属性、中间字符串预览、文字调试绘制与测量
+// 与产品代码解耦；只用于观察 FontAtlas 的度量与调试几何
 
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/text/text_debug.hpp"

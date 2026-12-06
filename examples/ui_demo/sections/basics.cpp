@@ -1,4 +1,4 @@
-// 基础控件 / 输入控件 / 文本与字体 三个分区。
+// 基础控件 / 输入控件 / 文本与字体 三个分区
 #include "sections/sections.hpp"
 
 #include "ui/widgets/composites/dropdown.hpp"
@@ -87,7 +87,7 @@ void build_overview(Demo& demo, ui::Vbox& column)
     auto* indicator_ptr = indicator.get();
     metrics.add(std::move(indicator));
     metrics.add(std::make_unique<ui::Tag>("状态栏实时刷新"));
-    // 进度条随密度/主题切换演示：值来自 ui_scale（1.0 → 0.25）。
+    // 进度条随密度/主题切换演示：值来自 ui_scale（1.0 → 0.25）
     indicator_ptr->set_value(0.35f + demo.ui_scale() * 0.2f);
 
     auto& theme_state = group(column, "当前外观");

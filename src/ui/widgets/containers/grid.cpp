@@ -17,8 +17,8 @@ int column_count(const std::vector<float>& widths)
 }
 } // namespace
 
-// 一次网格求解的结果：列宽 / 行高 / 每个流式子项的内容尺寸。
-// measure 与 arrange 共用，避免两处各扫一遍子项（旧版重复 ~100 行）。
+// 一次网格求解的结果：列宽 / 行高 / 每个流式子项的内容尺寸
+// measure 与 arrange 共用 避免两处各扫一遍子项（旧版重复 ~100 行）
 struct Grid::Plan
 {
     ColumnLayout columns;
@@ -53,7 +53,7 @@ Grid::Grid(float x, float y, float w, float height)
 {
     set_pos(x, y);
     set_size(w, height);
-    // 结构性默认值，不锁主题。
+    // 结构性默认值 不锁主题
     set_default_padding(4.0f);
 }
 
@@ -88,7 +88,7 @@ void Grid::paint(PaintContext& ctx) const
 {
     graphics::DrawList& list = ctx.list;
     if (is_debug()) debug_rect(list);
-    // z-index 控制同层绘制顺序（大的在上）；没有非零 z 时保持加入顺序。
+    // z-index 控制同层绘制顺序（大的在上）；没有非零 z 时保持加入顺序
     for (Node* child : paint_order()) {
         if (child->visible()) child->append_to(list);
     }
@@ -139,7 +139,7 @@ Grid::ColumnLayout Grid::resolve_columns(float inner_w) const
     float remaining = available - fixed_sum;
     if (weight_sum > 0.0f) {
         if (remaining <= 0.0f) {
-            // 固定列已吃满（或超出）可用宽：等比压缩固定列，弹性列归零。
+            // 固定列已吃满（或超出）可用宽：等比压缩固定列 弹性列归零
             const float scale = available / std::max(fixed_sum, 1.0e-6f);
             for (int i = 0; i < cols; ++i) {
                 if (widths_[static_cast<std::size_t>(i)] > 0.0f) {
@@ -155,7 +155,7 @@ Grid::ColumnLayout Grid::resolve_columns(float inner_w) const
             }
         }
     } else if (remaining < 0.0f) {
-        // 全是固定列且超宽：等比压缩，避免负宽。
+        // 全是固定列且超宽：等比压缩 避免负宽
         const float scale = available / std::max(fixed_sum, 1.0e-6f);
         for (int i = 0; i < cols; ++i) {
             out.width[static_cast<std::size_t>(i)] *= scale;
@@ -170,7 +170,7 @@ Grid::ColumnLayout Grid::resolve_columns(float inner_w) const
     return out;
 }
 
-// 一次求解：列宽 → 行高 → 每格内容尺寸。measure 只读尺寸，arrange 再按同一份 Plan 摆放。
+// 一次求解：列宽 → 行高 → 每格内容尺寸 measure 只读尺寸 arrange 再按同一份 Plan 摆放
 Grid::Plan Grid::plan(glm::vec2 constraints) const
 {
     Plan out;
@@ -187,7 +187,7 @@ Grid::Plan Grid::plan(glm::vec2 constraints) const
         ? std::max(0.0f, constraints.y - out.pad_t - out.pad_b)
         : kUnbounded;
 
-    // 流式子项：隐藏与绝对定位子项不占格（本轮按规则跳过测量）。
+    // 流式子项：隐藏与绝对定位子项不占格（本轮按规则跳过测量）
     out.flow.reserve(child_count());
     for (std::size_t i = 0; i < child_count(); ++i) {
         Node* child = child_at(i);
@@ -205,7 +205,7 @@ Grid::Plan Grid::plan(glm::vec2 constraints) const
     if (is_bounded(inner_w)) {
         out.columns = resolve_columns(inner_w);
     } else {
-        // 无界宽：弹性列取该列子项的自然宽最大值，使「内容自适应」可用。
+        // 无界宽：弹性列取该列子项的自然宽最大值 使「内容自适应」可用
         std::vector<float> natural(static_cast<std::size_t>(cols), 0.0f);
         for (std::size_t k = 0; k < out.flow.size(); ++k) {
             auto* child = child_at(out.flow[k]);
@@ -231,7 +231,7 @@ Grid::Plan Grid::plan(glm::vec2 constraints) const
         const int row = static_cast<int>(k / static_cast<std::size_t>(cols));
         const std::size_t ci = k % static_cast<std::size_t>(cols);
 
-        // cell_w 是列宽；margin 由 measure_child 内部扣，这里不再预先扣一次。
+        // cell_w 是列宽；margin 由 measure_child 内部扣 这里不再预先扣一次
         const float cell_w = out.columns.width[ci];
         glm::vec2 cs = Node::measure_child(*child, {cell_w, inner_h});
         cs.x = std::min(cs.x, cell_w);
@@ -248,7 +248,7 @@ glm::vec2 Grid::measure(glm::vec2 constraints)
     if (measure_cache_hit(constraints)) return measure_cached();
 
     const Plan solved = plan(constraints);
-    // content_extent 只在 arrange 写（真实占用）：measure 不应污染诊断数据。
+    // content_extent 只在 arrange 写（真实占用）：measure 不应污染诊断数据
     const glm::vec2 result =
         clamp_size({solved.content_width(spacing_x_), solved.content_height(spacing_y_)});
     store_measure(constraints, result);
@@ -286,7 +286,7 @@ void Grid::arrange(Rect slot)
             float cx = 0.0f;
             float cy = 0.0f;
 
-            // 百分比 / fill / fixed_size 不参与 stretch。
+            // 百分比 / fill / fixed_size 不参与 stretch
             const bool pct_x = child->size_percent().x > 0.0f || child->fill_x();
             const bool pct_y = child->size_percent().y > 0.0f || child->fill_y();
             const bool stretch_x = a.stretch_x && !pct_x && !child->fixed_size();
@@ -308,7 +308,7 @@ void Grid::arrange(Rect slot)
                 cy = child->margin_top() + (avail_h - size.y) * a.y;
             }
 
-            // stretch 后重 clamp，aspect 与 clamp 一起求解。
+            // stretch 后重 clamp aspect 与 clamp 一起求解
             const float ratio = child->aspect_ratio();
             if (ratio > 0.0f) {
                 size = apply_aspect_clamp(size, ratio, child->min_size(), child->max_size());
@@ -323,7 +323,7 @@ void Grid::arrange(Rect slot)
 
     set_content_extent({inner_w, y - slot.pos.y - solved.pad_t});
 
-    // 绝对定位子项：按自身坐标相对内容区放置，尺寸走同一套测量规则。
+    // 绝对定位子项：按自身坐标相对内容区放置 尺寸走同一套测量规则
     layout::place_positioned_children(*this, layout::content_rect(*this, slot), {inner_w, inner_h});
 }
 } // namespace xel::ui

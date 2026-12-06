@@ -199,7 +199,7 @@ connection.onHover((params) => {
     // // 检查是否是变量
     // if (variables.has(word)) {
     //     const infos = variables.get(word)!;
-    //     const locations = infos.map(info => 
+    //     const locations = infos.map(info =>
     //         `- ${info.uri.split('/').pop()}: line ${info.range.start.line + 1}`
     //     ).join('\n');
     //     return {

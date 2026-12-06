@@ -25,7 +25,7 @@ void test_clamp()
     drag.set_value(-5.0f);
     assert(std::fabs(drag.value() - 0.0f) < kEps);
 
-    // 反向 range 也能正确归一（set_range 内部取 min/max）。
+    // 反向 range 也能正确归一（set_range 内部取 min/max）
     drag.set_range(10.0f, 0.0f);
     drag.set_value(5.0f);
     assert(std::fabs(drag.value() - 5.0f) < kEps);
@@ -46,12 +46,12 @@ void test_drag_changes_value()
     });
 
     assert(drag.on_mouse_down({10.0f, 10.0f}, 0));
-    // 默认灵敏度：200 像素走完全程 → 100/200 = 0.5/px；右移 50px → +25。
+    // 默认灵敏度：200 像素走完全程 → 100/200 = 0.5/px；右移 50px → +25
     assert(drag.on_mouse_move({60.0f, 10.0f}));
     assert(std::fabs(last - 75.0f) < kEps);
     assert(notifications == 1);
 
-    // 松开后不再响应移动。
+    // 松开后不再响应移动
     assert(drag.on_mouse_up({60.0f, 10.0f}, 0));
     assert(!drag.on_mouse_move({90.0f, 10.0f}));
     assert(notifications == 1);
@@ -89,11 +89,11 @@ void test_keyboard()
     assert(drag.on_key_down(KeyCode::End, Modifier::None));
     assert(std::fabs(drag.value() - 100.0f) < kEps);
 
-    // 未处理的键返回 false。
+    // 未处理的键返回 false
     assert(!drag.on_key_down(KeyCode::Tab, Modifier::None));
 }
 
-// 键盘微调上报 commit（before/after）。
+// 键盘微调上报 commit（before/after）
 void test_keyboard_commit()
 {
     DragFloat drag("X", 100.0f);
@@ -115,7 +115,7 @@ void test_keyboard_commit()
     assert(std::fabs(last_before - 50.0f) < kEps);
     assert(std::fabs(last_after - 52.0f) < kEps);
 
-    // 到头后再按键：值不变，不应上报。
+    // 到头后再按键：值不变 不应上报
     drag.set_value(100.0f);
     assert(drag.on_key_down(KeyCode::Right, Modifier::None));
     assert(commits == 1);

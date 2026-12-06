@@ -10,7 +10,7 @@
 
 namespace xel::ui
 {
-// 单选组：内部维护若干 Radio，保证同时只有一个选中。
+// 单选组：内部维护若干 Radio 保证同时只有一个选中
 class RadioGroup : public Vbox
 {
 public:
@@ -61,7 +61,7 @@ public:
 
     void set_on_change(std::function<void(int)> handler) { on_change_ = std::move(handler); }
 
-    // 组成一个 Tab 停靠点（子 Radio 的 tab_order 为 -1）。
+    // 组成一个 Tab 停靠点（子 Radio 的 tab_order 为 -1）
     bool focusable() const override { return !radios_.empty(); }
 
     bool on_key_down(event::KeyCode key, event::Modifier) override
@@ -106,7 +106,7 @@ public:
     }
 
 private:
-    // 焦点框由选中的 Radio 自己绘制，所以只在选中项上打焦点标记。
+    // 焦点框由选中的 Radio 自己绘制 所以只在选中项上打焦点标记
     void sync_group_focus()
     {
         bool active = is_focused();

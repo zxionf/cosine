@@ -6,13 +6,13 @@
 
 namespace xel::ui::input
 {
-// 派发中的事件：一个值对象，随冒泡链往下传。
+// 派发中的事件：一个值对象 随冒泡链往下传
 //
-// 与 events::InputEvent 的区别：那是「平台输入」，这是「语义事件」——
-// 一个平台事件可能产生多个语义事件（按下 → 点击 → 双击），
-// 而且它带 phase / consumed，控件不必靠返回值约定。
+// 与 events::InputEvent 的区别：那是「平台输入」 这是「语义事件」——
+// 一个平台事件可能产生多个语义事件（按下 → 点击 → 双击）
+// 而且它带 phase / consumed 控件不必靠返回值约定
 //
-// consumed：已处理。冒泡遇到 true 就停。控件也可以只读不消费（例如只观察）。
+// consumed：已处理 冒泡遇到 true 就停 控件也可以只读不消费（例如只观察）
 struct Event
 {
     enum class Kind

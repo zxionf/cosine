@@ -16,7 +16,7 @@ namespace gdemo
 {
 namespace
 {
-// 逻辑视口 = framebuffer 像素 / ui_scale，与渲染投影同一口径。
+// 逻辑视口 = framebuffer 像素 / ui_scale 与渲染投影同一口径
 glm::vec2 logical_viewport(const xel::Application& app)
 {
     const auto extent = app.window().get_extent();
@@ -37,8 +37,8 @@ Demo::Demo(xel::Application& app) : app_{&app}
 
     upload_demo_images();
 
-    // 本示例默认关掉多字号光栅化：所有字号都放大基准字形（就近采样），
-    // 图集不随缩放增长；要看“每档字号单独栅格化”就设 COSINE_FONT_DYNAMIC_SIZES=1 或按 D。
+    // 本示例默认关掉多字号光栅化：所有字号都放大基准字形（就近采样）
+    // 图集不随缩放增长；要看“每档字号单独栅格化”就设 COSINE_FONT_DYNAMIC_SIZES=1 或按 D
     auto& atlas = app_->renderer().font_atlas();
     atlas.set_dynamic_sizes(false);
     if (const char* raw = std::getenv("COSINE_FONT_DYNAMIC_SIZES")) {
@@ -48,7 +48,7 @@ Demo::Demo(xel::Application& app) : app_{&app}
     fit_view();
 }
 
-// 这一页要展示的「程序自己上传的图片」：MTSDF 图标图集进图片槽 0（槽号 2）。
+// 这一页要展示的「程序自己上传的图片」：MTSDF 图标图集进图片槽 0（槽号 2）
 void Demo::upload_demo_images()
 {
     graphics::SdfAtlas icons;
@@ -79,7 +79,7 @@ void Demo::select_page(int index)
 
     const glm::vec2 previous = page_at(options_.page).content;
     options_.page = index;
-    // 每页可以有自己的世界范围：范围变了才重新适配视口。
+    // 每页可以有自己的世界范围：范围变了才重新适配视口
     if (page_at(index).content != previous) fit_view();
 }
 

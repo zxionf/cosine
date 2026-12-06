@@ -8,7 +8,7 @@ namespace
 {
 using xel::graphics::FontAtlas;
 
-// pixel_ratio 让字形按「逻辑字号 × 比例」栅格化，绘制尺寸仍是逻辑字号。
+// pixel_ratio 让字形按「逻辑字号 × 比例」栅格化 绘制尺寸仍是逻辑字号
 void test_pixel_ratio_scales_glyph_request()
 {
     FontAtlas atlas;
@@ -24,16 +24,16 @@ void test_pixel_ratio_scales_glyph_request()
                                 static_cast<float>(pixel_size));
     });
 
-    // 比例 1：请求逻辑字号本身。
+    // 比例 1：请求逻辑字号本身
     atlas.measure("A", 10.0f);
     assert(requested == 10);
 
-    // 比例 2：请求 20 号物理字形。
+    // 比例 2：请求 20 号物理字形
     atlas.set_pixel_ratio(2.0f);
     atlas.measure("B", 10.0f);
     assert(requested == 20);
 
-    // 比例 1.5：10 * 1.5 = 15。
+    // 比例 1.5：10 * 1.5 = 15
     atlas.set_pixel_ratio(1.5f);
     atlas.measure("C", 10.0f);
     assert(requested == 15);
@@ -51,12 +51,12 @@ void test_pixel_ratio_guard()
     atlas.set_pixel_ratio(2.0f);
     assert(atlas.pixel_ratio() == 2.0f);
 
-    // 量化仍遵守 [4, 256]。
+    // 量化仍遵守 [4, 256]
     assert(atlas.glyph_pixel_size(1.0f) == 4);
     assert(atlas.glyph_pixel_size(200.0f) == 256);
 }
 
-// 非整数比例下，物理字号量化到最近整数，且与绘制尺寸无关。
+// 非整数比例下 物理字号量化到最近整数 且与绘制尺寸无关
 void test_glyph_pixel_size_quantizes()
 {
     FontAtlas atlas;
@@ -66,7 +66,7 @@ void test_glyph_pixel_size_quantizes()
     // 14 * 1.25 = 17.5 → 18
     assert(atlas.glyph_pixel_size(14.0f) == 18);
 }
-// 关掉动态字号：所有字号都查基准字形，不再新增字形（图集大小与缩放无关）。
+// 关掉动态字号：所有字号都查基准字形 不再新增字形（图集大小与缩放无关）
 void test_dynamic_sizes_off_reuses_base_glyph()
 {
     FontAtlas atlas;
@@ -83,29 +83,29 @@ void test_dynamic_sizes_off_reuses_base_glyph()
                                 static_cast<float>(pixel_size));
     });
 
-    // 开（默认）：按字号请求。
+    // 开（默认）：按字号请求
     assert(atlas.dynamic_sizes());
     atlas.measure("A", 10.0f);
     assert(requested == 10);
     atlas.measure("B", 64.0f);
     assert(requested == 64);
 
-    // 先用基准字号预热一份字形，再关掉动态字号对比。
+    // 先用基准字号预热一份字形 再关掉动态字号对比
     atlas.measure("ABCDE", 16.0f);
     const int added_before = added;
 
-    // 关：一律请求基准字号，且预热过的字不会再新增。
+    // 关：一律请求基准字号 且预热过的字不会再新增
     atlas.set_dynamic_sizes(false);
     assert(atlas.glyph_pixel_size(64.0f) == atlas.base_pixel_size());
     atlas.measure("ABCDE", 64.0f);
     assert(requested == atlas.base_pixel_size());
     assert(added == added_before);
 
-    // 换个字号再测，依然零新增（字号不再是图集键）。
+    // 换个字号再测 依然零新增（字号不再是图集键）
     atlas.measure("ABCDE", 120.0f);
     assert(added == added_before);
 
-    // 重新打开后回到按字号请求。
+    // 重新打开后回到按字号请求
     atlas.set_dynamic_sizes(true);
     atlas.measure("F", 40.0f);
     assert(requested == 40);

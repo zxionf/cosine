@@ -25,7 +25,7 @@ int main()
     assert(target.format == vk::Format::eB8G8R8A8Srgb);
     assert(target.is_swapchain);
     assert(target.image_index == 2);
-    assert(!target.valid()); // 没有真实 image/view，仍不是有效目标
+    assert(!target.valid()); // 没有真实 image/view 仍不是有效目标
 
     std::cout << "render target tests passed\n";
     return 0;

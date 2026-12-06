@@ -39,7 +39,7 @@ void test_slider_drag_shows_feedback()
 
     slider.on_mouse_down({100.0f, 15.0f}, 0);
     const size_t dragging = draw_count(slider);
-    // 拖动中多了手柄描边环（无 font atlas 时气泡跳过）。
+    // 拖动中多了手柄描边环（无 font atlas 时气泡跳过）
     assert(dragging > idle);
 
     slider.on_mouse_up({100.0f, 15.0f}, 0);
@@ -64,7 +64,7 @@ void test_slider_value_stays_clamped()
 
 void test_slider_fractional_step_format()
 {
-    // step < 1 时气泡用两位小数；无 atlas 时不应崩溃。
+    // step < 1 时气泡用两位小数；无 atlas 时不应崩溃
     ui::Slider slider(200.0f);
     slider.set_range(0.0f, 1.0f);
     slider.set_step(0.01f);
@@ -93,7 +93,7 @@ void test_splitter_drag_feedback_and_limits()
 
     const size_t idle = draw_count(splitter);
 
-    // ratio_limits 由子项 min_size 推导。
+    // ratio_limits 由子项 min_size 推导
     const auto limits = splitter.ratio_limits();
     assert(std::fabs(limits.first - expected_lower) < 1e-3f);
     assert(std::fabs(limits.second - expected_upper) < 1e-3f);
@@ -101,10 +101,10 @@ void test_splitter_drag_feedback_and_limits()
     const float handle_x = (620.0f - 6.0f) * splitter.ratio();
     assert(splitter.on_mouse_down({handle_x + 3.0f, 70.0f}, 0));
 
-    // 拖动中多出强调色描边环。
+    // 拖动中多出强调色描边环
     assert(draw_count(splitter) > idle);
 
-    // 拖到最左/最右都被 min_size 限制。
+    // 拖到最左/最右都被 min_size 限制
     splitter.on_mouse_move({0.0f, 70.0f});
     assert(std::fabs(splitter.ratio() - expected_lower) < 1e-3f);
 
@@ -112,7 +112,7 @@ void test_splitter_drag_feedback_and_limits()
     assert(std::fabs(splitter.ratio() - expected_upper) < 1e-3f);
 
     splitter.on_mouse_up({620.0f, 70.0f}, 0);
-    // 松开后手柄恢复为普通填充；子项顶点数固定，总数回到按下前。
+    // 松开后手柄恢复为普通填充；子项顶点数固定 总数回到按下前
     assert(draw_count(splitter) == idle);
 }
 

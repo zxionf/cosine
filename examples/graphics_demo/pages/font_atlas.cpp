@@ -1,6 +1,6 @@
-// 字体图集页：把后端真正采样的那张字形贴图摊开看。
+// 字体图集页：把后端真正采样的那张字形贴图摊开看
 //
-// 图集随用随长（按整数像素字号栅格化后追加），所以这页的数字是实时的。
+// 图集随用随长（按整数像素字号栅格化后追加） 所以这页的数字是实时的
 
 #include "pages.hpp"
 
@@ -28,7 +28,7 @@ void card(Canvas& c, glm::vec2 origin, glm::vec2 size, std::string_view title,
     if (!note.empty()) c.text({origin.x + 14.0f, origin.y + 30.0f}, 13.0f, note, kMuted);
 }
 
-// 一帧内共用一份快照，否则页内新栅格的字形会让同一页的数字对不上。
+// 一帧内共用一份快照 否则页内新栅格的字形会让同一页的数字对不上
 struct AtlasStats
 {
     int glyphs = 0;
@@ -84,7 +84,7 @@ void draw_info(Canvas& c, const graphics::FontAtlas& atlas, const AtlasStats& st
     info_row(c, y, "revision", std::to_string(stats.revision) + "（每追加一个字形 +1）", kMuted);
 }
 
-// 行框 = line height，黄线 = 基线。
+// 行框 = line height 黄线 = 基线
 void draw_metrics_diagram(Canvas& c, const graphics::FontAtlas& atlas, glm::vec2 origin,
                           float size)
 {
@@ -94,7 +94,7 @@ void draw_metrics_diagram(Canvas& c, const graphics::FontAtlas& atlas, glm::vec2
     const float line = std::max(metrics.line_height_ratio * size, 1.0f);
     const float width = 420.0f;
 
-    // 上半（ascent）与下半（descent）用不同底色，行框边界就是布局给的高度。
+    // 上半（ascent）与下半（descent）用不同底色 行框边界就是布局给的高度
     c.rect(origin, {width, line}, {0.10f, 0.11f, 0.14f, 1.0f});
     const float baseline = origin.y + ascent;
     if (descent < 0.0f) {
@@ -104,7 +104,7 @@ void draw_metrics_diagram(Canvas& c, const graphics::FontAtlas& atlas, glm::vec2
     c.outline(origin, {width, line}, 1.0f, kMuted);
     c.line({origin.x, baseline}, {origin.x + width, baseline}, 1.0f, kYellow);
 
-    // 按布局的方式画文本：pen 在行框左上角，基线由 ascent 推出来。
+    // 按布局的方式画文本：pen 在行框左上角 基线由 ascent 推出来
     c.text({origin.x + 10.0f, origin.y}, size, "XEL 字体图集 Ag", kInk);
 
     c.text({origin.x + width + 12.0f, origin.y}, 12.0f,
@@ -143,7 +143,7 @@ void draw_atlas_card(Canvas& c, const graphics::FontAtlas& atlas, const AtlasSta
            kMuted);
 }
 
-// 左上角 64×64 texel：白色 texel + 前几个 ASCII 字形。
+// 左上角 64×64 texel：白色 texel + 前几个 ASCII 字形
 void draw_crop_card(Canvas& c, const graphics::FontAtlas& atlas, glm::vec2 origin)
 {
     card(c, origin, {400.0f, 400.0f}, "左上角 64 × 64 texel（放大 4.5×）",
@@ -174,7 +174,7 @@ std::string glyph_line(char32_t codepoint, const graphics::FontAtlas::Glyph& gly
     return graphics::utf8_encode(codepoint) + " · adv " + format_ratio(glyph.advance_ratio);
 }
 
-// 单个字形放大：UV 直接来自 FontAtlas::glyph()。
+// 单个字形放大：UV 直接来自 FontAtlas::glyph()
 void draw_glyph_card(Canvas& c, const graphics::FontAtlas& atlas, glm::vec2 origin)
 {
     card(c, origin, {400.0f, 310.0f}, "单个字形（UV 直接取自图集记录）",
@@ -293,7 +293,7 @@ void draw_sample(Canvas& c, const graphics::FontAtlas& atlas, float y)
            kMuted);
 }
 
-// 同一段文字的三个字号：图集里是三份记录。
+// 同一段文字的三个字号：图集里是三份记录
 void draw_size_ladder(Canvas& c, const graphics::FontAtlas& atlas, float y)
 {
     c.text({-780.0f, y}, 14.0f, "同一段文字的不同字号 = 图集里的不同记录（按量化像素尺寸缓存）", kMuted);
@@ -330,7 +330,7 @@ void build_font_atlas(PageContext& ctx)
         return;
     }
 
-    // 页内的文字会往图集里新栅格字形，所以先取快照，否则同一页上的数字对不上。
+    // 页内的文字会往图集里新栅格字形 所以先取快照 否则同一页上的数字对不上
     const AtlasStats stats = AtlasStats::of(*atlas);
 
     draw_sample(c, *atlas, -140.0f);

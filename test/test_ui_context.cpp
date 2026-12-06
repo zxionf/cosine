@@ -14,7 +14,7 @@ int main()
     xel::graphics::FontAtlas atlas;
 
     auto root = std::make_unique<xel::ui::UIRoot>(0.0f, 0.0f, 400.0f, 300.0f);
-    // UI-42：主题只能经 set_theme() 修改（它会推进 context 的 theme revision）。
+    // UI-42：主题只能经 set_theme() 修改（它会推进 context 的 theme revision）
     {
         xel::ui::Theme t = root->context()->theme();
         t.text_size = 32.0f;
@@ -54,7 +54,7 @@ int main()
     assert(label_ptr->text_size() == 12.0f);
     assert(label_ptr->font_atlas() == nullptr);
 
-    // 显式 set_padding 锁住内边距：主题重刷不再覆盖（CO-7）。
+    // 显式 set_padding 锁住内边距：主题重刷不再覆盖（CO-7）
     auto pinned = std::make_unique<xel::ui::Panel>(0.0f, 0.0f, 100.0f, 50.0f);
     pinned->set_padding(0.0f);
     auto* pinned_ptr = pinned.get();
@@ -70,10 +70,10 @@ int main()
         third.set_theme(t);
     }
     root->set_context(&third);
-    assert(pinned_ptr->padding().left == 0.0f);   // 显式值优先，不被主题掤回
+    assert(pinned_ptr->padding().left == 0.0f);   // 显式值优先 不被主题掤回
     assert(panel_ptr->padding().left == 30.0f);   // 未显式设过的面板跟随主题
 
-    // UI-35：裸容器（Vbox/Hbox/Grid/Wrap）也接主题 padding/spacing；显式值仍然优先。
+    // UI-35：裸容器（Vbox/Hbox/Grid/Wrap）也接主题 padding/spacing；显式值仍然优先
     assert(vbox_ptr->padding().left == 30.0f);
     assert(!vbox_ptr->padding_override());
     auto pinned_box = std::make_unique<xel::ui::Vbox>(0.0f, 0.0f, 100.0f, 50.0f);

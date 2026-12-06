@@ -48,7 +48,7 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
 {
     load_settings(settings_path(), settings_);
 
-    // 验证用环境变量：启动即套用设置，便于离屏核对。
+    // 验证用环境变量：启动即套用设置 便于离屏核对
     if (std::getenv("COSINE_EDITOR_ROUNDED") != nullptr) settings_.rounded_style = true;
     if (const char* density = std::getenv("COSINE_EDITOR_DENSITY")) {
         settings_.density = std::clamp(std::atoi(density), 0, 2);
@@ -111,7 +111,7 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
         debug_window_->set_active_tab(index);
     }
     if (const char* image = std::getenv("COSINE_EDITOR_IMAGE")) import_image(image);
-    // 离屏导出冒烟：设了环境变量就导出一次（PNG 或帧序列）。
+    // 离屏导出冒烟：设了环境变量就导出一次（PNG 或帧序列）
     if (std::getenv("COSINE_EXPORT_PROJECT") != nullptr) export_current_png();
     if (std::getenv("COSINE_EXPORT_FRAMES") != nullptr) export_frame_sequence();
 }
@@ -119,7 +119,7 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
 Editor::~Editor()
 {
     if (uisys_ != nullptr) uisys_->set_global_key_handler({});
-    // 面板比例随设置一起保存。
+    // 面板比例随设置一起保存
     if (shell_) {
         const ShellLayout layout = shell_->layout();
         settings_.tree_width = layout.tree_width;
@@ -165,7 +165,7 @@ void Editor::step_frame(int direction)
     const float step = 1.0f / fps;
     const float duration = std::max(document_.timeline().duration(), step);
 
-    // 逐帧先暂停，否则下一轮 tick 会用播放时间覆盖。
+    // 逐帧先暂停 否则下一轮 tick 会用播放时间覆盖
     player.pause();
     shell_->set_playing(false);
 
@@ -273,7 +273,7 @@ bool Editor::import_image(const std::string& path)
         return false;
     }
 
-    // 没有选中时退回演示卡片，保证 COSINE_EDITOR_IMAGE 能直接看到效果。
+    // 没有选中时退回演示卡片 保证 COSINE_EDITOR_IMAGE 能直接看到效果
     scene::NodeId target = document_.selected();
     if (target == scene::kInvalidNode) target = document_.demo_card();
     if (document_.scene().find(target) == nullptr) {
@@ -301,7 +301,7 @@ bool Editor::assign_image(scene::NodeId node, const std::string& path)
 
 void Editor::rebind_textures()
 {
-    // 旧槽可能属于上一个项目，先清映射再按新项目的路径重新上传。
+    // 旧槽可能属于上一个项目 先清映射再按新项目的路径重新上传
     texture_cache_.clear();
     for (const auto& [id, source] : document_.scene().nodes()) {
         if (source.type != scene::NodeType::Image || source.texture_path.empty()) continue;

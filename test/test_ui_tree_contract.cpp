@@ -1,10 +1,10 @@
-// UI-49：树的唯一遍历入口与几何唯一写入口的契约测试。
+// UI-49：树的唯一遍历入口与几何唯一写入口的契约测试
 //
 // 三条不变量（对应 .design/ui-redesign.md K2/K3 与 docs/todo-ui.md R3）：
-//   1. 存储私有：children_ 不可被派生类直接读写，遍历只走 for_each_child（含 overlays）；
+//   1. 存储私有：children_ 不可被派生类直接读写 遍历只走 for_each_child（含 overlays）；
 //   2. 遍历一致：debug_recursive / clear_layout_dirty_recursive / invalidate_measure_recursive
 //      都覆盖 overlays（旧实现里 debug_recursive 漏掉 overlays）；
-//   3. 脏标记链不断：Section 的 content 现在是真正的子节点，内部变更能传到 root。
+//   3. 脏标记链不断：Section 的 content 现在是真正的子节点 内部变更能传到 root
 #include "graphics/drawable.hpp"
 #include "ui/widgets/composites/section.hpp"
 #include "ui/widgets/composites/tab_view.hpp"
@@ -39,14 +39,14 @@ void check(bool ok, const char* name, const std::string& detail = std::string())
     std::printf("FAIL    %s -- %s\n", name, detail.c_str());
 }
 
-// 记录被遍历到的节点，用于验证 for_each_child 的覆盖面。
+// 记录被遍历到的节点 用于验证 for_each_child 的覆盖面
 struct Collector
 {
     std::vector<const ui::Node*> seen;
     void operator()(const ui::Node& n) { seen.push_back(&n); }
 };
 
-// 探针：浮层子项（Layer::Floating）。
+// 探针：浮层子项（Layer::Floating）
 class FloatingLabel : public ui::Label
 {
 public:
@@ -54,7 +54,7 @@ public:
     Layer layer() const override { return Layer::Floating; }
 };
 
-// 带浮层的容器：用于验证“浮层就是普通子项、遍历/调试一律覆盖”。
+// 带浮层的容器：用于验证“浮层就是普通子项、遍历/调试一律覆盖”
 class FloatingHost : public ui::Node
 {
 public:
@@ -77,7 +77,7 @@ public:
     ui::Node* floating_ = nullptr;
 };
 
-// 探针：自定义遍历入口不可用（children() 已是普通函数），只能经 for_each_child。
+// 探针：自定义遍历入口不可用（children() 已是普通函数） 只能经 for_each_child
 class TraversalProbe : public ui::Node
 {
 public:
@@ -93,7 +93,7 @@ public:
 };
 } // namespace
 
-// 1) for_each_child 覆盖全部子项（含浮层）；浮层不是第二种存储。
+// 1) for_each_child 覆盖全部子项（含浮层）；浮层不是第二种存储
 void test_traversal_covers_floating_children()
 {
     FloatingHost host;
@@ -105,13 +105,13 @@ void test_traversal_covers_floating_children()
     check(host.child_count() == 2, "floating children live in the same child list");
     check(host.children().front().get() == host.child_, "first child is the plain one");
     check(host.children().back().get() == host.floating_, "last child is the floating one");
-    // 绘制/命中顺序由 layer 决定（Content 先、Floating 后 = 浮层在上）。
+    // 绘制/命中顺序由 layer 决定（Content 先、Floating 后 = 浮层在上）
     const auto order = host.layer_paint_order();
     check(order.size() == 2 && order.front() == host.child_ && order.back() == host.floating_,
           "layer_paint_order puts the floating child last (painted on top)");
 }
 
-// 2) debug_recursive 覆盖浮层（因为它们是普通子项）。
+// 2) debug_recursive 覆盖浮层（因为它们是普通子项）
 void test_debug_recursive_reaches_floating_children()
 {
     FloatingHost host;
@@ -121,7 +121,7 @@ void test_debug_recursive_reaches_floating_children()
     check(host.floating_->is_debug(), "debug_recursive reaches floating children");
 }
 
-// 3) Section：content 是真正的子节点，脏标记链不断。
+// 3) Section：content 是真正的子节点 脏标记链不断
 void test_section_is_a_real_parent()
 {
     ui::Section section("group");
@@ -133,13 +133,13 @@ void test_section_is_a_real_parent()
     check(inner->parent() != nullptr && inner->parent()->parent() == &section,
           "inner label's parent chain reaches Section (no broken link)");
 
-    // 内部变更必须能把脏标记传出去：先清干净，再改内部控件。
+    // 内部变更必须能把脏标记传出去：先清干净 再改内部控件
     section.clear_layout_dirty();
     inner->set_preferred_size({123.0f, 21.0f});
     check(section.layout_dirty(), "inner change marks Section dirty (chain intact)");
 }
 
-// 4) 分栏与标签页：索引访问走 child_at / replace_child，不再是 vector 本体。
+// 4) 分栏与标签页：索引访问走 child_at / replace_child 不再是 vector 本体
 void test_indexed_access_api()
 {
     ui::Splitter splitter(200.0f, 100.0f);
@@ -160,7 +160,7 @@ void test_indexed_access_api()
           "TabView replaces a page through replace_child()");
 }
 
-// 5) 几何唯一写入口：清空后再 arrange，几何只有一份。
+// 5) 几何唯一写入口：清空后再 arrange 几何只有一份
 void test_geometry_single_entry()
 {
     ui::Label label("g", 12.0f);

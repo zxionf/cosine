@@ -21,7 +21,7 @@ ui::Theme build_theme(const EditorSettings& settings)
                .with_focus_policy(focus)
                .with_transition_ms(transition_ms);
 
-    // 密度只走 with_density（单一机制），字号最后覆盖，避免双重缩放。
+    // 密度只走 with_density（单一机制） 字号最后覆盖 避免双重缩放
     const ui::Density density = settings.density == 0 ? ui::Density::Compact
         : settings.density == 2                        ? ui::Density::Spacious
                                                        : ui::Density::Normal;

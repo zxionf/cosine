@@ -29,7 +29,7 @@ struct DescriptorBinding
     vk::ShaderStageFlags stages{};
 };
 
-// 预乘 alpha：源色已乘 alpha，rgb 与 a 都按 One / OneMinusSrcAlpha 混合。
+// 预乘 alpha：源色已乘 alpha rgb 与 a 都按 One / OneMinusSrcAlpha 混合
 inline vk::PipelineColorBlendAttachmentState premultiplied_alpha_blend()
 {
     return {
@@ -45,8 +45,8 @@ inline vk::PipelineColorBlendAttachmentState premultiplied_alpha_blend()
     };
 }
 
-// 一份管线规格：着色器（路径 + 入口）、顶点布局、描述符绑定、推送常量、固定功能状态。
-// PipelineCache 只认这些字段，不认识 UI / 图元 / 字体；换着色器只换这份描述。
+// 一份管线规格：着色器（路径 + 入口）、顶点布局、描述符绑定、推送常量、固定功能状态
+// PipelineCache 只认这些字段 不认识 UI / 图元 / 字体；换着色器只换这份描述
 struct PipelineDesc
 {
     std::string shader; // 相对 assets 的 SPIR-V 路径

@@ -14,7 +14,7 @@ class MenuBar;
 namespace detail
 {
 // 全屏遮罩：点击空白关闭菜单；
-// 鼠标移动到菜单栏区域时切换当前菜单。
+// 鼠标移动到菜单栏区域时切换当前菜单
 class MenuScrim : public Node
 {
 public:
@@ -37,7 +37,7 @@ private:
     std::function<void(glm::vec2)> hover_bar_;
 };
 
-// 下拉菜单浮层：绘制菜单项、处理悬停与点击；可持有任意层子菜单的内容。
+// 下拉菜单浮层：绘制菜单项、处理悬停与点击；可持有任意层子菜单的内容
 class MenuPopup : public Node
 {
 public:
@@ -45,7 +45,7 @@ public:
     MenuPopup(MenuBar& owner, float width, float height);
 
     glm::vec2 measure(glm::vec2) override { return clamp_size(preferred_size()); }
-    // 宿主布局时每帧都会重新定位弹层：只写几何、不标脏。
+    // 宿主布局时每帧都会重新定位弹层：只写几何、不标脏
     void arrange(Rect slot) override
     {
         set_geometry(slot);
@@ -68,7 +68,7 @@ public:
     float max_scroll() const;
     void ensure_visible(int index);
 
-    // 内容源：顶层菜单或某层子菜单的拷贝（菜单项数量少，拷贝换来地址稳定）。
+    // 内容源：顶层菜单或某层子菜单的拷贝（菜单项数量少 拷贝换来地址稳定）
     const std::vector<MenuItem>& items() const { return items_; }
     void set_items(std::vector<MenuItem> items);
 
@@ -84,12 +84,12 @@ public:
         keyboard_highlight_ = index;
         if (index >= 0) hovered_ = -1;
     }
-    // 绘制用：鼠标优先，其次键盘。
+    // 绘制用：鼠标优先 其次键盘
     int highlighted() const { return hovered_ >= 0 ? hovered_ : keyboard_highlight_; }
 
     float row_height() const;
     float separator_height() const;
-    // 某一项的顶部 y（global），供子菜单定位。
+    // 某一项的顶部 y（global） 供子菜单定位
     float item_top(int index) const;
     float content_width() const;
     float content_height() const;

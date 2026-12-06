@@ -91,7 +91,7 @@ ui::Hbox& row(ui::Node& parent, float spacing)
 
 ui::Vbox& group(ui::Vbox& column, std::string title)
 {
-    // 卡片：surface 底 + 标题行 + 内容列；没有折叠交互。
+    // 卡片：surface 底 + 标题行 + 内容列；没有折叠交互
     auto card = std::make_unique<ui::Panel>(0.0f, 0.0f, 0.0f, 0.0f);
     card->set_padding(10.0f);
     card->set_spacing(8.0f);
@@ -131,7 +131,7 @@ Demo::Demo(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
             std::fprintf(stderr, "ui_demo: MTSDF atlas not loaded (%s)\n", error.c_str());
         }
     }
-    // 上传必须在构建页面之前：图标构造时就拿 slot，不靠事后回填。
+    // 上传必须在构建页面之前：图标构造时就拿 slot 不靠事后回填
     if (upload_atlas_ && sdf_atlas_.valid()) {
         sdf_slot_ = upload_atlas_(sdf_atlas_);
     }

@@ -34,11 +34,11 @@ void Player::fire_events(float before, float after)
 {
     if (events_.empty()) return;
 
-    // 循环回绕：时间从 before 跳到 duration 再回到 after。
+    // 循环回绕：时间从 before 跳到 duration 再回到 after
     const bool wrapped = after < before;
 
     for (auto& event : events_) {
-        // 用 (before, after] 半开区间，避免起点重复触发。
+        // 用 (before, after] 半开区间 避免起点重复触发
         const bool crossed = wrapped
             ? (event.time > before || event.time <= after)
             : (event.time > before && event.time <= after);

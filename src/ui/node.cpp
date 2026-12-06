@@ -17,9 +17,9 @@ namespace xel::ui
 {
 namespace
 {
-// 布局阶段深度：>0 时 mark_layout_dirty 只失效缓存、不重新标记脏。
+// 布局阶段深度：>0 时 mark_layout_dirty 只失效缓存、不重新标记脏
 int g_layout_pass_depth = 0;
-// 布局轮次：每轮 UIRoot::layout() 推进一次。
+// 布局轮次：每轮 UIRoot::layout() 推进一次
 std::uint64_t g_layout_epoch = 1;
 } // namespace
 
@@ -55,18 +55,18 @@ Node::~Node() = default;
 const Theme& Node::ui_theme() const
 {
     if (auto* ctx = context()) return ctx->theme();
-    // 无 context（独立控件/构造期）：只读默认主题，没有进程级可变回退。
+    // 无 context（独立控件/构造期）：只读默认主题 没有进程级可变回退
     return theme();
 }
 
 graphics::FontAtlas* Node::font_atlas() const
 {
-    // 图集只经 UIContext 注入；没有 context 就不画文字。
+    // 图集只经 UIContext 注入；没有 context 就不画文字
     if (auto* ctx = context()) return ctx->font_atlas;
     return nullptr;
 }
 
-// ── 事件：单一入口，默认转发到 17 个钩子 ──
+// ── 事件：单一入口 默认转发到 17 个钩子 ──
 bool Node::on_event(input::Event& event)
 {
     switch (event.kind) {
@@ -137,7 +137,7 @@ void Node::raise_child(Node* child)
     }
 }
 
-// 排序与命中（layer 升序 → z 升序；稳定）—— 实现细节，不进头文件。
+// 排序与命中（layer 升序 → z 升序；稳定）—— 实现细节 不进头文件
 namespace
 {
 std::vector<Node*> sorted_paint_order(const std::vector<std::unique_ptr<Node>>& list)
@@ -167,7 +167,7 @@ void Node::set_display(Display value)
     mark_layout_dirty();
 }
 
-// 绘制/命中顺序：paint_order 只按 z（同层子项用），layer_paint_order 再叠上 layer 优先级。
+// 绘制/命中顺序：paint_order 只按 z（同层子项用） layer_paint_order 再叠上 layer 优先级
 std::vector<Node*> Node::paint_order() const
 {
     return sorted_paint_order(children());
@@ -206,11 +206,11 @@ void Node::set_enabled(bool enabled)
     mark_layout_dirty();
 }
 
-// ── 布局意图：LayoutSpec 是唯一的快照形态，写入只经 set_layout_spec ─
-// （实现已抽到 LayoutBox，这里只剩 set_absolute 的几何同步）
+// ── 布局意图：LayoutSpec 是唯一的快照形态 写入只经 set_layout_spec ─
+// （实现已抽到 LayoutBox 这里只剩 set_absolute 的几何同步）
 void Node::set_absolute(bool value)
 {
-    // 从当前位置开始（兼容旧行为）：仅当从“非 Positioned”切到 Positioned 时同步坐标。
+    // 从当前位置开始（兼容旧行为）：仅当从“非 Positioned”切到 Positioned 时同步坐标
     const bool take_current = value && display() != Display::Positioned;
     if (take_current) layout_box_.set_absolute_pos(bounds_.pos);
     set_display(value ? Display::Positioned : Display::Flow);
@@ -230,20 +230,20 @@ bool Node::focus_visible() const
 }
 
 // 实现在 paint/painters.hpp；这里是给「环心不是控件 bounds」的控件
-// （Slider 手柄、表头、菜单项）保留的便捷入口。
+// （Slider 手柄、表头、菜单项）保留的便捷入口
 void Node::append_focus_ring(graphics::DrawList& list, glm::vec4 rect, float radius) const
 {
     paint::focus_ring(list, Rect{{rect.x, rect.y}, {rect.z, rect.w}}, radius, ui_theme(),
                       focus_visible());
 }
 
-// 绘制阶段上下文：控件内部用（不需要把 theme/atlas/focus 拆成参数传）。
+// 绘制阶段上下文：控件内部用（不需要把 theme/atlas/focus 拆成参数传）
 PaintContext Node::paint_context(graphics::DrawList& list) const
 {
     return PaintContext{list, ui_theme(), font_atlas(), focus_visible(), ui_theme().pixel_snap};
 }
 
-// 子项尺寸协商的唯一实现搬到 layout/measure_child.cpp；这里只保留转发（调用点不变）。
+// 子项尺寸协商的唯一实现搬到 layout/measure_child.cpp；这里只保留转发（调用点不变）
 glm::vec2 Node::measure_child(Node& child, glm::vec2 constraints)
 {
     return layout::measure_child(child, constraints);
@@ -267,7 +267,7 @@ void Node::debug_rect(graphics::DrawList& list) const
     paint::debug_box(list, bounds_, debug_);
 }
 
-// ── 样式过渡：数据与推进逻辑已抽到 StyleState，这里只转发 ─
+// ── 样式过渡：数据与推进逻辑已抽到 StyleState 这里只转发 ─
 BoxStyle Node::visual_style(StyleRole role, ControlState state) const
 {
     return style_state_.visual_style(ui_theme(),

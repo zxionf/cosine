@@ -67,7 +67,7 @@ public:
 
     bool quit_requested() const;
     void request_quit();
-    // 关闭拦截：返回 false 则撤销本次关闭请求（未保存时先确认）。
+    // 关闭拦截：返回 false 则撤销本次关闭请求（未保存时先确认）
     using CloseHandler = std::function<bool()>;
     void set_close_handler(CloseHandler handler) { close_handler_ = std::move(handler); }
     bool window_open(WindowHandle handle) const;

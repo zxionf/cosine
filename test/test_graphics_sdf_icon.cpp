@@ -1,9 +1,9 @@
-// MTSDF 图集图标的端到端验证（需要 GPU）。
+// MTSDF 图集图标的端到端验证（需要 GPU）
 //
 // 链路：PNG+JSON → SdfAtlas → upload_texture（图片槽）→ kind=3 quad →
-//       fragment 里 median(RGB) 重建距离 → 1px 过渡。
+//       fragment 里 median(RGB) 重建距离 → 1px 过渡
 //
-// 断言的是「与分辨率无关」：同一图标画 32px 与 128px，边缘覆盖率曲线形状一致。
+// 断言的是「与分辨率无关」：同一图标画 32px 与 128px 边缘覆盖率曲线形状一致
 
 #include "graphics/shapes/sdf.hpp"
 #include "graphics/text/sdf_atlas.hpp"
@@ -35,7 +35,7 @@ void check(bool condition, const std::string& name, const std::string& detail = 
     std::printf("\n");
 }
 
-// 只画一个图标：把 kind=3 的 quad 包成一个 Drawable。
+// 只画一个图标：把 kind=3 的 quad 包成一个 Drawable
 class IconDrawable final : public xel::graphics::Drawable
 {
 public:
@@ -68,9 +68,9 @@ float alpha_at(const std::vector<unsigned char>& rgba, int width, int x, int y)
     return static_cast<float>(rgba[offset + 3]) / 255.0f;
 }
 
-// 沿一行统计「从透明到不透明」的过渡宽度（像素）。
-// 沿一行找「透明 → 不透明」的过渡带宽度（像素）。
-// 注意不是整行跨度：图标内部是实心的，两端各有一条边。
+// 沿一行统计「从透明到不透明」的过渡宽度（像素）
+// 沿一行找「透明 → 不透明」的过渡带宽度（像素）
+// 注意不是整行跨度：图标内部是实心的 两端各有一条边
 int edge_width(const std::vector<unsigned char>& rgba, int width, int height, int y)
 {
     if (y < 0 || y >= height) return 0;
@@ -113,7 +113,7 @@ int main()
 
     xel::Application app{{320, 320, "sdf icon"}};
 
-    // SDF 图集放最后一个图片槽，避免和业务图片抢号。
+    // SDF 图集放最后一个图片槽 避免和业务图片抢号
     const int slot = static_cast<int>(xel::graphics::kMaxImageSlots) - 1;
     check(app.renderer().upload_texture(static_cast<uint32_t>(slot), atlas.width(), atlas.height(),
                                         atlas.pixels().data()),
@@ -132,14 +132,14 @@ int main()
     check(!small.empty() && !large.empty(), "offscreen capture returns pixels");
     if (small.empty() || large.empty()) return 1;
 
-    // 32px：图标内部有不透明像素，四角透明。
+    // 32px：图标内部有不透明像素 四角透明
     const int small_opaque = opaque_count(small, 32, 32);
     check(small_opaque > 32 * 32 / 10, "32px icon has a filled interior",
           "opaque=" + std::to_string(small_opaque));
     check(alpha_at(small, 32, 0, 0) < 0.05f, "32px icon corner is transparent");
     check(alpha_at(small, 32, 31, 31) < 0.05f, "32px icon opposite corner is transparent");
 
-    // 128px：同样有内部填充，且边缘过渡仍是 1~2 像素。
+    // 128px：同样有内部填充 且边缘过渡仍是 1~2 像素
     const int large_opaque = opaque_count(large, 128, 128);
     check(large_opaque > small_opaque, "128px icon covers more pixels",
           std::to_string(small_opaque) + " -> " + std::to_string(large_opaque));
@@ -147,8 +147,8 @@ int main()
     check(edge >= 1 && edge <= 3, "128px edge transition stays ~1px",
           "edge=" + std::to_string(edge));
 
-    // 覆盖率的近似一致性：32px 与 128px 的填充面积比应接近 1:16（面积）。
-    // 调试：把渲染结果落盘看边缘（不参与断言）。
+    // 覆盖率的近似一致性：32px 与 128px 的填充面积比应接近 1:16（面积）
+    // 调试：把渲染结果落盘看边缘（不参与断言）
     if (const char* path = std::getenv("COSINE_SDF_SNAPSHOT")) {
         xel::backend::write_png(path, 128, 128, large);
     }
@@ -158,8 +158,8 @@ int main()
           "ratio=" + std::to_string(ratio));
 
     // ── MTSDF 的 A 通道：描边必须真的把形状向外扩 ────────────────
-    // outline_px 是像素量，所以同一尺寸下描边越宽、不透明像素越多；
-    // 且不能出现「整个 quad 都被填满」（那说明 A 通道饱和了）。
+    // outline_px 是像素量 所以同一尺寸下描边越宽、不透明像素越多；
+    // 且不能出现「整个 quad 都被填满」（那说明 A 通道饱和了）
     {
         const auto render_outline = [&](float outline) {
             IconDrawable drawable(slot, uv, {0.0f, 0.0f, 64.0f, 64.0f}, atlas.px_range(), outline);
@@ -174,10 +174,10 @@ int main()
             const int thick_area = opaque_count(thick, 64, 64);
             check(thick_area > plain_area, "outline grows the shape",
                   std::to_string(plain_area) + " -> " + std::to_string(thick_area));
-            // 外扩后仍然不能铺满整个 quad（否则就是 A 通道饱和导致方形光晕）。
+            // 外扩后仍然不能铺满整个 quad（否则就是 A 通道饱和导致方形光晕）
             check(thick_area < 64 * 64 * 9 / 10, "outline does not saturate the quad",
                   "area=" + std::to_string(thick_area));
-            // 四角仍应透明（外扩是沿轮廓，不是方形）。
+            // 四角仍应透明（外扩是沿轮廓 不是方形）
             check(alpha_at(thick, 64, 0, 0) < 0.05f && alpha_at(thick, 64, 63, 63) < 0.05f,
                   "outline keeps corners transparent");
         }

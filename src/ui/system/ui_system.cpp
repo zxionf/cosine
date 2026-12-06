@@ -49,18 +49,18 @@ void UISystem::tick()
 
 void UISystem::tick(float dt)
 {
-    // 先清理悬垂目标，再触发 layout（layout 会销毁已移除的 overlay）。
+    // 先清理悬垂目标 再触发 layout（layout 会销毁已移除的 overlay）
     prune_stale_targets();
 
-    // 指针手势的时间基准：用自身 dt 累加，不依赖系统时钟。
+    // 指针手势的时间基准：用自身 dt 累加 不依赖系统时钟
     elapsed_ += dt;
     router_.set_elapsed(elapsed_);
     router_.update();
 
     bool resized = false;
     if (viewport_dirty_ || scale_dirty_) {
-        // 物理 extent → 逻辑尺寸；投影与输入按同一比例换算。
-        // 尺寸变化只在 tick 里落地：dispatch 回调里改 root 会在事件派发中途重排。
+        // 物理 extent → 逻辑尺寸；投影与输入按同一比例换算
+        // 尺寸变化只在 tick 里落地：dispatch 回调里改 root 会在事件派发中途重排
         viewport_dirty_ = false;
         scale_dirty_ = false;
         if (viewport_.x > 0.0f && viewport_.y > 0.0f) {
@@ -76,7 +76,7 @@ void UISystem::tick(float dt)
         root_->clear_layout_dirty();
     }
 
-    // 布局完成后再推进动画：过渡只改颜色，不会触发重排。
+    // 布局完成后再推进动画：过渡只改颜色 不会触发重排
     update_tree(root_.get(), dt);
 }
 
@@ -91,7 +91,7 @@ void UISystem::update_tree(Node* widget, float dt)
 
 void UISystem::dispatch(const event::InputEvent& event)
 {
-    // 全局快捷键优先：宿主吃掉后不再进控件树（返回 true 表示已处理）。
+    // 全局快捷键优先：宿主吃掉后不再进控件树（返回 true 表示已处理）
     if (event.type == event::InputEvent::Type::KeyDown && global_key_ && global_key_(event)) return;
     router_.dispatch(event);
 }

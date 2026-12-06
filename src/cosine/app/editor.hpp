@@ -28,7 +28,7 @@ class ProjectActions;
 class ResourceBrowser;
 class SettingsWindow;
 
-// 编辑器组合根：拥有文档、动作表、外壳、工具窗与纹理缓存。
+// 编辑器组合根：拥有文档、动作表、外壳、工具窗与纹理缓存
 class Editor
 {
 public:
@@ -38,7 +38,7 @@ public:
     Editor(const Editor&) = delete;
     Editor& operator=(const Editor&) = delete;
 
-    // 每帧：推进播放器，把时间同步到面板与标尺。
+    // 每帧：推进播放器 把时间同步到面板与标尺
     void tick(float dt);
 
     Document& document() { return document_; }
@@ -52,17 +52,17 @@ public:
 
     void apply_settings();
     void remember_recent(const std::string& path);
-    // 恢复默认面板比例（设置窗口“Reset layout”）。
+    // 恢复默认面板比例（设置窗口“Reset layout”）
     void reset_layout();
 
-    // 窗口关闭回调：有未保存修改时先弹确认，返回 false 阻止关闭。
+    // 窗口关闭回调：有未保存修改时先弹确认 返回 false 阻止关闭
     bool request_close();
-    // 确认丢弃后如何真正退出（由 main 注入 Application::request_quit）。
+    // 确认丢弃后如何真正退出（由 main 注入 Application::request_quit）
     void set_quit_callback(std::function<void()> callback) { quit_ = std::move(callback); }
 
-    // 图片导入（资源浏览器回调）。
+    // 图片导入（资源浏览器回调）
     bool import_image(const std::string& path);
-    // 把指定节点绑定到一张图片（检查器改路径用）。
+    // 把指定节点绑定到一张图片（检查器改路径用）
     bool assign_image(scene::NodeId node, const std::string& path);
 
 private:

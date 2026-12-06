@@ -24,8 +24,8 @@
 
 namespace xel::ui
 {
-// 拖动结束上报的一条关键帧位移。一次拖动可能带多个关键帧，
-// 编辑器据此合成一条复合命令（整组可撤销）。
+// 拖动结束上报的一条关键帧位移 一次拖动可能带多个关键帧
+// 编辑器据此合成一条复合命令（整组可撤销）
 struct KeyMove
 {
     int track = -1;
@@ -33,15 +33,15 @@ struct KeyMove
     float to = 0.0f;
 };
 
-// 关键帧引用（轨道索引 + 时间）。
+// 关键帧引用（轨道索引 + 时间）
 struct KeyRef
 {
     int track = -1;
     float time = 0.0f;
 };
 
-// 时间轴编辑视图：标尺 + 按节点分组的轨道 + 关键帧 + 播放头。
-// 只依赖 model::Timeline/Scene；点击标尺 seek，拖动关键帧改时间。
+// 时间轴编辑视图：标尺 + 按节点分组的轨道 + 关键帧 + 播放头
+// 只依赖 model::Timeline/Scene；点击标尺 seek 拖动关键帧改时间
 class TimelineView : public Node
 {
 public:
@@ -57,7 +57,7 @@ public:
     }
     model::Timeline* timeline() const { return timeline_; }
 
-    // 节点名与属性名用于行标签；空指针时退回 id。
+    // 节点名与属性名用于行标签；空指针时退回 id
     void set_scene(const scene::Scene* scene) { scene_ = scene; }
 
     void set_time(float seconds) { playhead_ = std::max(0.0f, seconds); }
@@ -98,17 +98,17 @@ public:
     {
         move_end_ = std::move(handler);
     }
-    // 单条删除（兼容旧调用）：右键/Delete 时逐条上报。
+    // 单条删除（兼容旧调用）：右键/Delete 时逐条上报
     void set_on_remove_key(std::function<void(int, float)> handler)
     {
         remove_key_ = std::move(handler);
     }
-    // 批量删除：优先于单条回调；一次删除多选时只产生一条复合命令。
+    // 批量删除：优先于单条回调；一次删除多选时只产生一条复合命令
     void set_on_remove_keys(std::function<void(const std::vector<KeyRef>&)> handler)
     {
         remove_keys_ = std::move(handler);
     }
-    // 双击轨道空白：在该时间点添加关键帧。
+    // 双击轨道空白：在该时间点添加关键帧
     void set_on_add_key(std::function<void(int, float)> handler)
     {
         add_key_ = std::move(handler);
@@ -133,7 +133,7 @@ public:
     bool on_scroll(glm::vec2 pos, glm::vec2 delta) override;
     bool on_key_down(event::KeyCode key, event::Modifier mods) override;
 
-    // 行布局：header + property，y 已含滚动偏移。
+    // 行布局：header + property y 已含滚动偏移
     struct Row
     {
         bool header = false;
@@ -151,7 +151,7 @@ private:
         bool valid() const { return track >= 0; }
     };
 
-    // 拖动中的关键帧：origin 是拖动前时间，current 是当前位置。
+    // 拖动中的关键帧：origin 是拖动前时间 current 是当前位置
     struct DragOrigin
     {
         int track = -1;

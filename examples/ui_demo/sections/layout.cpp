@@ -1,4 +1,4 @@
-// 布局 / 容器与视图 两个分区。
+// 布局 / 容器与视图 两个分区
 #include "sections/sections.hpp"
 
 #include "ui/widgets/composites/tab_view.hpp"
@@ -26,7 +26,7 @@ ui::ColorRect& cell(ui::Node& parent, glm::vec4 color, float w = 0.0f, float h =
     auto rect = std::make_unique<ui::ColorRect>(0.0f, 0.0f, w, h, color);
     auto& ref = *rect;
     if (w <= 0.0f || h <= 0.0f) {
-        // 没有显式尺寸时给一个默认首选大小，方便在流式布局里观察间距。
+        // 没有显式尺寸时给一个默认首选大小 方便在流式布局里观察间距
         ref.set_preferred_size({w > 0.0f ? w : 48.0f, h > 0.0f ? h : 24.0f});
     }
     parent.add(std::move(rect));
@@ -146,7 +146,7 @@ void build_containers(Demo& demo, ui::Vbox& column)
     auto view = std::make_unique<ui::TabView>();
     view->set_fill(true, false);
     view->set_min_size({0.0f, 150.0f});
-    // 页面按内容高度量（不铺满滚动内容区，否则单页面会把整页撑高）。
+    // 页面按内容高度量（不铺满滚动内容区 否则单页面会把整页撑高）
     view->set_page_fill(false);
 
     auto page_one = std::make_unique<ui::Vbox>(0.0f, 0.0f, 0.0f, 0.0f);

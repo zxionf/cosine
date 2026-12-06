@@ -1,11 +1,11 @@
-// UI-51：测量缓存统一的契约测试。
+// UI-51：测量缓存统一的契约测试
 //
-// 改造前三套缓存（Widget 的 constraints+epoch / Label 的文本键 / TreeView 的可见行），
+// 改造前三套缓存（Widget 的 constraints+epoch / Label 的文本键 / TreeView 的可见行）
 // 现在统一成 MeasureCache + 可扩展 MeasureKey：
 //   1. 键语义：布局级输入（constraints/epoch）+ 派生输入（文本哈希/字号/换行…）；
 //   2. 单一存储：invalidate_measure() 能清掉派生类（Label）的缓存；
-//   3. 控件的派生输入变化（改文本）必须 miss，相同输入必须 hit；
-//   4. TreeView 的行缓存挂在同一失效路径上。
+//   3. 控件的派生输入变化（改文本）必须 miss 相同输入必须 hit；
+//   4. TreeView 的行缓存挂在同一失效路径上
 #include "ui/system/uicontext.hpp"
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/layout/measure_cache.hpp"
@@ -39,7 +39,7 @@ void check(bool ok, const char* name, const std::string& detail = std::string())
     std::printf("FAIL    %s -- %s\n", name, detail.c_str());
 }
 
-// 暴露受保护的缓存接口，用于断言命中语义。
+// 暴露受保护的缓存接口 用于断言命中语义
 class CacheProbe : public ui::Node
 {
 public:
@@ -74,8 +74,8 @@ public:
     }
 };
 
-// 最小图集：Label 只有拿到 FontAtlas 才会走带缓存的测量路径。
-// 图集经 UIContext 注入到控件（不再有进程级默认图集）。
+// 最小图集：Label 只有拿到 FontAtlas 才会走带缓存的测量路径
+// 图集经 UIContext 注入到控件（不再有进程级默认图集）
 struct AtlasRig
 {
     graphics::FontAtlas atlas;
@@ -92,7 +92,7 @@ struct AtlasRig
 };
 } // namespace
 
-// 1) 键语义：同一轮 + 同约束 + 同派生输入 = hit；任何一项变 = miss。
+// 1) 键语义：同一轮 + 同约束 + 同派生输入 = hit；任何一项变 = miss
 void test_key_semantics()
 {
     CacheProbe probe;
@@ -120,7 +120,7 @@ void test_key_semantics()
     check(ui::measure_hash_text("abc") == ui::measure_hash_text("abc"), "text hash is stable");
 }
 
-// 2) 单一存储：invalidate_measure() 清掉的是同一份缓存。
+// 2) 单一存储：invalidate_measure() 清掉的是同一份缓存
 void test_single_storage()
 {
     CacheProbe probe;
@@ -133,7 +133,7 @@ void test_single_storage()
     check(!probe.hit(key), "cleared cache no longer hits");
 }
 
-// 3) Label：用同一份缓存，改文本必须 miss，同文本必须 hit。
+// 3) Label：用同一份缓存 改文本必须 miss 同文本必须 hit
 void test_label_uses_unified_cache()
 {
     AtlasRig rig;
@@ -152,7 +152,7 @@ void test_label_uses_unified_cache()
     label.invalidate_measure();
     check(!label.measure_valid(), "invalidate_measure clears Label's cache too");
 
-    // 字号变化（主题字号或显式 set_text_size）也必须 miss。
+    // 字号变化（主题字号或显式 set_text_size）也必须 miss
     label.measure({300.0f, 200.0f});
     check(label.hit_text("changed", label.text_size()), "re-populated after invalidate");
     label.set_text_size(label.text_size() + 4.0f);
@@ -160,7 +160,7 @@ void test_label_uses_unified_cache()
           "font size change misses (theme text_size path)");
 }
 
-// 4) TreeView：行缓存挂在同一失效路径上（invalidate_measure 也丢行缓存）。
+// 4) TreeView：行缓存挂在同一失效路径上（invalidate_measure 也丢行缓存）
 void test_tree_view_shares_invalidation()
 {
     auto make_node = [](std::string name) {
@@ -183,7 +183,7 @@ void test_tree_view_shares_invalidation()
     check(tree.visible_count() == before, "visible rows are recomputed to the same count");
 }
 
-// 5) 缓存不再让控件体积失控（MeasureKey 内不放 std::string）。
+// 5) 缓存不再让控件体积失控（MeasureKey 内不放 std::string）
 void test_cache_key_is_compact()
 {
     static_assert(sizeof(ui::MeasureKey) <= 64, "MeasureKey 必须 ≤64 B（文本用哈希而非 std::string）");

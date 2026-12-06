@@ -34,7 +34,7 @@ enum class KeyCode : int
     F10,
     F11,
     F12,
-    // A..Z 连续：快捷键解析与平台映射可以按偏移算。
+    // A..Z 连续：快捷键解析与平台映射可以按偏移算
     A, B, C, D, E, F, G, H, I, J, K, L, M,
     N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
     Digit0,

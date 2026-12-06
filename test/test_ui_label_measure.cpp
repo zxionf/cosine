@@ -24,7 +24,7 @@ FontAtlas make_atlas(float advance_ratio)
     std::vector<unsigned char> bitmap(8 * 10, 200);
     const bool added = atlas.add_glyph(U'A', bitmap.data(), 8, 10, 8, advance_ratio, 0.1f, 0.7f, 10.0f);
     assert(added);
-    // 同字形再补一档 20 号，用于验证「字号变化使缓存失效」。
+    // 同字形再补一档 20 号 用于验证「字号变化使缓存失效」
     const bool added20 = atlas.add_glyph(U'A', bitmap.data(), 8, 10, 8, advance_ratio, 0.1f, 0.7f, 20.0f);
     assert(added20);
     return atlas;
@@ -40,13 +40,13 @@ float glyph_x(const DrawList& list)
     return min_x;
 }
 
-// 切换图集后缓存必须失效：同一个 Label 的测量结果要跟着图集走。
+// 切换图集后缓存必须失效：同一个 Label 的测量结果要跟着图集走
 void test_cache_invalidated_on_atlas_switch()
 {
     FontAtlas atlas_a = make_atlas(0.6f);
     FontAtlas atlas_b = make_atlas(0.9f);
 
-    // 图集经 context 注入：换指针即等于换资源，测量缓存按 resource 失效。
+    // 图集经 context 注入：换指针即等于换资源 测量缓存按 resource 失效
     xel::ui::UIContext ctx;
     ctx.font_atlas = &atlas_a;
     xel::ui::Label label("AA");
@@ -56,12 +56,12 @@ void test_cache_invalidated_on_atlas_switch()
     const auto a = label.measure({1000.0f, 1000.0f});
     assert(std::fabs(a.x - 12.0f) < kEps);
 
-    // 换图集：advance 0.9 → 宽 18。
+    // 换图集：advance 0.9 → 宽 18
     ctx.font_atlas = &atlas_b;
     const auto b = label.measure({1000.0f, 1000.0f});
     assert(std::fabs(b.x - 18.0f) < kEps);
 
-    // 切回：应重新计算回 12，而不是复用 18。
+    // 切回：应重新计算回 12 而不是复用 18
     ctx.font_atlas = &atlas_a;
     const auto again = label.measure({1000.0f, 1000.0f});
     assert(std::fabs(again.x - 12.0f) < kEps);
@@ -112,7 +112,7 @@ void test_cache_invalidated_on_wrap_and_max_lines()
     label.set_text_size(10.0f);
     label.set_wrap(true);
 
-    // 宽度 10、advance 6：每行一个字。
+    // 宽度 10、advance 6：每行一个字
     label.set_max_lines(1);
     const auto one = label.measure({10.0f, 1000.0f});
 
@@ -120,13 +120,13 @@ void test_cache_invalidated_on_wrap_and_max_lines()
     const auto two = label.measure({10.0f, 1000.0f});
     assert(two.y > one.y + 1.0f);
 
-    // 关闭换行后回到单行测量。
+    // 关闭换行后回到单行测量
     label.set_wrap(false);
     const auto flat = label.measure({10.0f, 1000.0f});
     assert(std::fabs(flat.x - 24.0f) < kEps);
 }
 
-// 左对齐不测量：绘制原点就是控件左边（加 bearing），与既有行为一致。
+// 左对齐不测量：绘制原点就是控件左边（加 bearing） 与既有行为一致
 void test_left_align_skips_measure()
 {
     FontAtlas atlas = make_atlas(0.6f);
@@ -144,7 +144,7 @@ void test_left_align_skips_measure()
     assert(std::fabs(glyph_x(list) - 101.0f) < kEps);
 }
 
-// 居中仍按文本宽度偏移，且与 measure 结果一致。
+// 居中仍按文本宽度偏移 且与 measure 结果一致
 void test_center_uses_measured_width()
 {
     FontAtlas atlas = make_atlas(0.6f);

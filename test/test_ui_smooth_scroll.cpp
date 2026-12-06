@@ -17,7 +17,7 @@ bool nearly(float a, float b)
     return std::fabs(a - b) < 1e-2f;
 }
 
-// 内容高 400、视口 100 的 ScrollView。
+// 内容高 400、视口 100 的 ScrollView
 std::unique_ptr<xel::ui::ScrollView> make_scroll()
 {
     auto scroll = std::make_unique<xel::ui::ScrollView>();
@@ -42,7 +42,7 @@ void test_smooth_defers_offset()
     assert(nearly(scroll->scroll_offset(), 0.0f));
     assert(scroll->on_scroll({50.0f, 50.0f}, {0.0f, -1.0f}));
 
-    // 滚轮只改目标，实际位置还没动。
+    // 滚轮只改目标 实际位置还没动
     assert(nearly(scroll->scroll_offset(), 0.0f));
     assert(nearly(scroll->scroll_target().y, 40.0f));
 
@@ -76,11 +76,11 @@ void test_clamp_target()
 {
     auto scroll = make_scroll();
 
-    // 往上滚出范围：目标被 clamp 到 0。
+    // 往上滚出范围：目标被 clamp 到 0
     scroll->on_scroll({50.0f, 50.0f}, {0.0f, 5.0f});
     assert(nearly(scroll->scroll_target().y, 0.0f));
 
-    // 大量向下滚：目标不超过 max_scroll。
+    // 大量向下滚：目标不超过 max_scroll
     for (int i = 0; i < 50; ++i) scroll->on_scroll({50.0f, 50.0f}, {0.0f, -1.0f});
     const float max = 400.0f - scroll->viewport_size().y;
     assert(nearly(scroll->scroll_target().y, max));
@@ -101,7 +101,7 @@ void test_framerate_independent()
     a->on_scroll({50.0f, 50.0f}, {0.0f, -1.0f});
     b->on_scroll({50.0f, 50.0f}, {0.0f, -1.0f});
 
-    // 同样 0.32 秒，不同 dt 分割。
+    // 同样 0.32 秒 不同 dt 分割
     for (int i = 0; i < 20; ++i) a->update(0.016f);
     for (int i = 0; i < 8; ++i) b->update(0.04f);
 
@@ -119,14 +119,14 @@ void test_fast_mode_converges_sooner()
     fast->on_scroll({50.0f, 50.0f}, {0.0f, -3.0f});
     const float target = fast->scroll_target().y;
 
-    // 同样 0.096 秒：Fast 因为时间常数更小，应走得更远。
+    // 同样 0.096 秒：Fast 因为时间常数更小 应走得更远
     for (int i = 0; i < 6; ++i) {
         smooth->update(0.016f);
         fast->update(0.016f);
     }
     assert(fast->scroll_offset() > smooth->scroll_offset());
 
-    // 停止输入后 0.1s 再加速收尾，最终吸附到目标。
+    // 停止输入后 0.1s 再加速收尾 最终吸附到目标
     for (int i = 0; i < 40; ++i) fast->update(0.016f);
     assert(nearly(fast->scroll_offset(), target));
 }

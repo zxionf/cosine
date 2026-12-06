@@ -4,10 +4,10 @@
 
 namespace xel::ui
 {
-// 交互状态：一个控件「现在处于什么状态」的唯一所有者。
+// 交互状态：一个控件「现在处于什么状态」的唯一所有者
 //
-// 为什么把 state() 放在这里：控制状态 → 样式状态的映射只应有一份定义，
-// 否则每加一个控件都会再抄一遍优先级顺序。
+// 为什么把 state() 放在这里：控制状态 → 样式状态的映射只应有一份定义
+// 否则每加一个控件都会再抄一遍优先级顺序
 struct Interaction
 {
     bool enabled = true;   // 可交互（禁用 = 灰显 + 不接事件）
@@ -17,7 +17,7 @@ struct Interaction
     bool selected = false; // 选中态（列表/页签/单选的语义投影）
     bool focused = false;  // 拥有键盘焦点（由 UISystem 写入）
 
-    // 交互状态 → 样式状态。优先级与 style.hpp 的 control_state() 完全一致：
+    // 交互状态 → 样式状态 优先级与 style.hpp 的 control_state() 完全一致：
     //   Disabled > Pressed > Hovered > Checked > Normal
     ControlState state(bool checked = false) const
     {

@@ -46,12 +46,12 @@ public:
     const std::string& text() const { return text_; }
     void set_on_change(std::function<void(const std::string&)> handler) { handler_ = std::move(handler); }
 
-    // 多行模式：Enter 换行、Up/Down 跨行、Home/End 行内跳转。
+    // 多行模式：Enter 换行、Up/Down 跨行、Home/End 行内跳转
     void set_multiline(bool multiline)
     {
         multiline_ = multiline;
         if (!multiline_) {
-            // 切回单行时把换行折叠成空格，避免出现无法导航的隐藏行。
+            // 切回单行时把换行折叠成空格 避免出现无法导航的隐藏行
             std::replace(text_.begin(), text_.end(), '\n', ' ');
             cursor_ = std::min(cursor_, text_.size());
             anchor_ = std::min(anchor_, text_.size());
@@ -61,7 +61,7 @@ public:
     }
     bool multiline() const { return multiline_; }
 
-    // 多行模式的高度上限（0 表示不限，按行数增长）。
+    // 多行模式的高度上限（0 表示不限 按行数增长）
     void set_preferred_size(glm::vec2 size)
     {
         preferred_width_ = size.x;
@@ -107,10 +107,10 @@ public:
 
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
         // 编辑中始终用强调色标出边框（鼠标点击进入编辑也应可见）；
-        // 焦点环只在键盘操作期间叠加，两者职责不同。
+        // 焦点环只在键盘操作期间叠加 两者职责不同
         const BoxStyle style = visual_style(StyleRole::Input, input.state(is_focused()));
         const float radius = corner_radius(style.radius);
-        // 框 + 边框 + 焦点环走绘制部件。
+        // 框 + 边框 + 焦点环走绘制部件
         paint::box_with_focus(list, Rect{{bounds.x, bounds.y}, {bounds.z, bounds.w}}, style, radius,
                               ui_theme(), focus_visible());
 
@@ -336,11 +336,11 @@ private:
     void draw_single_line(graphics::DrawList& list, float font_size, float pad, float line) const
     {
         const auto& t = ui_theme();
-        // 文字色取 Input 角色（已按 Disabled 切换）。
+        // 文字色取 Input 角色（已按 Disabled 切换）
         const BoxStyle text_style = visual_style(StyleRole::Input, input.state(is_focused()));
         auto* atlas = font_atlas();
-        // 用字体行高而不是字号来垂直居中；不要再 max(pad, ...)，
-        // 否则行高小于可用高度时会被推到偏下的位置。
+        // 用字体行高而不是字号来垂直居中；不要再 max(pad, ...)
+        // 否则行高小于可用高度时会被推到偏下的位置
         const float line_h = line_height();
         const float text_y = bounds_.pos.y + std::max(0.0f, (bounds_.size.y - line_h) * 0.5f);
         const float viewport_w = std::max(0.0f, bounds_.size.x - pad * 2.0f);
@@ -372,7 +372,7 @@ private:
         }
 
         if (is_focused()) {
-            // 光标与选区都以行盒为基准，视觉上与文字居中对齐。
+            // 光标与选区都以行盒为基准 视觉上与文字居中对齐
             const float cursor_y = text_y + (line_h - font_size) * 0.5f;
             graphics::Rectangle cursor_bar{
                 bounds_.pos.x + pad + cursor_px - scroll, cursor_y, 1.0f, font_size, t.text_input_cursor};
@@ -390,7 +390,7 @@ private:
         const std::size_t cursor_line = line_of(cursor_);
         const float cursor_x = prefix_width(cursor_, font_size);
 
-        // 水平滚动只影响当前行，长行超出部分被裁掉。
+        // 水平滚动只影响当前行 长行超出部分被裁掉
         const float viewport_w = std::max(0.0f, bounds_.size.x - pad * 2.0f);
         float hscroll = 0.0f;
         if (cursor_x > viewport_w) hscroll = cursor_x - viewport_w + 1.0f;
@@ -408,7 +408,7 @@ private:
             const std::size_t end = line_end(row);
             const float row_scroll = (row == cursor_line) ? hscroll : 0.0f;
 
-            // 跨行选区：本行内的交集。
+            // 跨行选区：本行内的交集
             if (sel_lo != sel_hi) {
                 const std::size_t lo = std::max(sel_lo, begin);
                 const std::size_t hi = std::min(sel_hi, end);
@@ -495,7 +495,7 @@ private:
         const std::size_t row = line_of(cursor_);
         const std::size_t last = line_count() - 1;
 
-        // 目标行：clamp 到首/末行。
+        // 目标行：clamp 到首/末行
         std::size_t target = row;
         if (delta < 0) target = row == 0 ? 0 : row - 1;
         if (delta > 0) target = row >= last ? last : row + 1;

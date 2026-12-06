@@ -31,7 +31,7 @@ namespace xel
         inline void error(const Token& token, const std::string& message) {
             if (token.get_type() == Token::Type::TOKEN_EOF)
                 report(token.get_line(), " at end", message);
-            else 
+            else
                 report(token.get_line(), " at '" + token.get_lexeme() + "'", message);
         }
 

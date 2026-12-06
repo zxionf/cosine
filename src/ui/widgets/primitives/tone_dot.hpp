@@ -10,7 +10,7 @@
 
 namespace xel::ui
 {
-// 状态点：只画一个圆点，颜色在 paint 时按当前主题解析
+// 状态点：只画一个圆点 颜色在 paint 时按当前主题解析
 class ToneDot : public Node
 {
 public:

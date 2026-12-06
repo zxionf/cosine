@@ -1,4 +1,4 @@
-// 设置持久化：key=value 往返（含颜色/布局/字符串）。
+// 设置持久化：key=value 往返（含颜色/布局/字符串）
 #include "cosine/settings/settings_io.hpp"
 
 #include <cassert>
@@ -48,7 +48,7 @@ int main()
     assert(loaded.property_width == original.property_width);
     assert(loaded.timeline_ratio == original.timeline_ratio);
 
-    // 缺失文件：返回 false，设置保持默认。
+    // 缺失文件：返回 false 设置保持默认
     std::error_code ec;
     std::filesystem::remove(path, ec);
     editor::EditorSettings untouched;

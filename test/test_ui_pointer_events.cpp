@@ -14,7 +14,7 @@ namespace
 {
 using namespace xel;
 
-// 固定尺寸的探针控件：记录收到的事件序列，不参与真实布局。
+// 固定尺寸的探针控件：记录收到的事件序列 不参与真实布局
 struct Probe : ui::Node
 {
     std::vector<std::string> events;
@@ -43,8 +43,8 @@ struct Probe : ui::Node
     }
 };
 
-// 父容器：用于验证消费后不再冒泡。
-// UI-49：子项存储归基类（adopt），不再自持 kids 并覆写 children()。
+// 父容器：用于验证消费后不再冒泡
+// UI-49：子项存储归基类（adopt） 不再自持 kids 并覆写 children()
 struct Parent : ui::Node
 {
     int double_seen = 0;
@@ -107,7 +107,7 @@ void test_left_click_focuses()
     assert(f.probe->count("up") == 1);
     assert(f.probe->count("click") == 1);
     assert(f.probe->count("right") == 0);
-    // 左键抢焦点。
+    // 左键抢焦点
     assert(f.system->focused() == f.probe);
 }
 
@@ -118,7 +118,7 @@ void test_right_click_does_not_click_or_focus()
 
     assert(f.probe->count("right") == 1);
     assert(f.probe->count("click") == 0);
-    // 右键不改变焦点。
+    // 右键不改变焦点
     assert(f.system->focused() == nullptr);
 }
 
@@ -132,7 +132,7 @@ void test_double_click_within_threshold()
     assert(f.probe->count("click") == 2);
     assert(f.probe->count("double") == 1);
 
-    // 触发后清空：第三次点击不会连续再触发 double。
+    // 触发后清空：第三次点击不会连续再触发 double
     f.click_at({52.0f, 31.0f});
     assert(f.probe->count("double") == 1);
 }
@@ -216,7 +216,7 @@ void test_long_press_cancelled_when_pointer_leaves()
 {
     Fixture f;
     f.mouse(event::InputEvent::Type::MouseButtonDown, {50.0f, 30.0f}, kLeft);
-    // 指针移出探针范围（0..200 × 0..60）。
+    // 指针移出探针范围（0..200 × 0..60）
     f.mouse(event::InputEvent::Type::MouseMove, {300.0f, 200.0f}, kLeft);
 
     f.system->tick(0.7f);
@@ -253,7 +253,7 @@ void test_double_click_is_consumed()
     click({50.0f, 30.0f});
 
     assert(probe->count("double") == 1);
-    // 子控件消费后，父控件不再收到。
+    // 子控件消费后 父控件不再收到
     assert(host->double_seen == 0);
 }
 

@@ -11,7 +11,7 @@ int main(){
     std::shared_ptr<Parser> parser = std::make_shared<Parser>(lexer->get_tokens());
     Evaluator evaluator{};
     evaluator.interpret(parser->parse());
-    
-    
+
+
     return 0;
 }

@@ -39,7 +39,7 @@ void test_keyboard_cycles_palette()
         last = value;
     });
 
-    // 右移 → 第 1 个（黄，g ≈ 0.85）
+    // 右移 → 第 1 个（黄 g ≈ 0.85）
     assert(input.on_key_down(KeyCode::Right, Modifier::None));
     assert(notifications == 1);
     assert(last.g > 0.8f);
@@ -49,13 +49,13 @@ void test_keyboard_cycles_palette()
     assert(notifications == 2);
     assert(last.g < 0.7f);
 
-    // 从第 0 个左移应回绕到最后一个（白，r/g/b 都高）
+    // 从第 0 个左移应回绕到最后一个（白 r/g/b 都高）
     assert(input.on_key_down(KeyCode::Left, Modifier::None));
     assert(input.value().r > 0.85f);
     assert(input.value().b > 0.85f);
 }
 
-// 键盘切色上报 commit（before/after）。
+// 键盘切色上报 commit（before/after）
 void test_keyboard_commit()
 {
     ColorInput input("", 200.0f);

@@ -33,21 +33,21 @@ Fixture make_splitter(Splitter::Orientation orientation = Splitter::Orientation:
     return fixture;
 }
 
-// 比例模式：命中区跟着 ratio 走，拖动改 ratio。
+// 比例模式：命中区跟着 ratio 走 拖动改 ratio
 void test_ratio_mode()
 {
     Fixture f = make_splitter();
     f.splitter->set_ratio(0.30f);
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
 
-    // usable = 1000 - 6 = 994；first = 298.2；手柄在 298.2..304.2。
+    // usable = 1000 - 6 = 994；first = 298.2；手柄在 298.2..304.2
     assert(f.splitter->on_mouse_down({300.0f, 100.0f}, 0));
     assert(f.splitter->on_mouse_move({500.0f, 100.0f}));
     assert(f.splitter->on_mouse_up({500.0f, 100.0f}, 0));
     assert(std::fabs(f.splitter->ratio() - 500.0f / 994.0f) < kEps);
 }
 
-// 固定第一块：命中区在 280 附近（不是 ratio 默认的中间），拖动改第一块宽度。
+// 固定第一块：命中区在 280 附近（不是 ratio 默认的中间） 拖动改第一块宽度
 void test_fixed_first()
 {
     Fixture f = make_splitter();
@@ -56,7 +56,7 @@ void test_fixed_first()
     assert(std::fabs(f.first->width() - 280.0f) < kEps);
     assert(std::fabs(f.second->width() - (994.0f - 280.0f)) < kEps);
 
-    // 中间（ratio 默认 0.5）不应命中——这正是「拖不动」的根因。
+    // 中间（ratio 默认 0.5）不应命中——这正是「拖不动」的根因
     assert(!f.splitter->on_mouse_down({500.0f, 100.0f}, 0));
 
     assert(f.splitter->on_mouse_down({283.0f, 100.0f}, 0));
@@ -66,7 +66,7 @@ void test_fixed_first()
     assert(std::fabs(f.first->width() - 400.0f) < kEps);
 }
 
-// 固定第二块（属性面板）：拖动改第二块宽度，第一块弹性。
+// 固定第二块（属性面板）：拖动改第二块宽度 第一块弹性
 void test_fixed_second()
 {
     Fixture f = make_splitter();
@@ -74,7 +74,7 @@ void test_fixed_second()
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
     assert(std::fabs(f.second->width() - 380.0f) < kEps);
 
-    // 手柄在 994 - 380 = 614 附近。
+    // 手柄在 994 - 380 = 614 附近
     assert(f.splitter->on_mouse_down({617.0f, 100.0f}, 0));
     assert(f.splitter->on_mouse_move({500.0f, 100.0f}));
     assert(f.splitter->on_mouse_up({500.0f, 100.0f}, 0));
@@ -82,7 +82,7 @@ void test_fixed_second()
     assert(std::fabs(f.second->width() - (994.0f - 500.0f)) < kEps);
 }
 
-// 上下分割：固定第一块也走同一套逻辑。
+// 上下分割：固定第一块也走同一套逻辑
 void test_fixed_first_vertical()
 {
     Fixture f = make_splitter(Splitter::Orientation::Vertical);
@@ -90,7 +90,7 @@ void test_fixed_first_vertical()
     f.splitter->arrange({{0.0f, 0.0f}, {400.0f, 600.0f}});
     assert(std::fabs(f.first->height() - 120.0f) < kEps);
 
-    // usable = 600 - 6 = 594；手柄在 120..126。
+    // usable = 600 - 6 = 594；手柄在 120..126
     assert(f.splitter->on_mouse_down({200.0f, 123.0f}, 0));
     assert(f.splitter->on_mouse_move({200.0f, 300.0f}));
     assert(f.splitter->on_mouse_up({200.0f, 300.0f}, 0));
@@ -98,35 +98,35 @@ void test_fixed_first_vertical()
     assert(std::fabs(f.first->height() - 300.0f) < kEps);
 }
 
-// UI-33：分配尊重子项 min_size（ratio 由 min_size 推导）。
+// UI-33：分配尊重子项 min_size（ratio 由 min_size 推导）
 void test_min_size_is_respected()
 {
     Fixture f = make_splitter();
     f.first->set_min_size({300.0f, 0.0f});
     f.second->set_min_size({500.0f, 0.0f});
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
-    // usable = 994；first 至少 300，second 至少 500。
+    // usable = 994；first 至少 300 second 至少 500
     assert(f.first->width() >= 300.0f - kEps);
     assert(f.second->width() >= 500.0f - kEps);
     assert(std::fabs(f.first->width() + f.second->width() - 994.0f) < kEps);
 
-    // 固定像素超出可用空间时被 min_size 夹住，不把另一侧挤成负数。
+    // 固定像素超出可用空间时被 min_size 夹住 不把另一侧挤成负数
     f.splitter->set_fixed_first(900.0f);
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
     assert(f.second->width() >= 500.0f - kEps);
 }
 
-// UI-33：Splitter 先 measure 再 arrange；measure 不再无视约束而返回固定推荐值。
+// UI-33：Splitter 先 measure 再 arrange；measure 不再无视约束而返回固定推荐值
 void test_measure_follows_children()
 {
     Fixture f = make_splitter();
     const glm::vec2 m = f.splitter->measure({1000.0f, 200.0f});
-    // 自然宽 = first 文字宽 + second 文字宽 + handle（6）；至少不是构造期的 400。
+    // 自然宽 = first 文字宽 + second 文字宽 + handle（6）；至少不是构造期的 400
     assert(m.x > 0.0f && m.x < 400.0f);
     assert(m.y <= 200.0f);
 }
 
-// UI-33：Splitter 声明 Clip，内容不溢出时 content_overflows() 为假。
+// UI-33：Splitter 声明 Clip 内容不溢出时 content_overflows() 为假
 void test_overflow_declaration()
 {
     Fixture f = make_splitter();

@@ -1,10 +1,10 @@
-// UI-52：架构规则的守卫测试。
+// UI-52：架构规则的守卫测试
 //
-// 设计文档（.design/ui-redesign.md §3 / §6）把「依赖方向」和几条量化指标写成了契约。
-// 没有断言守着，它们会在下一次改动里悄悄失效——本测试就是那道闸门。
+// 设计文档（.design/ui-redesign.md §3 / §6）把「依赖方向」和几条量化指标写成了契约
+// 没有断言守着 它们会在下一次改动里悄悄失效——本测试就是那道闸门
 //
-// 检查方式：直接读源文件做文本断言（不引入额外工具链，符合 AGENTS 第 9 条）。
-// 源码根目录由 CMake 通过 COSINE_SOURCE_DIR 传入。
+// 检查方式：直接读源文件做文本断言（不引入额外工具链 符合 AGENTS 第 9 条）
+// 源码根目录由 CMake 通过 COSINE_SOURCE_DIR 传入
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -54,7 +54,7 @@ bool contains(const std::string& haystack, const std::string& needle)
     return haystack.find(needle) != std::string::npos;
 }
 
-// 统计某个目录（递归）里所有头/源文件含指定片段的次数。
+// 统计某个目录（递归）里所有头/源文件含指定片段的次数
 int count_occurrences(const fs::path& dir, const std::string& needle, const std::vector<std::string>& exts)
 {
     int total = 0;
@@ -75,15 +75,15 @@ int count_occurrences(const fs::path& dir, const std::string& needle, const std:
     return total;
 }
 
-// 逐行扫描：跳过纯注释行（避免把文档/注释里的文字算成违规）。
-// 去掉行尾注释（处理 `code;  // 说明 children_ …` 这种情况）。
+// 逐行扫描：跳过纯注释行（避免把文档/注释里的文字算成违规）
+// 去掉行尾注释（处理 `code;  // 说明 children_ …` 这种情况）
 std::string strip_line_comment(const std::string& line)
 {
     const std::size_t pos = line.find("//");
     return pos == std::string::npos ? line : line.substr(0, pos);
 }
 
-// 词边界匹配：避免 remove_children_if 这类标识符被当成 children_ 访问。
+// 词边界匹配：避免 remove_children_if 这类标识符被当成 children_ 访问
 bool has_token(const std::string& line, const std::string& token)
 {
     std::size_t pos = 0;
@@ -122,14 +122,14 @@ int count_code_lines_with(const fs::path& dir, const std::string& needle,
 }
 } // namespace
 
-// D1：纯几何/布局工具层不得依赖控件树。
+// D1：纯几何/布局工具层不得依赖控件树
 // 注：`layout_utils.hpp` 不在此列——它的签名就是「对某个 Node 求内容区」（
-// content_rect(const Node&) / place_positioned_children），属于「控件适配层」，
-// 不是几何原语。真正该独立的原语是 rect / align / layout_metrics / layout_budget / measure_cache。
+// content_rect(const Node&) / place_positioned_children） 属于「控件适配层」
+// 不是几何原语 真正该独立的原语是 rect / align / layout_metrics / layout_budget / measure_cache
 void test_geometry_does_not_depend_on_nodes()
 {
-    // UI-53 后纯原语住在 geom/（measure_cache 在 layout/）。
-    // 注意：文件不存在时必须判失败——否则路径写错会让断言“真空通过”。
+    // UI-53 后纯原语住在 geom/（measure_cache 在 layout/）
+    // 注意：文件不存在时必须判失败——否则路径写错会让断言“真空通过”
     const fs::path geom = ui_root() / "geom";
     for (const char* file : {"align.hpp", "rect.hpp", "layout_metrics.hpp", "layout_budget.hpp"}) {
         const fs::path p = geom / file;
@@ -150,10 +150,10 @@ void test_geometry_does_not_depend_on_nodes()
     }
 }
 
-// D3：样式层不得依赖具体控件。
+// D3：样式层不得依赖具体控件
 void test_style_does_not_depend_on_widgets()
 {
-    // UI-53 后样式层住在 ui/style/；逐个文件检查不得 include 具体控件。
+    // UI-53 后样式层住在 ui/style/；逐个文件检查不得 include 具体控件
     const fs::path style = ui_root() / "style";
     if (!fs::exists(style)) {
         check(false, "D3: ui/style/ exists");
@@ -173,9 +173,9 @@ void test_style_does_not_depend_on_widgets()
     }
 }
 
-// D10：不得有进程级可变回退（主题 / 图集指针）。
-// 曾经的 `active_font_atlas()` 与 `ui::Environment` 都是可写全局，谁在什么时候设的不可推理；
-// 现在主题与图集只经 UIContext 注入，无 context 时回退到只读默认主题。
+// D10：不得有进程级可变回退（主题 / 图集指针）
+// 曾经的 `active_font_atlas()` 与 `ui::Environment` 都是可写全局 谁在什么时候设的不可推理；
+// 现在主题与图集只经 UIContext 注入 无 context 时回退到只读默认主题
 void test_graphics_has_no_mutable_globals()
 {
     const std::vector<std::string> exts{".hpp", ".cpp"};
@@ -190,8 +190,8 @@ void test_graphics_has_no_mutable_globals()
           "D10: system/environment.hpp is gone");
 }
 
-// D9：绘制入口唯一——`append_to` 只在 Node 覆写（final），控件只实现 paint(PaintContext&)。
-// 否则每个控件都能绕过上下文，重新去查全局主题 / 全局字体图集。
+// D9：绘制入口唯一——`append_to` 只在 Node 覆写（final） 控件只实现 paint(PaintContext&)
+// 否则每个控件都能绕过上下文 重新去查全局主题 / 全局字体图集
 void test_paint_entry_is_unique()
 {
     const std::vector<std::string> exts{".hpp", ".cpp"};
@@ -206,7 +206,7 @@ void test_paint_entry_is_unique()
         while (std::getline(in, line)) {
             const std::string code = strip_line_comment(line);
             if (code.find("append_to(") == std::string::npos) continue;
-            // 允许调用 append_to（画图元 / 递归子项），只禁「重写它」。
+            // 允许调用 append_to（画图元 / 递归子项） 只禁「重写它」
             if (code.find(" const override") != std::string::npos ||
                 code.find(" const final") != std::string::npos) {
                 ++outside;
@@ -217,8 +217,8 @@ void test_paint_entry_is_unique()
           "hits=" + std::to_string(outside));
 }
 
-// D8：style/ 是纯样式（主题 + 角色解析），不碰绘制；绘制只能住在 paint/。
-// 反向依赖（style → graphics/DrawList）会让“解析样式”与“写入顶点”又混在一起。
+// D8：style/ 是纯样式（主题 + 角色解析） 不碰绘制；绘制只能住在 paint/
+// 反向依赖（style → graphics/DrawList）会让“解析样式”与“写入顶点”又混在一起
 void test_style_does_not_draw()
 {
     const fs::path style = ui_root() / "style";
@@ -238,9 +238,9 @@ void test_style_does_not_draw()
           "hits=" + std::to_string(hits));
 }
 
-// D6：UI 层不得依赖平台后端。
-// 视图尺寸与光标由 app 通过 UISystem::set_viewport / UiHost 注入，
-// 否则会出现「ui 高层直接吃 backend 低层」的反向依赖。
+// D6：UI 层不得依赖平台后端
+// 视图尺寸与光标由 app 通过 UISystem::set_viewport / UiHost 注入
+// 否则会出现「ui 高层直接吃 backend 低层」的反向依赖
 void test_ui_does_not_depend_on_backend()
 {
     const std::vector<std::string> exts{".hpp", ".cpp"};
@@ -249,14 +249,14 @@ void test_ui_does_not_depend_on_backend()
     check(hits == 0, "D6: src/ui does not include backend/* or platform/*",
           "hits=" + std::to_string(hits));
 
-    // ui/system 也不得认识具体控件（调度器只认识 Node）。
+    // ui/system 也不得认识具体控件（调度器只认识 Node）
     const int concrete = count_occurrences(ui_root() / "system", "#include \"ui/widgets/composites/", exts)
         + count_occurrences(ui_root() / "system", "#include \"ui/widgets/views/", exts)
         + count_occurrences(ui_root() / "system", "#include \"ui/widgets/containers/", exts);
     check(concrete == 0, "D6: ui/system does not include concrete widgets",
           "hits=" + std::to_string(concrete));
 
-    // 反向：backend/platform 也不得 include ui/（图集与主题只经接口/上下文注入）。
+    // 反向：backend/platform 也不得 include ui/（图集与主题只经接口/上下文注入）
     const int reverse = count_occurrences(src_root() / "backend", "#include \"ui/", exts)
         + count_occurrences(src_root() / "backend", "../../ui/", exts)
         + count_occurrences(src_root() / "platform", "#include \"ui/", exts);
@@ -264,9 +264,9 @@ void test_ui_does_not_depend_on_backend()
           "hits=" + std::to_string(reverse));
 }
 
-// D7：平台细节只活在 backend/ 与 platform/（窗口实现与 GLFW 挨在一起）。
+// D7：平台细节只活在 backend/ 与 platform/（窗口实现与 GLFW 挨在一起）
 // 应用层（src/*.cpp）与 ui 层都不得直接调 GLFW：窗口、事件、光标均由
-// backend::Window 实现（events::EventSource + 自有回调桥）。
+// backend::Window 实现（events::EventSource + 自有回调桥）
 void test_glfw_is_confined_to_backend()
 {
     int outside = 0;
@@ -288,7 +288,7 @@ void test_glfw_is_confined_to_backend()
 }
 
 // D5（UI-54/R8）：旧路径已彻底清除——ui 根只留 Node 模块（node.hpp/node.cpp）与
-// 语义投影（semantics.hpp），没有 element/ 目录，也没有转发头。
+// 语义投影（semantics.hpp） 没有 element/ 目录 也没有转发头
 void test_shims_are_gone()
 {
     std::vector<std::string> root_files;
@@ -311,7 +311,7 @@ void test_shims_are_gone()
     check(shims == 0, "D5: no forwarding shims left", "found=" + std::to_string(shims));
 }
 
-// D2：基础控件与容器不得反向依赖复合控件/视图。
+// D2：基础控件与容器不得反向依赖复合控件/视图
 void test_lower_layers_do_not_include_upper_layers()
 {
     const std::vector<std::string> exts{".hpp", ".cpp"};
@@ -326,7 +326,7 @@ void test_lower_layers_do_not_include_upper_layers()
           "hits=" + std::to_string(containers_up));
 }
 
-// K2：树存储私有——只有 Node 的实现（ui/node.hpp + ui/node.cpp）能碰 children_。
+// K2：树存储私有——只有 Node 的实现（ui/node.hpp + ui/node.cpp）能碰 children_
 void test_tree_storage_is_private()
 {
     int outside = 0;
@@ -351,7 +351,7 @@ void test_tree_storage_is_private()
           "hits=" + std::to_string(outside));
 }
 
-// K3：几何只能经 set_geometry 写（写点全部在 ui/node.hpp 的入口函数里）。
+// K3：几何只能经 set_geometry 写（写点全部在 ui/node.hpp 的入口函数里）
 void test_geometry_single_write_entry()
 {
     int outside = 0;
@@ -373,8 +373,8 @@ void test_geometry_single_write_entry()
           "outside_hits=" + std::to_string(outside));
 }
 
-// K5：基类虚函数数量上限（布局机制已合并进 Node）。
-// on_event 是唯一的事件入口，17 个钩子是它的默认实现（保留以兼容 33 个控件）。
+// K5：基类虚函数数量上限（布局机制已合并进 Node）
+// on_event 是唯一的事件入口 17 个钩子是它的默认实现（保留以兼容 33 个控件）
 void test_base_virtual_budget()
 {
     int virtuals = 0;
@@ -399,7 +399,7 @@ void test_base_virtual_budget()
           "hooks=" + std::to_string(on_hooks));
 }
 
-// K1/K6：状态与缓存各只有一处。
+// K1/K6：状态与缓存各只有一处
 void test_state_and_cache_ownership()
 {
     const std::vector<std::string> exts{".hpp", ".cpp"};
@@ -416,8 +416,8 @@ void test_state_and_cache_ownership()
 }
 
 // K7（UI-37/UI-56）：布局意图的写入点收敛——`layout_.` 的直接赋值只能出现在
-// LayoutBox（layout/layout_box.hpp）里：set_layout_spec 批量 10 处 + set_absolute_pos 1 处。
-// node.hpp/node.cpp 只转发，不再直接写字段。
+// LayoutBox（layout/layout_box.hpp）里：set_layout_spec 批量 10 处 + set_absolute_pos 1 处
+// node.hpp/node.cpp 只转发 不再直接写字段
 void test_layout_single_writer()
 {
     const auto count_in = [&](const fs::path& rel) {
@@ -443,11 +443,11 @@ void test_layout_single_writer()
           "K7: Node only forwards to LayoutBox, never writes layout_ directly");
 }
 
-// K8：单类结构——`Node` 是唯一元素类型；布局机制不再有第二个类。
-// 「容纳子节点」直接在 Node 上抽象（add → adopt），LeafNode / ContainerNode 已删除。
+// K8：单类结构——`Node` 是唯一元素类型；布局机制不再有第二个类
+// 「容纳子节点」直接在 Node 上抽象（add → adopt） LeafNode / ContainerNode 已删除
 void test_node_single_class()
 {
-    // 树元素、布局节点、控件都是同一个类，不存在需要下行的分层，也没有别名。
+    // 树元素、布局节点、控件都是同一个类 不存在需要下行的分层 也没有别名
     check(sizeof(decltype(std::declval<const xel::ui::Node&>().children()))
               == sizeof(std::vector<std::unique_ptr<xel::ui::Node>>),
           "children() stores Node");
@@ -457,7 +457,7 @@ void test_node_single_class()
     check(!fs::exists(ui_root() / "element"),
           "K8: element/ is gone (node lives at ui/node.hpp)");
 
-    // 中间基类不许复活：头文件不存在，源码里也没有引用。
+    // 中间基类不许复活：头文件不存在 源码里也没有引用
     check(!fs::exists(ui_root() / "node" / "leaf_node.hpp")
               && !fs::exists(ui_root() / "node" / "container_node.hpp"),
           "K8: leaf_node.hpp / container_node.hpp are gone");
@@ -470,7 +470,7 @@ void test_node_single_class()
     check(classes == 0, "K8: LayoutNode class no longer exists",
           "hits=" + std::to_string(classes));
 
-    // 容纳子节点的能力在 Node：add() 默认转发到 adopt()。
+    // 容纳子节点的能力在 Node：add() 默认转发到 adopt()
     const std::string node_text = read_file(ui_root() / "node.hpp");
     check(contains(node_text, "void add(std::unique_ptr<Node> child) { adopt(std::move(child)); }"),
           "K8: Node::add defaults to adopt() (containment lives on Node)");

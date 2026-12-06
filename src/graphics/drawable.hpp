@@ -10,14 +10,14 @@ namespace xel::graphics
 {
 enum class TextureSlot : uint32_t
 {
-    White = 0,   // 1×1 白，纯色图元用它
-    Texture = 1, // 字体图集（历史命名，保留以免改动调用点）
+    White = 0,   // 1×1 白 纯色图元用它
+    Texture = 1, // 字体图集（历史命名 保留以免改动调用点）
 };
 
 // 多纹理槽：
 //   0        White（1×1 白）
 //   1        字体图集
-//   2..15    用户图片，最多 14 张同时在屏
+//   2..15    用户图片 最多 14 张同时在屏
 // 槽号是绘制时的离散维度：同一槽 + 同一裁剪 → 同一批
 constexpr uint32_t kMaxTextureSlots = 16;
 constexpr uint32_t kFirstImageSlot = 2;

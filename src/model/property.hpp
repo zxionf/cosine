@@ -14,7 +14,7 @@ namespace xel::model
 using PropertyId = std::uint32_t;
 inline constexpr PropertyId kInvalidProperty = 0;
 
-// 类型擦除的属性值：覆盖节点上需要被动画 / 序列化的字段。
+// 类型擦除的属性值：覆盖节点上需要被动画 / 序列化的字段
 using PropertyValue =
     std::variant<float, glm::vec2, glm::vec3, glm::vec4, bool, std::string, std::uint32_t>;
 
@@ -29,7 +29,7 @@ enum class PropertyKind
     UInt,
 };
 
-// 内置属性 id 是编译期常量：Scene 的分发用 switch，不需要查表。
+// 内置属性 id 是编译期常量：Scene 的分发用 switch 不需要查表
 namespace prop
 {
 inline constexpr PropertyId Position = 1;
@@ -44,8 +44,8 @@ inline constexpr PropertyId Zoom = 9;
 inline constexpr PropertyId TextureId = 10;
 } // namespace prop
 
-// 名字 ↔ id ↔ 类型 的注册表；内置属性在构造时预注册。
-// id 固定不变，注册表负责稳定名称（序列化 / M5 脚本按名查找）。
+// 名字 ↔ id ↔ 类型 的注册表；内置属性在构造时预注册
+// id 固定不变 注册表负责稳定名称（序列化 / M5 脚本按名查找）
 class PropertyRegistry
 {
 public:
@@ -63,9 +63,9 @@ private:
     std::unordered_map<PropertyId, PropertyKind> kinds_;
 };
 
-// 进程内共享的内置注册表。
+// 进程内共享的内置注册表
 const PropertyRegistry& builtin_properties();
 
-// 类型名（调试与序列化用）。
+// 类型名（调试与序列化用）
 const char* to_string(PropertyKind kind);
 } // namespace xel::model

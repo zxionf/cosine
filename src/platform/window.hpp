@@ -52,7 +52,7 @@ public:
     glm::vec2 take_viewport() override;
     bool quit_requested() const override;
     void request_quit() override;
-    // 取消关闭请求（应用层在关闭确认被拒时调用）。
+    // 取消关闭请求（应用层在关闭确认被拒时调用）
     void cancel_quit();
     void hide();
     bool key_down(event::KeyCode key) const override;

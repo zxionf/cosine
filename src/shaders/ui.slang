@@ -2,10 +2,10 @@ struct VSInput {
     float2 inPos;
     float4 inColor;
     float2 inTexCoord;
-    // 解析形状：half = 未含圆角的外半尺寸；extra = (radius, thickness)。
+    // 解析形状：half = 未含圆角的外半尺寸；extra = (radius, thickness)
     float2 inHalf;
     float2 inExtra;
-    // 图元种类：0 sprite/text，1 圆角矩形，2 圆角环，3 MTSDF 图集。
+    // 图元种类：0 sprite/text 1 圆角矩形 2 圆角环 3 MTSDF 图集
     uint inKind;
 };
 
@@ -31,7 +31,7 @@ struct PushConstants
     float2 scale;
     float2 translate;
     float time;
-    // 1 / pixel_scale：物理像素 → 逻辑像素。只用于 fwidth 退化时的 AA 兜底宽度。
+    // 1 / pixel_scale：物理像素 → 逻辑像素 只用于 fwidth 退化时的 AA 兜底宽度
     float inv_pixel_scale;
 };
 [[vk::push_constant]]
@@ -53,27 +53,27 @@ Sampler2D texture;
 
 // ── SDF 图元 ──────────────────────────────────────────────────────
 //
-// 与 CPU 侧 box 几何一一对应：圆角矩形 / 圆角环 / MTSDF 图集。
-// 覆盖率都按「1 物理像素」过渡：fwidth 给的是每屏幕像素的距离变化，
-// 顶点已经是逻辑坐标，投影会把逻辑像素放大到物理像素，所以换 DPI 不需要
-// 额外参数。
+// 与 CPU 侧 box 几何一一对应：圆角矩形 / 圆角环 / MTSDF 图集
+// 覆盖率都按「1 物理像素」过渡：fwidth 给的是每屏幕像素的距离变化
+// 顶点已经是逻辑坐标 投影会把逻辑像素放大到物理像素 所以换 DPI 不需要
+// 额外参数
 //
-// 但 fwidth 在部分驱动上会退化为 0（quad 边缘的 helper invocation 被 mask 时），
-// 除以 0 会变成硬边。所以兜底一个「半个物理像素」：pc.inv_pixel_scale 把物理像素
-// 换算回逻辑像素（= 1 / pixel_scale），这样高 DPI 下兜底仍是半个物理像素而不是
-// 半个逻辑像素。实测：去掉兜底会改变 0.7% 的像素（最大 120 灰阶）。
+// 但 fwidth 在部分驱动上会退化为 0（quad 边缘的 helper invocation 被 mask 时）
+// 除以 0 会变成硬边 所以兜底一个「半个物理像素」：pc.inv_pixel_scale 把物理像素
+// 换算回逻辑像素（= 1 / pixel_scale） 这样高 DPI 下兜底仍是半个物理像素而不是
+// 半个逻辑像素 实测：去掉兜底会改变 0.7% 的像素（最大 120 灰阶）
 
 float sd_rounded_box(float2 p, float2 half, float r) {
     float2 q = abs(p) - half + r;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 
-// 三通道取中位数（MSDF 重建）；HLSL 没有内置 median。
+// 三通道取中位数（MSDF 重建）；HLSL 没有内置 median
 float msdf_median(float3 c) {
     return max(min(c.r, c.g), min(max(c.r, c.g), c.b));
 }
 
-// 预乘管线：覆盖率要同时乘进 rgb 与 a，否则半透明边缘会发亮。
+// 预乘管线：覆盖率要同时乘进 rgb 与 a 否则半透明边缘会发亮
 float4 premultiply_coverage(float4 color, float coverage) {
     return float4(color.rgb * coverage, color.a * coverage);
 }
@@ -84,19 +84,19 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
         return vertIn.fragColor * texture.Sample(vertIn.fragTexCoord);
     }
 
-    // MTSDF 图集：RGB 是 MSDF（保尖角），A 是真 SDF（像素单位，用于描边/发光）。
+    // MTSDF 图集：RGB 是 MSDF（保尖角） A 是真 SDF（像素单位 用于描边/发光）
     if (vertIn.fragKind == 3u) {
         float4 tex = texture.Sample(vertIn.fragTexCoord);
 
-        // 填充：三通道取中位数重建距离，0.5 = 边界。
+        // 填充：三通道取中位数重建距离 0.5 = 边界
         float sd = msdf_median(tex.rgb);
         float w = max(fwidth(sd), 1e-5);
         float coverage = 1.0 - smoothstep(0.5 - w, 0.5 + w, sd);
 
-        // 描边 / 外扩：用 A 通道的真 SDF。
-        // 烘培时 A = 0.5 + d_px / px_range，所以 (A - 0.5) * px_range 就是
-        // 像素单位的带符号距离（负 = 内部）。outline_px 直接是目标外扩量。
-        // 内部用 MSDF（尖角不圆）、外扩用真 SDF（轮廓平滑）——这就是 MTSDF。
+        // 描边 / 外扩：用 A 通道的真 SDF
+        // 烘培时 A = 0.5 + d_px / px_range 所以 (A - 0.5) * px_range 就是
+        // 像素单位的带符号距离（负 = 内部） outline_px 直接是目标外扩量
+        // 内部用 MSDF（尖角不圆）、外扩用真 SDF（轮廓平滑）——这就是 MTSDF
         float outline_px = vertIn.fragExtra.y;
         if (outline_px > 0.0) {
             float sd_px = (tex.a - 0.5) * vertIn.fragExtra.x;
@@ -107,7 +107,7 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
         return premultiply_coverage(vertIn.fragColor, coverage);
     }
 
-    // 解析形状：uv 是局部坐标（像素），half/radius/thickness 来自顶点。
+    // 解析形状：uv 是局部坐标（像素） half/radius/thickness 来自顶点
     float2 p = vertIn.fragTexCoord;
     float d = sd_rounded_box(p, vertIn.fragHalf, vertIn.fragExtra.x);
     if (vertIn.fragKind == 2u) {

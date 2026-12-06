@@ -22,7 +22,7 @@ public:
     virtual graphics::FontAtlas& font_atlas() = 0;
     virtual const graphics::FrameStats& stats() const = 0;
 
-    // 图片槽：应用层只认这组能力，不依赖具体 Vulkan 实现。
+    // 图片槽：应用层只认这组能力 不依赖具体 Vulkan 实现
     virtual bool upload_texture(std::uint32_t image_index, std::uint32_t width,
                                 std::uint32_t height, const unsigned char* rgba) = 0;
     virtual void clear_texture(std::uint32_t image_index) = 0;

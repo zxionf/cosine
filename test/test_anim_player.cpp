@@ -14,7 +14,7 @@ bool nearly(float a, float b, float eps = 1e-3f)
     return std::fabs(a - b) < eps;
 }
 
-// 构造一个 0→100 的位置轨道。
+// 构造一个 0→100 的位置轨道
 model::Timeline make_timeline(scene::Scene& scene, scene::NodeId node, float duration, bool loop)
 {
     model::Timeline timeline;
@@ -41,12 +41,12 @@ void test_tick_applies_and_fires_once()
     assert(fired == 0);
     player.tick(0.4f); // 0.4 -> 0.8
     assert(fired == 0);
-    player.tick(0.4f); // 0.8 -> 1.2，跨过 1.0
+    player.tick(0.4f); // 0.8 -> 1.2 跨过 1.0
     assert(fired == 1);
-    player.tick(0.4f); // 1.2 -> 1.6，不再触发
+    player.tick(0.4f); // 1.2 -> 1.6 不再触发
     assert(fired == 1);
 
-    // 场景已按时间应用。
+    // 场景已按时间应用
     const auto pos = std::get<glm::vec2>(*scene.get_property(node, model::prop::Position));
     assert(pos.x > 0.0f);
 }
@@ -58,7 +58,7 @@ void test_paused_does_not_advance()
     auto timeline = make_timeline(scene, node, 2.0f, true);
     model::Player player(scene, timeline);
 
-    // 默认未播放。
+    // 默认未播放
     player.tick(1.0f);
     assert(nearly(player.time(), 0.0f));
 
@@ -82,11 +82,11 @@ void test_loop_rearms_events()
     player.add_event(0.5f, [&fired] { ++fired; });
 
     player.play();
-    player.tick(0.6f); // 0.0 -> 0.6，跨过 0.5
+    player.tick(0.6f); // 0.0 -> 0.6 跨过 0.5
     assert(fired == 1);
-    player.tick(0.6f); // 0.6 -> 0.2（回绕），事件 0.5 在区间外
+    player.tick(0.6f); // 0.6 -> 0.2（回绕） 事件 0.5 在区间外
     assert(fired == 1);
-    player.tick(0.4f); // 0.2 -> 0.6，再次跨过 0.5
+    player.tick(0.4f); // 0.2 -> 0.6 再次跨过 0.5
     assert(fired == 2);
 }
 
@@ -104,7 +104,7 @@ void test_seek_does_not_fire_events()
     assert(fired == 0);
     assert(nearly(player.time(), 1.5f));
 
-    // seek 也会应用场景。
+    // seek 也会应用场景
     const auto pos = std::get<glm::vec2>(*scene.get_property(node, model::prop::Position));
     assert(nearly(pos.x, 75.0f));
 }

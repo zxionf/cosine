@@ -78,7 +78,7 @@ int main()
     assert(bounds.size.y == 200.0f);
     assert(table_ptr->header_height() > 0.0f);
 
-    // 点击第三行（行高 28，表头 30）。
+    // 点击第三行（行高 28 表头 30）
     const float row_h = table_ptr->row_height();
     const float body_top = bounds.pos.y + table_ptr->header_height();
     click(ui, {bounds.pos.x + 40.0f, body_top + row_h * 2.5f});
@@ -86,11 +86,11 @@ int main()
     assert(select_calls == 1);
     assert(last_selected == 2);
 
-    // 点击表头不改变选中。
+    // 点击表头不改变选中
     click(ui, {bounds.pos.x + 40.0f, bounds.pos.y + 5.0f});
     assert(table_ptr->selected() == 2);
 
-    // 键盘导航。
+    // 键盘导航
     ui.set_focus(table_ptr);
     ui.dispatch(key(KeyCode::Down));
     assert(table_ptr->selected() == 3);
@@ -101,13 +101,13 @@ int main()
     ui.dispatch(key(KeyCode::Home));
     assert(table_ptr->selected() == 0);
 
-    // 选择越界被 clamp。
+    // 选择越界被 clamp
     table_ptr->set_selected(999);
     assert(table_ptr->selected() == 11);
 
-    // 滚轮滚动：内容高度 12*28=336 > 视口 170。
+    // 滚轮滚动：内容高度 12*28=336 > 视口 170
     table_ptr->set_selected(0);
-    // 离散模式：滚轮立即生效（平滑模式会延迟到下一帧）。
+    // 离散模式：滚轮立即生效（平滑模式会延迟到下一帧）
     table_ptr->set_scroll_mode(xel::ui::ScrollMode::Line);
     const float before = table_ptr->scroll_offset();
     ui.dispatch([] {
@@ -135,18 +135,18 @@ int main()
     click(ui, {bar_x, body_top + 40.0f});
     assert(table_ptr->selected() == selected_before_bar);
 
-    // 键盘选择最后一行应自动滚动到可见。
+    // 键盘选择最后一行应自动滚动到可见
     table_ptr->set_selected(11);
     assert(table_ptr->scroll_offset() > 0.0f);
 
-    // 清空行后 selected 归 -1，且键盘事件不崩。
+    // 清空行后 selected 归 -1 且键盘事件不崩
     table_ptr->clear_rows();
     assert(table_ptr->row_count() == 0);
     assert(table_ptr->selected() == -1);
     ui.dispatch(key(KeyCode::Down));
     assert(table_ptr->selected() == -1);
 
-    // 添加行后可再次选择。
+    // 添加行后可再次选择
     table_ptr->add_row({"only", "row", "1 KB"});
     assert(table_ptr->row_count() == 1);
     table_ptr->set_selected(0);

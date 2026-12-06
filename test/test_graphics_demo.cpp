@@ -1,5 +1,5 @@
-// graphics_demo 的纯逻辑测试：相机换算 + 画布顶点/批次 + 场景注册表。
-// 不需要窗口、GPU 或字体图集（atlas 为 nullptr 时文字入口直接跳过）。
+// graphics_demo 的纯逻辑测试：相机换算 + 画布顶点/批次 + 场景注册表
+// 不需要窗口、GPU 或字体图集（atlas 为 nullptr 时文字入口直接跳过）
 
 #include "camera.hpp"
 #include "canvas.hpp"
@@ -53,7 +53,7 @@ std::string read_file(const fs::path& path)
     return out.str();
 }
 
-// 一个默认相机：世界原点在视口中心，缩放 1。
+// 一个默认相机：世界原点在视口中心 缩放 1
 gdemo::Camera centered(glm::vec2 viewport = {800.0f, 600.0f})
 {
     gdemo::Camera camera;
@@ -61,7 +61,7 @@ gdemo::Camera centered(glm::vec2 viewport = {800.0f, 600.0f})
     return camera;
 }
 
-// 把画布顶点展平，供缩放/坐标比较（批次顺序 = 提交顺序）。
+// 把画布顶点展平 供缩放/坐标比较（批次顺序 = 提交顺序）
 std::vector<xel::graphics::Vertex> flatten(const gdemo::Canvas& canvas)
 {
     std::vector<xel::graphics::Vertex> vertices;
@@ -116,7 +116,7 @@ void test_camera_fit()
     camera.fit(viewport, gdemo::kContentSize);
     check(camera.zoom > 0.0f, "camera: fit produces a positive zoom");
 
-    // 内容四角都在视口内（含边距容差）。
+    // 内容四角都在视口内（含边距容差）
     const glm::vec2 half = gdemo::kContentSize * 0.5f;
     const glm::vec4 bounds = camera.screen_bounds(-half, gdemo::kContentSize);
     check(bounds.x >= -0.5f && bounds.y >= -0.5f, "camera: fitted content starts inside the viewport");
@@ -233,7 +233,7 @@ void test_canvas_outline_bounds()
     check(vertices.size() == 16, "canvas: outline emits four edge quads",
           "verts=" + std::to_string(vertices.size()));
 
-    // 四条边都必须落在矩形包围盒内（不得溢出、不得歪斜）。
+    // 四条边都必须落在矩形包围盒内（不得溢出、不得歪斜）
     float min_x = 1e9f, min_y = 1e9f, max_x = -1e9f, max_y = -1e9f;
     for (const auto& vertex : vertices) {
         min_x = std::min(min_x, vertex.pos.x);
@@ -241,7 +241,7 @@ void test_canvas_outline_bounds()
         max_x = std::max(max_x, vertex.pos.x);
         max_y = std::max(max_y, vertex.pos.y);
     }
-    // 边都是轴对齐矩形：x 只能是 400 / 406 / 494 / 500，y 同理。
+    // 边都是轴对齐矩形：x 只能是 400 / 406 / 494 / 500 y 同理
     bool axis_aligned = true;
     for (const auto& vertex : vertices) {
         const float x = vertex.pos.x;
@@ -257,7 +257,7 @@ void test_canvas_outline_bounds()
     }
     check(axis_aligned, "canvas: outline edges are axis-aligned quads");
 
-    // 每个边 quad 必须是 4 个不同的角点、x/y 各取两个值（否则就是斜边/退化三角形）。
+    // 每个边 quad 必须是 4 个不同的角点、x/y 各取两个值（否则就是斜边/退化三角形）
     bool quads_are_rects = true;
     for (std::size_t q = 0; q + 3 < vertices.size(); q += 4) {
         std::vector<glm::vec2> corners;
@@ -353,7 +353,7 @@ void test_canvas_append_to_deep_copies()
           std::to_string(vertices) + " vs " + std::to_string(canvas.vertex_count()));
     check(indices == canvas.index_count(), "canvas: append_to copies every index");
 
-    // 索引必须整体平移到目标 batch 的顶点基址，否则会画出别的几何。
+    // 索引必须整体平移到目标 batch 的顶点基址 否则会画出别的几何
     bool indices_in_range = true;
     for (const auto& batch : target.batches()) {
         for (const uint32_t index : batch.indices) {
@@ -398,7 +398,7 @@ void test_scene_pages_draw_something()
     }
 }
 
-// GPU 资源页：把传入的纹理清单列出来并逐槽取样（无 GPU 也能构建）。
+// GPU 资源页：把传入的纹理清单列出来并逐槽取样（无 GPU 也能构建）
 void test_scene_gpu_resource_page()
 {
     const int index = gdemo::page_index("gpu");
@@ -430,7 +430,7 @@ void test_scene_gpu_resource_page()
     check(slots.count(0) > 0 && slots.count(1) > 0 && slots.count(2) > 0,
           "gpu page: previews sample the slots they describe");
 
-    // 没后端资源时仍能构建（只画说明），不会崩。
+    // 没后端资源时仍能构建（只画说明） 不会崩
     gdemo::Canvas fallback;
     fallback.begin(nullptr, camera, {1280.0f, 840.0f});
     gdemo::PageContext empty_ctx{fallback, options, {}, nullptr, 0.0f};
@@ -438,7 +438,7 @@ void test_scene_gpu_resource_page()
     check(fallback.vertex_count() > 0, "gpu page: degrades gracefully without resources");
 }
 
-// 字体图集页：有图集时列状态 + 采样图集，没图集时至少画出底板。
+// 字体图集页：有图集时列状态 + 采样图集 没图集时至少画出底板
 void test_scene_font_atlas_page()
 {
     const int index = gdemo::page_index("font");
@@ -453,7 +453,7 @@ void test_scene_font_atlas_page()
     options.grid = false;
     options.axes = false;
 
-    // 手工造一个小图集：不依赖字体文件与 GPU。
+    // 手工造一个小图集：不依赖字体文件与 GPU
     xel::graphics::FontAtlas atlas;
     atlas.begin_generated(256, {}, true, 16);
     std::vector<unsigned char> bitmap(16 * 16, 255);
@@ -475,7 +475,7 @@ void test_scene_font_atlas_page()
     }
     check(samples_atlas, "font page: previews sample the font atlas slot");
 
-    // 无图集时仍然画出底板，不崩也不留空白。
+    // 无图集时仍然画出底板 不崩也不留空白
     gdemo::Canvas bare;
     bare.begin(nullptr, camera, {1280.0f, 840.0f});
     gdemo::PageContext bare_ctx{bare, options, {}, nullptr, 0.0f};
@@ -483,7 +483,7 @@ void test_scene_font_atlas_page()
     check(bare.vertex_count() > 0, "font page: draws a panel even without an atlas");
 }
 
-// 一帧只画当前页：每帧比单独构建该页多出来的顶点只来自背景与参考线。
+// 一帧只画当前页：每帧比单独构建该页多出来的顶点只来自背景与参考线
 void test_scene_draws_only_active_page()
 {
     gdemo::Camera camera = centered({1280.0f, 840.0f});
@@ -581,7 +581,7 @@ void test_scene_hud()
     gdemo::HudInfo info;
     info.fps = 60.0f;
     gdemo::draw_hud(canvas, options, info);
-    // 无 atlas 时文字不画，但 HUD 的底板矩形必须还在（否则导出图会缺条）。
+    // 无 atlas 时文字不画 但 HUD 的底板矩形必须还在（否则导出图会缺条）
     check(canvas.vertex_count() >= 8, "scene: hud draws panels even without a font atlas",
           "verts=" + std::to_string(canvas.vertex_count()));
 }
@@ -602,7 +602,7 @@ void test_sdf_math()
           "sdf: rounded box center distance is -min(half)");
     check(near(rounded_box({10.0f, 0.0f}, half, 2.0f), 0.0f),
           "sdf: rounded box right edge is 0");
-    // 角点距离 = r·(√2 - 1)，因为半径 2 的圆心在 (8, 3)。
+    // 角点距离 = r·(√2 - 1) 因为半径 2 的圆心在 (8, 3)
     check(near(rounded_box({10.0f, 5.0f}, half, 2.0f), 2.0f * 0.41421356f, 0.001f),
           "sdf: rounded box corner distance follows the corner arc");
     check(near(rounded_box({40.0f, 0.0f}, half, 2.0f), 30.0f),
@@ -615,7 +615,7 @@ void test_sdf_math()
     check(near(coverage(0.0f, 0.0f), 0.0f), "sdf: zero step yields no coverage (no divide by zero)");
 }
 
-// SDF 页的采样预算：缩小时格子变粗（顶点变少），放大到上限后饱和。
+// SDF 页的采样预算：缩小时格子变粗（顶点变少） 放大到上限后饱和
 void test_scene_sdf_sampling_budget()
 {
     gdemo::Canvas canvas;
@@ -630,7 +630,7 @@ void test_scene_sdf_sampling_budget()
     gdemo::draw_scene(canvas, options, 0.0f);
     const std::size_t fitted = canvas.vertex_count();
 
-    // 缩得很小：格子变粗 → 几何版不变，SDF 部分变少。
+    // 缩得很小：格子变粗 → 几何版不变 SDF 部分变少
     camera.zoom = 0.1f;
     canvas.begin(nullptr, camera, {1280.0f, 840.0f});
     gdemo::draw_scene(canvas, options, 0.0f);

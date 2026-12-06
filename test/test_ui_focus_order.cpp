@@ -62,7 +62,7 @@ void test_default_tree_order()
 void test_explicit_order()
 {
     Fixture f;
-    // 视觉顺序 a, b, c；显式顺序 c(1) → a(2) → b(3)。
+    // 视觉顺序 a, b, c；显式顺序 c(1) → a(2) → b(3)
     f.c->set_tab_order(1);
     f.a->set_tab_order(2);
     f.b->set_tab_order(3);
@@ -80,7 +80,7 @@ void test_backwards()
     f.a->set_tab_order(2);
     f.b->set_tab_order(3);
 
-    // 无焦点时 Shift+Tab 从末尾开始。
+    // 无焦点时 Shift+Tab 从末尾开始
     f.ui->focus_next(true);
     assert(f.focused() == f.b);
 
@@ -101,7 +101,7 @@ void test_negative_is_skipped()
     assert(order[1] == f.c);
     assert(order[2] == f.a);
 
-    // 程序聚焦仍然允许。
+    // 程序聚焦仍然允许
     f.ui->set_focus(f.b);
     assert(f.focused() == f.b);
 }
@@ -109,7 +109,7 @@ void test_negative_is_skipped()
 void test_mixed_order()
 {
     Fixture f;
-    // 只有 b 显式设置：显式 order 排在未设置之前。
+    // 只有 b 显式设置：显式 order 排在未设置之前
     f.b->set_tab_order(5);
 
     const auto order = f.walk(3);
@@ -133,18 +133,18 @@ void test_radio_group_roving()
     ui::UISystem ui{std::move(root)};
     ui.tick();
 
-    // 组只占一个 Tab 停靠点：子 Radio 不参与 Tab。
+    // 组只占一个 Tab 停靠点：子 Radio 不参与 Tab
     assert(g->focusable());
     for (std::size_t i = 0; i < g->option_count(); ++i) {
         assert(g->option(i)->tab_order() == -1);
     }
 
-    // 组获得焦点时，焦点标记落在选中项。
+    // 组获得焦点时 焦点标记落在选中项
     ui.set_focus(g);
     assert(g->option(0)->is_focused());
     assert(!g->option(1)->is_focused());
 
-    // Down / Up / Home / End 切换选中并带走组内焦点。
+    // Down / Up / Home / End 切换选中并带走组内焦点
     assert(g->on_key_down(event::KeyCode::Down, event::Modifier::None));
     assert(g->selected() == 1);
     assert(!g->option(0)->is_focused());
@@ -166,17 +166,17 @@ void test_radio_group_roving()
     assert(g->option(2)->is_focused());
     assert(!g->option(1)->is_focused());
 
-    // Tab 从组直接跳到下一个控件（不进入组内其它 Radio）。
+    // Tab 从组直接跳到下一个控件（不进入组内其它 Radio）
     ui.set_focus(g);
     ui.focus_next();
     assert(ui.focused() == trailing);
 
-    // 焦点在组内某个 Radio 上（鼠标点击）时，Tab 也跳到组后的控件。
+    // 焦点在组内某个 Radio 上（鼠标点击）时 Tab 也跳到组后的控件
     ui.set_focus(g->option(1));
     ui.focus_next();
     assert(ui.focused() == trailing);
 
-    // 反向同理。
+    // 反向同理
     ui.set_focus(g);
     ui.focus_next(true);
     assert(ui.focused() == trailing);

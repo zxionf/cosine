@@ -16,7 +16,7 @@ ImageSlots::ImageSlots(VulkanContext& context, VulkanResources& resources)
 
 void ImageSlots::create_placeholder()
 {
-    // 8×8 棋盘：未上传的槽显示它，和「纯白纯色」区分开。
+    // 8×8 棋盘：未上传的槽显示它 和「纯白纯色」区分开
     constexpr uint32_t kSize = 8;
     std::array<uint8_t, kSize * kSize * 4> pixels{};
     for (uint32_t y = 0; y < kSize; ++y) {
@@ -70,7 +70,7 @@ bool ImageSlots::upload(uint32_t index, uint32_t width, uint32_t height,
     staging_memory.unmapMemory();
 
     Slot& slot = slots_[index];
-    // 尺寸可变：Vulkan 不能原地改尺寸，先丢掉旧的 view / image / memory。
+    // 尺寸可变：Vulkan 不能原地改尺寸 先丢掉旧的 view / image / memory
     slot.view.clear();
     slot.image.clear();
     slot.memory.clear();

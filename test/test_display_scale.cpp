@@ -1,7 +1,7 @@
-// DisplayScale 契约测试：dpr 与 ui_scale 的换算口径只有一处定义。
+// DisplayScale 契约测试：dpr 与 ui_scale 的换算口径只有一处定义
 //
-// 这两个数字之前散在 Window / UiRuntime / Renderer / Application 四处各算一遍，
-// 这里把「谁乘谁、谁除谁」钉死，避免以后又出现「字模糊 / 命中偏移」。
+// 这两个数字之前散在 Window / UiRuntime / Renderer / Application 四处各算一遍
+// 这里把「谁乘谁、谁除谁」钉死 避免以后又出现「字模糊 / 命中偏移」
 #include "core/display_scale.hpp"
 
 #include <cmath>
@@ -30,7 +30,7 @@ bool near(float a, float b) { return std::fabs(a - b) < 1e-5f; }
 bool near(vec2 a, vec2 b) { return near(a.x, b.x) && near(a.y, b.y); }
 } // namespace
 
-// 1) 默认值与非法输入：垃圾值一律回退到安全默认，而不是把界面缩到最小。
+// 1) 默认值与非法输入：垃圾值一律回退到安全默认 而不是把界面缩到最小
 void test_defaults_and_clamp()
 {
     const DisplayScale identity{};
@@ -52,10 +52,10 @@ void test_defaults_and_clamp()
           "with_ui_scale changes only ui_scale");
 }
 
-// 2) 两条换算路径：物理 → 逻辑（尺寸），窗口 → 逻辑（输入）。
+// 2) 两条换算路径：物理 → 逻辑（尺寸） 窗口 → 逻辑（输入）
 void test_conversions()
 {
-    // 2× 显示器 + 2× 用户比例：1 物理像素 = 0.5 逻辑像素；1 窗口坐标 = 1 逻辑像素。
+    // 2× 显示器 + 2× 用户比例：1 物理像素 = 0.5 逻辑像素；1 窗口坐标 = 1 逻辑像素
     const DisplayScale scale = DisplayScale::make(2.0f, 2.0f);
     check(near(scale.framebuffer_to_logical({800.0f, 600.0f}), {400.0f, 300.0f}),
           "framebuffer size divides by ui_scale only");
@@ -69,7 +69,7 @@ void test_conversions()
           "dpr alone doubles the logical cursor position");
 }
 
-// 3) 增减 ui_scale 与 dpr 的组合口径要能自洽：物理 = 逻辑 × ui_scale。
+// 3) 增减 ui_scale 与 dpr 的组合口径要能自洽：物理 = 逻辑 × ui_scale
 void test_round_trip()
 {
     const DisplayScale scale = DisplayScale::make(1.5f, 1.25f);

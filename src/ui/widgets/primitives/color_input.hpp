@@ -16,9 +16,9 @@
 
 namespace xel::ui
 {
-// 颜色输入：一排预设色块 + 当前色十六进制显示。
-// 点击色块即选中；键盘 Left/Right 在预设间移动。
-// 十六进制文本只读（文本输入留待 TextInput 组合，见 M6.2 边界）。
+// 颜色输入：一排预设色块 + 当前色十六进制显示
+// 点击色块即选中；键盘 Left/Right 在预设间移动
+// 十六进制文本只读（文本输入留待 TextInput 组合 见 M6.2 边界）
 class ColorInput : public Node
 {
 public:
@@ -45,7 +45,7 @@ public:
 
 
     void set_on_change(std::function<void(glm::vec4)> handler) { handler_ = std::move(handler); }
-    // 选中色块：上报 (before, after)，供编辑器生成一条撤销命令。
+    // 选中色块：上报 (before, after) 供编辑器生成一条撤销命令
     void set_on_commit(std::function<void(glm::vec4, glm::vec4)> handler)
     {
         commit_ = std::move(handler);
@@ -53,7 +53,7 @@ public:
 
     glm::vec2 measure(glm::vec2 constraints) override
     {
-        // 面板变窄时跟随可用宽度。
+        // 面板变窄时跟随可用宽度
         const float available = constraints.x;
         const float width = (is_bounded(available) && available > 0.0f)
                                 ? std::min(preferred_width_, available)
@@ -66,7 +66,7 @@ public:
     {
         graphics::DrawList& list = ctx.list;
         const auto& t = ui_theme();
-        // 状态映射统一走 Interaction::state()。
+        // 状态映射统一走 Interaction::state()
         const ControlState state = input.state();
 
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
@@ -87,7 +87,7 @@ public:
                                label_, style.text);
         }
 
-        // 色块矩形统一走 swatch_rect()：像素取整，避免 2px 环落在半像素上造成厚薄不均。
+        // 色块矩形统一走 swatch_rect()：像素取整 避免 2px 环落在半像素上造成厚薄不均
         list.push_clip(bounds);
         for (std::size_t i = 0; i < palette_.size(); ++i) {
             const glm::vec4 rect = swatch_rect(i);
@@ -100,7 +100,7 @@ public:
         }
         list.pop_clip();
 
-        // 右侧十六进制：空间不足时不画，避免和色块挤在一起。
+        // 右侧十六进制：空间不足时不画 避免和色块挤在一起
         const std::string text = hex();
         if (atlas != nullptr) {
             const float text_width = atlas->measure_width(text, t.text_size);
@@ -190,8 +190,8 @@ private:
                            to_byte(color_.b));
     }
 
-    // 色块矩形：绘制与命中共用。位置严格取整，否则 2px 选中环会落在半像素上，
-    // 上/左被削薄、下/右显得厚。
+    // 色块矩形：绘制与命中共用 位置严格取整 否则 2px 选中环会落在半像素上
+    // 上/左被削薄、下/右显得厚
     glm::vec4 swatch_rect(std::size_t index) const
     {
         const auto& t = ui_theme();

@@ -11,8 +11,8 @@
 
 namespace xel::ui
 {
-// 可滚动的面板：面板内是 ScrollView，`add()` 的内容进入滚动区。
-// 用于演示/设置页等"内容可能超出可视高度"的场景。
+// 可滚动的面板：面板内是 ScrollView `add()` 的内容进入滚动区
+// 用于演示/设置页等"内容可能超出可视高度"的场景
 class ScrollPanel : public Panel
 {
 public:
@@ -29,7 +29,7 @@ public:
     Vbox* content() { return content_; }
     const Vbox* content() const { return content_; }
 
-    // 内容进入滚动区；需要固定表头时直接使用 content()->add() 之外的 API。
+    // 内容进入滚动区；需要固定表头时直接使用 content()->add() 之外的 API
     void add(std::unique_ptr<Node> child) override
     {
         content_->add(std::move(child));
@@ -46,11 +46,11 @@ public:
         if (measure_cache_hit(constraints)) return measure_cached();
         const float pad_h = padding_left() + padding_right();
         const float pad_v = padding_top() + padding_bottom();
-        // 宽度有界时按可用宽测量（内容可换行），否则交给内容自然宽。
+        // 宽度有界时按可用宽测量（内容可换行） 否则交给内容自然宽
         const float available_w = is_bounded(constraints.x)
             ? std::max(0.0f, constraints.x - pad_h)
             : kUnbounded;
-        // 高度总是无界：内容高度由内容决定，视口高度由父级安排（ScrollPanel 必须放在有界父容器里）。
+        // 高度总是无界：内容高度由内容决定 视口高度由父级安排（ScrollPanel 必须放在有界父容器里）
         const glm::vec2 inner = Node::measure_child(*content_, {available_w, kUnbounded});
         const glm::vec2 result{inner.x + pad_h, inner.y + pad_v};
         store_measure(constraints, result);
@@ -66,7 +66,7 @@ public:
 
     void invalidate_measure() override
     {
-        // 内容无需递归：measure 缓存带布局轮次键。
+        // 内容无需递归：measure 缓存带布局轮次键
         Node::invalidate_measure();
     }
 

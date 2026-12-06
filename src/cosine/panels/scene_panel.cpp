@@ -85,7 +85,7 @@ void ScenePanel::sync_selection()
         tree_->clear_selection();
         return;
     }
-    // 通知关闭：路径本来就来自 Document，再回调会原地打转。
+    // 通知关闭：路径本来就来自 Document 再回调会原地打转
     tree_->set_selected_path(path, false);
 }
 

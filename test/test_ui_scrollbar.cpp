@@ -40,17 +40,17 @@ int main()
         assert(thumb.pos.y >= track.pos.y - 0.01f);
         assert(thumb.pos.y + thumb.size.y <= track.pos.y + track.size.y + 0.01f);
 
-        // 拖动滑块：向下拖到底，offset 到达最大值。
+        // 拖动滑块：向下拖到底 offset 到达最大值
         const glm::vec2 start{thumb.pos.x + thumb.size.x * 0.5f, thumb.pos.y + thumb.size.y * 0.5f};
         assert(scroll->on_mouse_down(start, 0));
         assert(scroll->scroll_offset() == 0.0f);
         assert(scroll->on_mouse_move({start.x, start.y + 500.0f}));
         assert(scroll->scroll_offset() > 0.0f);
-        // 纵向滚动条占用宽度，viewport 高度仍是 200 → 最大滚动 800。
+        // 纵向滚动条占用宽度 viewport 高度仍是 200 → 最大滚动 800
         assert(std::fabs(scroll->scroll_offset() - 800.0f) < 0.5f);
         assert(scroll->on_mouse_up({start.x, start.y + 500.0f}, 0));
 
-        // 抬起后移动不再改变 offset。
+        // 抬起后移动不再改变 offset
         scroll->set_scroll_offset({0.0f, 0.0f});
         assert(!scroll->on_mouse_move({start.x, start.y + 100.0f}));
         assert(scroll->scroll_offset() == 0.0f);
@@ -62,11 +62,11 @@ int main()
                                   {{0.0f, 0.0f}, {200.0f, 200.0f}});
         const auto track = scroll->scrollbar_track_rect(true);
         const auto thumb = scroll->scrollbar_thumb_rect(true);
-        // 点击滑块下方 → 向下翻页。
+        // 点击滑块下方 → 向下翻页
         assert(scroll->on_mouse_down({track.pos.x + 1.0f, thumb.pos.y + thumb.size.y + 10.0f}, 0));
         assert(scroll->scroll_offset() > 0.0f);
         scroll->set_scroll_offset({0.0f, 1000.0f});
-        // 点击滑块上方 → 向上翻页。
+        // 点击滑块上方 → 向上翻页
         assert(scroll->on_mouse_down({track.pos.x + 1.0f, track.pos.y + 1.0f}, 0));
         assert(scroll->scroll_offset() < 800.0f);
     }
@@ -82,7 +82,7 @@ int main()
         const glm::vec2 start{h_thumb.pos.x + h_thumb.size.x * 0.5f, h_thumb.pos.y + h_thumb.size.y * 0.5f};
         assert(scroll->on_mouse_down(start, 0));
         assert(scroll->on_mouse_move({start.x + 400.0f, start.y}));
-        // 双轴时宽高都扣除滚动条占用（1000 - (200 - 10)）。
+        // 双轴时宽高都扣除滚动条占用（1000 - (200 - 10)）
         assert(std::fabs(scroll->scroll_offset_x() - 810.0f) < 1.5f);
         assert(scroll->scroll_offset() == 0.0f);
     }

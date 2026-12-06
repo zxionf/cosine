@@ -12,7 +12,7 @@ class RenderBackend;
 
 namespace xel::editor
 {
-// 把项目渲染成 PNG：静帧（当前时间）或整段帧序列。
+// 把项目渲染成 PNG：静帧（当前时间）或整段帧序列
 bool export_png(backend::RenderBackend& gfx, model::Project& project, const std::string& path,
                 std::string* error = nullptr);
 

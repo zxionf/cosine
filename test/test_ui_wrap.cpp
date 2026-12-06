@@ -23,7 +23,7 @@ void test_wrap_breaks_lines()
         wrap.add(std::make_unique<xel::ui::ColorRect>(0, 0, 30, 20, glm::vec4{1.0f}));
     }
 
-    // 内容宽 100：30 + 5 + 30 + 5 + 30 = 100 刚好放下 3 个，第 4 个换行。
+    // 内容宽 100：30 + 5 + 30 + 5 + 30 = 100 刚好放下 3 个 第 4 个换行
     const glm::vec2 size = wrap.measure({100.0f, 1.0e9f});
     assert(nearly(size.y, 45.0f)); // 20 + 5 + 20
 
@@ -62,7 +62,7 @@ void test_row_align_center()
 
     wrap.arrange({{0.0f, 0.0f}, {100.0f, 40.0f}});
     const auto& c = wrap.children();
-    // 行宽 65，剩余 35 → 居中偏移 17.5。
+    // 行宽 65 剩余 35 → 居中偏移 17.5
     assert(nearly(c[0]->x(), 17.5f));
     assert(nearly(c[1]->x(), 52.5f));
 }
@@ -93,7 +93,7 @@ void test_row_align_space_between()
 
     wrap.arrange({{0.0f, 0.0f}, {100.0f, 40.0f}});
     const auto& c = wrap.children();
-    // 剩余 35 全部进入间隙：5 + 35 = 40。
+    // 剩余 35 全部进入间隙：5 + 35 = 40
     assert(nearly(c[0]->x(), 0.0f));
     assert(nearly(c[1]->x(), 70.0f));
 }
@@ -108,7 +108,7 @@ void test_cross_align_center()
 
     wrap.arrange({{0.0f, 0.0f}, {100.0f, 40.0f}});
     const auto& c = wrap.children();
-    // 行高 40，20 高的子项垂直居中 → y = 10。
+    // 行高 40 20 高的子项垂直居中 → y = 10
     assert(nearly(c[0]->y(), 10.0f));
     assert(nearly(c[1]->y(), 0.0f));
 }
@@ -123,7 +123,7 @@ void test_oversized_child_own_row()
 
     wrap.arrange({{0.0f, 0.0f}, {100.0f, 100.0f}});
     const auto& c = wrap.children();
-    // 超宽子项独占一行，x 不为负；后续子项换到下一行。
+    // 超宽子项独占一行 x 不为负；后续子项换到下一行
     assert(nearly(c[0]->x(), 0.0f) && nearly(c[0]->y(), 0.0f));
     assert(nearly(c[1]->x(), 0.0f) && nearly(c[1]->y(), 25.0f));
 }
@@ -147,11 +147,11 @@ void test_empty_wrap()
     xel::ui::Wrap wrap{0.0f, 0.0f, 100.0f, 100.0f};
     wrap.set_padding(0.0f);
     const glm::vec2 size = wrap.measure({100.0f, 100.0f});
-    // 有限约束下块级容器占满可用宽；没有子项时高度为 0。
+    // 有限约束下块级容器占满可用宽；没有子项时高度为 0
     assert(nearly(size.x, 100.0f) && nearly(size.y, 0.0f));
     wrap.arrange({{0.0f, 0.0f}, {100.0f, 100.0f}});
 
-    // 零间距与负间距不应死循环或产生负坐标。
+    // 零间距与负间距不应死循环或产生负坐标
     wrap.set_spacing(-2.0f);
     wrap.add(std::make_unique<xel::ui::ColorRect>(0, 0, 30, 20, glm::vec4{1.0f}));
     wrap.arrange({{0.0f, 0.0f}, {100.0f, 100.0f}});

@@ -31,7 +31,7 @@ namespace xel
 
             void add_token(Token::Type type);
             void add_token(Token::Type type, const var& literal);
-            
+
         private:
             std::string source;
             std::list<Token> tokens;

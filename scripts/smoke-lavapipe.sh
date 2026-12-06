@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # 用 lavapipe（Mesa 软件 Vulkan）做一次有限时长的渲染冒烟：
-# - 需要可用的 ICD 与显示环境（Wayland/X11）；缺失时 skip。
-# - 依次运行 examples/ 下的 demo，检查日志不含 validation error。
+# - 需要可用的 ICD 与显示环境（Wayland/X11）；缺失时 skip
+# - 依次运行 examples/ 下的 demo 检查日志不含 validation error
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build="${COSINE_BUILD_DIR:-${root}/build-ci}"
@@ -70,7 +70,7 @@ for demo in "${demos[@]}"; do
     status=$?
     set -e
 
-    # timeout 结束进程是预期的正常路径。
+    # timeout 结束进程是预期的正常路径
     if [ "${status}" -ne 0 ] && [ "${status}" -ne 124 ]; then
         echo "fail: ${demo} exited with ${status}"
         cat "${log}"

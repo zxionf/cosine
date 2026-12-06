@@ -36,7 +36,7 @@ void test_half_opacity_scales_all_channels()
     list.pop_opacity();
 
     const auto& v = list.batches().front().vertices;
-    // 预乘 alpha：四个通道同乘 0.5。
+    // 预乘 alpha：四个通道同乘 0.5
     if (!near(v[0].color.r, 0.5f)) std::fprintf(stderr, "r not scaled\n");
     if (!near(v[0].color.a, 0.5f)) std::fprintf(stderr, "a not scaled\n");
     std::printf("half opacity ok\n");
@@ -86,7 +86,7 @@ void test_clamped_to_unit_range()
 {
     graphics::DrawList list;
     list.set_full_clip({0.0f, 0.0f, 640.0f, 480.0f});
-    list.push_opacity(2.0f); // 超过 1 应被夹住，不会让颜色变亮
+    list.push_opacity(2.0f); // 超过 1 应被夹住 不会让颜色变亮
     graphics::Rectangle{0.0f, 0.0f, 10.0f, 10.0f, {0.5f, 0.5f, 0.5f, 1.0f}}.append_to(list);
     list.pop_opacity();
 

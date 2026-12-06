@@ -7,8 +7,8 @@
 
 namespace xel::ui::detail
 {
-// 浮层定位：优先放在锚点下方 放不下就翻到上方 最后夹在 viewport 内。
-// size 是期望尺寸 返回值可能更矮 调用方据此启用内部滚动。
+// 浮层定位：优先放在锚点下方 放不下就翻到上方 最后夹在 viewport 内
+// size 是期望尺寸 返回值可能更矮 调用方据此启用内部滚动
 inline Rect place_popup(Rect anchor, glm::vec2 size, glm::vec2 viewport, float gap, float margin)
 {
     const float max_w = std::max(0.0f, viewport.x - margin * 2.0f);

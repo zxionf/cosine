@@ -81,10 +81,10 @@ bool Editor::handle_key(const event::InputEvent& event)
     const ui::Node* focused = uisys_ != nullptr ? uisys_->focused() : nullptr;
     const ui::NodeRole role = focused != nullptr ? focused->semantics_role() : ui::NodeRole::Custom;
 
-    // 输入框拥有全部按键：快捷键让路（Ctrl+S 之类也先不抢，避免吞字符）。
+    // 输入框拥有全部按键：快捷键让路（Ctrl+S 之类也先不抢 避免吞字符）
     if (role == ui::NodeRole::TextField) return false;
 
-    // 无修饰键的 Space 会激活聚焦控件，不能全局抢走。
+    // 无修饰键的 Space 会激活聚焦控件 不能全局抢走
     if (event.mods == event::Modifier::None && event.key == event::KeyCode::Space) {
         switch (role) {
             case ui::NodeRole::Button:

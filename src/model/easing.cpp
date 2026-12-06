@@ -7,7 +7,7 @@ namespace xel::model
 {
 namespace
 {
-// 单轴三次贝塞尔：p0 = 0、p3 = 1。
+// 单轴三次贝塞尔：p0 = 0、p3 = 1
 float bezier_axis(float s, float p1, float p2)
 {
     const float u = 1.0f - s;
@@ -23,11 +23,11 @@ float CubicBezier::operator()(float x) const
     if (!(x > 0.0f)) return 0.0f; // 同时挡住 NaN
     if (x >= 1.0f) return 1.0f;
 
-    // clamp 控制点保证 x(s) 单调，逆函数唯一。
+    // clamp 控制点保证 x(s) 单调 逆函数唯一
     const float px1 = std::clamp(x1, 0.0f, 1.0f);
     const float px2 = std::clamp(x2, 0.0f, 1.0f);
 
-    // 二分求 s：x(s) = x。24 次迭代精度约 6e-8，足够且不会发散。
+    // 二分求 s：x(s) = x 24 次迭代精度约 6e-8 足够且不会发散
     float lo = 0.0f;
     float hi = 1.0f;
     for (int i = 0; i < 24; ++i) {

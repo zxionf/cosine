@@ -1,6 +1,6 @@
-// ScrollView 在父容器中的尺寸契约回归。
-// 历史 bug：measure() 返回 viewport_（已扣滚动条），父级按窄尺寸摆放，
-// arrange() 里又扣一次 → 控件变窄 + 内容区扣两次。
+// ScrollView 在父容器中的尺寸契约回归
+// 历史 bug：measure() 返回 viewport_（已扣滚动条） 父级按窄尺寸摆放
+// arrange() 里又扣一次 → 控件变窄 + 内容区扣两次
 #include "ui/widgets/containers/scroll_view.hpp"
 #include "ui/widgets/containers/vbox.hpp"
 #include "ui/widgets/primitives/color_rect.hpp"
@@ -22,8 +22,8 @@ bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
 constexpr float kOuterW = 300.0f;
 constexpr float kOuterH = 200.0f;
 
-// 构建一个 Vbox（默认 cross_align = top_center，不拉伸）包住 ScrollView，
-// 内容是一个固定宽高的 ColorRect。
+// 构建一个 Vbox（默认 cross_align = top_center 不拉伸）包住 ScrollView
+// 内容是一个固定宽高的 ColorRect
 struct Fixture
 {
     std::unique_ptr<ui::UISystem> system;
@@ -38,7 +38,7 @@ struct Fixture
 
         auto box = std::make_unique<ui::Vbox>(0.0f, 0.0f, kOuterW, kOuterH);
         box->set_padding(0.0f);
-        // 默认 cross_align = top_center：非 stretch，会暴露 measure 契约错误。
+        // 默认 cross_align = top_center：非 stretch 会暴露 measure 契约错误
         auto view = std::make_unique<ui::ScrollView>();
         scroll = view.get();
         view->set_content(std::make_unique<ui::ColorRect>(0.0f, 0.0f, kOuterW, content_h,
@@ -70,16 +70,16 @@ void test_scrollbar_keeps_widget_width()
 
     const float bar = ui::Theme{}.scrollbar_width + 2.0f;
 
-    // 控件自身仍是父给的可用宽度（不被滚动条挤窄）。
+    // 控件自身仍是父给的可用宽度（不被滚动条挤窄）
     assert(near(f.scroll->bounds().size.x, kOuterW));
-    // 内容可视区只扣一次滚动条宽度。
+    // 内容可视区只扣一次滚动条宽度
     assert(near(f.scroll->viewport_size().x, kOuterW - bar));
     std::printf("scrollbar: widget width kept, viewport deducted once ok\n");
 }
 
 void test_width_stable_across_scrollbar_toggle()
 {
-    // 同一 ScrollView 从「内容矮」变「内容高」，控件宽度不应变化。
+    // 同一 ScrollView 从「内容矮」变「内容高」 控件宽度不应变化
     auto root = std::make_unique<ui::UIRoot>(0.0f, 0.0f, kOuterW, kOuterH);
     ui::UISystem system{std::move(root)};
 
@@ -98,8 +98,8 @@ void test_width_stable_across_scrollbar_toggle()
     assert(near(before, kOuterW));
     assert(!view_ptr->scrollbar_visible(true));
 
-    // 内容变高 → 滚动条出现。
-    // UI-32 后 set_size 只写几何；内容自然尺寸要用 request_size（ScrollView 靠 measure 算内容高）。
+    // 内容变高 → 滚动条出现
+    // UI-32 后 set_size 只写几何；内容自然尺寸要用 request_size（ScrollView 靠 measure 算内容高）
     color_ptr->request_size({kOuterW, 400.0f});
     view_ptr->mark_layout_dirty();
     system.tick();

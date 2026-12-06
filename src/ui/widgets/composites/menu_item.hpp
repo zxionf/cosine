@@ -7,8 +7,8 @@
 
 namespace xel::ui
 {
-// 菜单项：普通项、分隔线（label 为空）、快捷键提示。
-// 递归结构天然支持任意层子菜单；子菜单内容按值持有（菜单项数量少，换来地址稳定）。
+// 菜单项：普通项、分隔线（label 为空）、快捷键提示
+// 递归结构天然支持任意层子菜单；子菜单内容按值持有（菜单项数量少 换来地址稳定）
 struct MenuItem
 {
     std::string label;
@@ -36,7 +36,7 @@ struct MenuItem
         return item;
     }
 
-    // 子菜单项：children 非空时显示右向箭头，悬停/Enter 展开。
+    // 子菜单项：children 非空时显示右向箭头 悬停/Enter 展开
     static MenuItem submenu(std::string label, std::vector<MenuItem> children, bool enabled = true)
     {
         MenuItem item;

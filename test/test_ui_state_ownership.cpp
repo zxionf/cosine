@@ -1,11 +1,11 @@
-// UI-48：部件化就位的契约测试。
+// UI-48：部件化就位的契约测试
 //
-// R2 只做「字段搬家」（22 个平铺字段 → LayoutParams / BoxMetrics / Interaction / StyleState），
-// 行为必须零变化。本测试锁四件事：
-//   1. 部件按值内嵌，不是堆分配（sizeof 与指针相等性）；
+// R2 只做「字段搬家」（22 个平铺字段 → LayoutParams / BoxMetrics / Interaction / StyleState）
+// 行为必须零变化 本测试锁四件事：
+//   1. 部件按值内嵌 不是堆分配（sizeof 与指针相等性）；
 //   2. Interaction::state() 与旧的自由函数 control_state() 在全部 16 种组合下等价；
-//   3. 访问器仍然写/读同一份存储（部件是唯一真相，方法只是转发）；
-//   4. 布局部件与测量契约一致（min/max/pct/fill/aspect 的 clamp 行为不变）。
+//   3. 访问器仍然写/读同一份存储（部件是唯一真相 方法只是转发）；
+//   4. 布局部件与测量契约一致（min/max/pct/fill/aspect 的 clamp 行为不变）
 #include "ui/style/box_metrics.hpp"
 #include "ui/widgets/primitives/progress.hpp"
 #include "ui/input/interaction.hpp"
@@ -36,7 +36,7 @@ void check(bool ok, const char* name, const std::string& detail = std::string())
     std::printf("FAIL    %s -- %s\n", name, detail.c_str());
 }
 
-// 部件是 protected：测试用派生探针暴露只读视图，不改变封装。
+// 部件是 protected：测试用派生探针暴露只读视图 不改变封装
 struct Exposed : ui::Progress
 {
     const ui::LayoutBox& layout_box_part() const { return layout_box_; }
@@ -44,7 +44,7 @@ struct Exposed : ui::Progress
 };
 } // namespace
 
-// 1) 部件是「按值内嵌的小结构」，不是堆分配。
+// 1) 部件是「按值内嵌的小结构」 不是堆分配
 void test_parts_are_inline()
 {
     static_assert(sizeof(ui::Interaction) <= 8, "Interaction 必须是 6 个 bool 的小结构");
@@ -53,19 +53,19 @@ void test_parts_are_inline()
 
     check(sizeof(ui::Interaction) <= 8, "Interaction fits in 8 bytes");
     check(sizeof(ui::BoxMetrics) == 36, "BoxMetrics is 9 floats (padding/override/margin)");
-    // UI-56：Display 从布局意图移到 Node 层（可见性是节点身份属性）。
+    // UI-56：Display 从布局意图移到 Node 层（可见性是节点身份属性）
     check(sizeof(ui::LayoutParams) == 68, "LayoutParams holds layout intent only (Display moved to Node)");
-    // 布局机制已合并进 Node：Widget 是同一个类型。
+    // 布局机制已合并进 Node：Widget 是同一个类型
     check(sizeof(ui::Node) == sizeof(ui::Node), "Widget is Node (single class, no layout layer)");
-    // UI-50 后 StyleState 内嵌 12 个 8 B 槽 + revision，总大小 ≤ 128 B。
+    // UI-50 后 StyleState 内嵌 12 个 8 B 槽 + revision 总大小 ≤ 128 B
     check(sizeof(ui::StyleState) <= 128, "StyleState stays under 128 bytes (inline, no heap)");
     check(sizeof(ui::Node) <= 440, "Widget stays under 440 bytes after inline transition state");
 }
 
-// 状态映射与旧的优先级规则完全等价（UI-52 后自由函数已删除，参考实现就写在这里）。
+// 状态映射与旧的优先级规则完全等价（UI-52 后自由函数已删除 参考实现就写在这里）
 void test_state_mapping_matches_control_state()
 {
-    // 旧 control_state() 的优先级：Disabled > Pressed > Hovered > Checked > Normal。
+    // 旧 control_state() 的优先级：Disabled > Pressed > Hovered > Checked > Normal
     const auto reference = [](bool enabled, bool hovered, bool pressed, bool checked) {
         if (!enabled) return ui::ControlState::Disabled;
         if (pressed) return ui::ControlState::Pressed;
@@ -100,7 +100,7 @@ void test_state_mapping_matches_control_state()
           "Disabled wins over Pressed/Hovered/Checked");
 }
 
-// 3) 访问器与部件是同一份存储（不存在第二套真值）。
+// 3) 访问器与部件是同一份存储（不存在第二套真值）
 void test_accessors_share_storage()
 {
     Exposed widget;
@@ -140,7 +140,7 @@ void test_accessors_share_storage()
     check(!widget.input_part().focused, "on_focus_lost clears Interaction::focused");
 }
 
-// 4) 布局部件的派生量仍与布局契约一致。
+// 4) 布局部件的派生量仍与布局契约一致
 void test_layout_part_derived_values()
 {
     Exposed widget;
@@ -161,7 +161,7 @@ void test_layout_part_derived_values()
     widget.set_display(ui::Node::Display::Flow);
     check(widget.display() == ui::Node::Display::Flow && widget.visible(),
           "Flow display implies visible");
-    // UI-56：Display 从布局意图移到 Node 层（可见性是节点身份属性），布局部件里不再有它。
+    // UI-56：Display 从布局意图移到 Node 层（可见性是节点身份属性） 布局部件里不再有它
     check(widget.display() == ui::Display::Flow, "Display lives on Node, not in LayoutParams");
 }
 

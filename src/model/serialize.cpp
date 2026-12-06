@@ -15,7 +15,7 @@ namespace xel::model
 {
 namespace
 {
-// 文件头常量，见 docs/project_format.md。
+// 文件头常量 见 docs/project_format.md
 constexpr std::uint8_t kMagic[4] = {'C', 'S', 'N', 'P'};
 constexpr std::uint8_t kGuard[4] = {0x0D, 0x0A, 0x1A, 0x0A};
 constexpr std::uint32_t kHeaderSize = 16;
@@ -78,7 +78,7 @@ void put_vec4(std::vector<std::uint8_t>& out, const glm::vec4& v)
     put_f32(out, v.w);
 }
 
-// value_tag 与 docs/project_format.md §4 保持一致；不使用 variant::index()。
+// value_tag 与 docs/project_format.md §4 保持一致；不使用 variant::index()
 void put_value(std::vector<std::uint8_t>& out, const PropertyValue& value)
 {
     std::visit(
@@ -269,7 +269,7 @@ std::vector<std::uint8_t> serialize(const Project& project)
     put_u16(out, 0); // flags：全部保留位为 0
     put_u32(out, kHeaderSize);
 
-    // 节点表：按 id 升序，保证确定性。
+    // 节点表：按 id 升序 保证确定性
     std::vector<const scene::Node*> nodes;
     nodes.reserve(project.scene.size());
     for (const auto& entry : project.scene.nodes()) nodes.push_back(&entry.second);
@@ -296,7 +296,7 @@ std::vector<std::uint8_t> serialize(const Project& project)
         put_f32(out, node->zoom);
         put_str(out, node->name);
         put_str(out, node->text);
-        // 1.1 新增：图片资源路径（稳定标识，texture_id 只是运行时槽号）。
+        // 1.1 新增：图片资源路径（稳定标识 texture_id 只是运行时槽号）
         put_str(out, node->texture_path);
 
         put_u32(out, static_cast<std::uint32_t>(node->children.size()));
@@ -308,7 +308,7 @@ std::vector<std::uint8_t> serialize(const Project& project)
     put_u8(out, project.timeline.loop() ? 1 : 0);
     put_f32(out, project.timeline.time_scale());
 
-    // 轨道表：按 (node, property) 升序。
+    // 轨道表：按 (node, property) 升序
     std::vector<const Track*> tracks;
     tracks.reserve(project.timeline.tracks().size());
     for (const Track& track : project.timeline.tracks()) tracks.push_back(&track);
@@ -333,7 +333,7 @@ std::vector<std::uint8_t> serialize(const Project& project)
         }
     }
 
-    // 1.2：项目设置（画布 / 导出）。
+    // 1.2：项目设置（画布 / 导出）
     put_vec2(out, project.settings.canvas);
     put_vec4(out, project.settings.background);
     put_vec2(out, project.settings.export_size);
@@ -387,7 +387,7 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
         reader.error = "invalid header size " + std::to_string(header_size);
         return finish(false);
     }
-    // 头部可能有未来扩展字段：按 header_size 跳过。
+    // 头部可能有未来扩展字段：按 header_size 跳过
     reader.offset = header_size;
     (void)flags;
 
@@ -416,7 +416,7 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
             || !reader.str(node.name) || !reader.str(node.text)) {
             return finish(false);
         }
-        // 1.1 起有 texture_path；读 1.0 文件时留空，重载后由编辑器按需重新解析。
+        // 1.1 起有 texture_path；读 1.0 文件时留空 重载后由编辑器按需重新解析
         if (minor >= 1 && !reader.str(node.texture_path)) return finish(false);
 
         if (!is_known_node_type(type)) {
@@ -498,7 +498,7 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
         }
     }
 
-    // 1.2：项目设置；1.0/1.1 文件用默认值。
+    // 1.2：项目设置；1.0/1.1 文件用默认值
     if (minor >= 2) {
         ProjectSettings settings;
         std::uint32_t export_fps = 0;
@@ -518,10 +518,10 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
         return finish(false);
     }
 
-    // 先清掉 Scene 构造时自建的 root（id=1），完全按文件内容重建。
+    // 先清掉 Scene 构造时自建的 root（id=1） 完全按文件内容重建
     project.scene.clear();
 
-    // 注意传副本：后面第二遍还要读 loaded[i].children 重建父子关系。
+    // 注意传副本：后面第二遍还要读 loaded[i].children 重建父子关系
     for (const scene::Node& node : loaded) {
         if (project.scene.insert(node) == scene::kInvalidNode) {
             reader.error = "duplicate or invalid node id";
@@ -529,7 +529,7 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
         }
     }
 
-    // 第二遍：按 child_ids 重建父子关系，并校验多重父与成环。
+    // 第二遍：按 child_ids 重建父子关系 并校验多重父与成环
     std::unordered_map<scene::NodeId, scene::NodeId> parent_of;
     for (const scene::Node& node : loaded) {
         for (const scene::NodeId child : node.children) {
@@ -547,7 +547,7 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
         }
     }
 
-    // 成环检测：沿 parent 上溯步数不超过节点数。
+    // 成环检测：沿 parent 上溯步数不超过节点数
     const std::size_t node_total = project.scene.size();
     for (const scene::Node& node : loaded) {
         std::size_t steps = 0;
@@ -563,7 +563,7 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
         }
     }
 
-    // root：没有被任何节点引用为子节点、且 id 最小的那个。
+    // root：没有被任何节点引用为子节点、且 id 最小的那个
     {
         scene::NodeId root_id = scene::kInvalidNode;
         for (const scene::Node& node : loaded) {

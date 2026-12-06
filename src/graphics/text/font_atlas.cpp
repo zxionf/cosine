@@ -106,7 +106,7 @@ void FontAtlas::begin_generated(int tex_size, Metrics metrics, bool smooth, int 
     glyph_loader_ = nullptr;
     pixels_.assign(static_cast<std::size_t>(tex_size) * tex_size * 4, 0);
 
-    // 左上角保留一个纯白像素，供矩形/线段采样
+    // 左上角保留一个纯白像素 供矩形/线段采样
     pixels_[0] = 255;
     pixels_[1] = 255;
     pixels_[2] = 255;
@@ -249,7 +249,7 @@ const FontAtlas::Glyph* FontAtlas::glyph(char32_t codepoint, int pixel_size) con
     const auto it = glyphs_.find(glyph_key(codepoint, pixel_size));
     if (it != glyphs_.end()) return &it->second;
 
-    // 图集空间不足或尚未生成该字号时，退回基准字号缩放绘制
+    // 图集空间不足或尚未生成该字号时 退回基准字号缩放绘制
     if (pixel_size != base_pixel_size_) {
         const auto base = glyphs_.find(glyph_key(codepoint, base_pixel_size_));
         if (base != glyphs_.end()) return &base->second;
@@ -423,7 +423,7 @@ void FontAtlas::append_text_wrapped(DrawList& list, float x, float y, float size
 
     list.set_texture(TextureSlot::Texture);
     auto& batch = list.batch();
-    // 同 append_text：基准点对齐物理像素，行内 advance 不动
+    // 同 append_text：基准点对齐物理像素 行内 advance 不动
     const glm::vec2 origin = list.snap({x, y});
     x = origin.x;
     y = origin.y;

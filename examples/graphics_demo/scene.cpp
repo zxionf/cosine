@@ -72,7 +72,7 @@ void draw_scene(PageContext& ctx)
     canvas.screen_rect({0.0f, 0.0f}, canvas.viewport(), {0.07f, 0.08f, 0.10f, 1.0f});
     draw_guides(canvas, ctx.options, page.content);
 
-    // 一帧只构建当前页，别的页既不构建也不进 DrawList。
+    // 一帧只构建当前页 别的页既不构建也不进 DrawList
     if (page.build != nullptr) page.build(ctx);
 }
 

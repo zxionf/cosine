@@ -14,7 +14,7 @@
 
 namespace xel::ui
 {
-// 单选按钮：选中时显示菱形标记，与 Checkbox 的方形标记区分。
+// 单选按钮：选中时显示菱形标记 与 Checkbox 的方形标记区分
 class Radio : public Node
 {
 public:
@@ -63,22 +63,22 @@ public:
         const float by = bounds_.pos.y + (bounds_.size.y - box) * 0.5f;
         const BoxStyle control = visual_style(StyleRole::Control, input.state());
         const glm::vec4 box_bounds{bx, by, box, box};
-        // 单选标记：modern 为圆形（radius_pill 被 clamp 到半宽），classic 为方形。
+        // 单选标记：modern 为圆形（radius_pill 被 clamp 到半宽） classic 为方形
         const float radius = corner_radius(t.radius_pill);
 
-        // 框体走 Input 角色（与 Checkbox 一致）。
+        // 框体走 Input 角色（与 Checkbox 一致）
         const BoxStyle frame = visual_style(StyleRole::Input, input.state());
-        // 框 + 边框 + 焦点环走绘制部件。
+        // 框 + 边框 + 焦点环走绘制部件
         BoxStyle frame_box = frame;
         frame_box.border_width = t.border;
         paint::box_with_focus(list, Rect{{bx, by}, {box, box}}, frame_box, radius, t, focus_visible());
 
         if (selected_) {
-            // 菱形：两个三角形拼成，作为单选标记。
+            // 菱形：两个三角形拼成 作为单选标记
             const float cx = bx + box * 0.5f;
             const float cy = by + box * 0.5f;
             const float r = box * 0.28f;
-            // 过渡按角色分槽，因此可以再请求 Accent（不会污染 label 的 Control 过渡）。
+            // 过渡按角色分槽 因此可以再请求 Accent（不会污染 label 的 Control 过渡）
             const BoxStyle accent = visual_style(StyleRole::Accent, input.state());
             const glm::vec4 marker = accent.fill;
             graphics::Triangle upper{cx, cy - r, cx + r, cy, cx, cy + r, marker};

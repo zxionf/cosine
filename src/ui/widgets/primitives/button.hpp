@@ -27,7 +27,7 @@ public:
     void set_label(std::string label) { label_ = std::move(label); mark_layout_dirty(); }
     const std::string& label() const { return label_; }
     void set_on_click(std::function<void()> handler) { handler_ = std::move(handler); }
-    // 伪状态：用于 gallery 与测试展示 pressed 外观，不参与事件流程。
+    // 伪状态：用于 gallery 与测试展示 pressed 外观 不参与事件流程
     void set_pressed(bool pressed) { input.pressed = pressed; }
 
     glm::vec2 measure(glm::vec2 constraints) override
@@ -44,9 +44,9 @@ public:
         return {width, t.control_height};
     }
 
-    // arrange 用 Node 的默认实现：只接受父容器给的矩形。
+    // arrange 用 Node 的默认实现：只接受父容器给的矩形
 
-    // 基线对齐：按钮文字在控件内垂直居中，按行高 80% 估算基线。
+    // 基线对齐：按钮文字在控件内垂直居中 按行高 80% 估算基线
     float baseline_offset_for(float h) const override
     {
         const auto& t = ui_theme();
@@ -63,12 +63,12 @@ public:
         const float radius = corner_radius(style.radius);
         const Rect bounds{bounds_.pos, bounds_.size};
 
-        // 框 + 边框 + 焦点环走绘制部件（设计 §4.7）。
+        // 框 + 边框 + 焦点环走绘制部件（设计 §4.7）
         paint::box_with_focus(list, bounds, style, radius, ui_theme(), focus_visible());
 
         if (auto* atlas = font_atlas()) {
             const glm::vec2 text_pos = paint::centered_text(list, bounds, label_, style, atlas);
-            // debug 是叠加层，不能替代字形本身（否则只剩框子）。
+            // debug 是叠加层 不能替代字形本身（否则只剩框子）
             if (debug_.any()) {
                 graphics::append_text_debug(list, *atlas, text_pos.x, text_pos.y, style.text_size,
                                             label_, debug_);

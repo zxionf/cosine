@@ -16,7 +16,7 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
                    PipelineCache& pipelines)
 : context_{context}, resources_{resources}, fonts_{fonts}, pipelines_{pipelines}
 {
-    // 同 key 重复注册返回同一个 id：多窗口下只是再一次取回共享的规格。
+    // 同 key 重复注册返回同一个 id：多窗口下只是再一次取回共享的规格
     ui_pipeline_ = pipelines_.add("ui", ui_pipeline_desc());
     dynamic_sizes_ = fonts_.atlas().dynamic_sizes();
 
@@ -152,7 +152,7 @@ void Renderer::update_image_slot_descriptors(uint32_t image_index)
     context_.device().updateDescriptorSets(writes, {});
 }
 
-// 字体槽 1 只换采样器（图像不变）：动态字号开关切换时调用。
+// 字体槽 1 只换采样器（图像不变）：动态字号开关切换时调用
 void Renderer::update_font_sampler_descriptors()
 {
     const uint32_t slot = static_cast<uint32_t>(graphics::TextureSlot::Texture);
@@ -280,7 +280,7 @@ void Renderer::create_command_buffers()
 void Renderer::update_push_constants(uint32_t frame_index, const RenderTarget& target)
 {
     const vk::Extent2D extent = target.extent;
-    // 逻辑坐标 → NDC；viewport 仍是物理像素，因此整体被放大 pixel_scale_ 倍
+    // 逻辑坐标 → NDC；viewport 仍是物理像素 因此整体被放大 pixel_scale_ 倍
     const float logical_w = static_cast<float>(extent.width) / pixel_scale_;
     const float logical_h = static_cast<float>(extent.height) / pixel_scale_;
     PushConstant push_constant{
@@ -357,7 +357,7 @@ void Renderer::begin_frame(const FrameContext& frame, glm::vec4 clear_color)
     draw_list_.clear();
     reset_scissor();
 
-    // 动态字号开关会影响字形采样器（放大基准字形用就近），换档时重写字体槽描述符。
+    // 动态字号开关会影响字形采样器（放大基准字形用就近） 换档时重写字体槽描述符
     if (fonts_.atlas().dynamic_sizes() != dynamic_sizes_) {
         dynamic_sizes_ = fonts_.atlas().dynamic_sizes();
         update_font_sampler_descriptors();
@@ -503,10 +503,10 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
 
     context_.graphics_queue().waitIdle();
 
-    // 只在导出时同步一次，且必须在 append_to 之后：
-    // append_to 会按需加载新字号字形（revision 变化），提前同步会用到旧纹理
+    // 只在导出时同步一次 且必须在 append_to 之后：
+    // append_to 会按需加载新字号字形（revision 变化） 提前同步会用到旧纹理
     draw_list_.clear();
-    // 离屏不能用 reset_scissor()：它读 active_target_，而离屏帧还没开始
+    // 离屏不能用 reset_scissor()：它读 active_target_ 而离屏帧还没开始
     // 直接按目标尺寸铺满裁剪区域 坐标是逻辑像素与 pixel_scale 无关
     draw_list_.set_full_clip({0.0f, 0.0f,
                               static_cast<float>(width) / pixel_scale,
@@ -517,8 +517,8 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
 
     fonts_.sync_texture();
 
-    // 离屏目标用自己的输出格式（RGBA），与交换链（BGRA）无关：
-    // pipeline 按 format 缓存，不再需要为了复用管线而被迫用 BGRA 再逐像素交换
+    // 离屏目标用自己的输出格式（RGBA） 与交换链（BGRA）无关：
+    // pipeline 按 format 缓存 不再需要为了复用管线而被迫用 BGRA 再逐像素交换
     const vk::Format format = vk::Format::eR8G8B8A8Srgb;
     auto [image, image_memory] = resources_.create_image(
         width, height, format, vk::ImageTiling::eOptimal,
@@ -541,7 +541,7 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
         vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
 
     vk::raii::CommandBuffer command_buffer = resources_.begin_single_time_commands();
-    // 离屏是单次命令缓冲，且前面已 waitIdle：固定用第 0 组缓冲
+    // 离屏是单次命令缓冲 且前面已 waitIdle：固定用第 0 组缓冲
     upload_vertex_data(command_buffer, 0);
 
     const float logical_w = static_cast<float>(width) / pixel_scale;

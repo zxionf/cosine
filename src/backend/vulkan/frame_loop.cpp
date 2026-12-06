@@ -51,7 +51,7 @@ bool FrameLoop::acquire(FrameContext& out)
         throw std::runtime_error("[Frame] failed to acquire swap chain image");
     }
 
-    // 防御性检查，确保后续按 image_index 访问的数组不会越界
+    // 防御性检查 确保后续按 image_index 访问的数组不会越界
     if (index >= swap_chain_.images().size() ||
         index >= swap_chain_.image_views().size() ||
         index >= render_finished_.size()) {
@@ -95,7 +95,7 @@ void FrameLoop::present(FrameContext& frame)
             recreate_render_finished_semaphores();
         }
     } else {
-        // presentKHR 除了 eSuccess 外只会抛异常，不会返回其他成功码
+        // presentKHR 除了 eSuccess 外只会抛异常 不会返回其他成功码
         assert(result == vk::Result::eSuccess);
     }
 

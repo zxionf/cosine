@@ -33,7 +33,7 @@ int main()
     const float dark_padding = panel_ptr->padding().left;
     const float dark_text = label_ptr->text_size();
 
-    // 自定义主题：字号与 padding 都变化，用于验证缓存刷新。
+    // 自定义主题：字号与 padding 都变化 用于验证缓存刷新
     xel::ui::Theme custom = xel::ui::Theme::light();
     custom.padding = 14.0f;
     custom.text_size = 20.0f;
@@ -46,7 +46,7 @@ int main()
     assert(label_ptr->text_size() != dark_text);
     assert(label_ptr->text_color() == custom.text);
 
-    // 切回深色。
+    // 切回深色
     ui.set_theme(xel::ui::Theme::dark());
     assert(std::strcmp(ui.root()->ui_theme().name, "dark") == 0);
     assert(panel_ptr->padding().left == xel::ui::Theme::dark().padding);

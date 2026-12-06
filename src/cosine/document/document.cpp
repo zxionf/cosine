@@ -12,7 +12,7 @@ namespace
 {
 namespace prop = model::prop;
 
-// 演示内容：一个 Group 下放卡片与标题，并给卡片一条位移动画。
+// 演示内容：一个 Group 下放卡片与标题 并给卡片一条位移动画
 scene::NodeId build_demo(model::Project& project)
 {
     auto& scene = project.scene;
@@ -165,7 +165,7 @@ void Document::touch_structure()
 
 void Document::notify(const std::vector<Hook>& hooks)
 {
-    // 拷贝一份：回调里可能继续注册/触发，直接遍历原容器不安全。
+    // 拷贝一份：回调里可能继续注册/触发 直接遍历原容器不安全
     const std::vector<Hook> snapshot = hooks;
     for (const Hook& hook : snapshot) {
         if (hook) hook();

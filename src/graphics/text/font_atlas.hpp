@@ -68,12 +68,12 @@ public:
     void set_pixel_ratio(float ratio) { pixel_ratio_ = ratio > 0.0f ? ratio : 1.0f; }
     float pixel_ratio() const { return pixel_ratio_; }
 
-    // 动态字号：开 → 每个字号档单独栅格化（任意字号最清晰，但图集随缩放增长）；
-    // 关 → 所有字号都用基准字形，大字号靠放大（调用方用就近采样），图集大小与字号无关。
+    // 动态字号：开 → 每个字号档单独栅格化（任意字号最清晰 但图集随缩放增长）；
+    // 关 → 所有字号都用基准字形 大字号靠放大（调用方用就近采样） 图集大小与字号无关
     void set_dynamic_sizes(bool enabled) { dynamic_sizes_ = enabled; }
     bool dynamic_sizes() const { return dynamic_sizes_; }
 
-    // 当前字号要查（/要栅格化）的像素尺寸；关掉动态字号时恒为基准字号。
+    // 当前字号要查（/要栅格化）的像素尺寸；关掉动态字号时恒为基准字号
     int glyph_pixel_size(float size) const
     {
         return dynamic_sizes_ ? quantize_size(size * pixel_ratio_) : base_pixel_size_;
@@ -90,7 +90,7 @@ public:
     uint64_t revision() const { return revision_; }
 
     float used_ratio() const;
-    // 已入图集的字形数（含各种量化字号）；missing = 请求过但上游字体没有的码位。
+    // 已入图集的字形数（含各种量化字号）；missing = 请求过但上游字体没有的码位
     std::size_t glyph_count() const { return glyphs_.size(); }
     std::size_t missing_count() const { return missing_.size(); }
     bool last_add_out_of_space() const { return last_add_out_of_space_; }

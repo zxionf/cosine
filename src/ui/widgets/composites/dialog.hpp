@@ -23,7 +23,7 @@ namespace xel::ui
 {
 class DialogHost;
 
-// 对话框卡片：标题 + 内容区 + 右下角操作按钮。
+// 对话框卡片：标题 + 内容区 + 右下角操作按钮
 class Dialog : public Panel
 {
 public:
@@ -32,7 +32,7 @@ public:
         : Panel(0.0f, 0.0f, width, 0.0f)
     {
         set_min_size({width, 0.0f});
-        // 高度不设上限：用 max 而不是 1e9 哨兵（set_max_size 语义就是钳制上限）。
+        // 高度不设上限：用 max 而不是 1e9 哨兵（set_max_size 语义就是钳制上限）
         set_max_size({width, std::numeric_limits<float>::max()});
         set_cross_align(Align::top_left());
 
@@ -64,10 +64,10 @@ public:
         return title_ ? title_->text() : empty;
     }
 
-    // 内容进入正文区。
+    // 内容进入正文区
     void add(std::unique_ptr<Node> child) override { body_->add(std::move(child)); }
 
-    // 便捷：正文加一段文字。
+    // 便捷：正文加一段文字
     void set_message(std::string message)
     {
         if (!message_) {
@@ -87,7 +87,7 @@ public:
         return message_ ? message_->text() : empty;
     }
 
-    // 添加操作按钮；primary 用来标记主要动作（仅用于视觉强调位）。
+    // 添加操作按钮；primary 用来标记主要动作（仅用于视觉强调位）
     Button* add_action(std::string label, std::function<void()> handler, bool primary = false)
     {
         auto button = std::make_unique<Button>(std::move(label), std::move(handler));
@@ -105,7 +105,7 @@ public:
         return dynamic_cast<Button*>(actions_->children()[index].get());
     }
 
-    // 打开时可用来设置初始焦点：优先主按钮，否则第一个按钮。
+    // 打开时可用来设置初始焦点：优先主按钮 否则第一个按钮
     Node* preferred_focus() override
     {
         if (primary_) return primary_;
@@ -117,7 +117,7 @@ public:
 
     void set_on_dismiss(std::function<void()> handler) { on_dismiss_ = std::move(handler); }
 
-    // 由宿主调用：对话框请求关闭（Esc / 点击遮罩 / 按钮回调里调用）。
+    // 由宿主调用：对话框请求关闭（Esc / 点击遮罩 / 按钮回调里调用）
     void dismiss()
     {
         if (on_dismiss_) on_dismiss_();
@@ -136,7 +136,7 @@ private:
     std::function<void()> on_dismiss_;
 };
 
-// 模态层：全屏遮罩 + 居中对话框。作为 overlay 添加到 UIRoot。
+// 模态层：全屏遮罩 + 居中对话框 作为 overlay 添加到 UIRoot
 class DialogHost : public Node
 {
 public:
@@ -149,7 +149,7 @@ public:
 
     Dialog* dialog() const { return dialog_; }
 
-    // 打开时建议聚焦的控件：优先对话框内的主按钮，否则聚焦宿主自身（保证 Esc 可用）。
+    // 打开时建议聚焦的控件：优先对话框内的主按钮 否则聚焦宿主自身（保证 Esc 可用）
     Node* preferred_focus() override
     {
         if (dialog_) {
@@ -158,12 +158,12 @@ public:
         return this;
     }
     bool focusable() const override { return true; }
-    // 宿主已进模态栈（有键盘/焦点隔离），层级也应是 Modal：否则模态 Window（Modal 层）会盖住它。
+    // 宿主已进模态栈（有键盘/焦点隔离） 层级也应是 Modal：否则模态 Window（Modal 层）会盖住它
     Layer layer() const override { return Layer::Modal; }
 
     void set_on_close(std::function<void()> handler) { on_close_ = std::move(handler); }
 
-    // 关闭并从 root 的子项中移除（延迟销毁，事件派发期间安全）；同时退出模态作用域。
+    // 关闭并从 root 的子项中移除（延迟销毁 事件派发期间安全）；同时退出模态作用域
     void close()
     {
         if (closed_) return;
@@ -176,12 +176,12 @@ public:
     }
     bool closed() const { return closed_; }
 
-    // 模态宿主铺满 root（布局跳过协商），自身尺寸由下面的 arrange 决定。
+    // 模态宿主铺满 root（布局跳过协商） 自身尺寸由下面的 arrange 决定
     bool fills_parent() const override { return true; }
 
     glm::vec2 measure(glm::vec2 constraints) override
     {
-        // 不返回 constraints（那是“偷填”）；按对话卡片的自然尺寸报。
+        // 不返回 constraints（那是“偷填”）；按对话卡片的自然尺寸报
         if (!dialog_) return {0.0f, 0.0f};
         const glm::vec2 outer{is_bounded(constraints.x) ? constraints.x : kUnbounded,
                               is_bounded(constraints.y) ? constraints.y : kUnbounded};
@@ -211,7 +211,7 @@ public:
     void paint(PaintContext& ctx) const override
     {
         graphics::DrawList& list = ctx.list;
-        // 遮罩绘制与 Scrim 共用一份实现。
+        // 遮罩绘制与 Scrim 共用一份实现
         append_scrim(list, bounds_, 0.55f);
 
         if (!dialog_) return;
@@ -259,7 +259,7 @@ private:
     bool closed_ = false;
 };
 
-// 便捷入口：创建对话框并作为 overlay 挂到 root。
+// 便捷入口：创建对话框并作为 overlay 挂到 root
 inline DialogHost* show_dialog(UIRoot& root, std::unique_ptr<Dialog> dialog,
                                std::function<void()> on_close = {})
 {
@@ -267,7 +267,7 @@ inline DialogHost* show_dialog(UIRoot& root, std::unique_ptr<Dialog> dialog,
     auto* raw = host.get();
     raw->set_on_close(std::move(on_close));
     root.add(std::move(host));
-    // 纳入模态作用域：自带遮罩（append_scrim），不额外造 Scrim；初始焦点按 preferred_focus 自动落到按钮。
+    // 纳入模态作用域：自带遮罩（append_scrim） 不额外造 Scrim；初始焦点按 preferred_focus 自动落到按钮
     root.push_modal(raw, /*with_scrim=*/false);
     return raw;
 }

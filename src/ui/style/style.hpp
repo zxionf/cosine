@@ -7,7 +7,7 @@
 
 namespace xel::ui
 {
-// 颜色辅助：样式解析里大量需要「同色不同透明度」与「两色插值」。
+// 颜色辅助：样式解析里大量需要「同色不同透明度」与「两色插值」
 inline glm::vec4 with_alpha(glm::vec4 color, float alpha)
 {
     color.a = alpha;
@@ -25,9 +25,9 @@ inline glm::vec4 mix_color(glm::vec4 a, glm::vec4 b, float t)
     };
 }
 
-// 状态过渡插值：只混合颜色，几何字段（radius / border_width / text_size）直接取目标值。
-// 圆角半径变化会改变圆弧分段数，相邻帧顶点数不同会让批次重切。
-// 焦点环不在这里插值：`append_focus_ring` 直接读主题 accent（BoxStyle 不再携带它）。
+// 状态过渡插值：只混合颜色 几何字段（radius / border_width / text_size）直接取目标值
+// 圆角半径变化会改变圆弧分段数 相邻帧顶点数不同会让批次重切
+// 焦点环不在这里插值：`append_focus_ring` 直接读主题 accent（BoxStyle 不再携带它）
 inline BoxStyle lerp_style(const BoxStyle& from, const BoxStyle& to, float t)
 {
     const float k = std::clamp(t, 0.0f, 1.0f);
@@ -38,7 +38,7 @@ inline BoxStyle lerp_style(const BoxStyle& from, const BoxStyle& to, float t)
     return style;
 }
 
-// 缓动：ease-out quad，起手快、收尾稳（UI 反馈的直觉）。
+// 缓动：ease-out quad 起手快、收尾稳（UI 反馈的直觉）
 inline float ease_out_quad(float t)
 {
     const float k = 1.0f - std::clamp(t, 0.0f, 1.0f);
@@ -51,12 +51,12 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
     s.text = state == ControlState::Disabled ? text_disabled : text;
     s.text_size = text_size;
     s.text_size_role = TextSize::Body;
-    // 字号档位 → 具体像素值：角色在下面设 text_size_role，这里统一换算。
+    // 字号档位 → 具体像素值：角色在下面设 text_size_role 这里统一换算
     const auto apply_text_size = [this, &s]() { s.text_size = text_size_of(s.text_size_role); };
 
     switch (role) {
         case StyleRole::Surface:
-            // hover 时用强调色描边提示可交互（与迁移前的 Panel 行为一致）。
+            // hover 时用强调色描边提示可交互（与迁移前的 Panel 行为一致）
             switch (state) {
                 case ControlState::Hovered:
                 case ControlState::Checked:  s.border = accent; break;
@@ -91,7 +91,7 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
                     s.border = text_input_border_hover;
                     break;
                 case ControlState::Checked:
-                    // Checked = 「正在编辑 / 已展开 / 已勾选」：强调边框。
+                    // Checked = 「正在编辑 / 已展开 / 已勾选」：强调边框
                     s.fill = text_input_bg;
                     s.border = accent;
                     break;
@@ -105,7 +105,7 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
             break;
 
         case StyleRole::Track:
-            // 轨道：hover 提亮、按下更亮。不同外观请用不同角色（见 Thumb）。
+            // 轨道：hover 提亮、按下更亮 不同外观请用不同角色（见 Thumb）
             switch (state) {
                 case ControlState::Disabled: s.fill = button_disabled; break;
                 case ControlState::Pressed:  s.fill = accent;         break;
@@ -118,7 +118,7 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
 
         case StyleRole::Accent:
             s.fill = state == ControlState::Disabled ? text_disabled : accent;
-            // accent 上的文字色。
+            // accent 上的文字色
             s.text = accent_on;
             s.radius = radius_small;
             break;
@@ -152,8 +152,8 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
             break;
 
         case StyleRole::Chrome:
-            // 窗口壳体：fill 是标题栏底色，border 是外框。
-            // Checked 表示「活跃/聚焦」，Hovered 与 Normal 同色（标题栏整体不 hover）。
+            // 窗口壳体：fill 是标题栏底色 border 是外框
+            // Checked 表示「活跃/聚焦」 Hovered 与 Normal 同色（标题栏整体不 hover）
             switch (state) {
                 case ControlState::Disabled: s.fill = panel_bg; s.border = elevated_border; break;
                 case ControlState::Checked:
@@ -166,7 +166,7 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
             break;
 
         case StyleRole::Knob:
-            // 可拖动手柄：主题级派生（hover/拖动向 accent 靠一档），不再是控件里的 mix_color。
+            // 可拖动手柄：主题级派生（hover/拖动向 accent 靠一档） 不再是控件里的 mix_color
             switch (state) {
                 case ControlState::Disabled: s.fill = text_disabled; break;
                 case ControlState::Pressed:
@@ -178,9 +178,9 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
             break;
 
         case StyleRole::Thumb:
-            // 滚动条滑块：与 Track 槽分离成独立角色（同帧一 role 一 state）。
-            // 之前借用 Track 的 Hovered/Pressed 区分滑块，两者共用一个过渡槽，
-            // 每帧互相覆盖 → 滑块颜色被拉平到槽色，看起来“消失”。
+            // 滚动条滑块：与 Track 槽分离成独立角色（同帧一 role 一 state）
+            // 之前借用 Track 的 Hovered/Pressed 区分滑块 两者共用一个过渡槽
+            // 每帧互相覆盖 → 滑块颜色被拉平到槽色 看起来“消失”
             switch (state) {
                 case ControlState::Disabled: s.fill = button_disabled; break;
                 case ControlState::Pressed:  s.fill = accent;          break;

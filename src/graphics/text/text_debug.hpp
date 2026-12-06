@@ -19,7 +19,7 @@ struct TextDebugOptions
     glm::vec4 color{0.20f, 1.00f, 0.85f, 0.85f};
     float thickness = 1.0f;
     float line_spacing = 0.0f;  // 与 Label 一致的行距
-    float wrap_width = 0.0f;    // >0 时按此宽度换行，与 Label 的换行逻辑一致
+    float wrap_width = 0.0f;    // >0 时按此宽度换行 与 Label 的换行逻辑一致
     int max_lines = 0;          // 0 = 不限
 
     bool any() const { return glyph_boxes || line_box || baseline || advance; }

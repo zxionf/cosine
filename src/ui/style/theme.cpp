@@ -42,7 +42,7 @@ Theme Theme::with_radius_scale(float scale) const
     theme_value.radius_small *= k;
     theme_value.radius_medium *= k;
     theme_value.radius_panel *= k;
-    // pill 是「足够大 + clamp 到短边一半」的语义值：保持大值，只在 0 时变成直角。
+    // pill 是「足够大 + clamp 到短边一半」的语义值：保持大值 只在 0 时变成直角
     if (k <= 0.0f) theme_value.radius_pill = 0.0f;
     return theme_value;
 }
@@ -73,7 +73,7 @@ Theme Theme::with_rounding(bool rounded) const
     theme_value.radius_medium = 0.0f;
     theme_value.radius_panel = 0.0f;
     theme_value.radius_pill = 0.0f;
-    // 内阴影属于圆角视觉的一部分：classic 完全回到旧观感。
+    // 内阴影属于圆角视觉的一部分：classic 完全回到旧观感
     theme_value.inset_shadow_size = 0.0f;
     theme_value.focus_style = FocusStyle::Border;
     return theme_value;

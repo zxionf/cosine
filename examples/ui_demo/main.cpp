@@ -1,7 +1,7 @@
-// XEL UI Demo 入口。
+// XEL UI Demo 入口
 //
-// 只做装配：Application + demo::create() + app.run()。
-// 所有展示内容在 sections/ 下，外壳与注册表在 demo.{hpp,cpp}。
+// 只做装配：Application + demo::create() + app.run()
+// 所有展示内容在 sections/ 下 外壳与注册表在 demo.{hpp,cpp}
 
 #include "demo.hpp"
 
@@ -18,9 +18,9 @@ int main()
     try {
         xel::Application app{{1360, 880, "XEL UI Demo"}};
 
-        // 展示台接管整棵 UI 树；缩放开关需要 Application 才能生效，所以注入回调。
-        // MTSDF 图标图集占最后一个图片槽（不与业务图片抢号）。
-        // 上传回调在 Demo 构造期间调用，所以首个分区里的图标一开始就有 slot。
+        // 展示台接管整棵 UI 树；缩放开关需要 Application 才能生效 所以注入回调
+        // MTSDF 图标图集占最后一个图片槽（不与业务图片抢号）
+        // 上传回调在 Demo 构造期间调用 所以首个分区里的图标一开始就有 slot
         const int icon_slot = static_cast<int>(xel::graphics::kMaxImageSlots) - 1;
         auto demo = demo::create(
             app.ui().root(), [&app](float scale) { app.set_ui_scale(scale); },
@@ -36,8 +36,8 @@ int main()
             },
             &app.ui().uisys());
 
-        // 离屏导出：定格一帧后写 PNG（用于文档截图与回归对比）。
-        // COSINE_EXPORT_SIZE=WxH 可导出比窗口更高的画面，便于截下一屏之外的分区内容。
+        // 离屏导出：定格一帧后写 PNG（用于文档截图与回归对比）
+        // COSINE_EXPORT_SIZE=WxH 可导出比窗口更高的画面 便于截下一屏之外的分区内容
         if (const char* png = std::getenv("COSINE_EXPORT_PNG")) {
             std::uint32_t width = 1360;
             std::uint32_t height = 880;

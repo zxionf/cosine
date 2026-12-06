@@ -87,7 +87,7 @@ void test_font_atlas_and_wrap()
                               glm::vec4{1.0f}, 48.0f, 2, true);
     assert(!wrapped_list.batches().empty());
 
-    // 图集只经 UIContext 注入（独立控件没有 root 时也一样）。
+    // 图集只经 UIContext 注入（独立控件没有 root 时也一样）
     xel::ui::UIContext ctx;
     ctx.font_atlas = &atlas;
 
@@ -236,7 +236,7 @@ void test_per_size_glyph_rasterization()
     assert(atlas.has_glyph(U'A', 16));
     assert(!atlas.has_glyph(U'A', 32));
 
-    // 32px 请求会按目标尺寸单独栅格化，而不是放大 16px 字形。
+    // 32px 请求会按目标尺寸单独栅格化 而不是放大 16px 字形
     const uint64_t before = atlas.revision();
     const float wide = atlas.measure("A", 32.0f).x;
     assert(wide > 0.0f);
@@ -244,11 +244,11 @@ void test_per_size_glyph_rasterization()
     assert(atlas.revision() > before);
     assert(atlas.glyph(U'A', 32) != atlas.glyph(U'A', 16));
 
-    // 版面宽度随字号近似线性缩放（Hinting 允许小幅偏差）。
+    // 版面宽度随字号近似线性缩放（Hinting 允许小幅偏差）
     const float narrow = atlas.measure("A", 16.0f).x;
     assert(std::fabs(wide - narrow * 2.0f) < narrow * 0.15f);
 
-    // 未生成的字号退回基准字形，仍能绘制。
+    // 未生成的字号退回基准字形 仍能绘制
     xel::graphics::DrawList list;
     atlas.append_text(list, 0.0f, 0.0f, 17.0f, "A", glm::vec4{1.0f});
     assert(!list.batches().empty());

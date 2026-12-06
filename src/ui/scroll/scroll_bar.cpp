@@ -9,7 +9,7 @@ namespace
 float thumb_length(float viewport, float content, float track_length, const ScrollBarStyle& style)
 {
     if (content <= 0.0f) return track_length;
-    // 轨道比最小滑块还短时（例如容器被压到 0 高），直接退回轨道长度，避免 clamp 的 lo > hi。
+    // 轨道比最小滑块还短时（例如容器被压到 0 高） 直接退回轨道长度 避免 clamp 的 lo > hi
     const float min_thumb = std::min(style.min_thumb, track_length);
     const float ratio = std::clamp(viewport / content, 0.0f, 1.0f);
     return std::clamp(track_length * ratio, min_thumb, track_length);
@@ -22,7 +22,7 @@ ScrollBarGeometry ScrollBarGeometry::resolve(Rect bounds, float viewport, float 
 {
     const float width = style.width;
     const float margin = style.margin;
-    // 另一轴的滚动条要占一条边，否则两条会交叉。
+    // 另一轴的滚动条要占一条边 否则两条会交叉
     const float reserved = has_other ? width + margin : 0.0f;
 
     ScrollBarGeometry out;

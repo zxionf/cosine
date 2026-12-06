@@ -11,8 +11,8 @@
 
 namespace
 {
-// 浮层 = layer 非 Content 的 root 子项（弹层 / 菜单 / 模态 / 提示）。
-// 浮层不再是单独的 overlay 列表：它们就是 root 的普通子项，靠 Layer 叠在上面。
+// 浮层 = layer 非 Content 的 root 子项（弹层 / 菜单 / 模态 / 提示）
+// 浮层不再是单独的 overlay 列表：它们就是 root 的普通子项 靠 Layer 叠在上面
 std::vector<xel::ui::Node*> floating(const xel::ui::UIRoot& root)
 {
     std::vector<xel::ui::Node*> out;
@@ -100,7 +100,7 @@ int main()
     const auto bar_bounds = bar_ptr->bounds();
     assert(bar_bounds.size.y > 0.0f);
 
-    // 点击 File 打开菜单，overlay 挂载 scrim + popup。
+    // 点击 File 打开菜单 overlay 挂载 scrim + popup
     const float file_x = bar_bounds.pos.x + 6.0f;
     click(ui, {file_x, bar_bounds.pos.y + bar_bounds.size.y * 0.5f});
     ui.tick();
@@ -108,20 +108,20 @@ int main()
     assert(bar_ptr->open_menu() == 0);
     assert(floating(*root_ptr).size() == 2);
 
-    // 再次点击同一标题关闭。
+    // 再次点击同一标题关闭
     click(ui, {file_x, bar_bounds.pos.y + bar_bounds.size.y * 0.5f});
     ui.tick();
     assert(!bar_ptr->is_open());
     assert(floating(*root_ptr).empty());
 
-    // 打开后点击第一个菜单项触发回调并关闭。
+    // 打开后点击第一个菜单项触发回调并关闭
     click(ui, {file_x, bar_bounds.pos.y + bar_bounds.size.y * 0.5f});
     ui.tick();
     assert(bar_ptr->is_open());
     auto* popup = floating(*root_ptr).size() == 2 ? floating(*root_ptr).back() : nullptr;
     assert(popup != nullptr);
     const auto popup_bounds = popup->bounds();
-    // 第一项在 padding 之后一行内。
+    // 第一项在 padding 之后一行内
     click(ui, {popup_bounds.pos.x + popup_bounds.size.x * 0.5f,
                popup_bounds.pos.y + 16.0f});
     ui.tick();
@@ -129,7 +129,7 @@ int main()
     assert(!bar_ptr->is_open());
     assert(floating(*root_ptr).empty());
 
-    // 键盘：聚焦菜单栏，Down 打开第一项菜单，Right 切到 Edit，Esc 关闭。
+    // 键盘：聚焦菜单栏 Down 打开第一项菜单 Right 切到 Edit Esc 关闭
     ui.set_focus(bar_ptr);
     ui.dispatch(key(KeyCode::Down));
     ui.tick();
@@ -144,7 +144,7 @@ int main()
     assert(!bar_ptr->is_open());
     assert(floating(*root_ptr).empty());
 
-    // 重新打开 File：点击标题后 current_ 归位到 0，Down 从 New 移到 Save。
+    // 重新打开 File：点击标题后 current_ 归位到 0 Down 从 New 移到 Save
     click(ui, {file_x, bar_bounds.pos.y + bar_bounds.size.y * 0.5f});
     ui.tick();
     assert(bar_ptr->open_menu() == 0);
@@ -154,7 +154,7 @@ int main()
     ui.tick();
     assert(save_calls == 1);
     assert(!bar_ptr->is_open());
-    // 悬停切换到另一个菜单：模拟点击 Edit 标题打开。
+    // 悬停切换到另一个菜单：模拟点击 Edit 标题打开
     click(ui, {bar_bounds.pos.x + 90.0f, bar_bounds.pos.y + bar_bounds.size.y * 0.5f});
     ui.tick();
     const int opened = bar_ptr->open_menu();
@@ -162,7 +162,7 @@ int main()
     bar_ptr->close();
     ui.tick();
 
-    // 禁用项不触发回调。
+    // 禁用项不触发回调
     bar_ptr->open(1);
     ui.tick();
     auto* edit_popup = floating(*root_ptr).back();
@@ -173,7 +173,7 @@ int main()
     ui.tick();
     assert(disabled_calls == 0);
 
-    // 悬停在菜单项上应产生高亮（通过 UISystem 的 hover 链）。
+    // 悬停在菜单项上应产生高亮（通过 UISystem 的 hover 链）
     bar_ptr->open(0);
     ui.tick();
     auto* hover_popup = dynamic_cast<xel::ui::detail::MenuPopup*>(floating(*root_ptr).back());
@@ -184,7 +184,7 @@ int main()
     hover_move.mouse_pos = {hp.pos.x + hp.size.x * 0.5f,
                             hp.pos.y + bar_ptr->ui_theme().padding + bar_ptr->ui_theme().control_height * 1.5f};
     ui.dispatch(hover_move);
-    // 布局每帧都会重新定位弹层，hover 不能被这一过程清掉。
+    // 布局每帧都会重新定位弹层 hover 不能被这一过程清掉
     bar_ptr->mark_layout_dirty();
     ui.tick();
     assert(hover_popup->hovered() == 1);
@@ -195,7 +195,7 @@ int main()
     bar_ptr->close();
     ui.tick();
 
-    // hover 高亮必须真的出现在绘制列表里（不是只有状态）。
+    // hover 高亮必须真的出现在绘制列表里（不是只有状态）
     bar_ptr->open(0);
     ui.tick();
     auto* draw_popup = dynamic_cast<xel::ui::detail::MenuPopup*>(floating(*root_ptr).back());
@@ -227,7 +227,7 @@ int main()
     bar_ptr->close();
     ui.tick();
 
-    // 切换到另一个菜单后，弹层尺寸必须跟着内容变化（不能沿用上一个菜单的尺寸）。
+    // 切换到另一个菜单后 弹层尺寸必须跟着内容变化（不能沿用上一个菜单的尺寸）
     bar_ptr->open(0);
     ui.tick();
     auto* size_popup = dynamic_cast<xel::ui::detail::MenuPopup*>(floating(*root_ptr).back());
@@ -251,7 +251,7 @@ int main()
     bar_ptr->close();
     ui.tick();
 
-    // 更宽的菜单必须让弹层变宽，而不是被上一次的宽度锁住。
+    // 更宽的菜单必须让弹层变宽 而不是被上一次的宽度锁住
     bar_ptr->open(3);
     ui.tick();
     auto* wide_popup = dynamic_cast<xel::ui::detail::MenuPopup*>(floating(*root_ptr).back());
@@ -262,7 +262,7 @@ int main()
     bar_ptr->close();
     ui.tick();
 
-    // 悬停切换菜单时，popup 内容必须跟着换（不能只改尺寸）。
+    // 悬停切换菜单时 popup 内容必须跟着换（不能只改尺寸）
     bar_ptr->open(0);
     ui.tick();
     const auto bar_rect = bar_ptr->bounds();
@@ -275,7 +275,7 @@ int main()
     ui.tick();
     assert(bar_ptr->open_menu() == 1);
 
-    // 点击第一行：应触发 Edit > Undo，而不是 File > New。
+    // 点击第一行：应触发 Edit > Undo 而不是 File > New
     auto* switched_popup = floating(*root_ptr).back();
     const auto switched_bounds = switched_popup->bounds();
     const int undo_before = undo_calls;
@@ -287,7 +287,7 @@ int main()
     assert(new_calls == new_before);
     assert(!bar_ptr->is_open());
 
-    // popup 上下 padding 对称：高度 = rows + padding*2。
+    // popup 上下 padding 对称：高度 = rows + padding*2
     bar_ptr->open(0);
     ui.tick();
     auto* file_popup = floating(*root_ptr).back();
@@ -299,7 +299,7 @@ int main()
     bar_ptr->close();
     ui.tick();
 
-    // 点击空白（scrim）关闭。
+    // 点击空白（scrim）关闭
     click(ui, {900.0f, 600.0f});
     ui.tick();
     assert(!bar_ptr->is_open());

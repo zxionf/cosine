@@ -8,14 +8,14 @@
 
 namespace xel::ui::paint
 {
-// 展开/收起箭头：两臂固定 45 度 由 Window / CollapsibleHeader / TreeView 共用。
-// expanded=true 朝下 否则朝右。
+// 展开/收起箭头 两臂 45 度 Window / CollapsibleHeader / TreeView 共用
+// expanded=true 朝下 否则朝右
 inline void chevron(graphics::DrawList& list, Rect box, bool expanded, float thickness,
                     glm::vec4 color)
 {
     const float cx = box.pos.x + box.size.x * 0.5f;
     const float cy = box.pos.y + box.size.y * 0.5f;
-    // 半臂长：保证 |dx| == |dy| 即 45 度。
+    // 半臂长 保证 |dx| == |dy| 即 45 度
     const float arm = std::min(box.size.x, box.size.y) * 0.25f;
     const float half = arm * 0.5f;
 

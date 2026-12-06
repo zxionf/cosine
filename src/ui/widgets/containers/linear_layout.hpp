@@ -7,14 +7,14 @@
 
 namespace xel::ui
 {
-// 单轴流式布局内核：Vbox / Hbox 都是「选一个轴」的薄封装，不要分开重写。
+// 单轴流式布局内核：Vbox / Hbox 都是「选一个轴」的薄封装 不要分开重写
 //
-//   Axis::Vertical   → Vbox（主轴 y，交叉轴 x）
-//   Axis::Horizontal → Hbox（主轴 x，交叉轴 y）
+//   Axis::Vertical   → Vbox（主轴 y 交叉轴 x）
+//   Axis::Horizontal → Hbox（主轴 x 交叉轴 y）
 //
-// 尺寸解算交给 ui/layout_budget.hpp 的 resolve_main_axis（pct 预算 + flex grow/shrink），
+// 尺寸解算交给 ui/layout_budget.hpp 的 resolve_main_axis（pct 预算 + flex grow/shrink）
 // 这里只负责：内容区计算、主轴对齐（Start/Center/End/SpaceBetween）、交叉轴对齐与 stretch、
-// 绝对定位子项摆放。
+// 绝对定位子项摆放
 class LinearLayout : public Node
 {
 public:
@@ -26,7 +26,7 @@ public:
     };
 
     void add(std::unique_ptr<Node> child) override;
-    // clear_children() 由基类提供（清空 + 标脏），派生类不再重写。
+    // clear_children() 由基类提供（清空 + 标脏） 派生类不再重写
     void paint(PaintContext& ctx) const override;
 
     void layout() override;
@@ -37,7 +37,7 @@ public:
     Axis axis() const { return axis_; }
     bool horizontal() const { return axis_ == Axis::Horizontal; }
 
-    // 间距：显式调用即锁定，主题重刷不再覆盖。
+    // 间距：显式调用即锁定 主题重刷不再覆盖
     void set_spacing(float spacing)
     {
         spacing_ = spacing;
@@ -63,13 +63,13 @@ public:
     MainAlign main_align() const { return main_align_; }
     Align resolve_align(const Node& child) const;
 
-    // 裸容器跟随主题度量，显式设过的值优先。
+    // 裸容器跟随主题度量 显式设过的值优先
     void set_context(UIContext* context) override;
 
 protected:
     explicit LinearLayout(Axis axis);
 
-    // 子类构造期用：设置结构性默认值（不锁定主题）。
+    // 子类构造期用：设置结构性默认值（不锁定主题）
     void set_axis_defaults(Align cross_align);
 
 private:

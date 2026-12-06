@@ -1,11 +1,11 @@
 add_subdirectory(shaders)
 
 # 依赖图（从上到下只用下方的东西）：
-#   cosine_core      INTERFACE  core/                 纯值 / 编码工具，零 GPU、零窗口
+#   cosine_core      INTERFACE  core/                 纯值 / 编码工具 零 GPU、零窗口
 #   cosine_graphics  INTERFACE  graphics/ 头文件       顶点 / DrawList / 图元描述（零 GPU、零 FreeType）
 #   cosine_text      STATIC     graphics/text + FreeType
 #   cosine_events    INTERFACE  events/               输入事件与键码
-# 目录：graphics/ 只放共享头，图元在 graphics/shapes/，字体在 graphics/text/。
+# 目录：graphics/ 只放共享头 图元在 graphics/shapes/ 字体在 graphics/text/
 
 add_library(cosine_core INTERFACE)
 target_include_directories(cosine_core INTERFACE
@@ -25,7 +25,7 @@ target_include_directories(cosine_events INTERFACE
 )
 target_link_libraries(cosine_events INTERFACE cosine_core)
 
-# 字体/文本基础库：只编译一次，供 backend、UI 和测试共同链接。
+# 字体/文本基础库：只编译一次 供 backend、UI 和测试共同链接
 add_library(cosine_text STATIC
     graphics/text/font_atlas.cpp
     graphics/text/font_atlas_builder.cpp
@@ -36,13 +36,13 @@ target_include_directories(cosine_text PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_include_directories(cosine_text PRIVATE ${STB_INCLUDE_DIR})
-# 纯 CPU 层：不再向外传播 Vulkan 头。GPU 侧顶点布局描述在
-# backend/vulkan/vertex_layout.hpp，只被 cosine_backend 的 renderer 使用。
+# 纯 CPU 层：不再向外传播 Vulkan 头 GPU 侧顶点布局描述在
+# backend/vulkan/vertex_layout.hpp 只被 cosine_backend 的 renderer 使用
 target_link_libraries(cosine_text PUBLIC cosine_graphics freetype)
 
-# 项目模型：场景 / 属性 / 时间轴 / 撤销栈 / 序列化 / 播放。
-# 只依赖 glm —— 不认识 UI、渲染和后端，因此可以被 UI/编辑器/测试各自使用。
-# （历史上叫 anim/，但 2119 行里只有 ~280 行是动画语义，其余是领域模型与持久化。）
+# 项目模型：场景 / 属性 / 时间轴 / 撤销栈 / 序列化 / 播放
+# 只依赖 glm —— 不认识 UI、渲染和后端 因此可以被 UI/编辑器/测试各自使用
+# （历史上叫 anim/ 但 2119 行里只有 ~280 行是动画语义 其余是领域模型与持久化 ）
 add_library(cosine_model STATIC
     model/easing.cpp
     model/scene.cpp
@@ -57,7 +57,7 @@ target_include_directories(cosine_model PUBLIC
 )
 target_link_libraries(cosine_model PUBLIC cosine_core)
 
-# UI 库：布局、控件、事件、DrawList 消费端；测试和 ex4 不再各自重复编译。
+# UI 库：布局、控件、事件、DrawList 消费端；测试和 ex4 不再各自重复编译
 add_library(cosine_ui STATIC
     ui/node.cpp
     ui/widgets/composites/debug_window.cpp
@@ -91,7 +91,7 @@ target_link_libraries(cosine_ui
         cosine_events
 )
 
-# PCH：UI 库的源反复解析标准库、glm 与核心头；先只在库内启用并测量。
+# PCH：UI 库的源反复解析标准库、glm 与核心头；先只在库内启用并测量
 target_precompile_headers(cosine_ui PRIVATE
     <algorithm>
     <cstdint>
@@ -150,12 +150,12 @@ else()
     target_compile_options(cosine_backend PRIVATE -Wall -Wextra -Wshadow)
 endif()
 
-# 只有 Vulkan 头使用 C++ modules（import vulkan_hpp;），编译器支持扫描时才开启。
+# 只有 Vulkan 头使用 C++ modules（import vulkan_hpp;） 编译器支持扫描时才开启
 if(COSINE_CXX_MODULE_SCAN)
     set_target_properties(cosine_backend PROPERTIES CXX_SCAN_FOR_MODULES ON)
 endif()
 
-# 应用层：窗口/Vulkan/UI 的装配与事件桥接，供 examples 复用。
+# 应用层：窗口/Vulkan/UI 的装配与事件桥接 供 examples 复用
 add_library(cosine_app STATIC
     xel_application.cpp
 )
@@ -180,7 +180,7 @@ add_custom_target(copy_assets ALL
 )
 
 # find_package(OpenGl REQUIRED)
-# 最终产品（编辑器）默认构建；-DCOSINE_BUILD_EDITOR=OFF 可只构建库与测试。
+# 最终产品（编辑器）默认构建；-DCOSINE_BUILD_EDITOR=OFF 可只构建库与测试
 option(COSINE_BUILD_EDITOR "Build the cosine editor executable" ON)
 add_subdirectory(cosine)
 

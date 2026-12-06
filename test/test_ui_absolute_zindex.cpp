@@ -27,14 +27,14 @@ void test_absolute_out_of_flow_in_vbox()
     box.add(std::move(badge));
     box.add(std::make_unique<xel::ui::ColorRect>(0, 0, 50, 30, glm::vec4{1.0f}));
 
-    // 绝对定位子项不占高度：20 + 10 + 30 = 60（不含 badge）。
+    // 绝对定位子项不占高度：20 + 10 + 30 = 60（不含 badge）
     const glm::vec2 size = box.measure({400.0f, 300.0f});
     assert(nearly(size.y, 60.0f));
 
     box.arrange({{0.0f, 0.0f}, {400.0f, 300.0f}});
     const auto& c = box.children();
     assert(nearly(c[1]->x(), 200.0f) && nearly(c[1]->y(), 100.0f));
-    // 第三个流式子项紧跟第一个（中间没有 badge 的间距）。
+    // 第三个流式子项紧跟第一个（中间没有 badge 的间距）
     assert(nearly(c[2]->y(), 30.0f));
 }
 
@@ -68,7 +68,7 @@ void test_absolute_in_grid()
 
     grid.arrange({{0.0f, 0.0f}, {200.0f, 100.0f}});
     const auto& c = grid.children();
-    // 流式项占第一行两格；badge 不占格，按自身坐标。
+    // 流式项占第一行两格；badge 不占格 按自身坐标
     assert(nearly(c[0]->x(), 0.0f) && nearly(c[0]->y(), 0.0f));
     assert(nearly(c[2]->x(), 100.0f) && nearly(c[2]->y(), 0.0f));
     assert(nearly(c[1]->x(), 5.0f) && nearly(c[1]->y(), 5.0f));
@@ -88,10 +88,10 @@ void test_absolute_in_wrap()
 
     wrap.arrange({{0.0f, 0.0f}, {100.0f, 100.0f}});
     const auto& c = wrap.children();
-    // 两个 60 宽子项放不进一行 → 两行。
+    // 两个 60 宽子项放不进一行 → 两行
     assert(nearly(c[1]->y(), 0.0f));
     assert(nearly(c[2]->y(), 20.0f));
-    // badge 不参与折行，按自身坐标放置。
+    // badge 不参与折行 按自身坐标放置
     assert(nearly(c[0]->x(), 10.0f) && nearly(c[0]->y(), 10.0f));
 }
 
@@ -105,7 +105,7 @@ void test_absolute_no_drift_across_layouts()
     badge->set_absolute_pos({30.0f, 40.0f});
     box.add(std::move(badge));
 
-    // 多帧布局后位置不应漂移（arrange 会改写 bounds_，absolute_pos 必须保持不变）。
+    // 多帧布局后位置不应漂移（arrange 会改写 bounds_ absolute_pos 必须保持不变）
     for (int i = 0; i < 4; ++i) {
         box.arrange({{0.0f, 0.0f}, {200.0f, 100.0f}});
     }

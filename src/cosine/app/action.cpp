@@ -65,7 +65,7 @@ event::KeyCode parse_key(const std::string& token)
 Shortcut Shortcut::parse(std::string_view text)
 {
     Shortcut shortcut;
-    // 逐段解析：修饰词累加，最后一段是主键。
+    // 逐段解析：修饰词累加 最后一段是主键
     while (!text.empty()) {
         const std::size_t plus = text.find('+');
         const std::string_view raw = plus == std::string_view::npos ? text : text.substr(0, plus);

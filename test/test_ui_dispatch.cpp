@@ -1,5 +1,5 @@
-// 阶段 1 安全网：走真实派发路径（UIRoot + UISystem），覆盖 hit_path + 冒泡 + 布局。
-// 与 test_ui_window 互补：那边直接调 on_mouse_*，绕过了派发链。
+// 阶段 1 安全网：走真实派发路径（UIRoot + UISystem） 覆盖 hit_path + 冒泡 + 布局
+// 与 test_ui_window 互补：那边直接调 on_mouse_* 绕过了派发链
 #include "events/event.hpp"
 #include "graphics/drawable.hpp"
 #include "ui/widgets/primitives/button.hpp"
@@ -72,7 +72,7 @@ bool near(float a, float b)
     return std::fabs(a - b) < 0.01f;
 }
 
-// 1) 派发链能到叶子控件。
+// 1) 派发链能到叶子控件
 void test_click_button()
 {
     Fixture f;
@@ -88,7 +88,7 @@ void test_click_button()
     std::printf("click button ok\n");
 }
 
-// 2) 标题栏拖动：hit_path 末端就是 Window 自己。
+// 2) 标题栏拖动：hit_path 末端就是 Window 自己
 void test_drag_window_by_title()
 {
     Fixture f;
@@ -107,8 +107,8 @@ void test_drag_window_by_title()
     std::printf("drag by title ok\n");
 }
 
-// 3) 无标题栏窗口：内容区空白处拖动，必须能从 Vbox 冒泡回 Window。
-//    这是「body_ 缺 set_parent」那个 bug 的回归用例（有标题栏的窗口故意只支持拖标题栏）。
+// 3) 无标题栏窗口：内容区空白处拖动 必须能从 Vbox 冒泡回 Window
+//    这是「body_ 缺 set_parent」那个 bug 的回归用例（有标题栏的窗口故意只支持拖标题栏）
 void test_drag_window_by_content()
 {
     Fixture f;
@@ -130,7 +130,7 @@ void test_drag_window_by_content()
     std::printf("drag by content ok\n");
 }
 
-// 4) 模态期间窗口外的点击被遮罩吃掉。
+// 4) 模态期间窗口外的点击被遮罩吃掉
 void test_modal_blocks_outside()
 {
     Fixture f;
@@ -162,11 +162,11 @@ void test_modal_blocks_outside()
                      clicks, f.root->children().size());
     }
     assert(clicks == 2);
-    assert(f.root->children().size() == 2); // button + window，遮罩已移除
+    assert(f.root->children().size() == 2); // button + window 遮罩已移除
     std::printf("modal blocks outside ok\n");
 }
 
-// 5) 内容重建后，显式布局能把新子项排出去（当前契约：需一次 layout）。
+// 5) 内容重建后 显式布局能把新子项排出去（当前契约：需一次 layout）
 void test_rebuild_relayouts()
 {
     Fixture f;

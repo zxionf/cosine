@@ -1,9 +1,9 @@
-// UI-32 主轴分配与尺寸语义。
+// UI-32 主轴分配与尺寸语义
 //
 // 覆盖：
 //   - pct 主轴预算（Vbox / Hbox / Section 内）
 //   - stretch 后重新 clamp；stretch 与 size_percent / fill / fixed_size 的互斥
-//   - aspect 与 clamp 一致求解（clamp 后回算另一轴，不破坏比例）
+//   - aspect 与 clamp 一致求解（clamp 后回算另一轴 不破坏比例）
 //   - fixed_size 在 stretch / flex 前短路
 //   - 负 extra 的 flex shrink（下限 = min_size）
 //   - 叶子构造期 preferred 自然尺寸（拉伸后可回缩）
@@ -50,7 +50,7 @@ bool near(float a, float b)
     return std::fabs(a - b) < 0.01f;
 }
 
-// 固定自然尺寸的最小控件（不走 strip 之外的逻辑）。
+// 固定自然尺寸的最小控件（不走 strip 之外的逻辑）
 struct Counted : ui::Node
 {
     glm::vec2 natural{10.0f, 10.0f};
@@ -149,7 +149,7 @@ void test_pct_budget_mixed_flex()
 
     row.measure({400.0f, 100.0f});
     row.arrange({{0.0f, 0.0f}, {400.0f, 100.0f}});
-    // a = 400 * 0.25 = 100；剩余 300 全部给 flex。pct 不参与 flex 分配。
+    // a = 400 * 0.25 = 100；剩余 300 全部给 flex pct 不参与 flex 分配
     check(near(row.children()[0]->width(), 100.0f) && near(bp->width(), 300.0f),
           "pct reserves budget, flex fills remainder",
           std::to_string(row.children()[0]->width()) + "/" + std::to_string(bp->width()));
@@ -198,7 +198,7 @@ void test_stretch_skips_fixed_size()
     box.set_padding(0.0f);
     box.set_cross_align(ui::Align::h_stretch());
 
-    // TreeView 声明 fixed_size？实际 Table/FileBrowser 才 fixed_size；这里用自定义控件。
+    // TreeView 声明 fixed_size？实际 Table/FileBrowser 才 fixed_size；这里用自定义控件
     struct FixedBox : Counted
     {
         FixedBox() : Counted(glm::vec2{120.0f, 40.0f}) {}
@@ -216,7 +216,7 @@ void test_stretch_skips_fixed_size()
 
 void test_aspect_survives_max_clamp()
 {
-    // 宽 = 400（pct 1.0），ratio=2 → 高应 = 200，max 高 50 → 高被截断后回算宽 = 100。
+    // 宽 = 400（pct 1.0） ratio=2 → 高应 = 200 max 高 50 → 高被截断后回算宽 = 100
     ui::Vbox box(0.0f, 0.0f, 400.0f, 300.0f);
     box.set_padding(0.0f);
     auto card = std::make_unique<Counted>(glm::vec2{50.0f, 50.0f});
@@ -271,7 +271,7 @@ void test_flex_shrink_to_min()
 
     row.measure({200.0f, 100.0f});
     row.arrange({{0.0f, 0.0f}, {200.0f, 100.0f}});
-    // flex 子项 natural = min_size = 80，总 160 <= 200 → 不 shrink，反而 grow 20。
+    // flex 子项 natural = min_size = 80 总 160 <= 200 → 不 shrink 反而 grow 20
     check(near(ap->width(), 100.0f) && near(bp->width(), 100.0f),
           "flex with natural=min_size grows to fill", std::to_string(ap->width()));
 }
@@ -281,7 +281,7 @@ void test_flex_shrink_negative_extra()
     ui::Hbox row(0.0f, 0.0f, 200.0f, 100.0f);
     row.set_padding(0.0f);
     row.set_spacing(0.0f);
-    // 非 flex 子项吃掉 100；两个 flex 子项 min_size=40、natural=min_size。
+    // 非 flex 子项吃掉 100；两个 flex 子项 min_size=40、natural=min_size
     auto fixed = std::make_unique<Counted>(glm::vec2{100.0f, 20.0f});
     auto a = std::make_unique<Counted>(glm::vec2{80.0f, 20.0f});
     a->set_flex_grow(1.0f);
@@ -296,14 +296,14 @@ void test_flex_shrink_negative_extra()
     row.add(std::move(b));
 
     row.arrange({{0.0f, 0.0f}, {200.0f, 100.0f}});
-    // natural = 100 + 40 + 40 = 180，可用 200 → grow 20，每个 +10 → 50。
+    // natural = 100 + 40 + 40 = 180 可用 200 → grow 20 每个 +10 → 50
     check(near(ap->width(), 50.0f) && near(bp->width(), 50.0f),
           "flex natural=min_size -> grow evenly", std::to_string(ap->width()));
 }
 
 void test_flex_shrink_below_natural()
 {
-    // natural > min_size 时才有 shrink 空间：让 flex 子项 measure 回 80、min_size 40。
+    // natural > min_size 时才有 shrink 空间：让 flex 子项 measure 回 80、min_size 40
     ui::Hbox row(0.0f, 0.0f, 100.0f, 100.0f);
     row.set_padding(0.0f);
     row.set_spacing(0.0f);
@@ -320,12 +320,12 @@ void test_flex_shrink_below_natural()
     b->set_min_size({40.0f, 0.0f});
     row.add(std::move(a));
     row.add(std::move(b));
-    // measure 后走 arrange；flex 子项 natural 按 min_size 计价 → 40+40=80 ≤100 → grow 各 +10。
-    // 为了验证 shrink，这里改为非 flex 占位把 extra 压成负值。
+    // measure 后走 arrange；flex 子项 natural 按 min_size 计价 → 40+40=80 ≤100 → grow 各 +10
+    // 为了验证 shrink 这里改为非 flex 占位把 extra 压成负值
     auto spacer = std::make_unique<Counted>(glm::vec2{60.0f, 20.0f});
     row.add(std::move(spacer));
     row.arrange({{0.0f, 0.0f}, {100.0f, 100.0f}});
-    // natural = 40 + 40 + 60 = 140 > 100 → shrink 40，按 flex 各减 20 → 20/20；但 min 40 → 40/40
+    // natural = 40 + 40 + 60 = 140 > 100 → shrink 40 按 flex 各减 20 → 20/20；但 min 40 → 40/40
     const auto& c = row.children();
     check(near(c[0]->width(), 40.0f) && near(c[1]->width(), 40.0f),
           "flex shrink clamps at min_size", std::to_string(c[0]->width()) + "/" +
@@ -346,7 +346,7 @@ void test_leaf_natural_stretch_then_shrink()
     box.arrange({{0.0f, 0.0f}, {400.0f, 300.0f}});
     // 拉伸后变 400
     const float stretched = p->width();
-    // 容器缩短后再 stretch，仍应可回缩
+    // 容器缩短后再 stretch 仍应可回缩
     box.arrange({{0.0f, 0.0f}, {200.0f, 300.0f}});
     const float shrunk = p->width();
     // 去掉 stretch：恢复自然宽 80（不再记忆放大值）
@@ -379,7 +379,7 @@ void test_leaf_tree_view_preferred()
 
 void test_hbox_vbox_duality()
 {
-    // 同一组子项：Vbox 垂直排、Hbox 水平排；几何镜像（交换 x/y 后一致）。
+    // 同一组子项：Vbox 垂直排、Hbox 水平排；几何镜像（交换 x/y 后一致）
     auto make_vbox = []() {
         auto b = std::make_unique<ui::Vbox>(0.0f, 0.0f, 300.0f, 200.0f);
         b->set_padding(0.0f);
@@ -423,7 +423,7 @@ void test_hbox_vbox_duality()
 
 void test_hbox_flex_natural_rule()
 {
-    // Hbox measure 现在与 Vbox 一致：flex 子项主轴只算 min_size，内容不撑大自然尺寸。
+    // Hbox measure 现在与 Vbox 一致：flex 子项主轴只算 min_size 内容不撑大自然尺寸
     ui::Hbox row(0.0f, 0.0f, 0.0f, 0.0f);
     row.set_padding(0.0f);
     row.set_spacing(0.0f);
@@ -438,11 +438,11 @@ void test_hbox_flex_natural_rule()
     row.add(std::move(f));
 
     const glm::vec2 m = row.measure({100.0f, 100.0f});
-    // flex 子项 natural = min_size = 10，不报 500
+    // flex 子项 natural = min_size = 10 不报 500
     check(near(m.x, 10.0f), "hbox flex natural = min_size (not content width)",
           std::to_string(m.x));
 
-    // Vbox 对偶：高度同理。
+    // Vbox 对偶：高度同理
     ui::Vbox col(0.0f, 0.0f, 0.0f, 0.0f);
     col.set_padding(0.0f);
     col.set_spacing(0.0f);
@@ -518,7 +518,7 @@ void test_wrap_fixed_size_ignores_stretch()
 
 void test_budget_resolver_unit()
 {
-    // 直接验证 resolve_main_axis 的独立契约（不依赖具体容器）。
+    // 直接验证 resolve_main_axis 的独立契约（不依赖具体容器）
     ui::MainAxisItem a;
     a.pct = 0.5f;
     a.margin_before = 10.0f;
@@ -540,20 +540,20 @@ void test_request_size_updates_natural()
     check(near(rect.measure({100.0f, 100.0f}).x, 40.0f), "ColorRect starts at 40 wide",
           std::to_string(rect.measure({100.0f, 100.0f}).x));
 
-    // set_size 只写几何：自然尺寸不变（避免被 arrange 污染）。
+    // set_size 只写几何：自然尺寸不变（避免被 arrange 污染）
     rect.set_size(300.0f, 20.0f);
     check(near(rect.measure({1.0e6f, 1.0e6f}).x, 40.0f),
           "set_size does not change natural size",
           std::to_string(rect.measure({1.0e6f, 1.0e6f}).x));
 
-    // request_size 是"用户显式改尺寸"：自然尺寸跟着变（调试面板用）。
+    // request_size 是"用户显式改尺寸"：自然尺寸跟着变（调试面板用）
     rect.request_size({120.0f, 60.0f});
     const glm::vec2 m = rect.measure({1.0e6f, 1.0e6f});
     check(near(m.x, 120.0f) && near(m.y, 60.0f), "request_size updates natural size",
           std::to_string(m.x) + "x" + std::to_string(m.y));
 }
 
-// UI-36：Align::baseline_align() 按文字基线对齐（Hbox 交叉轴）。
+// UI-36：Align::baseline_align() 按文字基线对齐（Hbox 交叉轴）
 void test_baseline_alignment()
 {
     ui::Hbox row(0.0f, 0.0f, 400.0f, 80.0f);
@@ -577,7 +577,7 @@ void test_baseline_alignment()
           std::to_string(lp->height()) + "/" + std::to_string(bp->height()));
 }
 
-// UI-36：LayoutSpec 快照 + 回写闭环。
+// UI-36：LayoutSpec 快照 + 回写闭环
 void test_layout_spec_roundtrip()
 {
     ui::Node::LayoutSpec spec;
@@ -597,7 +597,7 @@ void test_layout_spec_roundtrip()
               && back.fill_x && near(back.min_size.y, 20.0f) && near(back.max_size.x, 200.0f),
           "LayoutSpec round-trips through the widget fields");
 
-    // UI-37：preferred 也进快照；单项 setter 都是读-改-写的糖，不会破坏其他字段。
+    // UI-37：preferred 也进快照；单项 setter 都是读-改-写的糖 不会破坏其他字段
     ui::ColorRect leaf(0.0f, 0.0f, 40.0f, 20.0f, glm::vec4{1.0f});
     leaf.set_align(ui::Align::center());
     leaf.set_flex_grow(3.0f);
@@ -620,7 +620,7 @@ void test_layout_spec_roundtrip()
     check(near(all.preferred.x, 33.0f) && near(all.preferred.y, 44.0f),
           "set_preferred_size goes through LayoutSpec (UI-37)");
 
-    // 回写：直接改快照不应丢掉“没改的字段”。
+    // 回写：直接改快照不应丢掉“没改的字段”
     ui::Node::LayoutSpec tweak = all;
     tweak.flex_grow = 0.0f;
     leaf.set_layout_spec(tweak);

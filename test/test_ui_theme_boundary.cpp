@@ -1,9 +1,9 @@
-// UI-42：主题可变性边界闭合。
+// UI-42：主题可变性边界闭合
 //
 // 三条不变量：
-//   1. 主题只能经 UIContext::set_theme() 修改，它会推进本 context 的 theme_revision；
+//   1. 主题只能经 UIContext::set_theme() 修改 它会推进本 context 的 theme_revision；
 //   2. revision 挂在 context 上（不是进程全局）——多个 root 交替 tick 不互相打断样式过渡缓存；
-//   3. 依赖主题的派生量（样式过渡、测量）在 set_theme 后立刻反映新值。
+//   3. 依赖主题的派生量（样式过渡、测量）在 set_theme 后立刻反映新值
 #include "graphics/drawable.hpp"
 #include "ui/widgets/containers/vbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
@@ -41,7 +41,7 @@ bool near_color(glm::vec4 a, glm::vec4 b, float eps = 0.01f)
         && std::abs(a.b - b.b) < eps;
 }
 
-// 一个 root + 一个按钮的最小装置。
+// 一个 root + 一个按钮的最小装置
 struct Rig
 {
     std::unique_ptr<ui::UISystem> system;
@@ -68,7 +68,7 @@ struct Rig
     }
 };
 
-// 主题版本：set_theme 推进，读 theme() 不推进。
+// 主题版本：set_theme 推进 读 theme() 不推进
 void test_revision_advances_on_set_theme()
 {
     Rig rig(ui::Theme::dark());
@@ -78,12 +78,12 @@ void test_revision_advances_on_set_theme()
     check(after > before, "set_theme advances the context revision",
           std::to_string(before) + " -> " + std::to_string(after));
 
-    // 只读访问不改版本。
+    // 只读访问不改版本
     (void)rig.ctx()->theme();
     check(rig.ctx()->theme_revision() == after, "reading theme() does not bump revision");
 }
 
-// 两个 root 各持一套主题：交替 tick 后各自保持自己的主题（不串色）。
+// 两个 root 各持一套主题：交替 tick 后各自保持自己的主题（不串色）
 void test_two_roots_keep_own_theme()
 {
     Rig dark_rig(ui::Theme::dark());
@@ -108,7 +108,7 @@ void test_two_roots_keep_own_theme()
     check(!near_color(dark_style.fill, light_style.fill),
           "the two roots do not share one palette");
 
-    // 各自的 revision 独立推进。
+    // 各自的 revision 独立推进
     const auto dark_rev = dark_rig.ctx()->theme_revision();
     light_rig.ctx()->set_theme(ui::Theme::light().with_density(ui::Density::Compact));
     check(dark_rig.ctx()->theme_revision() == dark_rev,
@@ -116,7 +116,7 @@ void test_two_roots_keep_own_theme()
           std::to_string(dark_rev) + " -> " + std::to_string(dark_rig.ctx()->theme_revision()));
 }
 
-// set_theme 后派生量立即更新（不需要等一次 hover）。
+// set_theme 后派生量立即更新（不需要等一次 hover）
 void test_set_theme_refreshes_derived_state()
 {
     Rig rig(ui::Theme::dark());
@@ -134,7 +134,7 @@ void test_set_theme_refreshes_derived_state()
     check(near_color(after.fill, light.button_bg), "resolved style matches the new palette");
 }
 
-// 控件没有 context 时回退到默认主题，且不崩。
+// 控件没有 context 时回退到默认主题 且不崩
 void test_no_context_fallback()
 {
     ui::Button standalone("solo");

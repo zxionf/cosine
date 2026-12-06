@@ -32,7 +32,7 @@ FrameSize frame_size(const model::ProjectSettings& settings)
     return size;
 }
 
-// 离屏渲染一帧：画布按导出尺寸等比缩放，画布外填 export_background。
+// 离屏渲染一帧：画布按导出尺寸等比缩放 画布外填 export_background
 std::vector<unsigned char> render_frame(backend::RenderBackend& gfx, model::Project& project,
                                         float time)
 {
@@ -56,7 +56,7 @@ std::vector<unsigned char> render_frame(backend::RenderBackend& gfx, model::Proj
     return gfx.capture(view, size.width, size.height);
 }
 
-// 导出期间固定 1:1 像素比例，结束后恢复。
+// 导出期间固定 1:1 像素比例 结束后恢复
 struct ScaleGuard
 {
     backend::RenderBackend& gfx;

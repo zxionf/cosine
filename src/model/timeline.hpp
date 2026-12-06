@@ -16,10 +16,10 @@ struct Keyframe
     CubicBezier custom{}; // 仅 Easing::CubicBezier 使用
 };
 
-// 同类型线性插值；bool / string / uint32 为阶跃（t < 1 取 a，否则取 b）。
+// 同类型线性插值；bool / string / uint32 为阶跃（t < 1 取 a 否则取 b）
 PropertyValue lerp_property(const PropertyValue& a, const PropertyValue& b, float t);
 
-// 单条属性轨道：关键帧按时间排序，采样时在相邻帧之间按后一帧的 easing 插值。
+// 单条属性轨道：关键帧按时间排序 采样时在相邻帧之间按后一帧的 easing 插值
 class Track
 {
 public:
@@ -29,16 +29,16 @@ public:
     PropertyId property() const { return property_; }
 
     void add_key(Keyframe key);
-    // 删除 time 精确匹配的关键帧；返回是否删除。
+    // 删除 time 精确匹配的关键帧；返回是否删除
     bool remove_key(float time);
-    // 修改关键帧时间并保持有序；返回是否找到。
+    // 修改关键帧时间并保持有序；返回是否找到
     bool set_key_time(float old_time, float new_time);
-    // 按时间精确查找（供编辑命令改插值等字段）；找不到返回 nullptr。
+    // 按时间精确查找（供编辑命令改插值等字段）；找不到返回 nullptr
     Keyframe* find_key(float time);
     const Keyframe* find_key(float time) const;
     const std::vector<Keyframe>& keys() const { return keys_; }
 
-    // 两端外推取端点；单帧轨道恒定。
+    // 两端外推取端点；单帧轨道恒定
     PropertyValue sample(float time) const;
 
 private:
@@ -64,22 +64,22 @@ public:
     bool playing() const { return playing_; }
 
     float time() const { return time_; }
-    // 确定性跳转：循环模式取模到 [0, duration)，否则 clamp 到 [0, duration]。
+    // 确定性跳转：循环模式取模到 [0, duration) 否则 clamp 到 [0, duration]
     void seek(float seconds);
 
-    // 推进时间；非循环模式到达末尾时停在 duration 并暂停。
+    // 推进时间；非循环模式到达末尾时停在 duration 并暂停
     void advance(float dt);
 
     Track& add_track(scene::NodeId node, PropertyId prop);
-    // 存在 (node, prop) 则复用，否则新建。编辑器与命令层使用。
+    // 存在 (node, prop) 则复用 否则新建 编辑器与命令层使用
     Track& ensure_track(scene::NodeId node, PropertyId prop);
-    // 删除 (node, prop) 轨道；返回是否存在。
+    // 删除 (node, prop) 轨道；返回是否存在
     bool remove_track(scene::NodeId node, PropertyId prop);
-    // 查找轨道指针；不存在返回 nullptr。
+    // 查找轨道指针；不存在返回 nullptr
     Track* find_track(scene::NodeId node, PropertyId prop);
     const Track* find_track(scene::NodeId node, PropertyId prop) const;
     const std::vector<Track>& tracks() const { return tracks_; }
-    // 非 const：时间轴视图需要移动关键帧。
+    // 非 const：时间轴视图需要移动关键帧
     std::vector<Track>& tracks() { return tracks_; }
 
     void apply(scene::Scene& scene) const { apply(scene, time_); }

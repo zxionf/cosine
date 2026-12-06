@@ -12,13 +12,13 @@
 
 namespace xel::ui
 {
-// 图标：MTSDF 图集里的一个 cell，按目标尺寸任意缩放。
+// 图标：MTSDF 图集里的一个 cell 按目标尺寸任意缩放
 //
-// 和 ui::Image 的区别：Image 走位图纹理槽，按像素拉伸会糊；
-// 图标走 kind=3 的 SDF 采样 —— 同一份 96px cell 在 16~64px 都清晰，
-// 因为覆盖率和缩放由 fragment 里的距离场决定，与图集分辨率无关。
+// 和 ui::Image 的区别：Image 走位图纹理槽 按像素拉伸会糊；
+// 图标走 kind=3 的 SDF 采样 —— 同一份 96px cell 在 16~64px 都清晰
+// 因为覆盖率和缩放由 fragment 里的距离场决定 与图集分辨率无关
 //
-// 图集无效 / 槽未上传 / 名字找不到时退化为描边方块，不会画黑块也不会崩。
+// 图集无效 / 槽未上传 / 名字找不到时退化为描边方块 不会画黑块也不会崩
 class Icon final : public Node
 {
 public:
@@ -39,10 +39,10 @@ public:
         mark_layout_dirty();
     }
     const std::string& icon_name() const { return name_; }
-    // 图集里是否能找到该图标（false 时画占位方块）。
+    // 图集里是否能找到该图标（false 时画占位方块）
     bool resolved() const { return index_ >= 0; }
 
-    // 目标边长（正方形）。图集 cell 尺寸与它无关：SDF 负责无损缩放。
+    // 目标边长（正方形） 图集 cell 尺寸与它无关：SDF 负责无损缩放
     void set_icon_size(float size)
     {
         size_ = std::max(size, 0.0f);
@@ -58,10 +58,10 @@ public:
     }
     glm::vec4 color() const { return color_; }
 
-    // 描边：形状向外扩 N 像素（走 MTSDF 的 A 通道真 SDF）。
-    // 上限受图集 px_range 限制：A 通道只有 ±px_range/2 的有效距离，
-    // 超出这个范围会饱和成“整个 quad 都是描边”（见到方形光晕）。
-    // 这里在两端都夹一下：既避免调用方写错，也让 set_outline 后必然可渲染。
+    // 描边：形状向外扩 N 像素（走 MTSDF 的 A 通道真 SDF）
+    // 上限受图集 px_range 限制：A 通道只有 ±px_range/2 的有效距离
+    // 超出这个范围会饱和成“整个 quad 都是描边”（见到方形光晕）
+    // 这里在两端都夹一下：既避免调用方写错 也让 set_outline 后必然可渲染
     void set_outline(float px)
     {
         const float limit = atlas_ != nullptr && atlas_->valid()
@@ -71,7 +71,7 @@ public:
         mark_layout_dirty();
     }
     float outline_px() const { return outline_px_; }
-    // 描边颜色（仅 outline_px > 0 时使用）；alpha 为 0 表示用填充色。
+    // 描边颜色（仅 outline_px > 0 时使用）；alpha 为 0 表示用填充色
     void set_outline_color(glm::vec4 color)
     {
         outline_color_ = color;
@@ -84,7 +84,7 @@ public:
     void paint(PaintContext& ctx) const override
     {
         graphics::DrawList& list = ctx.list;
-        // 保持正方形：非等比拉伸会把尖角拉歪，所以取短边居中。
+        // 保持正方形：非等比拉伸会把尖角拉歪 所以取短边居中
         const float side = std::max(0.0f, std::min(bounds_.size.x, bounds_.size.y));
         if (side <= 0.0f) return;
         const float x = bounds_.pos.x + (bounds_.size.x - side) * 0.5f;
@@ -98,8 +98,8 @@ public:
         }
         const glm::vec4 rect{x, y, side, side};
         // 两种描边语义（都由 MTSDF 的 A 通道实现）：
-        //   双色（给了 outline_color）→ 先画外扩后的描边色，再画本体；
-        //   单色（没给）→ 本体直接向外扩，等于加粗。
+        //   双色（给了 outline_color）→ 先画外扩后的描边色 再画本体；
+        //   单色（没给）→ 本体直接向外扩 等于加粗
         const bool two_tone = outline_px_ > 0.0f && outline_color_.a > 0.0f;
         if (two_tone) {
             graphics::append_sdf_icon(list, slot_, uv, rect, outline_color_, atlas_->px_range(),
@@ -109,7 +109,7 @@ public:
         graphics::append_sdf_icon(list, slot_, uv, rect, color_, atlas_->px_range(), body_outline);
     }
 
-    // 图标是装饰性叶子，本身不参与点击/焦点命中（交给宿主按钮）。
+    // 图标是装饰性叶子 本身不参与点击/焦点命中（交给宿主按钮）
     bool hit_testable() const override { return false; }
 
 private:
@@ -117,7 +117,7 @@ private:
     {
         graphics::append_rounded_ring(list, rect, rect.z * 0.22f, 1.0f,
                                       {color_.r, color_.g, color_.b, color_.a * 0.6f});
-        // 对角交叉线，明确表示「这里本该有个图标」。
+        // 对角交叉线 明确表示「这里本该有个图标」
         const float inset = rect.z * 0.28f;
         graphics::append_rounded_rect(list, {rect.x + inset, rect.y + rect.w * 0.5f - 0.5f,
                                              rect.z - inset * 2.0f, 1.0f},

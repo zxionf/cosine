@@ -20,13 +20,13 @@ namespace xel::ui
 struct TableColumn
 {
     std::string title;
-    // width <= 0 表示弹性列：剩余宽度在弹性列之间均分。
+    // width <= 0 表示弹性列：剩余宽度在弹性列之间均分
     float width = 120.0f;
     enum class Align { Left, Center, Right };
     Align align = Align::Left;
 };
 
-// 表格：固定表头 + 可滚动的内容区，行可选中。
+// 表格：固定表头 + 可滚动的内容区 行可选中
 class Table : public ListView
 {
 public:
@@ -67,18 +67,18 @@ public:
     std::size_t row_count() const { return rows_.size(); }
     const std::vector<std::vector<std::string>>& rows() const { return rows_; }
 
-    // 选中/行高/滚动/回调均继承自 ListView。
+    // 选中/行高/滚动/回调均继承自 ListView
 
-    // 选中/行高/滚动均来自 ListView；Table 只额外拥有表头与多列。
+    // 选中/行高/滚动均来自 ListView；Table 只额外拥有表头与多列
     std::size_t item_count() const override { return rows_.size(); }
-    // 视口要去掉表头高度（ListView 默认用 bounds_.size.y）。
+    // 视口要去掉表头高度（ListView 默认用 bounds_.size.y）
     float viewport_height() const override { return body_height(); }
     Rect list_body() const override
     {
         return {{bounds_.pos.x, bounds_.pos.y + header_height_},
                 {bounds_.size.x, body_height()}};
     }
-    // 单行绘制：斑马纹/选中/悬停背景 + 列循环。行窗口/像素对齐由 ListView::append_rows 负责。
+    // 单行绘制：斑马纹/选中/悬停背景 + 列循环 行窗口/像素对齐由 ListView::append_rows 负责
     void draw_row(graphics::DrawList& list, std::size_t index, Rect row, bool selected) const override
     {
         const auto& t = ui_theme();
@@ -86,7 +86,7 @@ public:
         const float row_radius = corner_radius(t.radius_small);
 
         if (selected) {
-            // 选中行走 RowSelected 角色。
+            // 选中行走 RowSelected 角色
             const BoxStyle sel = t.style(StyleRole::RowSelected, ControlState::Normal);
             graphics::append_rounded_rect(list, {row.pos.x + 2.0f, row.pos.y, row.size.x - 4.0f, row.size.y},
                                           row_radius, sel.fill);
@@ -103,7 +103,7 @@ public:
         const auto& cells = rows_[index];
         for (std::size_t col = 0; col < widths_.size(); ++col) {
             const std::string& text = col < cells.size() ? cells[col] : empty_;
-            // 行文字色取 Row 角色。
+            // 行文字色取 Row 角色
             draw_cell(list, text, x, row.pos.y, widths_[col], row.size.y,
                       col < columns_.size() ? columns_[col].align : TableColumn::Align::Left,
                       t.style(StyleRole::Row, ControlState::Normal).text, x,
@@ -120,7 +120,7 @@ public:
     void set_striped(bool striped) { striped_ = striped; }
     bool striped() const { return striped_; }
 
-    // 0（默认）= 跟随主题字号；FileBrowser 这类列表会显式指定。
+    // 0（默认）= 跟随主题字号；FileBrowser 这类列表会显式指定
     void set_text_size(float size)
     {
         text_size_ = size > 0.0f ? size : 0.0f;
@@ -130,20 +130,20 @@ public:
 
     float scroll_offset() const { return scroll_.offset(); }
 
-    // 滚动模式：Smooth = 滚轮只改目标、位置平滑逼近；Line = 立即到位（按行）。
+    // 滚动模式：Smooth = 滚轮只改目标、位置平滑逼近；Line = 立即到位（按行）
     void set_scroll_mode(ScrollMode mode) { scroll_.set_mode(mode); }
     ScrollMode scroll_mode() const { return scroll_.mode(); }
     void set_scroll_smoothing(float seconds) { scroll_.set_smoothing(seconds); }
     float scroll_smoothing() const { return scroll_.smoothing(); }
     float scroll_target() const { return scroll_.target(); }
 
-    // 立即设置滚动值并同步目标（程序化、键盘、结构变化时用）。
+    // 立即设置滚动值并同步目标（程序化、键盘、结构变化时用）
     void set_scroll_value(float value) { scroll_.jump_to(value); }
 
     glm::vec2 measure(glm::vec2 constraints) override
     {
         (void)constraints;
-        // 尺寸由 min/max 决定（构造时固定）；不读 bounds_，避免依赖 arrange 顺序。
+        // 尺寸由 min/max 决定（构造时固定）；不读 bounds_ 避免依赖 arrange 顺序
         return clamp_size(min_size());
     }
     bool fixed_size() const override { return true; }
@@ -151,7 +151,7 @@ public:
     void arrange(Rect slot) override
     {
         set_geometry(slot);
-        // 视口/内容变化后重新夹取，保留平滑目标（只按新范围收紧）。
+        // 视口/内容变化后重新夹取 保留平滑目标（只按新范围收紧）
         scroll_.set_range(body_height(), content_height());
     }
 
@@ -173,7 +173,7 @@ public:
         const float body_h_probe = std::max(0.0f, bounds_.size.y - header_h);
         const float bar_w_probe = content_height() > body_h_probe ? t.scrollbar_width + 2.0f : 0.0f;
         const float body_w_probe = std::max(0.0f, bounds_.size.x - bar_w_probe);
-        // 列宽按「去掉滚动条后的正文宽度」分配，否则右对齐的最后一列会被滚动条裁掉。
+        // 列宽按「去掉滚动条后的正文宽度」分配 否则右对齐的最后一列会被滚动条裁掉
         widths_ = column_widths(body_w_probe);
 
         if (header_h > 0.0f) {
@@ -203,7 +203,7 @@ public:
         list.push_clip({std::round(bounds_.pos.x), std::round(body_top),
                         std::round(body_w), std::round(body_h)});
 
-        // 行循环统一走 ListView::append_rows（像素对齐、可见窗口、裁剪都在基类）。
+        // 行循环统一走 ListView::append_rows（像素对齐、可见窗口、裁剪都在基类）
         append_rows(list, Rect{{bounds_.pos.x, body_top}, {body_w, body_h}});
         list.pop_clip();
 
@@ -235,7 +235,7 @@ public:
         return true;
     }
 
-    // 导航键（Up/Down/Home/End）由 ListView 统一处理，Table 没有额外键。
+    // 导航键（Up/Down/Home/End）由 ListView 统一处理 Table 没有额外键
 
     void on_focus_lost() override
     {
@@ -303,7 +303,7 @@ private:
             case TableColumn::Align::Left: break;
         }
         if (text_x < x + pad) text_x = x + pad;
-        // 行高居中：用行高而不是字号。
+        // 行高居中：用行高而不是字号
         const float text_y = atlas->centered_text_y(font_size(), y, height);
 
         list.push_clip({std::max(x + pad * 0.5f, clip_left), y,
@@ -312,7 +312,7 @@ private:
         list.pop_clip();
     }
 
-    // 滚动条绘制由 ListView 基类提供（draw_scrollbar）。
+    // 滚动条绘制由 ListView 基类提供（draw_scrollbar）
 
     int row_at(glm::vec2 pos) const
     {
@@ -320,7 +320,7 @@ private:
         const float body_top = bounds_.pos.y + header_height_;
         if (pos.y < body_top || pos.y > bounds_.pos.y + bounds_.size.y) return -1;
         if (pos.x < bounds_.pos.x || pos.x > bounds_.pos.x + bounds_.size.x) return -1;
-        // 统一用 ListView 的 row_at（基于 snapped_offset，与绘制一致）。
+        // 统一用 ListView 的 row_at（基于 snapped_offset 与绘制一致）
         return ListView::row_at(pos.y, body_top);
     }
 
@@ -328,7 +328,7 @@ private:
 
     std::vector<TableColumn> columns_;
     std::vector<std::vector<std::string>> rows_;
-    mutable std::vector<float> widths_; // append_to 算好列宽，draw_row 复用
+    mutable std::vector<float> widths_; // append_to 算好列宽 draw_row 复用
     std::string empty_;
     int hovered_ = -1;
     glm::vec2 last_mouse_{-1.0f, -1.0f};

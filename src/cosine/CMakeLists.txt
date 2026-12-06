@@ -34,7 +34,7 @@ else()
 endif()
 cosine_apply_sanitizers(cosine_editor)
 
-# 最终产品可执行：默认构建，可用 -DCOSINE_BUILD_EDITOR=OFF 关掉（只构建库/测试）。
+# 最终产品可执行：默认构建 可用 -DCOSINE_BUILD_EDITOR=OFF 关掉（只构建库/测试）
 if(COSINE_BUILD_EDITOR)
     add_executable(cosine main.cpp)
     target_link_libraries(cosine PRIVATE cosine_editor)

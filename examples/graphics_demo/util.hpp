@@ -26,7 +26,7 @@ inline const glm::vec4 kPalette[7] = {kBlue, kGreen, kOrange, kPink, kViolet, kC
 inline const char* const kPaletteNames[7] = {"blue", "green", "orange", "pink",
                                             "violet", "cyan", "yellow"};
 
-// 每页自用的不透明底板色（避免网格线穿过内容被误读）。
+// 每页自用的不透明底板色（避免网格线穿过内容被误读）
 inline const glm::vec4 kBackdrop{0.10f, 0.11f, 0.14f, 1.0f};
 
 inline std::string label(const char* prefix, float value)
@@ -65,7 +65,7 @@ inline std::string format_ratio(float value)
     return buffer;
 }
 
-// 在 [0, 1] 上均匀采样 count + 1 个点。
+// 在 [0, 1] 上均匀采样 count + 1 个点
 inline std::vector<glm::vec2> sample(int count, const std::function<glm::vec2(float)>& curve)
 {
     std::vector<glm::vec2> points;

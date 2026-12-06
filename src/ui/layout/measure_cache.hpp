@@ -7,12 +7,12 @@
 
 namespace xel::ui
 {
-// 文本键的哈希：键里不放 std::string。
+// 文本键的哈希：键里不放 std::string
 //
-// 为什么要哈希而不是存文本：MeasureKey 是**每个控件**都内嵌的成员（MeasureCache 里一份），
-// 塞一个 std::string 会让所有控件多付 32 B（sizeof(Node) 384 → 456）。
-// 缓存只需要“判等”，不需要原文，所以存 FNV-1a 64 位哈希 + 长度即可；
-// 碰撞概率 ~2^-64，且退化的后果只是少命中一次（重新测量），不影响正确性。
+// 为什么要哈希而不是存文本：MeasureKey 是**每个控件**都内嵌的成员（MeasureCache 里一份）
+// 塞一个 std::string 会让所有控件多付 32 B（sizeof(Node) 384 → 456）
+// 缓存只需要“判等” 不需要原文 所以存 FNV-1a 64 位哈希 + 长度即可；
+// 碰撞概率 ~2^-64 且退化的后果只是少命中一次（重新测量） 不影响正确性
 inline std::uint64_t measure_hash_text(std::string_view text)
 {
     std::uint64_t hash = 0xcbf29ce484222325ull; // FNV-1a offset basis
@@ -24,10 +24,10 @@ inline std::uint64_t measure_hash_text(std::string_view text)
     return hash;
 }
 
-// 测量缓存键：一套缓存，键可扩展。
+// 测量缓存键：一套缓存 键可扩展
 //
 // 布局级输入（constraints + 轮次）所有控件都有；后面的派生输入默认取
-// “不参与比较”的值，不用它的控件不需要填。
+// “不参与比较”的值 不用它的控件不需要填
 struct MeasureKey
 {
     // 布局级输入
@@ -62,7 +62,7 @@ struct MeasureKey
     bool operator!=(const MeasureKey& other) const { return !(*this == other); }
 };
 
-// 单个控件的测量缓存（唯一一份）。
+// 单个控件的测量缓存（唯一一份）
 struct MeasureCache
 {
     MeasureKey key{};

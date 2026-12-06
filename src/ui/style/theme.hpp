@@ -39,14 +39,14 @@ struct BoxStyle
     float radius = 0.0f;
     glm::vec4 text{1.0f, 1.0f, 1.0f, 1.0f};
     float text_size = 16.0f;
-    // 字号档位：角色想表达「这类控件用小字」时读它，而不是让控件直读 small_text_size。
+    // 字号档位：角色想表达「这类控件用小字」时读它 而不是让控件直读 small_text_size
     TextSize text_size_role = TextSize::Body;
 };
 
 // 颜色书写约定：
-//   主题里的颜色一律按 **sRGB 直觉值**书写（十六进制），存储为**线性值**。
-//   渲染目标是 *_SRGB 格式，硬件在写出时做线性 → sRGB 编码，
-//   所以着色器必须拿到线性色，反过来说：写 #161A20 就应该显示成 #161A20。
+//   主题里的颜色一律按 **sRGB 直觉值**书写（十六进制） 存储为**线性值**
+//   渲染目标是 *_SRGB 格式 硬件在写出时做线性 → sRGB 编码
+//   所以着色器必须拿到线性色 反过来说：写 #161A20 就应该显示成 #161A20
 inline float srgb_to_linear(float channel)
 {
     if (channel <= 0.04045f) return channel / 12.92f;
@@ -75,10 +75,10 @@ struct Theme
     glm::vec4 window_bg{srgb_hex(0x0F1115)};
     glm::vec4 panel_bg{srgb_hex(0x161A20)};
     glm::vec4 panel_border{srgb_hex(0x2E3540)};
-    // 浮层（窗口）专用：比 panel_bg 亮一档，压在其他面板之上时能看出层次
+    // 浮层（窗口）专用：比 panel_bg 亮一档 压在其他面板之上时能看出层次
     glm::vec4 elevated{srgb_hex(0x1D222A)};
     glm::vec4 elevated_border{srgb_hex(0x3D4654)};
-    // 分割条常态色：比表面亮一档，让三栅之间能看到可抓的边界
+    // 分割条常态色：比表面亮一档 让三栅之间能看到可抓的边界
     glm::vec4 splitter{srgb_hex(0x252C36)};
     glm::vec4 text{srgb_hex(0xE7EAEF)};
     glm::vec4 text_disabled{srgb_hex(0x6B7585)};
@@ -116,7 +116,7 @@ struct Theme
     glm::vec4 row_hover{srgb_hex(0x1F262F)};
     glm::vec4 selection_bg{srgb_hex(0x244B78)};
 
-    // 内阴影：只用于 Surface 上缘（Panel），多层半透明条模拟。
+    // 内阴影：只用于 Surface 上缘（Panel） 多层半透明条模拟
     glm::vec4 inset_shadow{0.0f, 0.0f, 0.0f, 0.06f};
 
     // 语义色 Success / Warning / Danger  Info 复用 accent  Neutral 复用 text
@@ -141,9 +141,9 @@ struct Theme
     float slider_handle_radius = 7.0f;
     float scrollbar_width = 8.0f;
     float scrollbar_min_thumb = 20.0f;
-    // 窗口 resize 命中带（像素）：边缘该范围内的鼠标命中 resize，而非内容。
+    // 窗口 resize 命中带（像素）：边缘该范围内的鼠标命中 resize 而非内容
     float resize_margin = 4.0f;
-    // 布局字面量（收口在此）：否则散在各控件里就是魔法数字。
+    // 布局字面量（收口在此）：否则散在各控件里就是魔法数字
     //   dialog_*：DialogHost 的外边距与对话框最小/最大尺寸
     //   window_*：窗口最小宽、标题之外的最小内容高、拖动时保留的最小可见量
     //   splitter_handle：Splitter 手柄厚度
@@ -156,40 +156,40 @@ struct Theme
     float window_keep_visible = 48.0f;
     float splitter_handle = 6.0f;
     float section_inset = 12.0f;
-    // 全局默认滚动模式；ScrollView 未显式覆盖时采用。
+    // 全局默认滚动模式；ScrollView 未显式覆盖时采用
     ScrollMode scroll_mode = ScrollMode::Smooth;
 
-    // 圆角档位：radius 是控件默认圆角，radius_panel 是面板/卡片。
+    // 圆角档位：radius 是控件默认圆角 radius_panel 是面板/卡片
     float radius = 6.0f;
     float radius_small = 3.0f;
     float radius_medium = 6.0f;
     float radius_panel = 8.0f;
-    // 胶囊/圆形圆角：取值故意很大，绘制时 clamp 到短边一半；classic 样式归零后变直角。
-    // Slider 轨道与手柄、Progress、Radio 用它，保证「圆形控件」也随圆角开关变化。
+    // 胶囊/圆形圆角：取值故意很大 绘制时 clamp 到短边一半；classic 样式归零后变直角
+    // Slider 轨道与手柄、Progress、Radio 用它 保证「圆形控件」也随圆角开关变化
     float radius_pill = 1000.0f;
-    // 焦点环：画在控件外扩 focus_offset 的矩形上，厚度 focus_thickness。
+    // 焦点环：画在控件外扩 focus_offset 的矩形上 厚度 focus_thickness
     float focus_thickness = 2.0f;
     float focus_offset = 2.0f;
-    // 经典焦点框贴边、不外扩，因此不使用 focus_offset。
+    // 经典焦点框贴边、不外扩 因此不使用 focus_offset
     FocusStyle focus_style = FocusStyle::Outline;
-    // 何时显示焦点框；与几何风格独立，由 with_focus_policy 设置。
+    // 何时显示焦点框；与几何风格独立 由 with_focus_policy 设置
     FocusPolicy focus_policy = FocusPolicy::Keyboard;
 
-    // 状态过渡时长（毫秒）：0 表示关闭动画，颜色立即到位。
+    // 状态过渡时长（毫秒）：0 表示关闭动画 颜色立即到位
     float transition_ms = 120.0f;
-    // 文字绘制是否对齐到整像素；控件可用 Label::set_pixel_snap 单独覆盖。
+    // 文字绘制是否对齐到整像素；控件可用 Label::set_pixel_snap 单独覆盖
     bool pixel_snap = true;
 
     Density density = Density::Normal;
 
-    // 主题标识，用于 UI 显示与切换判断。
+    // 主题标识 用于 UI 显示与切换判断
     const char* name = "dark";
 
-    // 解析「角色 + 状态」到具体外观；实现见 ui/style.hpp。
+    // 解析「角色 + 状态」到具体外观；实现见 ui/style.hpp
     BoxStyle style(StyleRole role, ControlState state) const;
     const ToneColors& tone(Tone value) const;
     BoxStyle tone_style(Tone tone, ToneEmphasis emphasis, ControlState state) const;
-    // 字号档位 → 像素：角色内部用它，控件需要单点小字号（如菜单快捷键）也可直接问。
+    // 字号档位 → 像素：角色内部用它 控件需要单点小字号（如菜单快捷键）也可直接问
     float text_size_of(TextSize tier) const
     {
         switch (tier) {
@@ -199,16 +199,16 @@ struct Theme
         }
         return text_size;
     }
-    // 返回换了密度档位的副本；已处于目标档位时原样返回（幂等）。
+    // 返回换了密度档位的副本；已处于目标档位时原样返回（幂等）
     Theme with_density(Density target) const;
-    // 圆角与焦点风格的整组开关：rounded=false 时所有圆角归零并改用贴边焦点框（经典样式）。
-    // 单向变换：要回到圆角样式，请从基础主题重新派生（如 base.with_rounding(true)）。
+    // 圆角与焦点风格的整组开关：rounded=false 时所有圆角归零并改用贴边焦点框（经典样式）
+    // 单向变换：要回到圆角样式 请从基础主题重新派生（如 base.with_rounding(true)）
     Theme with_rounding(bool rounded) const;
-    // 焦点显示时机：与几何风格正交，链式调用时后写者胜。
+    // 焦点显示时机：与几何风格正交 链式调用时后写者胜
     Theme with_focus_policy(FocusPolicy policy) const;
-    // 状态过渡时长（毫秒）：负值归零（关闭动画）。
+    // 状态过渡时长（毫秒）：负值归零（关闭动画）
     Theme with_transition_ms(float ms) const;
-    // 圆角整体缩放：0 = 直角，1 = 默认档位，2 = 双倍；仅 0 时连 pill（圆形/胶囊）也归零。
+    // 圆角整体缩放：0 = 直角 1 = 默认档位 2 = 双倍；仅 0 时连 pill（圆形/胶囊）也归零
     Theme with_radius_scale(float scale) const;
 
     static Theme dark() { return Theme{}; }
@@ -235,8 +235,8 @@ inline float density_text_factor(Density density)
     return 1.0f;
 }
 
-// 无 UIContext 时的只读回退主题（控件在独立测试/离屏工具里可能没有 context）。
-// 注意：主题改动只能经 `UIContext::set_theme()`。
+// 无 UIContext 时的只读回退主题（控件在独立测试/离屏工具里可能没有 context）
+// 注意：主题改动只能经 `UIContext::set_theme()`
 inline const Theme& theme()
 {
     static const Theme value = Theme::dark();

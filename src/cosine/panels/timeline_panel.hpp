@@ -12,7 +12,7 @@
 
 namespace xel::editor
 {
-// 时间轴面板：工具条（缩放 / 时长 / 帧率 / 循环 / 吸附 / 增删关键帧）+ TimelineView。
+// 时间轴面板：工具条（缩放 / 时长 / 帧率 / 循环 / 吸附 / 增删关键帧）+ TimelineView
 class TimelinePanel
 {
 public:

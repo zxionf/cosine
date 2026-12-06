@@ -11,8 +11,8 @@
 
 namespace xel::editor
 {
-// 预览区容器：可选工具条（头部）+ 主体 + 固定高度标尺。
-// `Vbox` 没有弹性子项，而预览必须跟随窗口拉伸，所以这里手写纵向排布。
+// 预览区容器：可选工具条（头部）+ 主体 + 固定高度标尺
+// `Vbox` 没有弹性子项 而预览必须跟随窗口拉伸 所以这里手写纵向排布
 class PreviewPane : public xel::ui::Node
 {
 public:
@@ -20,7 +20,7 @@ public:
                 float footer_height)
         : footer_height_(std::max(0.0f, footer_height))
     {
-        // 子项存储归基类私有，这里用 adopt（自动设 parent/context）。
+        // 子项存储归基类私有 这里用 adopt（自动设 parent/context）
         if (main) {
             main_ = main.get();
             adopt(std::move(main));
@@ -35,7 +35,7 @@ public:
     xel::ui::Node* footer() const { return footer_; }
     xel::ui::Node* header() const { return header_; }
 
-    // 头部工具条：高度固定，不参与主体伸缩。
+    // 头部工具条：高度固定 不参与主体伸缩
     void set_header(std::unique_ptr<xel::ui::Node> header, float height)
     {
         header_ = header.get();
@@ -44,7 +44,7 @@ public:
         mark_layout_dirty();
     }
 
-    // 标尺显隐：隐藏时主体占满剩余高度。
+    // 标尺显隐：隐藏时主体占满剩余高度
     void set_footer_visible(bool visible)
     {
         footer_visible_ = visible;

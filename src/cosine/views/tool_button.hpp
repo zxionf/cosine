@@ -15,8 +15,8 @@
 
 namespace xel::editor
 {
-// 工具条按钮：可选 MTSDF 图标 + 文字。
-// 图标缺失（图集未加载 / 名字不存在）时只画文字，不退化画占位方块。
+// 工具条按钮：可选 MTSDF 图标 + 文字
+// 图标缺失（图集未加载 / 名字不存在）时只画文字 不退化画占位方块
 class ToolButton final : public ui::Node
 {
 public:

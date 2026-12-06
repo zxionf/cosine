@@ -8,11 +8,11 @@ namespace xel::ui
 {
 class Node;
 
-// 布局状态部件：测量缓存 + 脏标记 + 内容占用。
+// 布局状态部件：测量缓存 + 脏标记 + 内容占用
 //
-// 与 LayoutBox（布局意图）互补：LayoutBox 是「想要什么尺寸」，LayoutState 是
-// 「本轮量出来的结果 + 是否要重排」。持有 owner 指针以沿 parent 链上行传播脏标记；
-// 需要 Node 完整定义的方法（递归 / 布局轮次）实现在 layout_state.cpp。
+// 与 LayoutBox（布局意图）互补：LayoutBox 是「想要什么尺寸」 LayoutState 是
+// 「本轮量出来的结果 + 是否要重排」 持有 owner 指针以沿 parent 链上行传播脏标记；
+// 需要 Node 完整定义的方法（递归 / 布局轮次）实现在 layout_state.cpp
 class LayoutState
 {
 public:
@@ -24,7 +24,7 @@ public:
     void clear_dirty_recursive();
     bool dirty() const { return dirty_; }
 
-    // ── 测量缓存（mutable：测量本质是 memoization，const 查询路径也要写）──
+    // ── 测量缓存（mutable：测量本质是 memoization const 查询路径也要写）──
     void invalidate_measure() { cache_.invalidate(); }
     bool cache_hit(glm::vec2 constraints) const;
     bool cache_hit(const MeasureKey& probe) const { return cache_.hit(probe); }

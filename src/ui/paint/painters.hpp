@@ -23,8 +23,8 @@ inline void box(graphics::DrawList& list, Rect bounds, const BoxStyle& style, fl
     }
 }
 
-// 焦点环。ring / border 两种风格由主题的 focus_style 决定。
-// 传 visible = 控件的 focus_visible()：本函数不查焦点策略，只管画。
+// 焦点环 ring / border 两种风格由主题的 focus_style 决定
+// 传 visible = 控件的 focus_visible()：本函数不查焦点策略 只管画
 inline void focus_ring(graphics::DrawList& list, Rect bounds, float radius, const Theme& theme,
                        bool visible)
 {
@@ -47,7 +47,7 @@ inline void focus_ring(graphics::DrawList& list, Rect bounds, float radius, cons
         radius + offset, thickness, theme.accent);
 }
 
-// 「框 + 边框 + 焦点环」这一套（Button / Checkbox 框体 / Radio / Dropdown 框都用它）。
+// 「框 + 边框 + 焦点环」这一套（Button / Checkbox 框体 / Radio / Dropdown 框都用它）
 inline void box_with_focus(graphics::DrawList& list, Rect bounds, const BoxStyle& style, float radius,
                            const Theme& theme, bool focus_visible)
 {
@@ -55,14 +55,14 @@ inline void box_with_focus(graphics::DrawList& list, Rect bounds, const BoxStyle
     focus_ring(list, bounds, radius, theme, focus_visible);
 }
 
-// 文本尺寸（无图集时按 0.5 字宽估算，与 Label 的降级口径一致）。
+// 文本尺寸（无图集时按 0.5 字宽估算 与 Label 的降级口径一致）
 inline glm::vec2 text_size(graphics::FontAtlas* atlas, std::string_view text, float size)
 {
     if (atlas != nullptr) return atlas->measure(text, size);
     return {static_cast<float>(text.size()) * size * 0.5f, size};
 }
 
-// 单行文本在 bounds 内水平 + 垂直居中。返回实际绘制位置（调试/命中复用）。
+// 单行文本在 bounds 内水平 + 垂直居中 返回实际绘制位置（调试/命中复用）
 inline glm::vec2 centered_text(graphics::DrawList& list, Rect bounds, std::string_view text,
                                const BoxStyle& style, graphics::FontAtlas* atlas)
 {
@@ -74,7 +74,7 @@ inline glm::vec2 centered_text(graphics::DrawList& list, Rect bounds, std::strin
     return pos;
 }
 
-// 调试包围盒：控件矩形描边（绿色 = 普通，洋红 = debug 标记）。
+// 调试包围盒：控件矩形描边（绿色 = 普通 洋红 = debug 标记）
 inline void debug_box(graphics::DrawList& list, Rect bounds, bool marked)
 {
     const glm::vec4 color = marked ? glm::vec4{1, 0, 1, 1} : glm::vec4{0, 1, 0, 1};
