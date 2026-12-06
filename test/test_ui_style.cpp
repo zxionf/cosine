@@ -3,6 +3,7 @@
 #include "ui/widgets/primitives/checkbox.hpp"
 #include "ui/widgets/primitives/progress.hpp"
 #include "ui/widgets/primitives/radio.hpp"
+#include "ui/widgets/primitives/tone_dot.hpp"
 #include "ui/system/root.hpp"
 #include "ui/widgets/primitives/slider.hpp"
 #include "ui/style/style.hpp"
@@ -119,7 +120,7 @@ void test_style_roles()
 
     // Row / MenuItem：默认透明，hover/pressed 沿用按钮色系（旧观感），圆角来自 radius_small。
     assert(dark.style(StyleRole::Row, ControlState::Normal).fill.a == 0.0f);
-    assert(dark.style(StyleRole::Row, ControlState::Hovered).fill == dark.button_hover);
+    assert(dark.style(StyleRole::Row, ControlState::Hovered).fill == dark.row_hover);
     assert(dark.style(StyleRole::Row, ControlState::Pressed).fill == dark.button_pressed);
     assert(dark.style(StyleRole::MenuItem, ControlState::Hovered).fill == dark.button_hover);
     assert(dark.style(StyleRole::MenuItem, ControlState::Pressed).fill == dark.button_pressed);
@@ -655,11 +656,13 @@ void test_state_coverage()
         assert(selected.text == theme.text);
     }
 
-    // RowSelected 是 accent 的半透明版（换主题时跟着变）。
+    // RowSelected 使用独立实色（换主题时跟着变 不再依赖 accent alpha）。
     const auto dark_sel = ui::Theme::dark().style(StyleRole::RowSelected, ControlState::Normal);
     const auto light_sel = ui::Theme::light().style(StyleRole::RowSelected, ControlState::Normal);
     assert(dark_sel.fill != light_sel.fill);
-    assert(std::fabs(dark_sel.fill.a - 0.28f) < 1e-3f);
+    assert(dark_sel.fill == ui::Theme::dark().selection_bg);
+    assert(light_sel.fill == ui::Theme::light().selection_bg);
+    assert(dark_sel.fill.a == 1.0f);
 }
 
 // 滚动条滑块可见性（UI-46）：
@@ -740,7 +743,7 @@ void test_text_size_roles()
 }
 
 // accent 上的文字必须读得清（UI-39）。
-// 以前 Accent 角色硬编码 0x0F1419：浅色主题（accent=#1F6FD0）只有 ~3.7:1，不达 AA。
+// 以前 Accent 角色硬编码 0x0F1419 浅色主题的 accent 当文字时不足 AA。
 void test_accent_on_contrast()
 {
     constexpr float kAaBody = 4.5f;
@@ -762,6 +765,72 @@ void test_accent_on_contrast()
 
 } // namespace
 
+
+// 语义色：Text / Soft / Solid 三种强调度 + 对比度下限。
+void test_semantic_tone()
+{
+    using ui::ControlState;
+    using ui::Tone;
+    using ui::ToneEmphasis;
+
+    for (const ui::Theme& theme : {ui::Theme::dark(), ui::Theme::light()}) {
+        const auto check_tone = [&theme](Tone tone, const ui::ToneColors& colors) {
+            const auto text = theme.tone_style(tone, ToneEmphasis::Text, ControlState::Normal);
+            assert(text.fill.a == 0.0f);
+            assert(text.text == colors.text);
+            assert(text.border_width == 0.0f);
+
+            const auto soft = theme.tone_style(tone, ToneEmphasis::Soft, ControlState::Normal);
+            assert(soft.fill == colors.soft);
+            assert(soft.border == colors.border);
+            assert(soft.text == colors.text);
+            assert(soft.border_width > 0.0f);
+
+            const auto solid = theme.tone_style(tone, ToneEmphasis::Solid, ControlState::Normal);
+            assert(solid.fill == colors.solid);
+            assert(solid.text == colors.on);
+
+            const auto hover = theme.tone_style(tone, ToneEmphasis::Solid, ControlState::Hovered);
+            const auto pressed = theme.tone_style(tone, ToneEmphasis::Solid, ControlState::Pressed);
+            const auto disabled = theme.tone_style(tone, ToneEmphasis::Solid, ControlState::Disabled);
+            assert(hover.fill != solid.fill);
+            assert(pressed.fill != solid.fill);
+            assert(contrast_ratio(hover.text, hover.fill) >= 4.5f);
+            assert(contrast_ratio(pressed.text, pressed.fill) >= 4.5f);
+            assert(disabled.text == theme.text_disabled);
+
+            assert(contrast_ratio(colors.text, theme.panel_bg) >= 4.5f);
+            assert(contrast_ratio(colors.text, colors.soft) >= 4.5f);
+            assert(contrast_ratio(colors.on, colors.solid) >= 4.5f);
+        };
+
+        check_tone(Tone::Success, theme.success);
+        check_tone(Tone::Warning, theme.warning);
+        check_tone(Tone::Danger, theme.danger);
+        assert(&theme.tone(Tone::Success) == &theme.success);
+        assert(&theme.tone(Tone::Warning) == &theme.warning);
+        assert(&theme.tone(Tone::Danger) == &theme.danger);
+    }
+}
+
+// ToneDot：隐藏 / 显示与语义色绘制。
+void test_tone_dot()
+{
+    ui::ToneDot dot(8.0f);
+    assert(!dot.visible());
+
+    dot.set_tone(ui::Tone::Danger);
+    assert(dot.visible());
+    dot.arrange({{0.0f, 0.0f}, {8.0f, 8.0f}});
+
+    graphics::DrawList list;
+    list.set_full_clip({0.0f, 0.0f, 100.0f, 100.0f});
+    dot.append_to(list);
+    assert(stats(list).vertices > 0);
+
+    dot.set_tone(std::nullopt);
+    assert(!dot.visible());
+}
 int main()
 {
     test_control_state();
@@ -777,6 +846,8 @@ int main()
     test_radius_scale();
     test_widget_migration();
     test_accent_on_contrast();
+    test_semantic_tone();
+    test_tone_dot();
     test_text_size_roles();
     test_state_coverage();
     test_scrollbar_thumb_visibility();

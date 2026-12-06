@@ -3,6 +3,7 @@
 #include "shell/metrics.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
+#include "ui/widgets/primitives/tone_dot.hpp"
 
 #include <format>
 #include <utility>
@@ -23,6 +24,10 @@ StatusBar::StatusBar()
     row->set_cross_align(ui::Align::center_left());
     row->set_fill(true, true);
 
+    auto message_dot = std::make_unique<ui::ToneDot>(8.0f);
+    tone_dot_ = message_dot.get();
+    row->add(std::move(message_dot));
+
     auto message = std::make_unique<ui::Label>("ready", 14.0f);
     message_ = message.get();
     row->add(std::move(message));
@@ -30,6 +35,10 @@ StatusBar::StatusBar()
     auto push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
     push->set_flex_grow(1.0f);
     row->add(std::move(push));
+
+    auto project_dot = std::make_unique<ui::ToneDot>(8.0f);
+    project_dot_ = project_dot.get();
+    row->add(std::move(project_dot));
 
     auto project = std::make_unique<ui::Label>("untitled", 14.0f);
     project_ = project.get();
@@ -49,16 +58,23 @@ StatusBar::StatusBar()
 
 StatusBar::~StatusBar() = default;
 
-void StatusBar::set_message(std::string text)
+void StatusBar::set_message(std::string text, std::optional<ui::Tone> tone)
 {
-    if (message_ != nullptr) message_->set_text(std::move(text));
+    if (message_ != nullptr) {
+        message_->set_text(std::move(text));
+        message_->set_text_tone(tone);
+    }
+    if (tone_dot_ != nullptr) tone_dot_->set_tone(tone);
 }
 
 void StatusBar::set_project(std::string name, bool dirty)
 {
-    if (project_ != nullptr) project_->set_text(std::move(name) + (dirty ? " *" : ""));
+    if (project_ != nullptr) project_->set_text(std::move(name));
+    if (project_dot_ != nullptr) {
+        project_dot_->set_tone(dirty ? std::optional<ui::Tone>{ui::Tone::Warning}
+                                     : std::nullopt);
+    }
 }
-
 void StatusBar::set_time(float seconds, float duration)
 {
     if (time_ != nullptr) time_->set_text(std::format("{:.2f} / {:.2f} s", seconds, duration));

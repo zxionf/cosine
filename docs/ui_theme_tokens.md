@@ -35,11 +35,13 @@
 | `thumb` / `thumb_hover` | `Thumb` | 滚动条滑块：常态 / hover（`Pressed` → accent） | 与 `Track` 槽对比度 ≥ 2.2:1（dark 2.31 / light 2.42） |
 | `slider_handle` | `Knob` | 可拖动手柄（`Hovered`/`Checked` 在主题里向 accent 混） | Slider |
 | `accent` | `Accent` / `RowSelected` / `Chrome:Checked` / `Track:Pressed` | 强调色 | 仍有 18 处直读（焦点环/播放头/选框等 accent 语义本身） |
-| `accent_on` | `Accent` | accent 填充上的文字色（dark 5.50:1 / light 4.95:1） | 取代原硬编码 `0x0F1419` |
+| `accent_on` | `Accent` | accent 填充上的文字色（dark 6.89:1 / light 5.43:1） | 取代原硬编码 `0x0F1419` |
 | `elevated` | 窗口底 | 浮起层底色 | `Window` 直接读（窗口整体不是角色） |
 | `elevated_border` / `button_hover` | `Chrome` | 窗口外框 / 标题栏底色（`Checked` → accent 外框） | `Window` |
 | `tooltip_bg` | `Tooltip` | 浮层底 | — |
 | `row_stripe` | `Row` | 斑马纹行底色 | Table / TreeView |
+| `row_hover` | `Row` | 数据行 hover 底色 | Table / TreeView |
+| `selection_bg` | `RowSelected` | 选中行实色 | Table / TreeView |
 | `splitter` | （应用级） | 分割条本体色 | `Splitter` |
 
 > 读表方式：优先走 `visual_style(role, state)`；只要控件已有 `BoxStyle`，文字色就用 `style.text`
@@ -119,7 +121,7 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 | `Theme::slider_fill` | 读取 0 | 删（填充走 `Accent`） |
 | `Theme::scrollbar_track` | 读取 0 | 删（轨道走 `Track`） |
 | `Theme::radius_large` | 读取 0 | 删（无人使用的档位） |
-| `Theme::checkbox_fill` | UI-38 后读取 0（改走 `Accent`） | 删（与 `accent` 同值 `0x3D8EE8`） |
+| `Theme::checkbox_fill` | UI-38 后读取 0（改走 `Accent`） | 删（历史上与 accent 同值） |
 | `Theme::name` | 仅供显示（About 页） | **保留**，不参与样式解析 |
 
 ### 对比度（UI-39 新增令牌）
@@ -128,8 +130,8 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 
 | 主题 | accent | accent_on | 对比度 |
 |---|---|---|---|
-| dark | `#3D8EE8` | `#0F1419` | **5.50:1** ✓ |
-| light | `#1F6FD0` | `#FFFFFF` | **4.95:1** ✓ |
+| dark | `#5A9CFF` | `#08111D` | **6.89:1** ✓ |
+| light | `#1E66D0` | `#FFFFFF` | **5.43:1** ✓ |
 
 修复前 `Accent` 角色把文字色硬编码为 `#0F1419`，浅色主题只有 **3.74:1**（不达 WCAG AA 4.5:1）。
 
@@ -142,7 +144,7 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 | 勾选框体直读 `checkbox_bg/border` + hover 三元式 | `checkbox.hpp`、`radio.hpp` | **`Input` 角色**（与 TextInput 同口径），两令牌已删 |
 | 手柄 `mix_color(handle, accent, 0.15/0.35)` | `slider.hpp` | **`Knob` 角色**（`Hovered`/`Checked` 在主题里做混合），控件零手写 |
 | Panel hover 边框三元式 | `panel.hpp` | **`Surface:Hovered`** |
-| 行选中叠 `accent` 半透明 | `table.hpp`、`tree_view.hpp` | **`RowSelected` 角色**（alpha 0.28 保持不变） |
+| 行选中叠 `accent` 半透明 | `table.hpp`、`tree_view.hpp` | **`RowSelected` 角色**（使用 `selection_bg` 实色） |
 | 输入框/下拉的 `is_focused() ? accent : border` | `text_input.hpp`、`dropdown.hpp` | **`Input:Checked`** |
 | 已有 `BoxStyle` 却仍直读文字色 | `drag_float` / `color_input` / `text_input` / `table` / `tree_view` / `window` / `collapsible_header` | 统一取 `style.text` |
 
@@ -167,9 +169,36 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 | 密度机制 | 两套（`Theme::with_density` + `Editor::kDensity` 表，数值不一致） | **只有 `Theme::with_density`** |
 | `Row:Disabled` | 无定义（落到 default） | 填充 = `button_disabled`、文字 = `text_disabled` |
 | `MenuItem:Disabled` | 填充透明、文字直读令牌 | 填充透明、文字/字号走 `MenuItem` 角色 |
-| 选中行 | 控件内手叠 `accent*0.28` | `RowSelected` 角色（alpha 仍 0.28） |
+| 选中行 | 控件内手叠 `accent*0.28` | `RowSelected` 角色（`selection_bg` 实色） |
 | 验收 | — | `test_ui_style::test_state_coverage` 逐主题断言各状态互不相同 |
 
+## 8c. 语义色
+
+语义色与 `StyleRole` 正交：`StyleRole` 决定控件结构，`Tone` 只表达状态含义。
+
+```cpp
+enum class Tone { Success, Warning, Danger };
+enum class ToneEmphasis { Text, Soft, Solid };
+```
+
+每个 `ToneColors` 提供 `text / soft / border / solid / on` 五个令牌，通过
+`Theme::tone_style(tone, emphasis, state)` 解析。`Info` 复用 `accent`，`Neutral` 复用 `text`。
+
+| 用途 | 示例 |
+|---|---|
+| `ToneEmphasis::Text` | 状态文字、图标、内联校验提示 |
+| `ToneEmphasis::Soft` | badge、banner、toast、错误输入提示底 |
+| `ToneEmphasis::Solid` | 删除确认、覆盖文件等高强调操作 |
+
+规则：
+
+- 不整块染色，错误/成功只作用于状态点和相关文本
+- 不只靠颜色，状态文字或图标必须同时存在
+- 普通选中、焦点、进度继续用 `accent`
+- 禁用态统一回落到 `text_disabled` / `button_disabled`
+
+状态栏通过 `ToneDot` + `Label::set_text_tone()` 使用语义色；项目脏标记使用
+`Tone::Warning` 点，不再只靠项目名后的 `*`。
 ## 9. 复查命令
 
 ```bash

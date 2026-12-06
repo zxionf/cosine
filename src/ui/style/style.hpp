@@ -124,9 +124,9 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
             break;
 
         case StyleRole::Row:
-            // 行高亮沿用旧观感（button 色系）；选中态走独立的 RowSelected 角色。
+            // 行高亮使用 row_hover 选中态走独立的 RowSelected 角色
             switch (state) {
-                case ControlState::Hovered: s.fill = button_hover; break;
+                case ControlState::Hovered: s.fill = row_hover; break;
                 case ControlState::Pressed: s.fill = button_pressed; break;
                 case ControlState::Disabled: s.fill = button_disabled; break;
                 default: break;
@@ -135,8 +135,8 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
             break;
 
         case StyleRole::RowSelected:
-            // 选中行：accent 低透明度叠底（保持旧控件的 accent*0.28 观感）。
-            s.fill = with_alpha(accent, 0.28f);
+            // 选中行使用独立实色 不依赖底色混合
+            s.fill = selection_bg;
             s.text = text;
             s.radius = radius_small;
             break;
@@ -200,6 +200,56 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
             break;
     }
     apply_text_size();
+    return s;
+}
+
+inline const ToneColors& Theme::tone(Tone value) const
+{
+    switch (value) {
+        case Tone::Success: return success;
+        case Tone::Warning: return warning;
+        case Tone::Danger: return danger;
+    }
+    return danger;
+}
+
+inline BoxStyle Theme::tone_style(Tone value, ToneEmphasis emphasis,
+                                  ControlState state) const
+{
+    const ToneColors& colors = tone(value);
+    BoxStyle s;
+    s.text = state == ControlState::Disabled ? text_disabled : colors.text;
+    s.text_size = text_size;
+    s.radius = radius_small;
+
+    switch (emphasis) {
+        case ToneEmphasis::Text:
+            break;
+        case ToneEmphasis::Soft:
+            s.fill = state == ControlState::Disabled ? button_disabled : colors.soft;
+            s.border = state == ControlState::Disabled ? panel_border : colors.border;
+            s.border_width = border;
+            break;
+        case ToneEmphasis::Solid:
+            if (state == ControlState::Disabled) {
+                s.fill = button_disabled;
+                s.text = text_disabled;
+            } else {
+                s.fill = colors.solid;
+                s.text = colors.on;
+                // 根据 on 色明暗决定 hover/pressed 的压暗或提亮方向 保持文字可读
+                const bool light_on = colors.on.r + colors.on.g + colors.on.b > 1.5f;
+                const glm::vec4 direction = light_on
+                    ? glm::vec4{0.0f, 0.0f, 0.0f, 1.0f}
+                    : glm::vec4{1.0f};
+                if (state == ControlState::Hovered || state == ControlState::Checked) {
+                    s.fill = mix_color(colors.solid, direction, 0.10f);
+                } else if (state == ControlState::Pressed) {
+                    s.fill = mix_color(colors.solid, direction, 0.18f);
+                }
+            }
+            break;
+    }
     return s;
 }
 } // namespace xel::ui

@@ -29,29 +29,21 @@ int main()
     app.set_ui_scale(2.0f);
 
     auto panel = std::make_unique<xel::ui::Panel>(20,20, 600,400);
-    // panel->set_min_size(glm::vec2{600,400});
     panel->set_main_align(xel::ui::MainAlign::Center);
-    // auto vbox = std::make_unique<xel::ui::Vbox>(0,0, 200,200);
-    // vbox->set_min_size(glm::vec2{300,200});
-    auto color_rect = std::make_unique<xel::ui::ColorRect>(0,0, 200,100, glm::vec4{0,1,0,1});
-    color_rect->set_align(xel::ui::Align::h_stretch());
+
+    auto color_rect = std::make_unique<xel::ui::ColorRect>(0,0, 200,100, glm::vec4{0,1,1,1});
+
     auto window = std::make_unique<xel::ui::Window>("xel", glm::vec2{30,30}, glm::vec2{300,200});
     auto scroll_view = std::make_unique<xel::ui::ScrollView>();
-    // scroll_view->set_pos(20,20);
-    // scroll_view->set_max_size(glm::vec2{600,100});
-    auto color_rect2 = std::make_unique<xel::ui::ColorRect>(0,0, 200,400, glm::vec4{0,1,0,1});
-    scroll_view->set_content(std::move(color_rect2));
-    panel->add(std::move(scroll_view));
-    window->add(std::move(panel));
+    auto color_rect2 = std::make_unique<xel::ui::ColorRect>(0,0, 200,200, glm::vec4{0,1,0,1});
+    panel->add(std::move(color_rect));
+    panel->add(std::move(color_rect2));
+    scroll_view->set_content(std::move(panel));
+    
+    window->add(std::move(scroll_view));
     window->content()->set_padding(0.0f);
-    // window->set_text_debug(xel::graphics::TextDebugOptions{.line_box=true});
 
-    // panel->add(std::move(color_rect));
-    // scroll_view->set_content(std::move(panel));
-    // panel->add(std::move(vbox));
-    // app.ui().root().add(std::move(panel));
     app.ui().root().add(std::move(window));
-    // app.ui().root().debug_recursive();
 
     return app.run();
 }

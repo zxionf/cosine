@@ -233,9 +233,9 @@ void Shell::build_status()
     chrome_->add(status_bar_->take_widget());
 }
 
-void Shell::set_status(std::string text)
+void Shell::set_status(std::string text, std::optional<ui::Tone> tone)
 {
-    if (status_bar_ != nullptr) status_bar_->set_message(std::move(text));
+    if (status_bar_ != nullptr) status_bar_->set_message(std::move(text), tone);
 }
 
 void Shell::set_playing(bool playing)

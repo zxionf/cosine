@@ -46,7 +46,7 @@ struct BoxStyle
 // 颜色书写约定：
 //   主题里的颜色一律按 **sRGB 直觉值**书写（十六进制），存储为**线性值**。
 //   渲染目标是 *_SRGB 格式，硬件在写出时做线性 → sRGB 编码，
-//   所以着色器必须拿到线性色，反过来说：写 #232629 就应该显示成 #232629。
+//   所以着色器必须拿到线性色，反过来说：写 #161A20 就应该显示成 #161A20。
 inline float srgb_to_linear(float channel)
 {
     if (channel <= 0.04045f) return channel / 12.92f;
@@ -61,56 +61,71 @@ inline glm::vec4 srgb_hex(std::uint32_t rgb, float alpha = 1.0f)
     return {srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b), alpha};
 }
 
+struct ToneColors
+{
+    glm::vec4 text;
+    glm::vec4 soft;
+    glm::vec4 border;
+    glm::vec4 solid;
+    glm::vec4 on;
+};
 struct Theme
 {
-    // 令牌：shell（窗口底）< surface（面板）< control（控件）< 文字。
-    // 强调色 accent 是所有选中/焦点填充的唯一来源。
-    glm::vec4 window_bg{srgb_hex(0x1B1D21)};
-    glm::vec4 panel_bg{srgb_hex(0x232629)};
-    glm::vec4 panel_border{srgb_hex(0x3A4048)};
-    // 浮层（窗口）专用：比 panel_bg 亮一档，压在其他面板之上时能看出层次。
-    glm::vec4 elevated{srgb_hex(0x2A2E33)};
-    glm::vec4 elevated_border{srgb_hex(0x454B54)};
-    // 分割条常态色：比表面亮一档，让三栅之间能看到可抓的边界。
-    glm::vec4 splitter{srgb_hex(0x3F454D)};
-    glm::vec4 text{srgb_hex(0xE4E7EB)};
-    glm::vec4 text_disabled{srgb_hex(0x5F666E)};
-    glm::vec4 text_muted{srgb_hex(0x9BA3AD)};
+    // 深色主题：石墨中性色 + 清透蓝强调色
+    glm::vec4 window_bg{srgb_hex(0x0F1115)};
+    glm::vec4 panel_bg{srgb_hex(0x161A20)};
+    glm::vec4 panel_border{srgb_hex(0x2E3540)};
+    // 浮层（窗口）专用：比 panel_bg 亮一档，压在其他面板之上时能看出层次
+    glm::vec4 elevated{srgb_hex(0x1D222A)};
+    glm::vec4 elevated_border{srgb_hex(0x3D4654)};
+    // 分割条常态色：比表面亮一档，让三栅之间能看到可抓的边界
+    glm::vec4 splitter{srgb_hex(0x252C36)};
+    glm::vec4 text{srgb_hex(0xE7EAEF)};
+    glm::vec4 text_disabled{srgb_hex(0x6B7585)};
+    glm::vec4 text_muted{srgb_hex(0x98A3B3)};
 
-    glm::vec4 button_bg{srgb_hex(0x41474F)};
-    glm::vec4 button_hover{srgb_hex(0x4C525A)};
-    glm::vec4 button_pressed{srgb_hex(0x363B42)};
-    glm::vec4 button_disabled{srgb_hex(0x30343A)};
-    // 强调色：焦点环、勾选、滑动填充、进度填充的唯一来源。
-    glm::vec4 accent{srgb_hex(0x3D8EE8)};
-    // 强调色当**文字**时用更亮的一档：蓝底上写蓝色文字只有 4.1:1，不够读。
-    glm::vec4 accent_text{srgb_hex(0x6FB0F2)};
-    // accent 填充上的文字色：深色主题下深字、浅色主题下白字。
-    // 对比度要求 >= 4.5:1（WCAG AA 正文级），由 test_ui_style 断言。
-    glm::vec4 accent_on{srgb_hex(0x0F1419)};
+    glm::vec4 button_bg{srgb_hex(0x2B333E)};
+    glm::vec4 button_hover{srgb_hex(0x36414F)};
+    glm::vec4 button_pressed{srgb_hex(0x20262F)};
+    glm::vec4 button_disabled{srgb_hex(0x1A1F26)};
+    // 强调色：焦点环、勾选、滑动填充、进度填充的唯一来源
+    glm::vec4 accent{srgb_hex(0x5A9CFF)};
+    // 强调色当文字时用更亮的一档
+    glm::vec4 accent_text{srgb_hex(0x8DC1FF)};
+    // accent 填充上的文字色 对比度要求 >= 4.5:1
+    glm::vec4 accent_on{srgb_hex(0x08111D)};
 
-    glm::vec4 slider_track{srgb_hex(0x3A3F45)};
-    glm::vec4 slider_handle{srgb_hex(0xD8DDE3)};
-    // 滑轨 hover 态底色（轨道是 Track 角色，hover 只提亮一档，不用按钮色）。
-    glm::vec4 track_hover{srgb_hex(0x4A5058)};
+    glm::vec4 slider_track{srgb_hex(0x2A313C)};
+    glm::vec4 slider_handle{srgb_hex(0xE2E6EC)};
+    // 滑轨 hover 态底色
+    glm::vec4 track_hover{srgb_hex(0x3A4452)};
 
-    // 滚动条滑块：与 Track 槽的对比度 >= 2.2:1（dark 2.31 / light 2.42）。
-    // 不复用 track_hover（只提亮一档，浅色主题下只有 1.3:1，滑块等于看不见）。
-    glm::vec4 thumb{srgb_hex(0x6E7680)};
-    glm::vec4 thumb_hover{srgb_hex(0x868E98)};
+    // 滚动条滑块：与 Track 槽的对比度 >= 2.2:1
+    glm::vec4 thumb{srgb_hex(0x7C899B)};
+    glm::vec4 thumb_hover{srgb_hex(0x9AA7B9)};
 
-    glm::vec4 text_input_bg{srgb_hex(0x1E2125)};
-    glm::vec4 text_input_border{srgb_hex(0x41474F)};
-    glm::vec4 text_input_selection{srgb_hex(0x3D8EE8, 0.35f)};
-    glm::vec4 text_input_cursor{srgb_hex(0xE4E7EB)};
-    glm::vec4 text_input_border_hover{srgb_hex(0x5A6169)};
+    glm::vec4 text_input_bg{srgb_hex(0x101419)};
+    glm::vec4 text_input_border{srgb_hex(0x53637A)};
+    glm::vec4 text_input_selection{srgb_hex(0x5A9CFF, 0.32f)};
+    glm::vec4 text_input_cursor{srgb_hex(0xE7EAEF)};
+    glm::vec4 text_input_border_hover{srgb_hex(0x6B7D95)};
 
-    glm::vec4 tooltip_bg{srgb_hex(0x2C3034, 0.97f)};
-    // 斑马纹行底色 用主题令牌而不是白色低透明度叠色
-    glm::vec4 row_stripe{srgb_hex(0x292C30)};
+    glm::vec4 tooltip_bg{srgb_hex(0x222831, 0.98f)};
+    // 数据行使用独立令牌 不再用白色低透明度叠色
+    glm::vec4 row_stripe{srgb_hex(0x1A1F26)};
+    glm::vec4 row_hover{srgb_hex(0x1F262F)};
+    glm::vec4 selection_bg{srgb_hex(0x244B78)};
 
     // 内阴影：只用于 Surface 上缘（Panel），多层半透明条模拟。
     glm::vec4 inset_shadow{0.0f, 0.0f, 0.0f, 0.06f};
+
+    // 语义色 Success / Warning / Danger  Info 复用 accent  Neutral 复用 text
+    ToneColors success{srgb_hex(0x7ED99A), srgb_hex(0x17301F), srgb_hex(0x3E8A57),
+                       srgb_hex(0x2F9E57), srgb_hex(0x06120A)};
+    ToneColors warning{srgb_hex(0xF0C36A), srgb_hex(0x342711), srgb_hex(0x8A6A2A),
+                       srgb_hex(0xB87912), srgb_hex(0x1A1204)};
+    ToneColors danger{srgb_hex(0xFF8F8A), srgb_hex(0x351B1D), srgb_hex(0x8C3A40),
+                      srgb_hex(0xC9484F), srgb_hex(0xFFFFFF)};
     float inset_shadow_size = 6.0f;
 
     float text_size = 16.0f;
@@ -172,6 +187,8 @@ struct Theme
 
     // 解析「角色 + 状态」到具体外观；实现见 ui/style.hpp。
     BoxStyle style(StyleRole role, ControlState state) const;
+    const ToneColors& tone(Tone value) const;
+    BoxStyle tone_style(Tone tone, ToneEmphasis emphasis, ControlState state) const;
     // 字号档位 → 像素：角色内部用它，控件需要单点小字号（如菜单快捷键）也可直接问。
     float text_size_of(TextSize tier) const
     {

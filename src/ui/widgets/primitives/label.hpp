@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <string>
 
 namespace xel::ui
@@ -30,7 +31,11 @@ public:
     {}
 
     float text_size() const { return size_ > 0.0f ? size_ : ui_theme().text_size; }
-    glm::vec4 text_color() const { return color_.a > 0.0f ? color_ : ui_theme().text; }
+    glm::vec4 text_color() const
+    {
+        if (tone_) return ui_theme().tone(*tone_).text;
+        return color_.a > 0.0f ? color_ : ui_theme().text;
+    }
 
     void set_text(std::string text)
     {
@@ -46,7 +51,13 @@ public:
         invalidate_measure();
         mark_layout_dirty();
     }
-    void set_text_color(glm::vec4 color) { color_ = color; }
+    void set_text_color(glm::vec4 color)
+    {
+        color_ = color;
+        tone_.reset();
+    }
+    void set_text_tone(std::optional<Tone> tone) { tone_ = tone; }
+    std::optional<Tone> text_tone() const { return tone_; }
     void set_wrap(bool wrap)
     {
         wrap_ = wrap;
@@ -219,6 +230,7 @@ private:
     std::string text_;
     float size_ = 0.0f;
     glm::vec4 color_{};
+    std::optional<Tone> tone_;
     bool wrap_ = false;
     int max_lines_ = 0;
     bool ellipsis_ = false;

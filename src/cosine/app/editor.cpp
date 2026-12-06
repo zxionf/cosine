@@ -61,7 +61,9 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
     load_icons(icon_atlas_, texture_cache_, &icon_slot_);
 
     ProjectActions::Hooks hooks;
-    hooks.status = [this](std::string text) { set_status(std::move(text)); };
+    hooks.status = [this](std::string text, std::optional<ui::Tone> tone) {
+        set_status(std::move(text), tone);
+    };
     hooks.on_loaded = [this](const std::string& path) {
         sync_resource_directory(path);
         rebind_textures();
@@ -206,16 +208,16 @@ void Editor::delete_selected()
 {
     const scene::NodeId id = document_.selected();
     if (id == scene::kInvalidNode) {
-        set_status("delete: no selection");
+        set_status("delete: no selection", ui::Tone::Warning);
         return;
     }
     if (!document_.push(std::make_unique<model::RemoveNodeCommand>(id))) {
-        set_status("delete failed");
+        set_status("delete failed", ui::Tone::Danger);
         return;
     }
     document_.select(scene::kInvalidNode);
     document_.touch_structure();
-    set_status("deleted node " + std::to_string(id));
+    set_status("deleted node " + std::to_string(id), ui::Tone::Success);
 }
 
 void Editor::rename_selected()
@@ -247,7 +249,7 @@ void Editor::rename_selected()
 void Editor::undo()
 {
     if (!document_.undo()) {
-        set_status("nothing to undo");
+        set_status("nothing to undo", ui::Tone::Warning);
         return;
     }
     document_.touch_structure();
@@ -257,7 +259,7 @@ void Editor::undo()
 void Editor::redo()
 {
     if (!document_.redo()) {
-        set_status("nothing to redo");
+        set_status("nothing to redo", ui::Tone::Warning);
         return;
     }
     document_.touch_structure();
@@ -267,7 +269,7 @@ void Editor::redo()
 bool Editor::import_image(const std::string& path)
 {
     if (path.empty()) {
-        set_status("import failed: empty path");
+        set_status("import failed: empty path", ui::Tone::Danger);
         return false;
     }
 
@@ -275,7 +277,7 @@ bool Editor::import_image(const std::string& path)
     scene::NodeId target = document_.selected();
     if (target == scene::kInvalidNode) target = document_.demo_card();
     if (document_.scene().find(target) == nullptr) {
-        set_status("imported " + path + " (no node to bind)");
+        set_status("imported " + path + " (no node to bind)", ui::Tone::Warning);
         return false;
     }
     return assign_image(target, path);
@@ -287,13 +289,13 @@ bool Editor::assign_image(scene::NodeId node, const std::string& path)
 
     const std::uint32_t handle = texture_cache_.load(path);
     if (handle == 0) {
-        set_status("import failed: " + path);
+        set_status("import failed: " + path, ui::Tone::Danger);
         return false;
     }
 
     document_.push(std::make_unique<model::SetNodeImageCommand>(node, path, handle));
     document_.touch_structure();
-    set_status("imported " + path);
+    set_status("imported " + path, ui::Tone::Success);
     return true;
 }
 
@@ -368,9 +370,9 @@ void Editor::apply_theme()
     root_->set_theme(build_theme(settings_));
 }
 
-void Editor::set_status(std::string text)
+void Editor::set_status(std::string text, std::optional<ui::Tone> tone)
 {
-    if (shell_) shell_->set_status(std::move(text));
+    if (shell_) shell_->set_status(std::move(text), tone);
 }
 
 void Editor::remember_recent(const std::string& path)
@@ -416,10 +418,10 @@ void Editor::export_current_png()
 
     std::string error;
     if (!export_png(*gfx_, document_.project(), path.string(), &error)) {
-        set_status("export failed: " + error);
+        set_status("export failed: " + error, ui::Tone::Danger);
         return;
     }
-    set_status("exported " + path.string());
+    set_status("exported " + path.string(), ui::Tone::Success);
 }
 
 void Editor::export_frame_sequence()
@@ -430,9 +432,10 @@ void Editor::export_frame_sequence()
     std::uint32_t frames = 0;
     if (!export_sequence(*gfx_, document_.project(), dir.string(), export_base_name(document_),
                          &frames, &error)) {
-        set_status("export failed: " + error);
+        set_status("export failed: " + error, ui::Tone::Danger);
         return;
     }
-    set_status(std::format("exported {} frames to {}", frames, dir.string()));
+    set_status(std::format("exported {} frames to {}", frames, dir.string()),
+                   ui::Tone::Success);
 }
 } // namespace xel::editor

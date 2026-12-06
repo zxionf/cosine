@@ -16,6 +16,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -50,7 +51,7 @@ public:
     Shell(const Shell&) = delete;
     Shell& operator=(const Shell&) = delete;
 
-    void set_status(std::string text);
+    void set_status(std::string text, std::optional<ui::Tone> tone = std::nullopt);
     void set_playing(bool playing);
     // 播放时间 → 时间轴播放头 + 预览标尺 + 状态栏。
     void sync_time(float seconds);

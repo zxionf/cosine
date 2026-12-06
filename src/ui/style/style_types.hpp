@@ -36,6 +36,21 @@ enum class ControlState : std::uint8_t
     Checked, // 勾选 / 选中（UI-40）：Checkbox/Radio 的按下状态之外还要表达「已选」
 };
 
+// 语义色 只表达状态含义 不替代 accent  Info 复用 accent  Neutral 复用 text
+enum class Tone : std::uint8_t
+{
+    Success,
+    Warning,
+    Danger,
+};
+
+enum class ToneEmphasis : std::uint8_t
+{
+    Text,  // 普通文字 / 图标
+    Soft,  // badge / banner / toast 背景
+    Solid, // 高强调按钮 / 危险确认
+};
+
 // 字号档位：角色表除了颜色/圆角，也能给出「这类控件用多大字」。
 // 否则 Tooltip/MenuItem 快捷键/TimelineView 只能直读 small_text_size。
 enum class TextSize

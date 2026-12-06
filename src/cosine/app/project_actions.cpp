@@ -23,7 +23,7 @@ void ProjectActions::new_project()
 {
     document_->reset();
     if (hooks_.on_reset) hooks_.on_reset();
-    if (hooks_.status) hooks_.status("new project");
+    if (hooks_.status) hooks_.status("new project", std::nullopt);
 }
 
 void ProjectActions::open_dialog()
@@ -69,7 +69,7 @@ void ProjectActions::open_dialog()
         const std::string path = browser_ptr->resolve(std::string{name_ptr->text()});
         dialog_ptr->dismiss();
         if (path.empty()) {
-            if (hooks_.status) hooks_.status("open: no file selected");
+            if (hooks_.status) hooks_.status("open: no file selected", ui::Tone::Warning);
             return;
         }
         load(path);
@@ -92,13 +92,13 @@ bool ProjectActions::write(const std::string& path)
 {
     std::string error;
     if (!model::save_project_file(path, document_->project(), &error)) {
-        if (hooks_.status) hooks_.status("save failed: " + error);
+        if (hooks_.status) hooks_.status("save failed: " + error, ui::Tone::Danger);
         return false;
     }
     document_->set_path(path);
     document_->mark_saved();
     if (hooks_.on_saved) hooks_.on_saved(path);
-    if (hooks_.status) hooks_.status("saved " + path);
+    if (hooks_.status) hooks_.status("saved " + path, ui::Tone::Success);
     return true;
 }
 
@@ -107,13 +107,13 @@ bool ProjectActions::load(const std::string& path)
     model::Project loaded;
     std::string error;
     if (!model::load_project_file(path, loaded, &error)) {
-        if (hooks_.status) hooks_.status("open failed: " + error);
+        if (hooks_.status) hooks_.status("open failed: " + error, ui::Tone::Danger);
         return false;
     }
 
     document_->adopt(std::move(loaded), path);
     if (hooks_.on_loaded) hooks_.on_loaded(path);
-    if (hooks_.status) hooks_.status("opened " + path);
+    if (hooks_.status) hooks_.status("opened " + path, ui::Tone::Success);
     return true;
 }
 
@@ -155,7 +155,7 @@ void ProjectActions::save_as_dialog()
     dialog->add_action("Save", [this, dialog_ptr, browser_ptr, name_ptr] {
         std::string name_text{name_ptr->text()};
         if (name_text.empty()) {
-            if (hooks_.status) hooks_.status("save: empty file name");
+            if (hooks_.status) hooks_.status("save: empty file name", ui::Tone::Warning);
             return;
         }
         if (std::filesystem::path(name_text).extension().empty()) name_text += ".cos";

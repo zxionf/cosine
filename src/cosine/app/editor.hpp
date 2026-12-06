@@ -6,8 +6,10 @@
 #include "editor_settings.hpp"
 #include "graphics/text/sdf_atlas.hpp"
 #include "util/texture_cache.hpp"
+#include "ui/style/style_types.hpp"
 
 #include <functional>
+#include <optional>
 #include <memory>
 #include <string>
 
@@ -77,7 +79,7 @@ private:
     void redo();
 
     void apply_theme();
-    void set_status(std::string text);
+    void set_status(std::string text, std::optional<ui::Tone> tone = std::nullopt);
     void sync_resource_directory(const std::string& project_path);
     void rebind_textures();
     void export_current_png();

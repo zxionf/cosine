@@ -51,7 +51,9 @@ public:
         if (style.border_width > 0.0f) {
             graphics::append_rounded_ring(list, bounds, radius, style.border_width, style.border);
         }
-        graphics::append_inset_shadow(list, bounds, radius, t.inset_shadow_size, t.inset_shadow);
+
+        // 先仅用内阴影
+        //graphics::append_inset_shadow(list, bounds, radius, t.inset_shadow_size, t.inset_shadow);
 
         list.push_clip(bounds);
         Vbox::paint(ctx);

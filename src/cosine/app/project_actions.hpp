@@ -1,9 +1,11 @@
 #pragma once
 
 #include "document/document.hpp"
+#include "ui/style/style_types.hpp"
 #include "ui/widgets/composites/dialog.hpp"
 
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace xel::editor
@@ -15,7 +17,7 @@ class ProjectActions
 public:
     struct Hooks
     {
-        std::function<void(std::string)> status;
+        std::function<void(std::string, std::optional<ui::Tone>)> status;
         // 载入成功（参数为项目路径）。
         std::function<void(const std::string&)> on_loaded;
         // 新建空项目。
