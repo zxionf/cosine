@@ -39,3 +39,12 @@
 
 **G3**：产品真实需要的图标（保存 / 打开 / 撤销 / 重做 / 网格 / 相机 …）尚未烘焙。
 形状复杂到几何难写时接 SVG（`msdfgen-ext` 有解析，需 tinyxml2；或引 nanosvg 单头）。
+
+## UI 视觉 / 滚动后续
+
+- [ ] 间距 token 收敛：`page_gutter` / `section_gap` / `card_padding` / `control_gap`
+- [ ] `ui_demo` 两列布局支持窄窗口自动单列
+- [x] `Table` / `TreeView` / `FileBrowser` 补 stable scrollbar gutter
+- [x] 统一滚轮速度与 Shift + 滚轮横向滚动
+- [ ] 评估滚动条宽度、命中区域和 hover cursor
+- [x] 数据视图减少多层嵌套滚动条

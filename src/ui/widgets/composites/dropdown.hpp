@@ -13,6 +13,7 @@
 #include "graphics/shapes/triangle.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <string>
 #include <vector>
@@ -379,8 +380,9 @@ inline void DropdownList::ensure_visible(int index)
 inline bool DropdownList::on_scroll(glm::vec2, glm::vec2 delta)
 {
     if (max_scroll() <= 0.0f) return false;
+    const float before = scroll_offset_;
     scroll_offset_ = std::clamp(scroll_offset_ - delta.y * row_height(), 0.0f, max_scroll());
-    return true;
+    return std::abs(scroll_offset_ - before) > 0.001f;
 }
 
 inline int DropdownList::index_at(glm::vec2 pos) const

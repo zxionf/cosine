@@ -133,6 +133,11 @@ struct Theme
     float heading_text_size = 22.0f;
     float padding = 8.0f;
     float spacing = 6.0f;
+    float page_gutter = 12.0f;
+    float section_gap = 10.0f;
+    float card_padding = 10.0f;
+    float control_gap = 8.0f;
+    float wheel_step = 40.0f;
     float border = 1.0f;
     float control_height = 30.0f;
     float row_height = 26.0f;
@@ -141,6 +146,7 @@ struct Theme
     float slider_handle_radius = 7.0f;
     float scrollbar_width = 8.0f;
     float scrollbar_min_thumb = 20.0f;
+    float scrollbar_margin = 2.0f;
     // 窗口 resize 命中带（像素）：边缘该范围内的鼠标命中 resize 而非内容
     float resize_margin = 4.0f;
     // 布局字面量（收口在此）：否则散在各控件里就是魔法数字

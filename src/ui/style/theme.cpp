@@ -11,6 +11,11 @@ Theme Theme::with_density(Density target) const
 
     theme_value.padding *= metric;
     theme_value.spacing *= metric;
+    theme_value.page_gutter *= metric;
+    theme_value.section_gap *= metric;
+    theme_value.card_padding *= metric;
+    theme_value.control_gap *= metric;
+    theme_value.wheel_step *= metric;
     theme_value.control_height *= metric;
     theme_value.row_height *= metric;
     theme_value.checkbox_size *= metric;
@@ -18,6 +23,7 @@ Theme Theme::with_density(Density target) const
     theme_value.slider_handle_radius *= metric;
     theme_value.scrollbar_width *= metric;
     theme_value.scrollbar_min_thumb *= metric;
+    theme_value.scrollbar_margin *= metric;
     theme_value.inset_shadow_size *= metric;
     theme_value.dialog_margin *= metric;
     theme_value.splitter_handle *= metric;

@@ -164,6 +164,13 @@ void test_gallery_scrolls()
     if (scroll == nullptr) return;
 
     check(scroll->scrollbar_visible(true), "gallery content is taller than the viewport");
+    const auto& page_theme = fixture.ui.root()->ui_theme();
+    const auto track = scroll->scrollbar_track_rect(true);
+    check(track.pos.x + track.size.x
+              == scroll->bounds().pos.x + scroll->bounds().size.x - page_theme.scrollbar_margin,
+          "page scrollbar sits on the viewport edge");
+    check(track.size.x == page_theme.scrollbar_width,
+          "page scrollbar uses the shared track width");
     scroll->set_scroll_mode(ui::ScrollMode::Line);
     const float before = scroll->scroll_offset();
     const glm::vec2 point = scroll->bounds().pos + glm::vec2{4.0f, 4.0f};

@@ -111,6 +111,9 @@ public:
     // 交互反馈 任何页面都可以调用 写到状态栏
     void note(std::string text);
 
+    // 页面布局卡片 主题切换时统一刷新内边距
+    void track_card(ui::Panel* card) { cards_.push_back(card); }
+
     // 调试窗口 首次打开时才创建 避免默认多一个 root 子项
     void show_debug_window(int tab = -1);
     void toggle_debug_window();
@@ -146,6 +149,7 @@ private:
     int current_ = 0;
     ui::Vbox* page_column_ = nullptr;
     bool page_built_ = false;
+    std::vector<ui::Panel*> cards_;
 
     graphics::SdfAtlas sdf_atlas_{};
     int sdf_slot_ = -1;
@@ -163,7 +167,7 @@ ui::Paragraph& hint(ui::Node& parent, std::string text);
 // 水平行：交叉轴居中、横向铺满；返回可继续 add 的 Hbox
 ui::Hbox& row(ui::Node& parent, float spacing = 8.0f);
 // 分组卡片：标题行 + 内容列 **不可折叠**（返回内容列 直接往里 add）
-ui::Vbox& group(ui::Vbox& column, std::string title);
+ui::Vbox& group(Demo& demo, ui::Vbox& column, std::string title);
 // 间距块
 void gap(ui::Node& parent, float height);
 } // namespace demo

@@ -248,6 +248,10 @@ void Window::on_scroll(double xoffset, double yoffset)
     event.type = event::InputEvent::Type::MouseScroll;
     event.scroll_delta_x = static_cast<float>(xoffset);
     event.scroll_delta = static_cast<float>(yoffset);
+    if (glfwGetKey(window_, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS
+        || glfwGetKey(window_, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS) {
+        event.mods = event::Modifier::Shift;
+    }
     event.mouse_pos = window_to_logical(cursor_pos());
     pending_events_.push_back(event);
 }

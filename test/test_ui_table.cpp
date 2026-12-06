@@ -122,8 +122,9 @@ int main()
     // 拖动滚动条滑块 不依赖滚轮也能滚动
     table_ptr->set_scroll_value(0.0f);
     ui.tick();
-    const float bar_w = table_ptr->ui_theme().scrollbar_width + 2.0f;
-    const float bar_x = bounds.pos.x + bounds.size.x - bar_w * 0.5f;
+    const auto& table_theme = table_ptr->ui_theme();
+    const float bar_x = bounds.pos.x + bounds.size.x - table_theme.scrollbar_margin
+        - table_theme.scrollbar_width * 0.5f;
     const float thumb_y = body_top + 8.0f;
     ui.dispatch(mouse(InputEvent::Type::MouseButtonDown, {bar_x, thumb_y}));
     ui.dispatch(mouse(InputEvent::Type::MouseMove, {bar_x, thumb_y + 60.0f}));

@@ -89,14 +89,17 @@ ui::Hbox& row(ui::Node& parent, float spacing)
     return ref;
 }
 
-ui::Vbox& group(ui::Vbox& column, std::string title)
+ui::Vbox& group(Demo& demo, ui::Vbox& column, std::string title)
 {
     // 卡片：surface 底 + 标题行 + 内容列；没有折叠交互
+    const auto& t = demo.root().ui_theme();
     auto card = std::make_unique<ui::Panel>(0.0f, 0.0f, 0.0f, 0.0f);
-    card->set_padding(10.0f);
-    card->set_spacing(8.0f);
+    card->set_surface_style(ui::Panel::SurfaceStyle::Elevated);
+    card->set_padding(t.card_padding);
+    card->set_spacing(t.control_gap);
     card->set_cross_align(ui::Align::top_left());
     card->set_fill(true, false);
+    demo.track_card(card.get());
 
     auto head = std::make_unique<ui::Label>(std::move(title));
     head->set_text_size(head->ui_theme().small_text_size + 3.0f);
@@ -107,7 +110,6 @@ ui::Vbox& group(ui::Vbox& column, std::string title)
     column.add(std::move(card));
     return ref;
 }
-
 void gap(ui::Node& parent, float height)
 {
     auto spacer = std::make_unique<ui::Spacer>(0.0f, height);
@@ -200,10 +202,14 @@ void Demo::build_shell()
     tabs->set_flex_grow(1.0f);
     tabs->set_fill(true, true);
     tabs->set_page_fill(true);
+    tabs->set_padding(0.0f);
 
     auto page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
-    page->set_padding(12.0f);
-    page->content()->set_spacing(10.0f);
+    page->set_surface_style(ui::Panel::SurfaceStyle::Window);
+    page->set_padding(0.0f);
+    page->content()->set_padding(root_->ui_theme().page_gutter);
+    page->scroll_view()->set_stable_gutter(true);
+    page->content()->set_spacing(root_->ui_theme().section_gap);
     page->content()->set_cross_align(ui::Align::h_stretch());
     page_column_ = page->content();
     shell_.page = page_column_;
@@ -304,7 +310,17 @@ void Demo::apply_theme()
 {
     ui::Theme theme = compose_theme(dark_, density_, focus_policy_, rounded_, transitions_);
     root_->set_theme(theme);
-    if (page_column_ != nullptr) page_column_->invalidate_measure_recursive();
+    if (page_column_ != nullptr) {
+        page_column_->set_padding(root_->ui_theme().page_gutter);
+        page_column_->set_spacing(root_->ui_theme().section_gap);
+        page_column_->invalidate_measure_recursive();
+    }
+    for (ui::Panel* card : cards_) {
+        if (card == nullptr) continue;
+        card->set_padding(root_->ui_theme().card_padding);
+        card->set_spacing(root_->ui_theme().control_gap);
+        card->invalidate_measure_recursive();
+    }
 }
 
 

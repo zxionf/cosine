@@ -4,6 +4,7 @@
 #include "ui/node.hpp"
 #include "ui/layout/scroll_mode.hpp"
 #include "ui/scroll/scroll_bar.hpp"
+#include "ui/scroll/scroll_bar_style.hpp"
 
 #include <vector>
 
@@ -18,6 +19,14 @@ public:
     ~ScrollView() override = default;
 
     void set_axis(Axis a)          { axis_ = a; mark_layout_dirty(); }
+    // 始终预留滚动条宽度 避免滚动条出现/消失时内容宽度跳动
+    void set_stable_gutter(bool enabled)
+    {
+        if (stable_gutter_ == enabled) return;
+        stable_gutter_ = enabled;
+        mark_layout_dirty();
+    }
+    bool stable_gutter() const { return stable_gutter_; }
     void set_content(std::unique_ptr<Node> content);
 
     glm::vec2 content_size() const { return content_size_; }
@@ -41,10 +50,18 @@ public:
     void set_scroll_smoothing(float seconds) { smoothing_ = seconds > 0.0f ? seconds : 0.0f; }
     float scroll_smoothing() const { return smoothing_; }
     // Smooth 模式每格滚轮的像素步长
-    void set_scroll_speed(float pixels_per_step) { scroll_speed_ = pixels_per_step; }
+    void set_scroll_speed(float pixels_per_step)
+    {
+        scroll_speed_ = pixels_per_step;
+        scroll_speed_override_ = true;
+    }
     float scroll_speed() const { return scroll_speed_; }
     // Line 模式每格滚轮的像素步长
-    void set_scroll_line_step(float pixels_per_line) { line_step_ = pixels_per_line; }
+    void set_scroll_line_step(float pixels_per_line)
+    {
+        line_step_ = pixels_per_line;
+        line_step_override_ = true;
+    }
     float scroll_line_step() const { return line_step_; }
     // 目标偏移（Smooth 模式下 offset 会向它收敛）
     glm::vec2 scroll_target() const { return target_; }
@@ -61,6 +78,7 @@ public:
     bool on_mouse_down(glm::vec2 pos, int button) override;
     bool on_mouse_move(glm::vec2 pos) override;
     bool on_mouse_up(glm::vec2 pos, int button) override;
+    void on_mouse_leave() override;
     void on_update(float dt) override;
 
     bool hit_testable() const override { return true; }
@@ -91,12 +109,16 @@ private:
     float smoothing_ = 0.12f;
     float scroll_speed_ = 40.0f;
     float line_step_ = 40.0f;
+    bool scroll_speed_override_ = false;
+    bool line_step_override_ = false;
     // 最近一次滚轮输入后的空闲时长 供 Fast 模式判断「该收尾了」
     float idle_ = 0.0f;
     Axis      axis_ = Axis::Vertical;
     bool      show_v_ = false;
     bool      show_h_ = false;
+    bool      stable_gutter_ = false;
 
     ScrollBarDrag drag_;
+    bool scrollbar_hovered_ = false;
 };
 } // namespace xel::ui

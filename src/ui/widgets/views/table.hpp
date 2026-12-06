@@ -35,6 +35,7 @@ public:
     {
         set_min_size({width, height});
         set_max_size({width, height});
+        set_stable_gutter(true);
     }
 
     void set_columns(std::vector<TableColumn> columns)
@@ -171,7 +172,7 @@ public:
         const float header_h = header_height_;
         // const float body_top_probe = bounds_.pos.y + header_h;
         const float body_h_probe = std::max(0.0f, bounds_.size.y - header_h);
-        const float bar_w_probe = content_height() > body_h_probe ? t.scrollbar_width + 2.0f : 0.0f;
+        const float bar_w_probe = scrollbar_width();
         const float body_w_probe = std::max(0.0f, bounds_.size.x - bar_w_probe);
         // 列宽按「去掉滚动条后的正文宽度」分配 否则右对齐的最后一列会被滚动条裁掉
         widths_ = column_widths(body_w_probe);
@@ -197,7 +198,7 @@ public:
 
         const float body_top = bounds_.pos.y + header_h;
         const float body_h = std::max(0.0f, bounds_.size.y - header_h);
-        const float bar_w = content_height() > body_h ? t.scrollbar_width + 2.0f : 0.0f;
+        const float bar_w = scrollbar_width();
         const float body_w = std::max(0.0f, bounds_.size.x - bar_w);
 
         list.push_clip({std::round(bounds_.pos.x), std::round(body_top),
@@ -207,7 +208,7 @@ public:
         append_rows(list, Rect{{bounds_.pos.x, body_top}, {body_w, body_h}});
         list.pop_clip();
 
-        draw_scrollbar(list, body_top, body_h, bar_w);
+        draw_scrollbar(list);
 
         append_focus_ring(list, bounds, panel_radius);
 
@@ -219,7 +220,11 @@ public:
     Overflow overflow() const override { return Overflow::Clip; }
 
     void on_mouse_enter() override { hovered_ = hovered_row(last_mouse_); }
-    void on_mouse_leave() override { hovered_ = -1; }
+    void on_mouse_leave() override
+    {
+        hovered_ = -1;
+        ListView::on_mouse_leave();
+    }
     void on_hover(glm::vec2 pos) override
     {
         last_mouse_ = pos;

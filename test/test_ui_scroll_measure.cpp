@@ -68,7 +68,8 @@ void test_scrollbar_keeps_widget_width()
 
     assert(f.scroll->scrollbar_visible(true));
 
-    const float bar = ui::Theme{}.scrollbar_width + 2.0f;
+    const auto theme = ui::Theme{};
+    const float bar = theme.scrollbar_width + theme.scrollbar_margin;
 
     // 控件自身仍是父给的可用宽度（不被滚动条挤窄）
     assert(near(f.scroll->bounds().size.x, kOuterW));
@@ -110,11 +111,25 @@ void test_width_stable_across_scrollbar_toggle()
 }
 } // namespace
 
+
+void test_stable_gutter_keeps_viewport_width()
+{
+    Fixture f(/*content_h=*/50.0f); // 不溢出 但预留 gutter
+    f.scroll->set_stable_gutter(true);
+    f.tick();
+
+    const auto theme = ui::Theme{};
+    const float bar = theme.scrollbar_width + theme.scrollbar_margin;
+    assert(!f.scroll->scrollbar_visible(true));
+    assert(near(f.scroll->viewport_size().x, kOuterW - bar));
+    std::printf("stable gutter keeps viewport width ok\n");
+}
 int main()
 {
     test_no_scrollbar_takes_full_width();
     test_scrollbar_keeps_widget_width();
     test_width_stable_across_scrollbar_toggle();
+    test_stable_gutter_keeps_viewport_width();
     std::printf("scroll view measure tests passed\n");
     return 0;
 }

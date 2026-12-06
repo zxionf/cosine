@@ -1,6 +1,8 @@
 // 单页控件总览 按控件类别分组
 #include "sections/sections.hpp"
 
+#include "platform/asset_path.hpp"
+
 #include "ui/widgets/composites/dialog.hpp"
 #include "ui/widgets/composites/dropdown.hpp"
 #include "ui/widgets/composites/radio_group.hpp"
@@ -86,8 +88,28 @@ std::vector<std::vector<std::string>> table_rows()
 
 void build_widgets(Demo& demo, ui::Vbox& column)
 {
+    const auto& layout_theme = demo.root().ui_theme();
+    auto columns = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 0.0f);
+    columns->set_spacing(layout_theme.section_gap);
+    columns->set_cross_align(ui::Align::top_left());
+    columns->set_fill(true, false);
+
+    auto left_owner = std::make_unique<ui::Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
+    auto right_owner = std::make_unique<ui::Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
+    auto* left_column = left_owner.get();
+    auto* right_column = right_owner.get();
+    for (ui::Vbox* side : {left_column, right_column}) {
+        side->set_spacing(layout_theme.section_gap);
+        side->set_cross_align(ui::Align::h_stretch());
+        side->set_flex_grow(1.0f);
+        side->set_fill(true, false);
+    }
+    columns->add(std::move(left_owner));
+    columns->add(std::move(right_owner));
+    column.add(std::move(columns));
+
     // 基础控件
-    auto& basic = group(column, "基础控件");
+    auto& basic = group(demo, *left_column, "基础控件");
     auto& buttons = row(basic);
     button(buttons, demo, "Button");
     auto disabled = std::make_unique<ui::Button>("Disabled");
@@ -127,7 +149,7 @@ void build_widgets(Demo& demo, ui::Vbox& column)
     semantic_row(tones, ui::Tone::Danger, "Danger");
 
     // 文本
-    auto& text = group(column, "文本");
+    auto& text = group(demo, *right_column, "文本");
     text.add(std::make_unique<ui::Heading>("Heading 1", 1));
     text.add(std::make_unique<ui::Heading>("Heading 2", 2));
     text.add(std::make_unique<ui::Heading>("Heading 3", 3));
@@ -149,7 +171,7 @@ void build_widgets(Demo& demo, ui::Vbox& column)
     text_inputs.add(std::move(multiline));
 
     // 输入
-    auto& inputs = group(column, "输入");
+    auto& inputs = group(demo, *right_column, "输入");
     auto& numeric = row(inputs);
     auto drag = std::make_unique<ui::DragFloat>("DragFloat", 160.0f);
     drag->set_range(0.0f, 500.0f);
@@ -179,7 +201,7 @@ void build_widgets(Demo& demo, ui::Vbox& column)
     pickers.add(std::move(dropdown));
 
     // 布局与容器
-    auto& layout = group(column, "布局与容器");
+    auto& layout = group(demo, column, "布局与容器");
     auto grid = std::make_unique<ui::Grid>(0.0f, 0.0f, 0.0f, 0.0f);
     grid->set_columns(6);
     grid->set_spacing(6.0f, 6.0f);
@@ -264,7 +286,7 @@ void build_widgets(Demo& demo, ui::Vbox& column)
     layout.add(std::move(hscroll));
 
     // 数据视图
-    auto& data = group(column, "数据视图");
+    auto& data = group(demo, column, "数据视图");
     auto table = std::make_unique<ui::Table>(480.0f, 220.0f);
     table->set_min_size({0.0f, 220.0f});
     table->set_max_size({10000.0f, 220.0f});
@@ -275,13 +297,14 @@ void build_widgets(Demo& demo, ui::Vbox& column)
         {"State", 90.0f, ui::TableColumn::Align::Center},
     });
     table->set_rows(table_rows());
+    table->set_stable_gutter(true);
     table->set_striped(true);
     table->set_fill(true, false);
     data.add(std::move(table));
 
-    auto tree = std::make_unique<ui::TreeView>(320.0f, 200.0f);
-    tree->set_min_size({0.0f, 200.0f});
-    tree->set_max_size({10000.0f, 200.0f});
+    auto tree = std::make_unique<ui::TreeView>(320.0f, 300.0f);
+    tree->set_min_size({0.0f, 300.0f});
+    tree->set_max_size({10000.0f, 300.0f});
     ui::TreeNode root;
     root.title = "TreeView";
     root.expanded = true;
@@ -297,15 +320,17 @@ void build_widgets(Demo& demo, ui::Vbox& column)
         root.children.push_back(std::move(child));
     }
     tree->set_roots({std::move(root)});
+    tree->set_stable_gutter(true);
     tree->set_fill(true, false);
     data.add(std::move(tree));
 
-    auto browser = std::make_unique<ui::FileBrowser>(glm::vec2{640.0f, 170.0f});
-    browser->set_directory(".");
+    auto browser = std::make_unique<ui::FileBrowser>(glm::vec2{640.0f, 140.0f});
+    browser->set_stable_gutter(true);
+    browser->set_directory(xel::backend::asset_path("fonts").string());
     data.add(std::move(browser));
 
     // 媒体与图标
-    auto& media = group(column, "媒体与图标");
+    auto& media = group(demo, column, "媒体与图标");
     auto& images = row(media);
     auto placeholder = std::make_unique<ui::Image>(160.0f, 96.0f);
     placeholder->set_background_visible(true);
@@ -345,7 +370,7 @@ void build_widgets(Demo& demo, ui::Vbox& column)
     }
 
     // 浮层
-    auto& overlays = group(column, "浮层");
+    auto& overlays = group(demo, *left_column, "浮层");
     auto& overlay_buttons = row(overlays);
     auto open_window = std::make_unique<ui::Button>("Window");
     open_window->set_on_click([&demo] {

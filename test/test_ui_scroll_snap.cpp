@@ -76,8 +76,8 @@ void test_tree_view_rows_snap()
     // 行滚动与像素对齐的断言基于离散模式
     tree.set_scroll_mode(xel::ui::ScrollMode::Line);
 
-    // 滚轮 0.5 格 → 1.5 * row_height * 0.5 会产生小数偏移
-    tree.on_scroll({150.0f, 420.0f}, {0.0f, -0.5f});
+    // 0.33 格 × wheel_step 40 = 13.2 产生小数偏移
+    tree.on_scroll({150.0f, 420.0f}, {0.0f, -0.33f});
     assert(!is_integer(tree.scroll_offset()));
 
     graphics::DrawList list;
@@ -113,7 +113,7 @@ void test_table_rows_snap()
     // 行滚动与像素对齐的断言基于离散模式
     table.set_scroll_mode(ui::ScrollMode::Line);
 
-    // 0.33 格 × 1.5 × 行高 28 = 13.86 产生小数偏移
+    // 0.33 格 × wheel_step 40 = 13.2 产生小数偏移
     table.on_scroll({150.0f, 420.0f}, {0.0f, -0.33f});
     assert(!is_integer(table.scroll_offset()));
 

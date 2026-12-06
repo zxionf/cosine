@@ -40,7 +40,7 @@ glm::vec2 ScrollView::content_constraints(glm::vec2 constraints) const
 void ScrollView::update_metrics(glm::vec2 outer)
 {
     const auto& t = ui_theme();
-    const float bar = t.scrollbar_width + 2.0f;
+    const float bar = t.scrollbar_width + t.scrollbar_margin;
 
     viewport_ = outer;
     content_size_ = content_ ? content_->measure(content_constraints(viewport_)) : glm::vec2{};
@@ -48,23 +48,23 @@ void ScrollView::update_metrics(glm::vec2 outer)
     show_h_ = false;
     if (!content_) return;
 
-    bool need_v = (axis_ == Axis::Vertical || axis_ == Axis::Both)
-        && content_size_.y > viewport_.y + 0.5f;
-    bool need_h = (axis_ == Axis::Horizontal || axis_ == Axis::Both)
-        && content_size_.x > viewport_.x + 0.5f;
+    const bool allow_v = axis_ == Axis::Vertical || axis_ == Axis::Both;
+    const bool allow_h = axis_ == Axis::Horizontal || axis_ == Axis::Both;
+    bool need_v = allow_v && content_size_.y > viewport_.y + 0.5f;
+    bool need_h = allow_h && content_size_.x > viewport_.x + 0.5f;
 
-    if (need_v || need_h) {
+    const bool reserve_v = allow_v && (need_v || stable_gutter_);
+    const bool reserve_h = allow_h && (need_h || stable_gutter_);
+    if (reserve_v || reserve_h) {
         glm::vec2 reduced = outer;
-        if (need_v) reduced.x = std::max(1.0f, reduced.x - bar);
-        if (need_h) reduced.y = std::max(1.0f, reduced.y - bar);
+        if (reserve_v) reduced.x = std::max(1.0f, reduced.x - bar);
+        if (reserve_h) reduced.y = std::max(1.0f, reduced.y - bar);
 
         // 宽度变化可能影响换行内容 重新测量后再判定一次
         content_size_ = content_->measure(content_constraints(reduced));
         viewport_ = reduced;
-        need_v = (axis_ == Axis::Vertical || axis_ == Axis::Both)
-            && content_size_.y > viewport_.y + 0.5f;
-        need_h = (axis_ == Axis::Horizontal || axis_ == Axis::Both)
-            && content_size_.x > viewport_.x + 0.5f;
+        need_v = allow_v && content_size_.y > viewport_.y + 0.5f;
+        need_h = allow_h && content_size_.x > viewport_.x + 0.5f;
     }
 
     show_v_ = need_v;
@@ -105,10 +105,7 @@ bool ScrollView::scrollbar_visible(bool vertical) const
 
 ScrollBarStyle ScrollView::scrollbar_style() const
 {
-    const auto& t = ui_theme();
-    return ScrollBarStyle{.width = t.scrollbar_width,
-                          .min_thumb = t.scrollbar_min_thumb,
-                          .margin = 2.0f};
+    return make_scrollbar_style(ui_theme());
 }
 
 ScrollBarGeometry ScrollView::scrollbar_geometry(bool vertical) const
@@ -168,7 +165,10 @@ bool ScrollView::on_scroll(glm::vec2 pos, glm::vec2 delta)
 {
     if (!bounds().contains(pos)) return false;
 
-    const float step = scroll_mode_ == ScrollMode::Line ? line_step_ : scroll_speed_;
+    const float step = scroll_mode_ == ScrollMode::Line
+        ? (line_step_override_ ? line_step_ : ui_theme().wheel_step)
+        : (scroll_speed_override_ ? scroll_speed_ : ui_theme().wheel_step);
+    const glm::vec2 before = target_;
     if (axis_ == Axis::Vertical || axis_ == Axis::Both) {
         target_.y -= delta.y * step;
     }
@@ -184,7 +184,10 @@ bool ScrollView::on_scroll(glm::vec2 pos, glm::vec2 delta)
         place_content();
         mark_layout_dirty();
     }
-    return true;
+
+    // 到达边缘时返回 false 让滚轮事件继续冒泡给外层可滚动容器
+    return std::abs(target_.x - before.x) > 0.001f
+        || std::abs(target_.y - before.y) > 0.001f;
 }
 
 bool ScrollView::on_mouse_down(glm::vec2 pos, int button)
@@ -220,6 +223,15 @@ bool ScrollView::on_mouse_down(glm::vec2 pos, int button)
 
 bool ScrollView::on_mouse_move(glm::vec2 pos)
 {
+    bool over_scrollbar = false;
+    for (bool vertical : {true, false}) {
+        if (scrollbar_visible(vertical) && scrollbar_track_rect(vertical).contains(pos)) {
+            over_scrollbar = true;
+            break;
+        }
+    }
+    scrollbar_hovered_ = over_scrollbar;
+
     if (!drag_.active()) return false;
 
     const bool vertical = drag_.axis() == ScrollBarDrag::Axis::Vertical;
@@ -241,6 +253,12 @@ bool ScrollView::on_mouse_up(glm::vec2, int)
     drag_.end();
     return true;
 }
+
+void ScrollView::on_mouse_leave()
+{
+    scrollbar_hovered_ = false;
+}
+
 void ScrollView::on_update(float dt)
 {
     if (scroll_mode_ == ScrollMode::Line || dt <= 0.0f) return;
@@ -299,11 +317,15 @@ void ScrollView::paint(PaintContext& ctx) const
         const float bar_radius = corner_radius(t.radius_pill);
         // 槽走 Track、滑块走独立的 Thumb 角色（同一 role 同一帧只能一个 state）
         // 槽是静态底色 直接读主题：不用过渡 也就不会和滑块抢同一个过渡槽
-        const BoxStyle track_style = t.style(StyleRole::Track, ControlState::Normal);
+        const BoxStyle track_style = t.style(
+            StyleRole::Track,
+            scrollbar_hovered_ ? ControlState::Hovered : ControlState::Normal);
         graphics::append_rounded_rect(list, {track.pos.x, track.pos.y, track.size.x, track.size.y},
                                       bar_radius, track_style.fill);
         const BoxStyle thumb_style = visual_style(
-            StyleRole::Thumb, drag_.active() ? ControlState::Pressed : ControlState::Normal);
+            StyleRole::Thumb,
+            drag_.active() ? ControlState::Pressed
+                           : (scrollbar_hovered_ ? ControlState::Hovered : ControlState::Normal));
         graphics::append_rounded_rect(list, {thumb.pos.x, thumb.pos.y, thumb.size.x, thumb.size.y},
                                       bar_radius, thumb_style.fill);
         list.pop_clip();

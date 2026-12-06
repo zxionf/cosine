@@ -77,11 +77,13 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 | `small_text_size` | 12 | 经 `TextSize::Small` 取：Tooltip / PreviewRuler / TimelineView / Image 占位 / MenuItem 快捷键 |
 | `heading_text_size` | 22 | 经 `TextSize::Heading`：`Editor` 面板标题 |
 | `control_height` | 30 | 按钮 / 输入 / 下拉 / 滑块 / TabBar / 折叠头 |
+| `wheel_step` | 40 | `ScrollView` / `ListView` 默认滚轮步长 |
 | `row_height` | 26 | 列表行 / 菜单行 / 时间轴行 |
 | `checkbox_size` | 18 | `Checkbox` / `Radio` |
 | `slider_height` / `slider_handle_radius` | 6 / 7 | `Slider` / `Progress` |
-| `scrollbar_width` / `scrollbar_min_thumb` | 8 / 20 | `ScrollView` / `ListView` / `Table` / `TreeView` |
+| `scrollbar_width` / `scrollbar_min_thumb` / `scrollbar_margin` | 8 / 20 / 2 | `ScrollView` / `ListView` / `Table` / `TreeView` |
 | `padding` | 8 | 面板 / 按钮 / 输入 / 密集（59 处） |
+| `page_gutter` / `section_gap` / `card_padding` / `control_gap` | 12 / 10 / 10 / 8 | `ui_demo` 页面与卡片布局 |
 | `spacing` | 6 | 容器间距 / 控件内元素间距（50 处） |
 | `inset_shadow_size` | 6 | `Panel` 内阴影 |
 | `resize_margin` | 4 | `Window` resize 命中带（`UISystem`） |

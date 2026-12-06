@@ -20,6 +20,15 @@ public:
         apply_theme_spacing(ui_theme().spacing);
     }
 
+    enum class SurfaceStyle
+    {
+        Panel,
+        Elevated,
+        Window,
+    };
+
+    void set_surface_style(SurfaceStyle style) { surface_style_ = style; }
+    SurfaceStyle surface_style() const { return surface_style_; }
     explicit Panel(glm::vec2 size) : Panel(0.0f, 0.0f, size.x, size.y) {}
 
     void set_context(UIContext* context) override
@@ -46,10 +55,19 @@ public:
         const BoxStyle style = visual_style(StyleRole::Surface,
                                             Interaction{true, is_hovered(), false}.state());
         const float radius = corner_radius(style.radius);
+        glm::vec4 fill = style.fill;
+        glm::vec4 border = style.border;
+        if (surface_style_ == SurfaceStyle::Elevated) {
+            fill = t.elevated;
+            border = t.elevated_border;
+        } else if (surface_style_ == SurfaceStyle::Window) {
+            fill = t.window_bg;
+            border = t.panel_border;
+        }
 
-        graphics::append_rounded_rect(list, bounds, radius, style.fill);
+        graphics::append_rounded_rect(list, bounds, radius, fill);
         if (style.border_width > 0.0f) {
-            graphics::append_rounded_ring(list, bounds, radius, style.border_width, style.border);
+            graphics::append_rounded_ring(list, bounds, radius, style.border_width, border);
         }
 
         // 先仅用内阴影
@@ -59,5 +77,6 @@ public:
         Vbox::paint(ctx);
         list.pop_clip();
     }
+    SurfaceStyle surface_style_ = SurfaceStyle::Panel;
 };
 } // namespace xel::ui

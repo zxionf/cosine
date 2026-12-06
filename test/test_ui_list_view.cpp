@@ -16,6 +16,8 @@ public:
     void draw_row(graphics::DrawList&, std::size_t, ui::Rect, bool) const override {}
     std::size_t first_row() const { return first_visible_row(); }
     std::size_t visible_rows() const { return visible_row_count(); }
+    float reserved_scrollbar() const { return scrollbar_width(); }
+    bool scrollbar_shown() const { return scrollbar_visible(); }
 
 private:
     std::size_t count_;
@@ -76,6 +78,7 @@ void test_scroll_clamped_to_content()
         list.on_scroll({10.0f, 10.0f}, {0.0f, -1.0f});
     }
     assert(std::fabs(list.scroll_offset() - 900.0f) < 0.01f);
+    assert(!list.on_scroll({10.0f, 10.0f}, {0.0f, -1.0f}));
     std::printf("scroll clamped ok\n");
 }
 
@@ -100,6 +103,18 @@ void test_visible_range()
 }
 } // namespace
 
+
+void test_stable_gutter_reserves_width_without_scrollbar()
+{
+    TestListView list(2); // 40 < 100 不溢出
+    list.set_row_height(20.0f);
+    list.set_stable_gutter(true);
+    list.arrange({{0.0f, 0.0f}, {200.0f, 100.0f}});
+
+    assert(!list.scrollbar_shown());
+    assert(list.reserved_scrollbar() > 0.0f);
+    std::printf("stable gutter reserves list width ok\n");
+}
 int main()
 {
     test_selection_clamps();
@@ -107,6 +122,7 @@ int main()
     test_ensure_selected_visible_scrolls();
     test_scroll_clamped_to_content();
     test_not_scrollable_rejects_scroll();
+    test_stable_gutter_reserves_width_without_scrollbar();
     test_visible_range();
     std::printf("list view tests passed\n");
     return 0;

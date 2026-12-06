@@ -256,7 +256,12 @@ void EventRouter::dispatch_mouse_scroll(const event::InputEvent& event)
     }
     if (!target) return;
 
-    raise(target, Event::wheel(event.mouse_pos, {event.scroll_delta_x, event.scroll_delta}));
+    glm::vec2 delta{event.scroll_delta_x, event.scroll_delta};
+    if (event::has_modifier(event.mods, event::Modifier::Shift) && delta.x == 0.0f) {
+        delta.x = delta.y;
+        delta.y = 0.0f;
+    }
+    raise(target, Event::wheel(event.mouse_pos, delta));
 }
 bool EventRouter::focus_in_modal_scope() const
 {

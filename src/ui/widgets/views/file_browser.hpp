@@ -64,6 +64,7 @@ public:
             if (on_select_) on_select_();
         });
         table_ = table.get();
+        table_->set_stable_gutter(true);
         adopt(std::move(table));
     }
 
@@ -115,6 +116,14 @@ public:
         mark_layout_dirty();
     }
     float header_height() const { return table_ != nullptr ? table_->header_height() : 0.0f; }
+
+    void set_stable_gutter(bool enabled)
+    {
+        stable_gutter_ = enabled;
+        if (table_ != nullptr) table_->set_stable_gutter(enabled);
+        mark_layout_dirty();
+    }
+    bool stable_gutter() const { return stable_gutter_; }
 
     // 列定义：FileBrowser 的行数据固定为 Name/Size 两列 这里只调整宽度与对齐
     void set_columns(std::vector<TableColumn> columns)
@@ -394,7 +403,10 @@ private:
         if (entries_.empty() || !bounds().contains(pos)) return -1;
         const float viewport = std::max(0.0f, bounds_.size.y - header_height());
         const float content = static_cast<float>(entries_.size()) * row_height();
-        const float bar = content > viewport ? ui_theme().scrollbar_width + 2.0f : 0.0f;
+        const auto& t = ui_theme();
+        const float bar = (content > viewport || stable_gutter_)
+            ? t.scrollbar_width + t.scrollbar_margin
+            : 0.0f;
         if (pos.x > bounds_.pos.x + bounds_.size.x - bar) return -1;
         const float offset = pos.y - bounds_.pos.y - header_height() +
                              (table_ != nullptr ? table_->scroll_offset() : 0.0f);
@@ -433,6 +445,7 @@ private:
     int selected_ = -1;
     float preferred_height_ = 372.0f;
     bool auto_width_ = false;
+    bool stable_gutter_ = false;
     Table* table_ = nullptr;
 
     std::function<void()> on_select_;

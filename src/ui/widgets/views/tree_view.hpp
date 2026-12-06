@@ -38,6 +38,7 @@ public:
         set_max_size({width, height});
         set_preferred_size({width, height});
         set_row_height(26.0f);
+        set_stable_gutter(true);
     }
 
     void set_roots(std::vector<TreeNode> roots)
@@ -211,7 +212,7 @@ public:
 
         const auto& rows = cached_visible_rows();
         const float content = static_cast<float>(rows.size()) * row_height_;
-        const float bar_w = content > bounds_.size.y ? t.scrollbar_width + 2.0f : 0.0f;
+        const float bar_w = scrollbar_width();
         const float body_w = std::max(0.0f, bounds_.size.x - bar_w);
 
         list.push_clip({std::round(bounds_.pos.x), std::round(bounds_.pos.y),
@@ -221,7 +222,7 @@ public:
         append_rows(list, Rect{{bounds_.pos.x, bounds_.pos.y}, {body_w, bounds_.size.y}});
         list.pop_clip();
 
-        draw_scrollbar(list, bounds_.pos.y, viewport_height(), bar_w);
+        draw_scrollbar(list);
 
         append_focus_ring(list, bounds, panel_radius);
 
@@ -233,7 +234,11 @@ public:
     Overflow overflow() const override { return Overflow::Clip; }
 
     void on_mouse_enter() override { hovered_ = row_at(last_mouse_); }
-    void on_mouse_leave() override { hovered_ = -1; }
+    void on_mouse_leave() override
+    {
+        hovered_ = -1;
+        ListView::on_mouse_leave();
+    }
     void on_hover(glm::vec2 pos) override
     {
         last_mouse_ = pos;
