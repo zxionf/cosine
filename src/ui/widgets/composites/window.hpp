@@ -9,6 +9,7 @@
 #include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/line.hpp"
+#include "ui/paint/glyphs.hpp"
 #include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
@@ -395,31 +396,10 @@ public:
                 }
             }
 
-            // 折叠/展开箭头（左）：两臂均为 45°（|dx| == |dy|），展开朝下、折叠朝右。
+            // 折叠/展开箭头（左）：与 Section / TreeView 共用同一 45° 绘制。
             const glm::vec4 glyph_color = t.text_muted;
-            // 不可收起的窗口不画折叠三角（标题仍可拖动）。
             if (collapsible_) {
-                const Rect box = collapse_rect();
-                const float cx = box.pos.x + box.size.x * 0.5f;
-                const float cy = box.pos.y + box.size.y * 0.5f;
-                // 臂长（每轴）：图标方块的四分之一，45° 即 dx == dy == arm。
-                const float arm = std::min(box.size.x, box.size.y) * 0.25f;
-                const float half = arm * 0.5f;
-                if (collapsed_) {
-                    // 朝右 “▶”：顶点在右中，两臂往左上下 45°。
-                    const glm::vec2 tip{cx + half, cy};
-                    const glm::vec2 up{cx - half, cy - arm};
-                    const glm::vec2 down{cx - half, cy + arm};
-                    graphics::Line{up.x, up.y, tip.x, tip.y, 1.5f, glyph_color}.append_to(list);
-                    graphics::Line{tip.x, tip.y, down.x, down.y, 1.5f, glyph_color}.append_to(list);
-                } else {
-                    // 朝下 “▼”：顶点在下中，两臂往左上/右上 45°。
-                    const glm::vec2 tip{cx, cy + half};
-                    const glm::vec2 left{cx - arm, cy - half};
-                    const glm::vec2 right{cx + arm, cy - half};
-                    graphics::Line{left.x, left.y, tip.x, tip.y, 1.5f, glyph_color}.append_to(list);
-                    graphics::Line{tip.x, tip.y, right.x, right.y, 1.5f, glyph_color}.append_to(list);
-                }
+                paint::chevron(list, collapse_rect(), !collapsed_, 1.5f, glyph_color);
             }
             // 关闭叉：与 hit_close 保持同一可见性条件（折叠/无标题栏时不画也不命中）。
             if (closable()) {

@@ -8,7 +8,6 @@
 #include "ui/widgets/composites/menu_bar.hpp"
 #include "ui/widgets/composites/scroll_panel.hpp"
 #include "ui/widgets/containers/panel.hpp"
-#include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
 
 #include <algorithm>
@@ -20,32 +19,11 @@ namespace demo
 {
 namespace
 {
-// ── 分区注册表（唯一扩展点）───────────────────────────────────────
+// ── 展示页注册表 ────────────────────────────────────────────────
 const std::vector<Section>& registry()
 {
     static const std::vector<Section> kSections = {
-        {"overview", "概览", "这个演示台有什么、怎么操作，以及运行指标。",
-         &sections::build_overview},
-        {"basics", "基础控件", "按钮 / 勾选 / 单选 / 标签 / 进度 / 装饰元素。",
-         &sections::build_basics},
-        {"inputs", "输入控件", "文本、数值拖拽、颜色、滑杆、下拉，含联动回显。",
-         &sections::build_inputs},
-        {"text", "文本与字体", "标题层级、对齐、换行、省略、字号与行距。",
-         &sections::build_text},
-        {"layout", "布局", "Vbox/Hbox/Grid/Wrap 的间距、对齐、flex、百分比、绝对定位。",
-         &sections::build_layout},
-        {"containers", "容器与视图", "TabView / Section / ScrollPanel / Splitter 组合。",
-         &sections::build_containers},
-        {"data", "数据视图", "Table 与 TreeView：滚动、斑马纹、选中、展开。",
-         &sections::build_data},
-        {"overlays", "浮层与模态", "Window / Dialog / MenuBar / Dropdown / Tooltip 的层叠。",
-         &sections::build_overlays},
-        {"media", "媒体与时间", "Image 占位与纹理、PreviewRuler 拖动定位、颜色色板。",
-         &sections::build_media},
-        {"icons", "图标（MTSDF）", "同一份距离场图集在 16~64px 下的清晰度，以及无图集时的降级。",
-         &sections::build_icons},
-        {"debug", "调试窗口", "内置 DebugWindow：控件树、属性编辑、布局、字体调试与运行统计。",
-         &sections::build_debug},
+        {"widgets", "控件", "", &sections::build_widgets},
     };
     return kSections;
 }
@@ -144,7 +122,7 @@ Demo::Demo(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
 : root_{&root}, set_ui_scale_(std::move(set_ui_scale)), upload_atlas_(std::move(upload_atlas)),
   uisys_(uisys)
 {
-    // MTSDF 图集：缺失时只影响图标分区（画占位方块），不影响其它页面。
+    // MTSDF 图集 缺失时只影响图标 画占位方块 不影响其它页面
     {
         const auto png = xel::backend::asset_path("sdf/ui_icons.png");
         const auto json = xel::backend::asset_path("sdf/ui_icons.json");
@@ -161,7 +139,7 @@ Demo::Demo(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
     build_shell();
     apply_theme();
 
-    // COSINE_DEMO_SECTION 可直达某一分区（截图/冒烟用）；缺省进第一个。
+    // COSINE_DEMO_SECTION 可直达展示页 截图/冒烟用 缺省进第一页
     if (const char* id = std::getenv("COSINE_DEMO_SECTION")) {
         show_section(std::string{id});
     } else {
@@ -202,13 +180,12 @@ const Section& Demo::section() const
 
 int Demo::built_page_count() const
 {
-    return static_cast<int>(std::count(page_built_.begin(), page_built_.end(), true));
+    return page_built_ ? 1 : 0;
 }
 
 // ── 外壳 ──────────────────────────────────────────────────────────
 void Demo::build_shell()
 {
-    // 根：一列（顶栏 / 标签页 + 内容 / 状态栏）。
     auto column = std::make_unique<ui::Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
     column->set_spacing(0.0f);
     column->set_padding(0.0f);
@@ -219,34 +196,25 @@ void Demo::build_shell()
 
     build_top_bar(*column_ptr);
 
-    // 第二行起是标签页导航：每个分区一个标签 + 可滚动页面。
     auto tabs = std::make_unique<ui::TabView>();
     tabs->set_flex_grow(1.0f);
     tabs->set_fill(true, true);
     tabs->set_page_fill(true);
-    auto* tabs_ptr = tabs.get();
 
-    const auto& list = section_list();
-    page_columns_.assign(list.size(), nullptr);
-    page_built_.assign(list.size(), false);
-
-    for (std::size_t i = 0; i < list.size(); ++i) {
-        auto page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
-        page->set_padding(14.0f);
-        page->content()->set_spacing(12.0f);
-        page->content()->set_cross_align(ui::Align::h_stretch());
-        // 内容列地址在 unique_ptr 移动后依旧稳定（堆上节点），先存下来。
-        page_columns_[i] = page->content();
-        tabs_ptr->add_page(list[i].title, std::move(page));
-    }
-
+    auto page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
+    page->set_padding(12.0f);
+    page->content()->set_spacing(10.0f);
+    page->content()->set_cross_align(ui::Align::h_stretch());
+    page_column_ = page->content();
+    shell_.page = page_column_;
+    tabs->add_page(section_list().front().title, std::move(page));
     tabs->set_on_change([this](int index) { ensure_page(index); });
-    shell_.tabs = tabs_ptr;
+
+    shell_.tabs = tabs.get();
     column_ptr->add(std::move(tabs));
 
     build_status_bar(*column_ptr);
 }
-
 void Demo::build_top_bar(ui::Vbox& column)
 {
     auto bar = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 0.0f);
@@ -256,29 +224,17 @@ void Demo::build_top_bar(ui::Vbox& column)
     bar->set_fill(true, false);
     auto& bar_ref = *bar;
 
-    // 菜单：每一项都作用到这个演示台本身（主题 / 分区 / 反馈）。
     auto menu = std::make_unique<ui::MenuBar>();
     menu->set_flex_grow(1.0f);
     auto* menu_raw = menu.get();
     bar_ref.add(std::move(menu));
 
-    std::vector<ui::MenuItem> view_items;
-    for (std::size_t i = 0; i < section_list().size(); ++i) {
-        const auto& section = section_list()[i];
-        view_items.push_back(ui::MenuItem::make(
-            section.title, [this, i] { show_section(static_cast<int>(i)); },
-            i < 9 ? std::to_string(i + 1) : std::string{}));
-    }
-    view_items.push_back(ui::MenuItem::separator_item());
-    view_items.push_back(
-        ui::MenuItem::make("调试窗口", [this] { toggle_debug_window(); }, "F12"));
-
-    std::vector<ui::MenuItem> theme_items{
-        ui::MenuItem::make("切换 暗色 / 亮色", [this] { toggle_dark(); }, "T"),
+    menu_raw->add_menu("主题", {
+        ui::MenuItem::make("暗 / 亮", [this] { toggle_dark(); }, "T"),
         ui::MenuItem::make("圆角 / 直角", [this] { toggle_rounded(); }),
-        ui::MenuItem::make("焦点策略循环", [this] { cycle_focus_policy(); }),
-        ui::MenuItem::make("密度循环", [this] { cycle_density(); }),
-        ui::MenuItem::make("过渡 开 / 关", [this] { toggle_transitions(); }),
+        ui::MenuItem::make("焦点策略", [this] { cycle_focus_policy(); }),
+        ui::MenuItem::make("密度", [this] { cycle_density(); }),
+        ui::MenuItem::make("过渡", [this] { toggle_transitions(); }),
         ui::MenuItem::separator_item(),
         ui::MenuItem::submenu("缩放", {
             ui::MenuItem::make("0.75x", [this] { set_ui_scale(0.75f); }),
@@ -286,42 +242,18 @@ void Demo::build_top_bar(ui::Vbox& column)
             ui::MenuItem::make("1.25x", [this] { set_ui_scale(1.25f); }),
             ui::MenuItem::make("1.50x", [this] { set_ui_scale(1.5f); }),
         }),
-    };
-
-    std::vector<ui::MenuItem> help_items{
-        ui::MenuItem::make("分区总数: " + std::to_string(section_list().size()), nullptr),
-        ui::MenuItem::make("第二行标签页切换分区", nullptr),
-        ui::MenuItem::make("Tab / Shift+Tab 切换焦点", nullptr),
+    });
+    menu_raw->add_menu("调试", {
+        ui::MenuItem::make("打开 / 关闭", [this] { toggle_debug_window(); }, "F12"),
         ui::MenuItem::separator_item(),
-        ui::MenuItem::make("关于这个演示台", [this] {
-            note("XEL UI Demo：注册表驱动的标签页展示台（新增分区只改注册表）");
-        }),
-    };
-
-    menu_raw->add_menu("视图", std::move(view_items));
-    menu_raw->add_menu("主题", std::move(theme_items));
-    menu_raw->add_menu("帮助", std::move(help_items));
-
-    // 常用开关直接放在顶栏：不点菜单也能改。
-    auto dark = std::make_unique<ui::Button>("暗/亮");
-    dark->set_on_click([this] { toggle_dark(); });
-    bar_ref.add(std::move(dark));
-
-    auto density = std::make_unique<ui::Button>("密度");
-    density->set_on_click([this] { cycle_density(); });
-    bar_ref.add(std::move(density));
-
-    auto focus = std::make_unique<ui::Button>("焦点");
-    focus->set_on_click([this] { cycle_focus_policy(); });
-    bar_ref.add(std::move(focus));
-
-    auto debug = std::make_unique<ui::Button>("调试");
-    debug->set_on_click([this] { toggle_debug_window(); });
-    bar_ref.add(std::move(debug));
+        ui::MenuItem::make("Inspect", [this] { show_debug_window(0); }),
+        ui::MenuItem::make("Layout", [this] { show_debug_window(1); }),
+        ui::MenuItem::make("Text", [this] { show_debug_window(2); }),
+        ui::MenuItem::make("Stats", [this] { show_debug_window(3); }),
+    });
 
     column.add(std::move(bar));
 }
-
 void Demo::build_status_bar(ui::Vbox& column)
 {
     auto bar = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 0.0f);
@@ -341,32 +273,18 @@ void Demo::build_status_bar(ui::Vbox& column)
 
 void Demo::ensure_page(int index)
 {
-    const auto& list = section_list();
-    if (index < 0 || index >= static_cast<int>(list.size())) return;
-    if (page_built_[static_cast<std::size_t>(index)]) return;
-
-    auto* column = page_columns_[static_cast<std::size_t>(index)];
-    if (column == nullptr) return;
-
-    const Section& section = list[static_cast<std::size_t>(index)];
-    auto title = std::make_unique<ui::Heading>(section.title, 1);
-    title->set_fill(true, false);
-    column->add(std::move(title));
-    hint(*column, section.summary);
-    gap(*column, 2.0f);
-
-    if (section.build != nullptr) section.build(*this, *column);
-    page_built_[static_cast<std::size_t>(index)] = true;
+    if (index != 0 || page_built_ || page_column_ == nullptr) return;
+    const Section& section = section_list().front();
+    if (section.build != nullptr) section.build(*this, *page_column_);
+    page_built_ = true;
 }
 
 void Demo::show_section(int index)
 {
-    const int count = static_cast<int>(section_list().size());
-    if (index < 0 || index >= count) return;
-
-    ensure_page(index);
-    if (shell_.tabs != nullptr) shell_.tabs->set_selected(index);
-    current_ = index;
+    if (index != 0 || section_list().empty()) return;
+    ensure_page(0);
+    if (shell_.tabs != nullptr) shell_.tabs->set_selected(0);
+    current_ = 0;
 }
 
 void Demo::show_section(const std::string& id)
@@ -378,7 +296,7 @@ void Demo::show_section(const std::string& id)
             return;
         }
     }
-    note("未知分区 id: " + id);
+    note("unknown section: " + id);
 }
 
 // ── 主题 / DPI ────────────────────────────────────────────────────
@@ -386,12 +304,9 @@ void Demo::apply_theme()
 {
     ui::Theme theme = compose_theme(dark_, density_, focus_policy_, rounded_, transitions_);
     root_->set_theme(theme);
-    // 标签页与已建内容都要按新密度重新量一次。
-    if (shell_.tabs != nullptr) shell_.tabs->invalidate_measure_recursive();
-    for (auto* column : page_columns_) {
-        if (column != nullptr) column->invalidate_measure_recursive();
-    }
+    if (page_column_ != nullptr) page_column_->invalidate_measure_recursive();
 }
+
 
 void Demo::set_dark(bool dark)
 {

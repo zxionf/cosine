@@ -1,16 +1,10 @@
 # 示例程序：每个都是「建树 + app.run()」的最小外壳，主循环在 Application 内。
 #
-# UI 展示台：注册表驱动的分区式 demo（外壳 demo.cpp + 内容 sections/*.cpp）。
-# 新增展示内容 = 在 sections/ 加一个 build_xxx，并在 demo.cpp 的注册表里加一条。
+# UI 展示台：单页控件总览（外壳 demo.cpp + 内容 sections/gallery.cpp）。
 add_executable(ui_demo
     ui_demo/main.cpp
     ui_demo/demo.cpp
-    ui_demo/sections/basics.cpp
-    ui_demo/sections/layout.cpp
-    ui_demo/sections/data.cpp
-    ui_demo/sections/overlay.cpp
-    ui_demo/sections/icons.cpp
-    ui_demo/sections/debug.cpp
+    ui_demo/sections/gallery.cpp
 )
 target_link_libraries(ui_demo PRIVATE cosine_app)
 target_include_directories(ui_demo PRIVATE

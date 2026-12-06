@@ -50,7 +50,37 @@ int main()
 
         xel::ui::UISystem ui{std::move(root)};
         ui.tick();
+        ui.root()->set_theme(ui.root()->ui_theme().with_transition_ms(0.0f));
 
+        // 未聚焦时不能出现 accent 焦点/强调边框 聚焦后必须出现
+        const glm::vec4 accent = ui.root()->ui_theme().accent;
+        const auto count_accent = [&accent](const xel::graphics::DrawList& list) {
+            int count = 0;
+            for (const auto& batch : list.batches()) {
+                for (const auto& vertex : batch.vertices) {
+                    if (std::fabs(vertex.color.x - accent.x) < 0.001f
+                        && std::fabs(vertex.color.y - accent.y) < 0.001f
+                        && std::fabs(vertex.color.z - accent.z) < 0.001f
+                        && std::fabs(vertex.color.w - accent.w) < 0.001f) {
+                        ++count;
+                    }
+                }
+            }
+            return count;
+        };
+
+        xel::graphics::DrawList normal;
+        normal.set_full_clip({0.0f, 0.0f, 600.0f, 400.0f});
+        dd->append_to(normal);
+        assert(count_accent(normal) == 0);
+
+        ui.set_focus(dd);
+        ui.tick(0.3f);
+        xel::graphics::DrawList focused;
+        focused.set_full_clip({0.0f, 0.0f, 600.0f, 400.0f});
+        dd->append_to(focused);
+        assert(count_accent(focused) > 0);
+        ui.set_focus(nullptr);
         const std::size_t base = floating(*ui.root()).size();
 
         // 焦点转移必须真正清掉 focused：否则 Dropdown 选完后边框会一直是强调色。

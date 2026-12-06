@@ -35,75 +35,29 @@ COSINE_EXIT_AFTER=3 ./font_lab 2>&1 | grep -Ei 'VUID-|validation (error|warning)
 
 ---
 
-## ui_demo — UI 展示台（广度 + 深度）
+## ui_demo — UI 控件总览
 
-分区式展示台：第一行菜单/开关，**第二行标签页（每区一个 tab）**，下方内容区 + 底部指标。
-**注册表驱动**：新增内容只需在 `demo.cpp` 的注册表里加一条 `{id, title, summary, build}`，
-外壳（顶栏/标签页/状态栏）不需要改。
+单标签页控件展示：顶部主题/调试菜单 中间 TabView 单页可滚动控件区 底部指标栏。全部控件放在同一个 tab 内。
 
 ```bash
 ./build/examples/ui_demo
-COSINE_DEMO_SECTION=layout ./build/examples/ui_demo          # 直接打开某个分区
-COSINE_EXPORT_PNG=shot.png COSINE_DEMO_SECTION=data ./build/examples/ui_demo
-# 分区内容超过一屏时，导出比窗口更大的画面（便于截图归档）
-COSINE_EXPORT_SIZE=1360x1400 COSINE_EXPORT_PNG=tall.png COSINE_DEMO_SECTION=icons ./build/examples/ui_demo
+COSINE_EXPORT_PNG=shot.png ./build/examples/ui_demo
 ```
 
-### 文件结构（可扩展点）
+文件结构：
 
 ```text
 examples/ui_demo/
 ├── main.cpp              装配：Application + demo::create() + app.run()
-├── demo.hpp              分区/外壳类型、MTSDF 图集持有、构建辅助（hint/row/group/gap）
-├── demo.cpp              外壳构建 + 分区注册表 + 主题/DPI/状态栏
+├── demo.hpp              外壳类型、MTSDF 图集持有、构建辅助
+├── demo.cpp              单标签 TabView 外壳 + 主题/DPI/状态栏
 └── sections/
-    ├── sections.hpp      各分区 build 函数声明（扩展点 ①：加声明）
-    ├── basics.cpp        概览 / 基础控件 / 输入控件 / 文本与字体
-    ├── layout.cpp        布局 / 容器与视图
-    ├── data.cpp          数据视图（Table / TreeView / FileBrowser）
-    ├── overlay.cpp       浮层与模态 / 媒体与时间
-    └── icons.cpp         图标（MTSDF 图集：尺寸阶梯 / 染色 / 降级）
-                          （扩展点 ②：实现 build_xxx；③：在 demo.cpp 注册）
+    ├── sections.hpp      build_widgets 声明
+    └── gallery.cpp       控件总览页
 ```
 
-分区是**懒构建**的：首次点开某个标签页才建树，之后靠页签切换，切回时保留各自的滚动位置、
-输入内容与选中状态（页内没有可折叠分组）。
-
-### 分区一览
-
-| 分区 | 覆盖内容 |
-|---|---|
-| 概览 | 设计说明、操作方式表、运行指标 |
-| 基础控件 | Button（含禁用）/ Checkbox / Radio + RadioGroup / Tag / ColorRect / Spacer / Progress（确定 + 不确定） |
-| 输入控件 | TextInput（单行/多行）、DragFloat（范围/精度/后缀）、Slider、ColorInput（调色板）、Dropdown，均带联动回显 |
-| 文本与字体 | Heading 1–3 / Paragraph 换行 / 三种对齐 / 单行省略 / 字号滑杆实时重栅格化 |
-| 布局 | Vbox 主轴对齐四态、flex_grow 与百分比对比、aspect_ratio、Grid、Wrap、绝对定位 + z_index |
-| 容器与视图 | TabView（多页 + 空页）、嵌套卡片（Panel，不可折叠）、Splitter（可拖分栏）、ScrollPanel（独立滚动） |
-| 数据视图 | Table（弹性列/斑马纹/选中/滚动）、TreeView（展开/选中/键盘）、FileBrowser（只读目录） |
-| 浮层与模态 | Window（拖动/8 向 resize/自带折叠按钮）、模态 Window、Dialog + show_dialog、下拉与 Tooltip 的层叠 |
-| 媒体与时间 | Image 占位与 Fit 三态、PreviewRuler 拖动定位、色板随主题变化 |
-| 图标（MTSDF） | 同一份距离场图集在 16/24/32/48/64px 下的清晰度；**A 通道描边**（单色加粗 / 双色描边，宽度是像素量）；顶点色染色与半透明；图标+文字组合；图集缺失时的降级方块 |
-
-> 图标走 `kind=3`（MTSDF 采样），不是位图拉伸：`SdfAtlas` 加载
-> `assets/sdf/ui_icons.{png,json}`，上传到**最后一个图片槽**（kMaxImageSlots-1），
-> 与业务图片互不抢占。图集由 `tools/mtsdf_gen` 烘焙，见下文。
-
-### 顶栏能改什么（深度）
-
-| 开关 | 作用 |
-|---|---|
-| 暗/亮 | `UIRoot::set_theme` 全树刷新（样式过渡按新 revision 重建） |
-| 密度 | Compact / Normal / Spacious，字号与控件高度一起缩放 |
-| 焦点 | `FocusPolicy`：Keyboard / Always / Never（用 Tab 观察焦点环差异） |
-| 主题菜单 | 圆角开关、过渡开/关、UI 缩放 0.75×–1.5×（DPI 与字形重栅格化） |
-| 视图菜单 | 直接跳转分区（带数字提示），与第二行标签页等价 |
-
-### 状态栏
-
-每帧刷新：当前分区 · fps · 帧耗时 · draw call · 顶点数 · 焦点控件名 · 悬停控件名 · 最近一次交互反馈。
-名称取自 `Node::semantics()`，可直接看到语义投影的结构。
-
----
+`Demo::show_section()` 仍保留兼容接口 但 TabView 只有 `widgets` 一页。
+`COSINE_DEMO_SECTION`、`COSINE_DEMO_DEBUG`、`COSINE_DEMO_DEBUG_TAB` 仍可用。
 
 ## graphics_demo — 图形绘制实验台（不依赖 UI）
 

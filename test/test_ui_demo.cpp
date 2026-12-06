@@ -1,11 +1,11 @@
-// ui_demo 的结构契约测试：展示台本身不需要窗口/Vulkan 就能验证。
+// ui_demo 结构契约测试 不需要窗口或 Vulkan。
 //
 // 覆盖：
-//   1. 注册表：id 唯一、每条都能构建、标题非空；
-//   2. 外壳：顶栏/侧栏/内容/状态栏都在树上；
-//   3. 分区切换：懒构建只建一次，隐藏的页不参与布局；
-//   4. 主题开关：改主题后 context revision 推进（样式过渡会重建）；
-//   5. 状态栏：update() 后文本包含当前分区名与指标。
+//   1. 注册表只有一个展示页
+//   2. 外壳 顶栏 内容页 状态栏
+//   3. 重复 show_section 不重建
+//   4. 主题开关推进 context revision
+//   5. 状态栏包含指标
 #include "demo.hpp"
 
 #include "ui/widgets/composites/debug_window.hpp"
@@ -68,51 +68,36 @@ void test_section_registry()
           "unique=" + std::to_string(ids.size()) + " total=" + std::to_string(list.size()));
 }
 
-// 2) 外壳：顶栏 / 标签页 / 状态栏都在树上，且首屏已经有内容页。
+// 2) 外壳 顶栏 / 单标签 TabView / 状态栏 首屏已构建。
 void test_shell_is_built()
 {
     Fixture fixture;
     check(fixture.demo != nullptr, "demo instance exists");
-    check(fixture.demo->shell().tabs != nullptr, "shell has a tab view (second row)");
+    check(fixture.demo->shell().tabs != nullptr, "shell has a tab view");
+    check(fixture.demo->shell().tabs->page_count() == 1, "tab view has exactly one page");
+    check(fixture.demo->shell().page != nullptr, "shell has a single content page");
     check(fixture.demo->shell().status != nullptr, "shell has a status label");
     check(fixture.demo->current_index() == 0, "first section is shown by default");
     check(fixture.ui.root()->child_count() == 1, "shell is attached as the single root child");
-
-    // 标签数 == 分区数：导航就是标签页本身。
-    const auto& list = demo::section_list();
-    check(fixture.demo->shell().tabs->page_count() == static_cast<int>(list.size()),
-          "one tab per section",
-          "tabs=" + std::to_string(fixture.demo->shell().tabs->page_count()));
+    check(fixture.demo->built_page_count() == 1, "the only page is built up front");
 }
 
-// 3) 分区切换：标签页驱动的懒构建；未打开的标签页不建内容。
-void test_section_switching_is_lazy()
+// 3) 单页：重复 show_section 不重建，未知 id 只提示。
+void test_single_page()
 {
     Fixture fixture;
     const auto& list = demo::section_list();
-    check(fixture.demo->built_page_count() == 1, "only the first section is built up front",
-          "built=" + std::to_string(fixture.demo->built_page_count()));
+    check(list.size() == 1, "registry contains exactly one section",
+          "sections=" + std::to_string(list.size()));
 
-    for (std::size_t i = 1; i < list.size(); ++i) {
-        fixture.demo->show_section(static_cast<int>(i));
-        check(fixture.demo->current_index() == static_cast<int>(i),
-              "show_section(" + list[i].id + ") activates it");
-    }
-    check(fixture.demo->built_page_count() == static_cast<int>(list.size()),
-          "each visited tab is built exactly once",
-          "built=" + std::to_string(fixture.demo->built_page_count()));
-
-    // 回到第一个分区不会重复构建。
-    const int built = fixture.demo->built_page_count();
     fixture.demo->show_section(0);
-    check(fixture.demo->built_page_count() == built, "switching back does not rebuild pages");
+    check(fixture.demo->current_index() == 0, "show_section(0) stays on the only page");
+    check(fixture.demo->built_page_count() == 1, "same page is not rebuilt");
 
-    // 页签选中联动：selected() 跟随 show_section。
-    check(fixture.demo->shell().tabs->selected() == 0, "tab bar follows show_section");
-    fixture.demo->show_section(3);
-    check(fixture.demo->shell().tabs->selected() == 3, "tab bar selects the active section");
+    fixture.demo->show_section(99);
+    check(fixture.demo->current_index() == 0, "invalid section index is ignored");
+    check(fixture.demo->built_page_count() == 1, "invalid section does not build a page");
 }
-
 // 4) 主题开关：revision 必须推进，否则样式过渡缓存不会重建。
 void test_theme_switches()
 {
@@ -148,11 +133,11 @@ void test_status_line()
     stats.draw.draw_calls = 7;
     stats.draw.vertices = 1234;
 
-    fixture.demo->show_section(1);
+    fixture.demo->show_section(0);
     fixture.demo->update(1.0f / 60.0f, stats, nullptr, nullptr);
 
     const std::string text{fixture.demo->shell().status->semantics_label()};
-    check(contains(text, demo::section_list()[1].title), "status shows the active section", text);
+    check(contains(text, demo::section_list()[0].title), "status shows the active section", text);
     check(contains(text, "fps"), "status shows fps", text);
     check(contains(text, "draw 7"), "status shows draw calls", text);
 
@@ -163,6 +148,28 @@ void test_status_line()
 }
 
 
+
+// 5b) 单页内容必须能滚动 不能只靠外层裁剪
+void test_gallery_scrolls()
+{
+    Fixture fixture;
+    fixture.ui.tick(1.0f / 60.0f);
+
+    auto* panel = dynamic_cast<ui::ScrollPanel*>(fixture.demo->shell().tabs->page(0));
+    check(panel != nullptr, "tab page is a ScrollPanel");
+    if (panel == nullptr) return;
+
+    auto* scroll = panel->scroll_view();
+    check(scroll != nullptr, "scroll panel exposes a ScrollView");
+    if (scroll == nullptr) return;
+
+    check(scroll->scrollbar_visible(true), "gallery content is taller than the viewport");
+    scroll->set_scroll_mode(ui::ScrollMode::Line);
+    const float before = scroll->scroll_offset();
+    const glm::vec2 point = scroll->bounds().pos + glm::vec2{4.0f, 4.0f};
+    check(scroll->on_scroll(point, {0.0f, -1.0f}), "gallery accepts wheel input");
+    check(scroll->scroll_offset() > before, "gallery offset moves after wheel input");
+}
 // 6) 调试窗口按需创建：默认不占 root，打开后作为第二个 root 子项存在。
 void test_debug_window_integration()
 {
@@ -204,9 +211,10 @@ int main()
 {
     test_section_registry();
     test_shell_is_built();
-    test_section_switching_is_lazy();
+    test_single_page();
     test_theme_switches();
     test_status_line();
+    test_gallery_scrolls();
     test_debug_window_integration();
     test_debug_window_shortcut();
 

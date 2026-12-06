@@ -171,25 +171,23 @@ public:
         graphics::DrawList& list = ctx.list;
         const auto& t = ui_theme();
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
-        // 展开/hover 都算作 Hovered；展开或聚焦走 Input:Checked（与 TextInput 同口径）。
+        // 展开/hover 只影响底色 边框的强调只给「展开或聚焦」
         const bool active = is_hovered() || is_open();
+        const bool emphasized = is_open() || is_focused();
         const BoxStyle style = visual_style(
             StyleRole::Control, Interaction{input.enabled, active, input.pressed}.state());
         const float radius = corner_radius(style.radius);
 
-        // 底 + 边框（宽度强调）+ 焦点环走绘制部件。
         paint::box(list, Rect{{bounds.x, bounds.y}, {bounds.z, bounds.w}}, style, radius);
-        // 编辑/展开中始终强调边框；焦点环只在 focus_policy 允许时叠加。
-        // 强调边框由 Input:Checked 表达。
-        const BoxStyle frame = visual_style(
-            StyleRole::Input,
-            Interaction{input.enabled, active, false, false, false, is_focused()}.state(true));
+        // 只有展开或聚焦才用 Input:Checked 的强调边框 普通/悬停各用各的边框色
+        Interaction frame_input = input;
+        frame_input.hovered = is_hovered() && !emphasized;
+        const BoxStyle frame = visual_style(StyleRole::Input, frame_input.state(emphasized));
         if (t.border > 0.0f) {
             graphics::append_rounded_ring(list, bounds, radius, t.border, frame.border);
         }
         paint::focus_ring(list, Rect{{bounds.x, bounds.y}, {bounds.z, bounds.w}}, radius, t,
                           focus_visible());
-
         if (auto* atlas = font_atlas()) {
             const glm::vec2 text_size = atlas->measure(selected_text(), style.text_size);
             atlas->append_text(list,
@@ -198,7 +196,7 @@ public:
                                style.text_size, selected_text(), style.text);
         }
 
-        // 箭头只需单个平面三角形。
+        // 箭头只需单个平面三角形
         const float arrow_w = 10.0f;
         const float ax = bounds_.pos.x + bounds_.size.x - t.padding - arrow_w;
         const float ay = bounds_.pos.y + bounds_.size.y * 0.5f;

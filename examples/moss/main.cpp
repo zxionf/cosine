@@ -31,7 +31,7 @@ int main()
     auto panel = std::make_unique<xel::ui::Panel>(20,20, 600,400);
     panel->set_main_align(xel::ui::MainAlign::Center);
 
-    auto color_rect = std::make_unique<xel::ui::ColorRect>(0,0, 200,100, glm::vec4{0,1,1,1});
+    auto color_rect = std::make_unique<xel::ui::ColorRect>(0,0, 300,100, glm::vec4{0,1,1,1});
 
     auto window = std::make_unique<xel::ui::Window>("xel", glm::vec2{30,30}, glm::vec2{300,200});
     auto scroll_view = std::make_unique<xel::ui::ScrollView>();
@@ -39,7 +39,7 @@ int main()
     panel->add(std::move(color_rect));
     panel->add(std::move(color_rect2));
     scroll_view->set_content(std::move(panel));
-    
+    scroll_view->set_axis(xel::ui::ScrollView::Axis::Both);
     window->add(std::move(scroll_view));
     window->content()->set_padding(0.0f);
 

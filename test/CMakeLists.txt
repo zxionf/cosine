@@ -107,12 +107,7 @@ add_executable(test_ui_demo
     test_ui_demo.cpp
     ${PROJECT_SOURCE_DIR}/src/platform/asset_path.cpp
     ${PROJECT_SOURCE_DIR}/examples/ui_demo/demo.cpp
-    ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/basics.cpp
-    ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/layout.cpp
-    ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/data.cpp
-    ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/overlay.cpp
-    ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/icons.cpp
-    ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/debug.cpp
+    ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/gallery.cpp
 )
 target_include_directories(test_ui_demo PRIVATE
     ${PROJECT_SOURCE_DIR}/examples/ui_demo

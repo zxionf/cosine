@@ -1,8 +1,8 @@
 #pragma once
 
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/line.hpp"
 #include "graphics/shapes/rectangle.hpp"
+#include "ui/paint/glyphs.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/node.hpp"
 
@@ -75,19 +75,13 @@ public:
         graphics::Rectangle{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, hh, t.panel_bg}
             .append_to(list);
 
-        // 折叠三角：展开朝下（V），收起朝右（>）。
+        // 折叠三角：展开朝下 收起朝右 与 Window / TreeView 共用同一 45° 绘制。
         const float cy = bounds_.pos.y + hh * 0.5f;
-        const glm::vec4 glyph = t.text_muted;
-        const float ax = bounds_.pos.x + 8.0f;
-        if (expanded_) {
-            graphics::Line{ax, cy - 4.0f, ax + 7.0f, cy + 3.0f, 1.5f, glyph}.append_to(list);
-            graphics::Line{ax + 7.0f, cy + 3.0f, ax + 14.0f, cy - 4.0f, 1.5f, glyph}
-                .append_to(list);
-        } else {
-            graphics::Line{ax, cy - 4.0f, ax + 7.0f, cy, 1.5f, glyph}.append_to(list);
-            graphics::Line{ax + 7.0f, cy, ax, cy + 4.0f, 1.5f, glyph}.append_to(list);
-        }
-
+        const float glyph_size = std::min(16.0f, std::max(8.0f, hh - 4.0f));
+        paint::chevron(list,
+                       {{bounds_.pos.x + 8.0f, cy - glyph_size * 0.5f},
+                        {glyph_size, glyph_size}},
+                       expanded_, 1.5f, t.text_muted);
         if (auto* atlas = font_atlas()) {
             const float text_y = atlas->centered_text_y(t.text_size, bounds_.pos.y, hh);
             // 标题文字色取 Surface 角色。

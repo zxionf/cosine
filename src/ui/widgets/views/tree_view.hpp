@@ -5,7 +5,7 @@
 #include "ui/widgets/views/list_view.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/box.hpp"
-#include "graphics/shapes/line.hpp"
+#include "ui/paint/glyphs.hpp"
 #include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
@@ -493,18 +493,9 @@ private:
     void draw_chevron(graphics::DrawList& list, float cx, float cy,
                       bool expanded, glm::vec4 color) const
     {
-        const float s = 4.0f;
-        if (expanded) {
-            graphics::Line left{cx - s, cy - s * 0.5f, cx, cy + s * 0.5f, 1.5f, color};
-            graphics::Line right{cx, cy + s * 0.5f, cx + s, cy - s * 0.5f, 1.5f, color};
-            left.append_to(list);
-            right.append_to(list);
-        } else {
-            graphics::Line top{cx - s * 0.5f, cy - s, cx + s * 0.5f, cy, 1.5f, color};
-            graphics::Line bottom{cx + s * 0.5f, cy, cx - s * 0.5f, cy + s, 1.5f, color};
-            top.append_to(list);
-            bottom.append_to(list);
-        }
+        const float s = 16.0f;
+        paint::chevron(list, {{cx - s * 0.5f, cy - s * 0.5f}, {s, s}},
+                       expanded, 1.5f, color);
     }
 
     // 滚动条绘制由 ListView 基类提供（draw_scrollbar）。
