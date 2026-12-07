@@ -1,5 +1,6 @@
 #include "ui/widgets/primitives/color_rect.hpp"
 #include "ui/widgets/containers/scroll_view.hpp"
+#include "ui/style/theme.hpp"
 #include "ui/widgets/views/table.hpp"
 #include "ui/widgets/containers/vbox.hpp"
 
@@ -131,6 +132,32 @@ void test_fast_mode_converges_sooner()
     assert(nearly(fast->scroll_offset(), target));
 }
 
+// 同一个控件换宿主不能换手感：Table / ScrollView 的滚轮步长同源（theme.wheel_step）
+void test_wheel_step_shared_across_containers()
+{
+    const float step = xel::ui::Theme::dark().wheel_step;
+
+    // ScrollView：一格 = theme.wheel_step
+    {
+        auto scroll = make_scroll();
+        scroll->set_scroll_mode(xel::ui::ScrollMode::Smooth);
+        scroll->on_scroll({50.0f, 50.0f}, {0.0f, -1.0f});
+        assert(nearly(scroll->scroll_target().y, step));
+    }
+
+    // Table：一格 = theme.wheel_step
+    {
+        xel::ui::Table table{300.0f, 120.0f};
+        std::vector<std::vector<std::string>> rows;
+        for (int i = 0; i < 30; ++i) rows.push_back({"row", "value"});
+        table.set_rows(std::move(rows));
+        table.arrange({{0.0f, 0.0f}, {300.0f, 120.0f}});
+        table.set_scroll_mode(xel::ui::ScrollMode::Smooth);
+        table.on_scroll({150.0f, 60.0f}, {0.0f, -1.0f});
+        assert(nearly(table.scroll_target(), step));
+    }
+}
+
 void test_table_smooth_vs_line()
 {
     xel::ui::Table table{300.0f, 120.0f};
@@ -164,6 +191,7 @@ int main()
     test_set_scroll_offset_immediate();
     test_framerate_independent();
     test_fast_mode_converges_sooner();
+    test_wheel_step_shared_across_containers();
     test_table_smooth_vs_line();
     std::cout << "test_ui_smooth_scroll: all passed\n";
     return 0;

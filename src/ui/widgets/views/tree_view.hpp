@@ -210,8 +210,6 @@ public:
         list.push_clip({std::round(bounds_.pos.x), std::round(bounds_.pos.y),
                         std::round(bounds_.size.x), std::round(bounds_.size.y)});
 
-        const auto& rows = cached_visible_rows();
-        const float content = static_cast<float>(rows.size()) * row_height_;
         const float bar_w = scrollbar_width();
         const float body_w = std::max(0.0f, bounds_.size.x - bar_w);
 

@@ -81,6 +81,41 @@ void test_not_scrollable_resets()
     assert(!s.update(0.016f));
     std::printf("not scrollable ok\n");
 }
+
+// 滚轮按步长换算；到边界返回 false 让外层容器接手
+void test_wheel_step_and_edges()
+{
+    ui::ScrollState s;
+    s.set_range(100.0f, 400.0f);
+    s.set_steps(40.0f, 24.0f);
+
+    // 已在顶端继续往上滚（steps 为负）：目标不变 返回 false
+    assert(!s.wheel(-1.0f));
+    assert(near(s.target(), 0.0f));
+
+    // Smooth：往下一格 40px 只改目标
+    assert(s.wheel(1.0f));
+    assert(near(s.target(), 40.0f));
+    assert(near(s.offset(), 0.0f));
+
+    // Line：用 line_step 且立即到位
+    s.set_mode(ui::ScrollMode::Line);
+    s.jump_to(0.0f);
+    assert(s.wheel(1.0f));
+    assert(near(s.offset(), 24.0f));
+    std::printf("wheel step and edges ok\n");
+}
+
+// 像素对齐：内容定位与行绘制共用一个取整口径
+void test_snapped_offset()
+{
+    ui::ScrollState s;
+    s.set_range(100.0f, 400.0f);
+    s.jump_to(60.4f);
+    assert(near(s.offset(), 60.4f));
+    assert(near(s.snapped_offset(), 60.0f));
+    std::printf("snapped offset ok\n");
+}
 } // namespace
 
 int main()
@@ -91,6 +126,8 @@ int main()
     test_immediate_scroll();
     test_range_shrink_reclamps();
     test_not_scrollable_resets();
+    test_wheel_step_and_edges();
+    test_snapped_offset();
     std::printf("scroll state tests passed\n");
     return 0;
 }

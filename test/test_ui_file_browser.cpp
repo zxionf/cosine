@@ -129,10 +129,14 @@ void test_scroll_clamped()
     browser.arrange({{0.0f, 0.0f}, {400.0f, 60.0f}});
     assert(browser.entry_count() == 5);
 
-    assert(browser.on_scroll({10.0f, 10.0f}, {0.0f, 5.0f}));
-    assert(browser.on_scroll({10.0f, 10.0f}, {0.0f, 500.0f})); // 远超内容
-    // 再往回滚远超 偏移被夹到 0
-    assert(browser.on_scroll({10.0f, 10.0f}, {0.0f, -500.0f}));
+    // 已在顶上再往上滚：不消费 让外层容器接手（与 ScrollView / ListView 一致）
+    assert(!browser.on_scroll({10.0f, 10.0f}, {0.0f, 5.0f}));
+    assert(browser.on_scroll({10.0f, 10.0f}, {0.0f, -500.0f})); // 滚到顶
+    // 还在底再往下滚：目标不再变化 不消费
+    assert(!browser.on_scroll({10.0f, 10.0f}, {0.0f, -500.0f}));
+    // 往回滚：目标变回 0
+    assert(browser.on_scroll({10.0f, 10.0f}, {0.0f, 500.0f}));
+    assert(!browser.on_scroll({10.0f, 10.0f}, {0.0f, 500.0f}));
 
     // 高度足够时不吞滚轮
     FileBrowser tall(glm::vec2{400.0f, 400.0f});
@@ -142,6 +146,34 @@ void test_scroll_clamped()
 
     fs::remove_all(dir);
 }
+// 滚动手感与内部 Table 一致：平滑模式下滚轮只改目标 推进后位置才开始变
+// （历史缺陷：FileBrowser 曾自己 on_scroll 直接 jump_to 绕过平滑 同一个 Table 换宿主就换手感）
+void test_scroll_matches_table()
+{
+    const fs::path dir = make_fixture();
+    FileBrowser browser(glm::vec2{400.0f, 90.0f});
+    browser.set_row_height(30.0f);
+    browser.set_extension_filter(".cos");
+    browser.set_directory(dir.string());
+    browser.arrange({{0.0f, 0.0f}, {400.0f, 90.0f}});
+
+    // Smooth：滚轮只改目标 不立即到位
+    assert(browser.on_scroll({10.0f, 10.0f}, {0.0f, -1.0f}));
+    assert(nearly(browser.scroll_offset(), 0.0f));
+
+    // 平滑推进由 FileBrowser 转给 Table 的 update
+    browser.update(0.016f);
+    assert(browser.scroll_offset() > 0.0f);
+
+    // Line：立即到位
+    browser.set_scroll_mode(xel::ui::ScrollMode::Line);
+    browser.set_scroll_value(0.0f);
+    assert(browser.on_scroll({10.0f, 10.0f}, {0.0f, -1.0f}));
+    assert(browser.scroll_offset() > 0.0f);
+
+    fs::remove_all(dir);
+}
+
 // 弹性宽度：默认固定；auto_width 时按父宽 并受 min/max 夹取
 void test_auto_width()
 {

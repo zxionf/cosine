@@ -117,6 +117,17 @@ public:
     }
     float header_height() const { return table_ != nullptr ? table_->header_height() : 0.0f; }
 
+    // 滚动：全部转发给内部 Table（步长/平滑/夹取/像素对齐只有一份实现）
+    float scroll_offset() const { return table_ != nullptr ? table_->scroll_offset() : 0.0f; }
+    void set_scroll_mode(xel::ui::ScrollMode mode)
+    {
+        if (table_ != nullptr) table_->set_scroll_mode(mode);
+    }
+    void set_scroll_value(float value)
+    {
+        if (table_ != nullptr) table_->set_scroll_value(value);
+    }
+
     void set_stable_gutter(bool enabled)
     {
         stable_gutter_ = enabled;
@@ -353,15 +364,18 @@ public:
         return activate();
     }
 
-    bool on_scroll(glm::vec2, glm::vec2 delta) override
+    // 滚轮：交给内部 Table（步长/平滑/边缘冒泡都是同一份实现）
+    // 内容不超出视口时返回 false 让外层容器接手
+    bool on_scroll(glm::vec2 pos, glm::vec2 delta) override
     {
         if (table_ == nullptr) return false;
-        // 内容不够高就不消费滚轮 让外层容器接手
-        const float viewport = std::max(0.0f, bounds_.size.y - header_height());
-        const float content = static_cast<float>(entries_.size()) * row_height();
-        if (content <= viewport) return false;
-        table_->set_scroll_value(table_->scroll_offset() - delta.y * row_height() * 0.75f);
-        return true;
+        return table_->on_scroll(pos, delta);
+    }
+
+    // 平滑推进也交给 Table：否则 FileBrowser 里的滚动永运停在初始剑
+    void on_update(float dt) override
+    {
+        if (table_ != nullptr) table_->update(dt);
     }
 
     void paint(PaintContext& ctx) const override
@@ -400,18 +414,9 @@ private:
 
     int index_at(glm::vec2 pos) const
     {
-        if (entries_.empty() || !bounds().contains(pos)) return -1;
-        const float viewport = std::max(0.0f, bounds_.size.y - header_height());
-        const float content = static_cast<float>(entries_.size()) * row_height();
-        const auto& t = ui_theme();
-        const float bar = (content > viewport || stable_gutter_)
-            ? t.scrollbar_width + t.scrollbar_margin
-            : 0.0f;
-        if (pos.x > bounds_.pos.x + bounds_.size.x - bar) return -1;
-        const float offset = pos.y - bounds_.pos.y - header_height() +
-                             (table_ != nullptr ? table_->scroll_offset() : 0.0f);
-        if (offset < 0.0f) return -1;
-        const int index = static_cast<int>(offset / row_height());
+        // 行命中（含表头/滚动条/像素对齐）统一由 Table 算 不再手抄一份几何
+        if (table_ == nullptr || entries_.empty()) return -1;
+        const int index = table_->hit_row(pos);
         if (index < 0 || index >= static_cast<int>(entries_.size())) return -1;
         return index;
     }

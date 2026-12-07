@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/geom/layout_metrics.hpp"
+#include "ui/layout/scroll_state.hpp"
 #include "ui/node.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/widgets/composites/menu_item.hpp"
@@ -62,7 +63,9 @@ public:
     void arrange(Rect slot) override
     {
         set_geometry(slot);
-        scroll_offset_ = std::max(0.0f, std::min(scroll_offset_, max_scroll()));
+        // 可见范围变化后重夹（滚动实现统一在 ScrollState）
+        scroll_.set_steps(row_height(), row_height());
+        scroll_.set_range(bounds_.size.y, content_height());
     }
     void set_extent(glm::vec2 size)
     {
@@ -77,8 +80,8 @@ public:
     bool on_click(glm::vec2 pos, int) override;
     bool hit_testable() const override { return true; }
     Layer layer() const override { return Layer::Floating; }
-    float scroll_offset() const { return scroll_offset_; }
-    float max_scroll() const;
+    float scroll_offset() const { return scroll_.offset(); }
+    float max_scroll() const { return scroll_.max_offset(); }
     void ensure_visible(int index);
 
     // 内容源：顶层菜单或某层子菜单的拷贝（菜单项数量少 拷贝换来地址稳定）
@@ -106,7 +109,6 @@ public:
     float item_top(int index) const;
     float content_width() const;
     float content_height() const;
-
 private:
     int index_at(glm::vec2 pos) const;
     // 文本宽度：有图集就真实测量 否则估算（与绘制同一口径）
@@ -115,7 +117,8 @@ private:
     std::vector<MenuItem> items_;
     int hovered_ = -1;
     int keyboard_highlight_ = -1;
-    float scroll_offset_ = 0.0f;
+    // 单轴滚动（clamp / 步长 / 像素对齐）与列表、下拉共用 ScrollState
+    ScrollState scroll_{};
 };
 } // namespace detail
 } // namespace xel::ui

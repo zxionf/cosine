@@ -7,6 +7,7 @@
 #include "model/property.hpp"
 #include "model/scene.hpp"
 #include "model/timeline.hpp"
+#include "ui/layout/scroll_state.hpp"
 #include "ui/node.hpp"
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
@@ -51,8 +52,8 @@ public:
     {
         timeline_ = timeline;
         selection_.clear();
-        scroll_y_ = 0.0f;
-        scroll_x_ = 0.0f;
+        scroll_v_.jump_to(0.0f);
+        scroll_h_.jump_to(0.0f);
         mark_layout_dirty();
     }
     model::Timeline* timeline() const { return timeline_; }
@@ -68,9 +69,9 @@ public:
     float pixels_per_second() const { return pps_; }
     void zoom_by(float factor);
     void fit_duration();
-    float scroll_y() const { return scroll_y_; }
+    float scroll_y() const { return scroll_v_.offset(); }
     void set_scroll_y(float pixels);
-    float scroll_x() const { return scroll_x_; }
+    float scroll_x() const { return scroll_h_.offset(); }
     void set_scroll_x(float pixels);
     void set_snap(bool enabled) { snap_ = enabled; }
     bool snap() const { return snap_; }
@@ -175,8 +176,6 @@ private:
 
     std::vector<Row> rows() const;
     float layout_height() const;
-    float max_scroll_y() const;
-    float max_scroll_x() const;
     void clamp_scroll();
     std::optional<Row> row_at(glm::vec2 pos) const;
 
@@ -194,8 +193,14 @@ private:
     float track_left() const { return bounds_.pos.x + label_width(); }
     float track_area_width() const { return std::max(10.0f, bounds_.size.x - label_width()); }
 
-    float x_at_time(float seconds) const { return track_left() + 8.0f + seconds * pps_ - scroll_x_; }
-    float time_at_x(float x) const { return (x - track_left() - 8.0f + scroll_x_) / pps_; }
+    float x_at_time(float seconds) const
+    {
+        return track_left() + 8.0f + seconds * pps_ - scroll_h_.offset();
+    }
+    float time_at_x(float x) const
+    {
+        return (x - track_left() - 8.0f + scroll_h_.offset()) / pps_;
+    }
 
     float tick_step() const;
     std::string node_label(scene::NodeId node) const;
@@ -206,8 +211,10 @@ private:
     const scene::Scene* scene_ = nullptr;
     float playhead_ = 0.0f;
     float pps_ = 120.0f;
-    float scroll_x_ = 0.0f;
-    float scroll_y_ = 0.0f;
+    // 两轴滚动状态（clamp / 平滑 / 像素对齐与其它容器同一实现）
+    // 步长固定 40 / 30：时间轴是域视图，手感不改主题
+    ScrollState scroll_h_{};
+    ScrollState scroll_v_{};
     bool snap_ = true;
     bool grouped_ = true;
     std::unordered_set<scene::NodeId> collapsed_;

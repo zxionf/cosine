@@ -50,8 +50,8 @@ void TimelineView::zoom_by(float factor)
     const float center_x = track_left() + track_area_width() * 0.5f;
     const float anchor = time_at_x(center_x);
     pps_ = std::clamp(pps_ * factor, 10.0f, 1200.0f);
-    scroll_x_ = track_left() + 8.0f + anchor * pps_ - center_x;
     clamp_scroll();
+    scroll_h_.jump_to(track_left() + 8.0f + anchor * pps_ - center_x);
     mark_layout_dirty();
 }
 
@@ -61,22 +61,23 @@ void TimelineView::fit_duration()
     const float area = track_area_width();
     if (area <= 20.0f || duration <= 0.0f) return;
     pps_ = std::clamp((area - 16.0f) / duration, 10.0f, 1200.0f);
-    scroll_x_ = 0.0f;
-    scroll_y_ = 0.0f;
+    scroll_h_.jump_to(0.0f);
+    scroll_v_.jump_to(0.0f);
+    clamp_scroll();
     mark_layout_dirty();
 }
 
 void TimelineView::set_scroll_y(float pixels)
 {
-    scroll_y_ = std::max(0.0f, pixels);
     clamp_scroll();
+    scroll_v_.jump_to(pixels);
     mark_layout_dirty();
 }
 
 void TimelineView::set_scroll_x(float pixels)
 {
-    scroll_x_ = std::max(0.0f, pixels);
     clamp_scroll();
+    scroll_h_.jump_to(pixels);
     mark_layout_dirty();
 }
 
@@ -112,23 +113,14 @@ float TimelineView::layout_height() const
     return total;
 }
 
-float TimelineView::max_scroll_y() const
-{
-    const float viewport = std::max(0.0f, bounds_.size.y - ruler_height());
-    return std::max(0.0f, layout_height() - viewport);
-}
-
-float TimelineView::max_scroll_x() const
-{
-    if (timeline_ == nullptr) return 0.0f;
-    const float content = timeline_->duration() * pps_ + 16.0f;
-    return std::max(0.0f, content - track_area_width());
-}
-
 void TimelineView::clamp_scroll()
 {
-    scroll_y_ = std::clamp(scroll_y_, 0.0f, max_scroll_y());
-    scroll_x_ = std::clamp(scroll_x_, 0.0f, max_scroll_x());
+    // 范围随缩放/折叠/尺寸变化：先重算可见与内容尺寸 再夹取
+    const float viewport_h = std::max(0.0f, bounds_.size.y - ruler_height());
+    scroll_v_.set_range(viewport_h, layout_height());
+
+    const float content_w = timeline_ != nullptr ? timeline_->duration() * pps_ + 16.0f : 0.0f;
+    scroll_h_.set_range(track_area_width(), content_w);
 }
 
 std::vector<TimelineView::Row> TimelineView::rows() const
@@ -137,7 +129,7 @@ std::vector<TimelineView::Row> TimelineView::rows() const
     if (timeline_ == nullptr) return out;
 
     const auto& tracks = timeline_->tracks();
-    float y = bounds_.pos.y + ruler_height() - scroll_y_;
+    float y = bounds_.pos.y + ruler_height() - scroll_v_.offset();
 
     if (!grouped_) {
         for (std::size_t i = 0; i < tracks.size(); ++i) {
@@ -673,20 +665,22 @@ bool TimelineView::on_scroll(glm::vec2 pos, glm::vec2 delta)
     if (event::has_modifier(mods, event::Modifier::Control)) {
         const float anchor = time_at_x(pos.x);
         pps_ = std::clamp(pps_ * std::pow(1.15f, delta.y), 10.0f, 1200.0f);
-        scroll_x_ = track_left() + 8.0f + anchor * pps_ - pos.x;
         clamp_scroll();
+        scroll_h_.jump_to(track_left() + 8.0f + anchor * pps_ - pos.x);
         mark_layout_dirty();
         return true;
     }
     if (event::has_modifier(mods, event::Modifier::Shift)) {
-        scroll_x_ -= delta.y * 40.0f;
         clamp_scroll();
+        scroll_h_.set_steps(40.0f, 40.0f);
+        scroll_h_.scroll_by(-delta.y * 40.0f, true);
         mark_layout_dirty();
         return true;
     }
 
-    scroll_y_ -= delta.y * 30.0f;
     clamp_scroll();
+    scroll_v_.set_steps(30.0f, 30.0f);
+    scroll_v_.scroll_by(-delta.y * 30.0f, true);
     mark_layout_dirty();
     return true;
 }

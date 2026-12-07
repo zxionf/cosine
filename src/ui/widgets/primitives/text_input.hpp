@@ -3,6 +3,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
+#include "ui/layout/scroll_state.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "core/utf8.hpp"
@@ -35,7 +36,7 @@ public:
         text_ = std::move(text);
         cursor_ = text_.size();
         anchor_ = cursor_;
-        scroll_y_ = 0.0f;
+        scroll_v_.jump_to(0.0f);
         if (notify_change) {
             notify();
         } else {
@@ -55,7 +56,7 @@ public:
             std::replace(text_.begin(), text_.end(), '\n', ' ');
             cursor_ = std::min(cursor_, text_.size());
             anchor_ = std::min(anchor_, text_.size());
-            scroll_y_ = 0.0f;
+            scroll_v_.jump_to(0.0f);
         }
         mark_layout_dirty();
     }
@@ -94,7 +95,7 @@ public:
     void arrange(Rect slot) override
     {
         set_geometry(slot);
-        clamp_scroll();
+        sync_scroll_range();
     }
 
     void paint(PaintContext& ctx) const override
@@ -305,31 +306,27 @@ private:
     // ---------- 滚动 ----------
     float content_height() const { return static_cast<float>(line_count()) * line_height() + ui_theme().padding * 2.0f; }
 
-    float max_scroll_y() const
+    // 多行滚动：可见范围与夹取交给 ScrollState（与列表/面板同一口径）
+    void sync_scroll_range()
     {
-        if (!multiline_) return 0.0f;
-        return std::max(0.0f, content_height() - bounds_.size.y);
+        if (!multiline_) return;
+        scroll_v_.set_range(bounds_.size.y, content_height());
     }
 
-    void clamp_scroll()
-    {
-        scroll_y_ = std::clamp(scroll_y_, 0.0f, max_scroll_y());
-    }
-
+    // 保证光标所在行完整可见：以行为单位调到目标位置
     void ensure_cursor_visible(float line, float line_h)
     {
         if (!multiline_) return;
+        sync_scroll_range();
         const float pad = ui_theme().padding;
-        const float top = pad + line * line_h - scroll_y_;
-        const float bottom = top + line_h;
-        const float view_h = bounds_.size.y;
-
-        if (top < pad) {
-            scroll_y_ = pad + line * line_h - pad;
-        } else if (bottom > view_h - pad) {
-            scroll_y_ = pad + line * line_h + line_h - (view_h - pad);
+        const float top = pad + line * line_h;
+        const float row = line_h;
+        float target = scroll_v_.offset();
+        if (top < target + pad) target = top - pad;
+        else if (top + row > target + bounds_.size.y - pad) {
+            target = top + row - (bounds_.size.y - pad);
         }
-        clamp_scroll();
+        scroll_v_.jump_to(target);
     }
 
     // ---------- 绘制 ----------
@@ -401,7 +398,7 @@ private:
         const std::size_t sel_hi = selection_end();
 
         for (std::size_t row = 0; row < lines; ++row) {
-            const float y = bounds_.pos.y + pad + static_cast<float>(row) * line - scroll_y_;
+            const float y = bounds_.pos.y + pad + static_cast<float>(row) * line - scroll_v_.offset();
             if (y + line < bounds_.pos.y || y > bounds_.pos.y + bounds_.size.y) continue;
 
             const std::size_t begin = line_start(row);
@@ -447,7 +444,7 @@ private:
             return index_from_x_single(point.x);
         }
 
-        const float local_y = point.y - (bounds_.pos.y + t.padding) + scroll_y_;
+        const float local_y = point.y - (bounds_.pos.y + t.padding) + scroll_v_.offset();
         std::size_t row = static_cast<std::size_t>(std::max(0.0f, local_y) / line);
         row = std::min(row, line_count() - 1);
 
@@ -544,7 +541,8 @@ private:
     float max_height_ = 0.0f;
     bool multiline_ = false;
     mutable float scroll_offset_ = 0.0f;
-    mutable float scroll_y_ = 0.0f;
+    // 多行纵向滚动：clamp / 可见范围与其它容器同一实现
+    mutable ScrollState scroll_v_{};
     std::function<void(const std::string&)> handler_;
 };
 } // namespace xel::ui

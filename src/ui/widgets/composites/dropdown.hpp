@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/layout/scroll_state.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
@@ -52,17 +53,18 @@ public:
     bool hit_testable() const override { return true; }
     Layer layer() const override { return Layer::Floating; }
     float row_height() const;
-    float scroll_offset() const { return scroll_offset_; }
+    float scroll_offset() const { return scroll_.offset(); }
     void ensure_visible(int index);
 
     int hovered() const { return hovered_; }
 
 private:
     int index_at(glm::vec2 pos) const;
-    float max_scroll() const;
+    float content_height() const;
     Dropdown* owner_ = nullptr;
     int hovered_ = -1;
-    float scroll_offset_ = 0.0f;
+    // 单轴滚动（clamp / 步长 / 像素对齐）走 ScrollState 与列表面板同一实现
+    ScrollState scroll_{};
 };
 } // namespace detail
 
@@ -351,18 +353,17 @@ inline float DropdownList::row_height() const
     return owner_ ? owner_->row_height() : ui_theme().control_height;
 }
 
-inline float DropdownList::max_scroll() const
+inline float DropdownList::content_height() const
 {
     if (!owner_) return 0.0f;
-    const float content = static_cast<float>(owner_->options().size()) * row_height()
+    return static_cast<float>(owner_->options().size()) * row_height()
         + ui_theme().padding * 2.0f;
-    return std::max(0.0f, content - bounds_.size.y);
 }
 
 inline void DropdownList::arrange(Rect slot)
 {
     set_geometry(slot);
-    scroll_offset_ = std::clamp(scroll_offset_, 0.0f, max_scroll());
+    scroll_.set_range(bounds_.size.y, content_height());
 }
 
 inline void DropdownList::ensure_visible(int index)
@@ -372,24 +373,25 @@ inline void DropdownList::ensure_visible(int index)
     const float row = row_height();
     const float view = std::max(1.0f, bounds_.size.y - t.padding * 2.0f);
     const float top = static_cast<float>(index) * row;
-    if (top < scroll_offset_) scroll_offset_ = top;
-    else if (top + row > scroll_offset_ + view) scroll_offset_ = top + row - view;
-    scroll_offset_ = std::clamp(scroll_offset_, 0.0f, max_scroll());
+    float target = scroll_.offset();
+    if (top < target) target = top;
+    else if (top + row > target + view) target = top + row - view;
+    scroll_.jump_to(target);
 }
 
 inline bool DropdownList::on_scroll(glm::vec2, glm::vec2 delta)
 {
-    if (max_scroll() <= 0.0f) return false;
-    const float before = scroll_offset_;
-    scroll_offset_ = std::clamp(scroll_offset_ - delta.y * row_height(), 0.0f, max_scroll());
-    return std::abs(scroll_offset_ - before) > 0.001f;
+    if (scroll_.max_offset() <= 0.0f) return false;
+    // 一次滚轮一格 = 一行高
+    scroll_.set_steps(row_height(), row_height());
+    return scroll_.wheel(-delta.y);
 }
 
 inline int DropdownList::index_at(glm::vec2 pos) const
 {
     if (!owner_) return -1;
     const float row = row_height();
-    const float top = bounds_.pos.y + ui_theme().padding - scroll_offset_;
+    const float top = bounds_.pos.y + ui_theme().padding - scroll_.offset();
     if (pos.y < top) return -1;
     const int index = static_cast<int>((pos.y - top) / row);
     if (index < 0 || index >= static_cast<int>(owner_->options().size())) return -1;
@@ -414,7 +416,7 @@ inline void DropdownList::paint(PaintContext& ctx) const
 
     list.push_clip(bounds);
     const auto& options = owner_->options();
-    const float top = bounds_.pos.y + t.padding - scroll_offset_;
+    const float top = bounds_.pos.y + t.padding - scroll_.offset();
     for (std::size_t i = 0; i < options.size(); ++i) {
         const float y = top + static_cast<float>(i) * row;
         if (y + row < bounds_.pos.y || y > bounds_.pos.y + bounds_.size.y) continue;

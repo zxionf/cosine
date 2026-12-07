@@ -170,8 +170,6 @@ public:
                         std::round(bounds_.size.x), std::round(bounds_.size.y)});
 
         const float header_h = header_height_;
-        // const float body_top_probe = bounds_.pos.y + header_h;
-        const float body_h_probe = std::max(0.0f, bounds_.size.y - header_h);
         const float bar_w_probe = scrollbar_width();
         const float body_w_probe = std::max(0.0f, bounds_.size.x - bar_w_probe);
         // 列宽按「去掉滚动条后的正文宽度」分配 否则右对齐的最后一列会被滚动条裁掉
@@ -331,9 +329,14 @@ private:
 
     int hovered_row(glm::vec2 pos) const { return row_at(pos); }
 
+public:
+    // 公共行命中：需要把滚动/行高/表头口径外包给 Table 的宿主（FileBrowser）用
+    // 返回值 -1 表示未命中行（表头/滚动条/空白/越界）
+    int hit_row(glm::vec2 pos) const { return row_at(pos); }
     // ListView 的右键上报需要行号：直接复用它自己的 row_at
     int row_at_pos(glm::vec2 pos) const override { return row_at(pos); }
 
+private:
     std::vector<TableColumn> columns_;
     std::vector<std::vector<std::string>> rows_;
     mutable std::vector<float> widths_; // append_to 算好列宽 draw_row 复用

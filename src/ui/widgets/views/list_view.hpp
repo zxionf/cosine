@@ -64,7 +64,12 @@ public:
     void set_on_select(std::function<void(int)> handler) { on_select_ = std::move(handler); }
 
     void set_scroll_mode(ScrollMode mode) { scroll_.set_mode(mode); }
+    ScrollMode scroll_mode() const { return scroll_.mode(); }
     void set_scroll_smoothing(float seconds) { scroll_.set_smoothing(seconds); }
+    float scroll_smoothing() const { return scroll_.smoothing(); }
+    // 滚轮步长：默认跟随主题 未显式设置时每帧从主题回读
+    void set_scroll_speed(float pixels) { scroll_.set_speed(pixels); speed_override_ = true; }
+    float scroll_target() const { return scroll_.target(); }
     float scroll_offset() const { return scroll_.offset(); }
     // 程序化恢复滚动位置 结构重建后使用
     void set_scroll_offset(float offset)
@@ -95,11 +100,8 @@ public:
         if (!bounds_.contains(pos)) return false;
         if (!scrollable()) return false;
         sync_scroll_range();
-        const float before = scroll_.target();
-        scroll_.scroll_by(-delta.y * ui_theme().wheel_step,
-                          scroll_.mode() == ScrollMode::Line);
-        // 到达边缘时返回 false 让滚轮事件继续冒泡给外层
-        return std::abs(scroll_.target() - before) > 0.001f;
+        // 步长与平滑都交给 ScrollState（与 ScrollView 同一实现）
+        return scroll_.wheel(-delta.y);
     }
 
     void on_update(float dt) override { scroll_.update(dt); }
@@ -212,7 +214,11 @@ protected:
     }
     bool scrollable() const { return content_height() > viewport_height(); }
 
-    void sync_scroll_range() { scroll_.set_range(viewport_height(), content_height()); }
+    void sync_scroll_range()
+    {
+        if (!speed_override_) scroll_.set_steps(ui_theme().wheel_step, ui_theme().wheel_step);
+        scroll_.set_range(viewport_height(), content_height());
+    }
 
     // 像素对齐的滚动偏移：行绘制与命中都用它 避免行停在半像素上多出一条溢出像素
     float snapped_offset() const { return std::round(scroll_.offset()); }
@@ -303,6 +309,7 @@ protected:
     mutable bool scrollbar_hovered_ = false;
     int selected_ = -1;
     float row_height_ = 32.0f;
+    bool speed_override_ = false;
     std::function<void(int)> on_select_;
     std::function<void(int, glm::vec2)> on_context_menu_;
 };
