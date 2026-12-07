@@ -37,11 +37,11 @@ COSINE_EXIT_AFTER=3 ./font_lab 2>&1 | grep -Ei 'VUID-|validation (error|warning)
 
 ## ui_demo — UI 控件总览
 
-单标签页控件展示：顶部主题/调试菜单 中间 TabView 单页可滚动控件区 底部指标栏。全部控件放在同一个 tab 内。
+三标签页展示：控件页只放可交互控件 布局页放文本 媒体 容器和布局 浮层页放窗口/对话框/提示入口。顶部主题/调试菜单 底部指标栏。
 
 ```bash
 ./build/examples/ui_demo
-COSINE_EXPORT_PNG=shot.png ./build/examples/ui_demo
+COSINE_DEMO_SECTION=layout COSINE_EXPORT_PNG=shot.png ./build/examples/ui_demo
 ```
 
 文件结构：
@@ -50,14 +50,35 @@ COSINE_EXPORT_PNG=shot.png ./build/examples/ui_demo
 examples/ui_demo/
 ├── main.cpp              装配：Application + demo::create() + app.run()
 ├── demo.hpp              外壳类型、MTSDF 图集持有、构建辅助
-├── demo.cpp              单标签 TabView 外壳 + 主题/DPI/状态栏
+├── demo.cpp              三标签 TabView 外壳 + 主题/DPI/状态栏
 └── sections/
-    ├── sections.hpp      build_widgets 声明
-    └── gallery.cpp       控件总览页
+    ├── sections.hpp      build 声明
+    ├── help.hpp          悬停提示：HelpT<T> 一次虚函数覆写
+    ├── gallery.cpp       控件页：基础 输入 数据
+    ├── layout_page.cpp   布局页：文本 媒体 容器 布局
+    └── overlay_page.cpp  浮层页：Window / Dialog / Menu / Dropdown / DebugWindow
 ```
 
-`Demo::show_section()` 仍保留兼容接口 但 TabView 只有 `widgets` 一页。
-`COSINE_DEMO_SECTION`、`COSINE_DEMO_DEBUG`、`COSINE_DEMO_DEBUG_TAB` 仍可用。
+`COSINE_DEMO_SECTION=widgets|layout|overlays` 可直达对应标签页。
+`COSINE_DEMO_DEBUG`、`COSINE_DEMO_DEBUG_TAB` 仍可用。
+`COSINE_DEMO_POINTER=x,y` 在离屏导出前派发一次鼠标移动 用来截取悬停提示等交互态。
+
+### 悬停提示
+
+`Node::semantics_help()` 返回纯文字（空表示没有） 富内容由宿主提供：
+
+```cpp
+// 控件侧：模板子类 一次覆写 不给 Node 加字段
+auto slider = demo::help<ui::Slider>("Drag to change value", 220.0f);
+
+// 宿主：文字来自 semantics_help 返回 nullptr 则回退纯文字
+demo.set_hover_help_factory([](ui::Node& hovered) -> std::unique_ptr<ui::Node> {
+    return make_rich_help(hovered);
+});
+```
+
+`ui::HoverHelpHost` 每帧驱动 延迟显示 两种定位：
+`Follow` 贴光标右下（默认）/ `Anchor` 贴控件下方 都带越界翻转与 viewport 夹取。
 
 ## graphics_demo — 图形绘制实验台（不依赖 UI）
 

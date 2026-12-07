@@ -38,6 +38,7 @@ int main()
 
         // 离屏导出：定格一帧后写 PNG（用于文档截图与回归对比）
         // COSINE_EXPORT_SIZE=WxH 可导出比窗口更高的画面 便于截下一屏之外的分区内容
+        // COSINE_DEMO_POINTER=x,y 先派发一次鼠标移动 用于截取悬停提示等交互态
         if (const char* png = std::getenv("COSINE_EXPORT_PNG")) {
             std::uint32_t width = 1360;
             std::uint32_t height = 880;
@@ -51,6 +52,58 @@ int main()
             }
             app.ui().tick(1.0f / 60.0f);
             demo->update(1.0f / 60.0f, app.gfx().stats(), nullptr, nullptr);
+
+            // COSINE_DEMO_CLICK=x,y 先在该位置模拟一次左键点击（改配置）
+            // 放在指针移动之前：点完再悬停才能看到新配置的效果
+            if (const char* click = std::getenv("COSINE_DEMO_CLICK")) {
+                float px = 0.0f;
+                float py = 0.0f;
+                if (std::sscanf(click, "%f,%f", &px, &py) == 2) {
+                    xel::event::InputEvent hover;
+                    hover.type = xel::event::InputEvent::Type::MouseMove;
+                    hover.mouse_pos = {px, py};
+                    app.ui().dispatch(hover);
+                    xel::event::InputEvent down = hover;
+                    down.type = xel::event::InputEvent::Type::MouseButtonDown;
+                    down.mouse_button = 0;
+                    app.ui().dispatch(down);
+                    xel::event::InputEvent up = down;
+                    up.type = xel::event::InputEvent::Type::MouseButtonUp;
+                    app.ui().dispatch(up);
+                    app.ui().tick(1.0f / 60.0f);
+                    demo->update(0.02f, app.gfx().stats(), app.ui().hovered(),
+                                 app.ui().focused());
+                    app.ui().tick(1.0f / 60.0f);
+                }
+            }
+
+            // 可选：把指针放到指定位置 并累加足够的悬停时间让提示显示出来
+            // COSINE_DEMO_POINTER=x,y 第一段 COSINE_DEMO_POINTER2=x,y 再次移动
+            // 两段之间让提示先显示出来 用于验证可交互卡片（从控件移到卡片）
+            const auto move_to = [&](float px, float py, float step_seconds) {
+                xel::event::InputEvent move;
+                move.type = xel::event::InputEvent::Type::MouseMove;
+                move.mouse_pos = {px, py};
+                app.ui().dispatch(move);
+                app.ui().tick(1.0f / 60.0f);
+                for (int i = 0; i < 12; ++i) {
+                    demo->update(step_seconds, app.gfx().stats(), app.ui().hovered(),
+                                 app.ui().focused());
+                }
+                app.ui().tick(1.0f / 60.0f);
+            };
+
+            if (const char* pointer = std::getenv("COSINE_DEMO_POINTER")) {
+                float px = 0.0f;
+                float py = 0.0f;
+                if (std::sscanf(pointer, "%f,%f", &px, &py) == 2) move_to(px, py, 0.2f);
+            }
+            if (const char* pointer = std::getenv("COSINE_DEMO_POINTER2")) {
+                float px = 0.0f;
+                float py = 0.0f;
+                if (std::sscanf(pointer, "%f,%f", &px, &py) == 2) move_to(px, py, 0.2f);
+            }
+
             const bool ok = app.save_png(png, width, height);
             std::cout << (ok ? "exported " : "export failed ") << png << '\n';
             return ok ? 0 : 1;

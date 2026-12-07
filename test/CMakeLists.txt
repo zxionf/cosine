@@ -10,8 +10,6 @@ target_link_libraries(test_ui_debug_window PRIVATE cosine_ui)
 add_executable(test_ui_tree test_ui_tree.cpp)
 target_link_libraries(test_ui_tree PRIVATE cosine_ui)
 
-add_executable(test_ui_tooltip test_ui_tooltip.cpp)
-target_link_libraries(test_ui_tooltip PRIVATE cosine_ui)
 
 add_executable(test_ui_menu_bar test_ui_menu_bar.cpp)
 target_link_libraries(test_ui_menu_bar PRIVATE cosine_ui)
@@ -108,6 +106,8 @@ add_executable(test_ui_demo
     ${PROJECT_SOURCE_DIR}/src/platform/asset_path.cpp
     ${PROJECT_SOURCE_DIR}/examples/ui_demo/demo.cpp
     ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/gallery.cpp
+    ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/layout_page.cpp
+    ${PROJECT_SOURCE_DIR}/examples/ui_demo/sections/overlay_page.cpp
 )
 target_include_directories(test_ui_demo PRIVATE
     ${PROJECT_SOURCE_DIR}/examples/ui_demo
@@ -434,7 +434,6 @@ set(COSINE_TEST_TARGETS
     test_ui_table
     test_ui_debug_window
     test_ui_tree
-    test_ui_tooltip
     test_editor_document
     test_editor_actions
     test_editor_inspector
@@ -577,7 +576,6 @@ add_test(NAME ui_menu_bar COMMAND test_ui_menu_bar)
 add_test(NAME ui_table COMMAND test_ui_table)
 add_test(NAME ui_debug_window COMMAND test_ui_debug_window)
 add_test(NAME ui_tree COMMAND test_ui_tree)
-add_test(NAME ui_tooltip COMMAND test_ui_tooltip)
 add_test(NAME text_utf8 COMMAND test_text)
 
 foreach(test_target IN LISTS COSINE_TEST_TARGETS)

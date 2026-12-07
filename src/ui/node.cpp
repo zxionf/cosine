@@ -162,8 +162,11 @@ void Node::set_context(UIContext* context)
 // ── 可见性 ─────────────────────────────────────────────────────────
 void Node::set_display(Display value)
 {
-    display_ = value == Display::Hidden ? Display::Flow : value;
-    visible_ = value != Display::Hidden;
+    const Display next = value == Display::Hidden ? Display::Flow : value;
+    const bool next_visible = value != Display::Hidden;
+    if (next == display_ && next_visible == visible_) return;
+    display_ = next;
+    visible_ = next_visible;
     mark_layout_dirty();
 }
 
@@ -191,6 +194,7 @@ Semantics Node::semantics() const
     Semantics s;
     s.role = semantics_role();
     s.label = semantics_label();
+    s.help = semantics_help();
     s.enabled = input.enabled;
     s.focused = input.focused;
     s.selected = input.selected;

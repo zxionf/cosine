@@ -158,7 +158,13 @@ public:
     Display display() const { return !visible_ ? Display::Hidden : display_; }
     void set_display(Display value);
     bool visible() const { return visible_; }
-    void set_visible(bool visible) { visible_ = visible; mark_layout_dirty(); }
+    // 值没变就不标脏：每帧重复设置（隐藏状态驱动）不应拖整体重排
+    void set_visible(bool visible)
+    {
+        if (visible_ == visible) return;
+        visible_ = visible;
+        mark_layout_dirty();
+    }
 
     // 溢出策略：Visible 可超出自身；Clip 裁剪；Scroll 自带滚动
     enum class Overflow
@@ -187,6 +193,9 @@ public:
     std::vector<Node*> layer_paint_order() const;
 
     virtual bool hit_testable() const { return true; }
+    // 是否允许命中继续深入子孙：false 时整棵子树穿透
+    // 与 hit_testable() 的区别：后者只否定自己 子项仍可单独命中
+    virtual bool hit_test_subtree() const { return true; }
     virtual bool focusable() const { return false; }
     // 打开模态/对话框时建议的初始焦点：默认无偏好
     virtual Node* preferred_focus() { return nullptr; }
@@ -197,6 +206,8 @@ public:
     virtual NodeRole semantics_role() const { return NodeRole::Custom; }
     virtual std::string_view semantics_label() const { return {}; }
     virtual bool semantics_expanded() const { return false; }
+    // 悬停帮助文字 空表示没有 富内容由宿主提供
+    virtual std::string_view semantics_help() const { return {}; }
     // 状态从 Interaction 现读
     Semantics semantics() const;
 

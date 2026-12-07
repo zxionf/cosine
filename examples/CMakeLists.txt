@@ -1,10 +1,12 @@
 # 示例程序：每个都是「建树 + app.run()」的最小外壳 主循环在 Application 内
 #
-# UI 展示台：单页控件总览（外壳 demo.cpp + 内容 sections/gallery.cpp）
+# UI 展示台：三页控件总览（控件 gallery 布局 layout 浮层 overlay）
 add_executable(ui_demo
     ui_demo/main.cpp
     ui_demo/demo.cpp
     ui_demo/sections/gallery.cpp
+    ui_demo/sections/layout_page.cpp
+    ui_demo/sections/overlay_page.cpp
 )
 target_link_libraries(ui_demo PRIVATE cosine_app)
 target_include_directories(ui_demo PRIVATE

@@ -6,4 +6,6 @@
 namespace demo::sections
 {
 void build_widgets(Demo& demo, ui::Vbox& column);
+void build_layout_page(Demo& demo, ui::Vbox& column);
+void build_overlays_page(Demo& demo, ui::Vbox& column);
 } // namespace demo::sections

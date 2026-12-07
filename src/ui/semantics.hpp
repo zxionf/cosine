@@ -37,6 +37,7 @@ struct Semantics
 {
     NodeRole role = NodeRole::Custom;
     std::string_view label;   // 控件名/无障碍名（指向控件自己的字符串 调用方不持有）
+    std::string_view help;    // 悬停帮助文字 空表示没有
     bool enabled = true;
     bool focused = false;
     bool selected = false;

@@ -8,6 +8,9 @@ bool collect(Node* widget, glm::vec2 pos, std::vector<Node*>& path)
 {
     if (!widget || !widget->visible()) return false;
 
+    // 子树级穿透：整个子孙都不可命中（纯展示浮层用）
+    if (!widget->hit_test_subtree()) return false;
+
     // 容器可以裁剪子控件：超出范围的内容不可命中
     if (widget->clips_children() && !widget->bounds().contains(pos)) return false;
 

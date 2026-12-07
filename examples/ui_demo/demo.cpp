@@ -24,6 +24,8 @@ const std::vector<Section>& registry()
 {
     static const std::vector<Section> kSections = {
         {"widgets", "控件", "", &sections::build_widgets},
+        {"layout", "布局", "", &sections::build_layout_page},
+        {"overlays", "浮层", "", &sections::build_overlays_page},
     };
     return kSections;
 }
@@ -182,9 +184,8 @@ const Section& Demo::section() const
 
 int Demo::built_page_count() const
 {
-    return page_built_ ? 1 : 0;
+    return static_cast<int>(std::count(page_built_.begin(), page_built_.end(), true));
 }
-
 // ── 外壳 ──────────────────────────────────────────────────────────
 void Demo::build_shell()
 {
@@ -204,16 +205,21 @@ void Demo::build_shell()
     tabs->set_page_fill(true);
     tabs->set_padding(0.0f);
 
-    auto page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
-    page->set_surface_style(ui::Panel::SurfaceStyle::Window);
-    page->set_padding(0.0f);
-    page->content()->set_padding(root_->ui_theme().page_gutter);
-    page->scroll_view()->set_stable_gutter(true);
-    page->content()->set_spacing(root_->ui_theme().section_gap);
-    page->content()->set_cross_align(ui::Align::h_stretch());
-    page_column_ = page->content();
-    shell_.page = page_column_;
-    tabs->add_page(section_list().front().title, std::move(page));
+    const auto& list = section_list();
+    page_columns_.assign(list.size(), nullptr);
+    page_built_.assign(list.size(), false);
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        auto page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
+        page->set_surface_style(ui::Panel::SurfaceStyle::Window);
+        page->set_padding(0.0f);
+        page->content()->set_padding(root_->ui_theme().page_gutter);
+        page->scroll_view()->set_stable_gutter(true);
+        page->content()->set_spacing(root_->ui_theme().section_gap);
+        page->content()->set_cross_align(ui::Align::h_stretch());
+        page_columns_[i] = page->content();
+        tabs->add_page(list[i].title, std::move(page));
+    }
+    shell_.page = page_columns_.empty() ? nullptr : page_columns_.front();
     tabs->set_on_change([this](int index) { ensure_page(index); });
 
     shell_.tabs = tabs.get();
@@ -279,20 +285,24 @@ void Demo::build_status_bar(ui::Vbox& column)
 
 void Demo::ensure_page(int index)
 {
-    if (index != 0 || page_built_ || page_column_ == nullptr) return;
-    const Section& section = section_list().front();
-    if (section.build != nullptr) section.build(*this, *page_column_);
-    page_built_ = true;
+    const auto& list = section_list();
+    if (index < 0 || index >= static_cast<int>(list.size())) return;
+    const auto i = static_cast<std::size_t>(index);
+    if (page_built_[i] || page_columns_[i] == nullptr) return;
+    const Section& section = list[i];
+    if (section.build != nullptr) section.build(*this, *page_columns_[i]);
+    page_built_[i] = true;
 }
 
 void Demo::show_section(int index)
 {
-    if (index != 0 || section_list().empty()) return;
-    ensure_page(0);
-    if (shell_.tabs != nullptr) shell_.tabs->set_selected(0);
-    current_ = 0;
+    const auto& list = section_list();
+    if (index < 0 || index >= static_cast<int>(list.size())) return;
+    ensure_page(index);
+    if (shell_.tabs != nullptr) shell_.tabs->set_selected(index);
+    current_ = index;
+    shell_.page = page_columns_[static_cast<std::size_t>(index)];
 }
-
 void Demo::show_section(const std::string& id)
 {
     const auto& list = section_list();
@@ -310,10 +320,11 @@ void Demo::apply_theme()
 {
     ui::Theme theme = compose_theme(dark_, density_, focus_policy_, rounded_, transitions_);
     root_->set_theme(theme);
-    if (page_column_ != nullptr) {
-        page_column_->set_padding(root_->ui_theme().page_gutter);
-        page_column_->set_spacing(root_->ui_theme().section_gap);
-        page_column_->invalidate_measure_recursive();
+    for (ui::Vbox* page : page_columns_) {
+        if (page == nullptr) continue;
+        page->set_padding(root_->ui_theme().page_gutter);
+        page->set_spacing(root_->ui_theme().section_gap);
+        page->invalidate_measure_recursive();
     }
     for (ui::Panel* card : cards_) {
         if (card == nullptr) continue;
@@ -439,6 +450,11 @@ void Demo::note(std::string text)
 {
     note_ = std::move(text);
 }
+void Demo::update_tooltip(float dt, ui::Node* hovered)
+{
+    if (uisys_ == nullptr) return;
+    hover_help_.update(*root_, hovered, uisys_->pointer_pos(), dt);
+}
 void Demo::update(float dt, const graphics::FrameStats& stats, ui::Node* hovered,
                   ui::Node* focused)
 {
@@ -446,6 +462,8 @@ void Demo::update(float dt, const graphics::FrameStats& stats, ui::Node* hovered
         debug_window_->set_frame_stats(stats);
         debug_window_->update(*uisys_, dt);
     }
+    update_tooltip(dt, hovered);
+
     if (shell_.status == nullptr) return;
 
     const Section& current = section();

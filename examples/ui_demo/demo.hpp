@@ -1,9 +1,9 @@
 #pragma once
 
-// ── XEL UI Demo 单页控件总览 ──────────────────────────────────────
+// ── XEL UI Demo 三页控件总览 ──────────────────────────────────────
 //
-// 外壳 顶栏菜单 + 单标签 TabView + 状态栏
-// TabView 只有一个页面 所有控件都在 sections/gallery.cpp
+// 外壳 顶栏菜单 + 三标签 TabView + 状态栏
+// 控件页 = gallery.cpp 布局页 = layout_page.cpp 浮层页 = overlay_page.cpp
 
 #include "graphics/frame_stats.hpp"
 #include "graphics/text/sdf_atlas.hpp"
@@ -16,6 +16,7 @@
 #include "ui/node.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/root.hpp"
+#include "ui/widgets/composites/hover_help_host.hpp"
 
 namespace xel::ui
 {
@@ -40,7 +41,7 @@ class Demo;
 // 放在构造期间执行 这样展示页里构建的图标一出生就有 slot
 using AtlasUploadFn = std::function<int(graphics::SdfAtlas&)>;
 
-// 展示页注册项 目前只保留 widgets 一页
+// 展示页注册项 widgets = 可交互控件 layout = 容器与布局
 using BuildFn = void (*)(Demo&, ui::Vbox& column);
 
 struct Section
@@ -57,8 +58,8 @@ const std::vector<Section>& section_list();
 // 外壳里需要被外部读写的部分（main 每帧刷新状态栏）
 struct Shell
 {
-    ui::TabView* tabs = nullptr;  // 单标签页容器
-    ui::Vbox* page = nullptr;     // 唯一页面内容列
+    ui::TabView* tabs = nullptr;  // 三标签页容器
+    ui::Vbox* page = nullptr;     // 当前页面内容列
     ui::Label* status = nullptr;  // 底部状态栏文本
 };
 
@@ -83,7 +84,7 @@ public:
     void show_section(int index);
     void show_section(const std::string& id);
     int current_index() const { return current_; }
-    // 单页是否已构建
+    // 已构建页面数
     int built_page_count() const;
 
     // ── 主题（广度：明暗 / 圆角 / 焦点策略 / 过渡 / 密度）──────────────
@@ -119,6 +120,12 @@ public:
     void toggle_debug_window();
     bool debug_window_visible() const;
     ui::DebugWindow* debug_window() const;
+    ui::HoverHelpHost& hover_help() { return hover_help_; }
+    // 富内容由宿主提供 返回 nullptr 时回退到 semantics_help 文字
+    void set_hover_help_factory(ui::HoverHelpHost::Factory factory)
+    {
+        hover_help_.set_factory(std::move(factory));
+    }
 
     // ── 每帧（main 调用）：刷新状态栏 ──────────────────────────────
     void update(float dt, const graphics::FrameStats& stats, ui::Node* hovered,
@@ -128,9 +135,10 @@ private:
     void build_shell();
     void build_top_bar(ui::Vbox& column);
     void build_status_bar(ui::Vbox& column);
-    // 构建唯一展示页
+    // 首次进入某页时构建
     void ensure_page(int index);
     void apply_theme();
+    void update_tooltip(float dt, ui::Node* hovered);
 
     ui::UIRoot* root_ = nullptr;
     Shell shell_;
@@ -147,9 +155,10 @@ private:
     float ui_scale_ = 1.0f;
 
     int current_ = 0;
-    ui::Vbox* page_column_ = nullptr;
-    bool page_built_ = false;
+    std::vector<ui::Vbox*> page_columns_;
+    std::vector<bool> page_built_;
     std::vector<ui::Panel*> cards_;
+    ui::HoverHelpHost hover_help_;
 
     graphics::SdfAtlas sdf_atlas_{};
     int sdf_slot_ = -1;
@@ -157,7 +166,7 @@ private:
     std::string note_;
 };
 
-// 创建演示台：构建外壳与唯一展示页
+// 创建演示台：构建外壳与展示页
 std::unique_ptr<Demo> create(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
                              AtlasUploadFn upload_atlas = {}, ui::UISystem* uisys = nullptr);
 

@@ -16,7 +16,6 @@
 #include "ui/widgets/primitives/spacer.hpp"
 #include "ui/widgets/primitives/tag.hpp"
 #include "ui/widgets/primitives/text_input.hpp"
-#include "ui/widgets/primitives/tooltip.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_system.hpp"
 
@@ -60,7 +59,6 @@ const char* decorative_name(const ui::Node& node)
 {
     if (dynamic_cast<const ui::ColorRect*>(&node)) return "ColorRect";
     if (dynamic_cast<const ui::Spacer*>(&node)) return "Spacer";
-    if (dynamic_cast<const ui::Tooltip*>(&node)) return "Tooltip";
     return "";
 }
 

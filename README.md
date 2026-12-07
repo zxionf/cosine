@@ -8,7 +8,8 @@ C++20 + Vulkan 的 2D GUI 与动画引擎。控件、布局、文本与批绘制
 - **GUI**：单类 `Node` 控件树、measure/arrange、`Vbox`/`Hbox`/`Grid`/`Wrap`、
   百分比与 flex 尺寸、绝对定位 + z-index、焦点与 Tab 遍历、手势、三模式平滑滚动。
 - **控件**：Panel/Label/Button/Checkbox/Radio/Slider/Progress/TextInput/ScrollView/
-  TabView/Splitter/Tooltip/Dropdown/Dialog/MenuBar/Table/TreeView/Image 等。
+  TabView/Splitter/Dropdown/Dialog/MenuBar/Table/TreeView/Image 等 以及
+  悬停提示 HoverHelpHost（`semantics_help` + 宿主提供的富内容）。
 - **样式**：暗/亮主题、按角色取样式、状态过渡、密度档位、圆角 SDF。
 - **文本**：UTF-8 与 CJK、FreeType 运行时图集、按字号逐档栅格化、换行/省略号/对齐、
   测量缓存、DPI 缩放。

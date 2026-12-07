@@ -11,7 +11,6 @@
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/preview_ruler.hpp"
 #include "ui/widgets/primitives/tag.hpp"
-#include "ui/widgets/primitives/tooltip.hpp"
 #include "ui/widgets/primitives/typography.hpp"
 
 #include <memory>

@@ -2,7 +2,6 @@
 #include "ui/widgets/primitives/color_rect.hpp"
 #include "ui/widgets/primitives/splitter.hpp"
 #include "ui/widgets/primitives/text_input.hpp"
-#include "ui/widgets/primitives/tooltip.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
 #include "ui/system/root.hpp"
 #include "ui/widgets/primitives/slider.hpp"
@@ -141,16 +140,6 @@ int main()
     splitter.set_ratio(0.25f);
     splitter.arrange({{0.0f, 0.0f}, {200.0f, 100.0f}});
     assert(first_ptr->width() < second_ptr->width());
-
-    // Tooltip
-    xel::ui::Tooltip tooltip("tip");
-    assert(!tooltip.visible());
-    tooltip.show_at({10.0f, 10.0f});
-    assert(tooltip.visible());
-    const glm::vec2 tip_size = tooltip.measure({100.0f, 100.0f});
-    assert(tip_size.x > 0.0f && tip_size.y > 0.0f);
-    tooltip.hide();
-    assert(!tooltip.visible());
 
     // 纯色块不参与交互 hover / 滚轮不能改变颜色
     const glm::vec4 red{1.0f, 0.0f, 0.0f, 1.0f};
