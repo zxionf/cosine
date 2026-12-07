@@ -158,7 +158,28 @@ public:
 
     void on_mouse_leave() override { scrollbar_hovered_ = false; }
 
+    // ── 右键上报 ──
+    // UI 层不认识 MenuItem（它在 widgets/composites）也不该知道菜单内容：
+    // 只上报「哪一行 + 在哪」，内容由产品层组装（ContextMenuBuilder）
+    // 行号 -1 表示空行/表头/滚动条区域
+    void set_on_context_menu(std::function<void(int row, glm::vec2 pos)> handler)
+    {
+        on_context_menu_ = std::move(handler);
+    }
+
+    bool on_right_click(glm::vec2 pos) override
+    {
+        if (!on_context_menu_) return false;
+        // 右键先改选中：菜单动作必须有明确对象（与桌面惯例一致）
+        const int row = row_at_pos(pos);
+        if (row >= 0) set_selected(row);
+        on_context_menu_(row, pos);
+        return true;
+    }
+
 protected:
+    // 右键命中行：基类不定义（body 顶部由子类决定）子类按需覆写
+    virtual int row_at_pos(glm::vec2) const { return -1; }
     // 列表可绘制/可滚动区域 Table 会覆写为表头下方
     virtual Rect list_body() const { return {bounds_.pos, bounds_.size}; }
 
@@ -283,5 +304,6 @@ protected:
     int selected_ = -1;
     float row_height_ = 32.0f;
     std::function<void(int)> on_select_;
+    std::function<void(int, glm::vec2)> on_context_menu_;
 };
 } // namespace xel::ui

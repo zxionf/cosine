@@ -17,11 +17,11 @@
 #include "ui/style/theme.hpp"
 #include "ui/system/root.hpp"
 #include "ui/widgets/composites/hover_help_host.hpp"
-
 namespace xel::ui
 {
 class UISystem;
 class DebugWindow;
+class ContextMenu;
 } // namespace xel::ui
 
 #include <functional>
@@ -77,6 +77,8 @@ public:
     Demo& operator=(const Demo&) = delete;
 
     ui::UIRoot& root() { return *root_; }
+    // 右键菜单需要 UISystem（按键捕获走它）没有 UISystem 时返回 nullptr
+    ui::UISystem* uisys() const { return uisys_; }
     Shell& shell() { return shell_; }
     const Section& section() const;
 
@@ -121,6 +123,9 @@ public:
     bool debug_window_visible() const;
     ui::DebugWindow* debug_window() const;
     ui::HoverHelpHost& hover_help() { return hover_help_; }
+    // 右键菜单宿主：懒创建 整个 demo 共用一个（同时只有一个菜单）
+    // 所有权在 root 这里只持裸指针
+    ui::ContextMenu* context_menu();
     // 富内容由宿主提供 返回 nullptr 时回退到 semantics_help 文字
     void set_hover_help_factory(ui::HoverHelpHost::Factory factory)
     {
@@ -146,6 +151,7 @@ private:
     AtlasUploadFn upload_atlas_;
     ui::UISystem* uisys_ = nullptr;
     std::unique_ptr<ui::DebugWindow> debug_window_;
+    ui::ContextMenu* context_menu_ = nullptr;
 
     bool dark_ = true;
     bool rounded_ = true;

@@ -113,6 +113,20 @@ public:
     {
         add_key_ = std::move(handler);
     }
+    // 右键上报：点关键帧时自动选中它（on_key=true）然后弹菜单
+    // 菜单内容（删帧 / 缓动 / 播放控制）由产品层组装 ui 层不认识菜单
+    void set_on_context_menu(std::function<void(glm::vec2, bool on_key, std::size_t)> handler)
+    {
+        on_context_menu_ = std::move(handler);
+    }
+
+    // 供右键菜单里的「Delete Key」调用：走同一套 emit_remove
+    void request_remove(const std::vector<KeyRef>& refs)
+    {
+        emit_remove(refs);
+        selection_.clear();
+        selected_track_ = -1;
+    }
     void set_on_cycle_easing(
         std::function<void(int, float, model::Easing, model::Easing)> handler)
     {
@@ -218,6 +232,7 @@ private:
     std::function<void(int, float)> remove_key_;
     std::function<void(const std::vector<KeyRef>&)> remove_keys_;
     std::function<void(int, float)> add_key_;
+    std::function<void(glm::vec2, bool, std::size_t)> on_context_menu_;
     std::function<void(int, float, model::Easing, model::Easing)> cycle_easing_;
 };
 } // namespace xel::ui

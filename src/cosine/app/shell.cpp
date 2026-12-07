@@ -50,8 +50,10 @@ ui::MenuItem Shell::item(const std::string& id) const
 {
     const Action* action = actions_ != nullptr ? actions_->find(id) : nullptr;
     if (action == nullptr) return ui::MenuItem::make(id, [] {});
+    // enabled 必须取 Action 的判定：否则“无选中时 Rename/Delete 置灰”这类约束会失效
+    const bool enabled = !action->enabled || action->enabled();
     std::function<void()> run = action->run;
-    return ui::MenuItem::make(action->label, std::move(run), action->shortcut, true);
+    return ui::MenuItem::make(action->label, std::move(run), action->shortcut, enabled);
 }
 ui::MenuItem Shell::recent_menu() const
 {

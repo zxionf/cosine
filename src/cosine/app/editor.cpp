@@ -1,6 +1,7 @@
 #include "editor.hpp"
 
 #include "app/export.hpp"
+#include "app/context_menu_builder.hpp"
 #include "app/project_actions.hpp"
 #include "app/shell.hpp"
 #include "ui/widgets/composites/debug_window.hpp"
@@ -16,6 +17,7 @@
 #include "ui/node.hpp"
 #include "ui/semantics.hpp"
 #include "ui/system/ui_system.hpp"
+#include "ui/widgets/composites/context_menu.hpp"
 #include "ui/widgets/composites/dialog.hpp"
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/text_input.hpp"
@@ -85,6 +87,10 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
     uisys_->set_global_key_handler([this](const event::InputEvent& event) {
         return handle_key(event);
     });
+
+    // 右键菜单：一个常驻宿主 内容由各视图（场景树 / 预览 / 时间轴）按需组装
+    context_menu_ = ui::ContextMenu::attach(*root_, *uisys_);
+    bind_context_menus();
 
     apply_settings();
 

@@ -505,6 +505,38 @@ private:
 
     // 滚动条绘制由 ListView 基类提供（draw_scrollbar）
 
+    int row_at_pos(glm::vec2) const override
+    {
+        // 列表行号对树而言没有语义：上报用 path（见下方 on_right_click 覆写）
+        return -1;
+    }
+
+public:
+    // 树不报行号而是报路径（行号会因展开/折叠变化 路径才是稳定标识）
+    using ContextHandler = std::function<void(const std::vector<int>& path, glm::vec2 pos)>;
+    void set_on_context_menu(ContextHandler handler)
+    {
+        on_context_path_ = std::move(handler);
+    }
+
+    bool on_right_click(glm::vec2 pos) override
+    {
+        if (!on_context_path_) return false;
+        const int index = row_at(pos);
+        std::vector<int> path;
+        if (index >= 0) {
+            const auto& rows = cached_visible_rows();
+            if (index < static_cast<int>(rows.size())) {
+                path = rows[static_cast<std::size_t>(index)].path;
+                set_selected_path(path);
+            }
+        }
+        on_context_path_(path, pos);
+        return true;
+    }
+
+private:
+
     std::vector<TreeNode> roots_;
     std::vector<int> selected_path_;
     mutable std::vector<VisibleRow> visible_cache_;
@@ -514,5 +546,6 @@ private:
     float indent_ = 16.0f;
     bool striped_ = true;
     std::function<void(const std::vector<int>&)> on_select_;
+    ContextHandler on_context_path_;
 };
 } // namespace xel::ui

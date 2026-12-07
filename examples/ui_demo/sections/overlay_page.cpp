@@ -2,6 +2,7 @@
 #include "sections/sections.hpp"
 #include "sections/help.hpp"
 
+#include "ui/widgets/composites/context_menu.hpp"
 #include "ui/widgets/composites/dialog.hpp"
 #include "ui/widgets/composites/dropdown.hpp"
 #include "ui/widgets/composites/menu_bar.hpp"
@@ -21,10 +22,66 @@
 #include <string>
 #include <vector>
 
+#include <glm/glm.hpp>
+
 namespace demo::sections
 {
 namespace
 {
+// 右键示例区：自绘一块可右键的面板 并把命中结果上报
+//
+// 与真实控件（TreeView / TimelineView）同一模式：视图只上报「谁在哪儿被右键」
+// 菜单内容与动作由外层组装——ui 层不认识 MenuItem
+class RightClickRegion : public ui::Node
+{
+public:
+    std::function<bool(glm::vec2)> hit_test;              // true = 右半区
+    std::function<void(glm::vec2, bool)> on_context;      // (pos, 右半区)
+
+    RightClickRegion() = default;
+
+    // 面板外观：Surface 底 + 描边 与卡片基调一致
+    void paint(ui::PaintContext& ctx) const override
+    {
+        const auto& t = ui_theme();
+        const ui::BoxStyle style = t.style(ui::StyleRole::Surface, ui::ControlState::Normal);
+        const float radius = corner_radius(style.radius);
+        const glm::vec4 rect{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
+        graphics::append_rounded_rect(ctx.list, rect, radius, style.fill);
+        if (style.border_width > 0.0f) {
+            graphics::append_rounded_ring(ctx.list, rect, radius, style.border_width, style.border);
+        }
+
+        // 中线 + 两侧提示：让「左半 / 右半弹不同菜单」看得见
+        const float mid = bounds_.pos.x + bounds_.size.x * 0.5f;
+        graphics::Line{mid, bounds_.pos.y + 8.0f, mid, bounds_.pos.y + bounds_.size.y - 8.0f,
+                       1.0f, t.panel_border}
+            .append_to(ctx.list);
+
+        if (auto* atlas = font_atlas()) {
+            const float size = t.small_text_size;
+            const std::string text = "右键这里";
+            const glm::vec2 extent = atlas->measure(text, size);
+            const float y = bounds_.pos.y + (bounds_.size.y - extent.y) * 0.5f;
+            // 左右半区各居中一份提示
+            atlas->append_text(ctx.list, (bounds_.pos.x + mid) * 0.5f - extent.x * 0.5f,
+                               y, size, text, t.text_muted);
+            atlas->append_text(ctx.list,
+                               (mid + bounds_.pos.x + bounds_.size.x) * 0.5f - extent.x * 0.5f,
+                               y, size, text, t.text);
+        }
+    }
+
+    bool hit_testable() const override { return true; }
+
+    bool on_right_click(glm::vec2 pos) override
+    {
+        if (!on_context) return false;
+        const bool right_half = hit_test ? hit_test(pos) : true;
+        on_context(pos, right_half);
+        return true;
+    }
+};
 void open_window(Demo& demo, const std::string& title, glm::vec2 pos, glm::vec2 size,
                  bool modal, bool footer, bool title_bar, bool always_on_top)
 {
@@ -299,5 +356,49 @@ void build_overlays_page(Demo& demo, ui::Vbox& column)
     auto debug = demo::help<ui::Button>("Toggle DebugWindow", "DebugWindow");
     debug->set_on_click([&demo] { demo.toggle_debug_window(); });
     debug_row.add(std::move(debug));
+
+    // ── 右键菜单 ──────────────────────────────────────────────────
+    // 视图只上报「谁在哪儿被右键」 内容由这里组装（与编辑器同一分工）
+    auto& menu_group = group(demo, *left, "右键菜单");
+    auto& menu_hint = row(menu_group);
+    menu_hint.add(std::make_unique<ui::Label>(
+        "在下面的区域右键 菜单锚定光标 不抢焦点（Esc / 方向键 / Enter 可用）",
+        t.small_text_size, t.text_muted));
+
+    auto& menu_row = row(menu_group);
+    auto region = std::make_unique<RightClickRegion>();
+    auto* region_ptr = region.get();
+    // 右键回调：按命中结果切换菜单内容（有无禁用项 / 有无子菜单）
+    region_ptr->hit_test = [](glm::vec2 pos) { return pos.x > 190.0f; };
+    region_ptr->on_context = [&demo, region_ptr](glm::vec2 pos, bool on_right_half) {
+        auto* menu = demo.context_menu();
+        if (menu == nullptr) return;
+        std::vector<ui::MenuItem> items;
+        if (on_right_half) {
+            items.push_back(ui::MenuItem::make("Act on right half",
+                                               [&demo] { demo.note("右键菜单：右半区动作"); }));
+            items.push_back(ui::MenuItem::make("Disabled item", [] {}, "", false));
+            items.push_back(ui::MenuItem::separator_item());
+            items.push_back(ui::MenuItem::submenu("More", {
+                ui::MenuItem::make("Nested 1", [&demo] { demo.note("右键菜单：Nested 1"); }),
+                ui::MenuItem::make("Nested 2", [&demo] { demo.note("右键菜单：Nested 2"); }),
+            }));
+        } else {
+            items.push_back(ui::MenuItem::make("Act on left half",
+                                               [&demo] { demo.note("右键菜单：左半区动作"); }));
+            items.push_back(ui::MenuItem::separator_item());
+            items.push_back(ui::MenuItem::make("Disabled item", [] {}, "", false));
+        }
+
+        ui::ContextMenuRequest request;
+        request.items = std::move(items);
+        request.pos = pos;
+        request.source = region_ptr;
+        menu->open(std::move(request));
+    };
+    region_ptr->set_fill(true, false);
+    region_ptr->set_preferred_size({0.0f, 96.0f});
+    region_ptr->set_min_size({0.0f, 96.0f});
+    menu_row.add(std::move(region));
 }
 } // namespace demo::sections

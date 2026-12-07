@@ -62,6 +62,7 @@ add_library(cosine_ui STATIC
     ui/node.cpp
     ui/widgets/composites/debug_window.cpp
     ui/widgets/composites/menu_popup.cpp
+    ui/widgets/composites/context_menu.cpp
     ui/input/hit_test.cpp
     ui/input/focus_manager.cpp
     ui/input/event_router.cpp

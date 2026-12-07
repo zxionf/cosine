@@ -58,6 +58,11 @@ public:
 
     void set_on_pick(std::function<void(scene::NodeId)> handler) { on_pick_ = std::move(handler); }
     void set_on_view_changed(std::function<void()> handler) { on_view_changed_ = std::move(handler); }
+    // 右键上报：id 是画布命中到的节点（空白处为 kInvalidNode）
+    void set_on_context_menu(std::function<void(scene::NodeId id, glm::vec2 pos)> handler)
+    {
+        on_context_menu_ = std::move(handler);
+    }
 
     glm::vec2 measure(glm::vec2 constraints) override;
     void paint(PaintContext& ctx) const override;
@@ -66,6 +71,7 @@ public:
     bool on_mouse_move(glm::vec2 pos) override;
     bool on_mouse_up(glm::vec2 pos, int button) override;
     bool on_scroll(glm::vec2 pos, glm::vec2 delta) override;
+    bool on_right_click(glm::vec2 pos) override;
     bool on_double_click(glm::vec2 pos, int button) override;
     CursorShape cursor_at(glm::vec2 pos) const override;
 
@@ -107,5 +113,6 @@ private:
 
     std::function<void(scene::NodeId)> on_pick_;
     std::function<void()> on_view_changed_;
+    std::function<void(scene::NodeId, glm::vec2)> on_context_menu_;
 };
 } // namespace xel::ui

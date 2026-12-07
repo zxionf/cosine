@@ -42,6 +42,14 @@ add_executable(test_editor_actions
 target_include_directories(test_editor_actions PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
 target_link_libraries(test_editor_actions PRIVATE cosine_events)
 
+# 右键菜单内容组装：ActionMap → MenuItem（只依赖 action + menu_item 头）
+add_executable(test_editor_context_menu
+    test_editor_context_menu.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/app/action.cpp
+)
+target_include_directories(test_editor_context_menu PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
+target_link_libraries(test_editor_context_menu PRIVATE cosine_events cosine_core)
+
 # 属性检查器：面板分组显隐与空选中引导（不需要窗口）
 add_executable(test_editor_inspector
     test_editor_inspector.cpp
@@ -169,6 +177,9 @@ target_link_libraries(test_ui_progress PRIVATE cosine_ui)
 
 add_executable(test_ui_submenu test_ui_submenu.cpp)
 target_link_libraries(test_ui_submenu PRIVATE cosine_ui)
+
+add_executable(test_ui_context_menu test_ui_context_menu.cpp)
+target_link_libraries(test_ui_context_menu PRIVATE cosine_ui)
 
 add_executable(test_version test_version.cpp)
 target_include_directories(test_version PRIVATE ${COSINE_GENERATED_DIR})
@@ -423,6 +434,7 @@ set(COSINE_TEST_TARGETS
     test_ui_drag_feedback
     test_ui_progress
     test_ui_submenu
+    test_ui_context_menu
     test_ui_widgets
     test_ui_scrollbar
     test_ui_dropdown
@@ -436,6 +448,7 @@ set(COSINE_TEST_TARGETS
     test_ui_tree
     test_editor_document
     test_editor_actions
+    test_editor_context_menu
     test_editor_inspector
     test_editor_settings
     test_interpreter_token
@@ -561,12 +574,14 @@ add_test(NAME ui_focus_order COMMAND test_ui_focus_order)
 add_test(NAME ui_drag_feedback COMMAND test_ui_drag_feedback)
 add_test(NAME ui_progress COMMAND test_ui_progress)
 add_test(NAME ui_submenu COMMAND test_ui_submenu)
+add_test(NAME ui_context_menu COMMAND test_ui_context_menu)
 add_test(NAME ui_widgets COMMAND test_ui_widgets)
 add_test(NAME ui_scrollbar COMMAND test_ui_scrollbar)
 add_test(NAME ui_dropdown COMMAND test_ui_dropdown)
 add_test(NAME ui_text_input COMMAND test_ui_text_input)
 add_test(NAME editor_document COMMAND test_editor_document)
 add_test(NAME editor_actions COMMAND test_editor_actions)
+add_test(NAME editor_context_menu COMMAND test_editor_context_menu)
 add_test(NAME editor_inspector COMMAND test_editor_inspector)
 add_test(NAME editor_settings COMMAND test_editor_settings)
 add_test(NAME text_display COMMAND test_text_display)

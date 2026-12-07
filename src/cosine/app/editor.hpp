@@ -7,11 +7,15 @@
 #include "graphics/text/sdf_atlas.hpp"
 #include "util/texture_cache.hpp"
 #include "ui/style/style_types.hpp"
+#include "ui/widgets/composites/menu_item.hpp"
 
 #include <functional>
 #include <optional>
 #include <memory>
 #include <string>
+#include <vector>
+
+#include <glm/glm.hpp>
 
 namespace xel::ui
 {
@@ -19,6 +23,7 @@ class UIRoot;
 class UISystem;
 class DialogHost;
 class DebugWindow;
+class ContextMenu;
 } // namespace xel::ui
 
 namespace xel::editor
@@ -69,6 +74,12 @@ private:
     void build_actions();
     bool handle_key(const event::InputEvent& event);
 
+    // 右键菜单：视图上报位置/对象 内容在这里按 ActionMap 组装
+    void bind_context_menus();
+    std::vector<ui::MenuItem> scene_menu(scene::NodeId node);
+    std::vector<ui::MenuItem> timeline_menu(bool on_key, std::size_t selected_keys);
+    std::vector<ui::MenuItem> preview_menu(scene::NodeId node);
+
     void toggle_playback();
     void reset_time();
     void step_frame(int direction);
@@ -99,6 +110,8 @@ private:
     std::unique_ptr<ProjectActions> project_actions_;
     std::unique_ptr<Shell> shell_;
 
+    // 所有权在 root 这里只持裸指针（与 DebugWindow 等浮动窗口同一规则）
+    ui::ContextMenu* context_menu_ = nullptr;
     std::unique_ptr<ResourceBrowser> resource_browser_;
     std::unique_ptr<SettingsWindow> settings_window_;
     std::unique_ptr<ui::DebugWindow> debug_window_;

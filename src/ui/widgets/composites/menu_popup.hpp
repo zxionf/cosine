@@ -1,18 +1,21 @@
 #pragma once
 
-#include "ui/widgets/composites/menu_item.hpp"
+#include "ui/geom/layout_metrics.hpp"
 #include "ui/node.hpp"
+#include "ui/style/theme.hpp"
+#include "ui/widgets/composites/menu_item.hpp"
 
 #include <algorithm>
 #include <functional>
+#include <string_view>
 #include <vector>
 
 namespace xel::ui
 {
-class MenuBar;
-
 namespace detail
 {
+class MenuStack;
+
 // 全屏遮罩：点击空白关闭菜单；
 // 鼠标移动到菜单栏区域时切换当前菜单
 class MenuScrim : public Node
@@ -22,6 +25,12 @@ public:
         : dismiss_{std::move(dismiss)}, hover_bar_{std::move(hover_bar)}
     {}
 
+    // 右键点在遮罩上：右键菜单用它自己关掉自己（点别处 = 关闭）
+    void set_on_right_click(std::function<void(glm::vec2)> handler)
+    {
+        right_click_ = std::move(handler);
+    }
+
     glm::vec2 measure(glm::vec2 size) override { return size; }
     void arrange(Rect slot) override { set_geometry(slot); }
     void paint(PaintContext& ctx) const override;
@@ -29,20 +38,24 @@ public:
     Layer layer() const override { return Layer::Floating; }
     bool on_mouse_down(glm::vec2, int) override;
     bool on_click(glm::vec2, int) override { return true; }
+    bool on_right_click(glm::vec2 pos) override;
     bool on_scroll(glm::vec2, glm::vec2) override;
     bool on_mouse_move(glm::vec2 pos) override;
 
 private:
     std::function<void()> dismiss_;
     std::function<void(glm::vec2)> hover_bar_;
+    std::function<void(glm::vec2)> right_click_;
 };
 
-// 下拉菜单浮层：绘制菜单项、处理悬停与点击；可持有任意层子菜单的内容
+// 菜单浮层：绘制菜单项、处理悬停与点击；可持有任意层子菜单的内容
+//
+// 宿主是 MenuStack（而不是某个具体控件） 菜单栏与右键菜单共用同一份绘制
 class MenuPopup : public Node
 {
 public:
     NodeRole semantics_role() const override { return NodeRole::Menu; }
-    MenuPopup(MenuBar& owner, float width, float height);
+    MenuPopup(MenuStack& owner, float width, float height);
 
     glm::vec2 measure(glm::vec2) override { return clamp_size(preferred_size()); }
     // 宿主布局时每帧都会重新定位弹层：只写几何、不标脏
@@ -96,13 +109,13 @@ public:
 
 private:
     int index_at(glm::vec2 pos) const;
-    MenuBar* owner_ = nullptr;
+    // 文本宽度：有图集就真实测量 否则估算（与绘制同一口径）
+    glm::vec2 measure_text(std::string_view text) const;
+    MenuStack* owner_ = nullptr;
     std::vector<MenuItem> items_;
     int hovered_ = -1;
     int keyboard_highlight_ = -1;
     float scroll_offset_ = 0.0f;
 };
-
-const std::vector<MenuItem>& menu_items(const MenuBar& bar, int index);
 } // namespace detail
 } // namespace xel::ui

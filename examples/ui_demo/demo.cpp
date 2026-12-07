@@ -2,6 +2,7 @@
 #include "sections/sections.hpp"
 
 #include "platform/asset_path.hpp"
+#include "ui/widgets/composites/context_menu.hpp"
 #include "ui/widgets/composites/debug_window.hpp"
 #include "events/event.hpp"
 #include "ui/system/ui_system.hpp"
@@ -444,6 +445,14 @@ void Demo::toggle_debug_window()
         return;
     }
     show_debug_window();
+}
+
+ui::ContextMenu* Demo::context_menu()
+{
+    if (context_menu_ == nullptr && uisys_ != nullptr) {
+        context_menu_ = ui::ContextMenu::attach(*root_, *uisys_);
+    }
+    return context_menu_;
 }
 // ── 反馈与每帧 ────────────────────────────────────────────────────
 void Demo::note(std::string text)

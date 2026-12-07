@@ -609,13 +609,25 @@ bool TimelineView::on_mouse_up(glm::vec2, int)
 
 bool TimelineView::on_right_click(glm::vec2 pos)
 {
+    if (!on_context_menu_) return false;
     if (timeline_ == nullptr || pos.x < track_left()) return false;
-    const KeyHit hit = hit_key(pos);
-    if (!hit.valid()) return false;
 
-    emit_remove({KeyRef{hit.track, hit.time}});
-    selected_track_ = -1;
-    selection_.clear();
+    // 右键命中关键帧：先把它（或当前选择）作为菜单对象
+    const KeyHit hit = hit_key(pos);
+    if (hit.valid()) {
+        if (!is_selected(hit.track, hit.time)) {
+            selection_.clear();
+            selection_.push_back(KeyRef{hit.track, hit.time});
+        }
+        selected_track_ = hit.track;
+        selected_time_ = hit.time;
+    } else {
+        // 点在轨道空白：不删帧 菜单只给「这里能做什么」
+        selection_.clear();
+        selected_track_ = -1;
+    }
+
+    on_context_menu_(pos, hit.valid(), selection_.size());
     return true;
 }
 

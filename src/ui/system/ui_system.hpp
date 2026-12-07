@@ -71,6 +71,11 @@ public:
     void set_focus(Node* widget);
     void focus_next(bool backwards = false);
 
+    // 键盘捕获：不抢焦点但要收键的浮层（右键菜单）用
+    // 捕获者在树内且未被模态遮住时 KeyDown/KeyUp/Char 先给它
+    void set_key_capture(Node* widget) { router_.set_key_capture(widget); }
+    Node* key_capture() const { return router_.key_capture(); }
+
     // 指针手势阈值：0 表示关闭对应手势
     void set_double_click_ms(float ms);
     void set_long_press_ms(float ms);

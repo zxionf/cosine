@@ -66,6 +66,11 @@ void EventRouter::prune()
         press_.clear();
     }
 
+    // 捕获者失效就释放 否则键盘会被一个已摘除的浮层吸走
+    if (key_capture_.node && (!key_capture_.valid() || !in_tree(key_capture_.node))) {
+        key_capture_.clear();
+    }
+
     focus_.prune(focusable_now);
 }
 
@@ -190,6 +195,7 @@ void EventRouter::dispatch_mouse_button(const event::InputEvent& event)
     }
 
     if (is_down) {
+        if (button == kButtonRight) right_press_pos_ = event.mouse_pos;
         press_.begin(gesture::Target{target}, event.mouse_pos, button, elapsed_);
         if (press_.pressed()) {
             // 只有左键抢焦点 右键不改变焦点 否则右键菜单与焦点关系无法推理
@@ -221,7 +227,9 @@ void EventRouter::dispatch_mouse_button(const event::InputEvent& event)
     if (pressed != target) return;
 
     // 右键：只发 on_right_click 不触发 on_click 也不参与双击
+    // 拖动超过阈值视为拖拽（框选/平移）不发右键 否则每个拖拽结束都会弹菜单
     if (button == kButtonRight) {
+        if (right_press_moved(event.mouse_pos)) return;
         raise(pressed, Event::pointer(Event::Kind::RightClick, event.mouse_pos));
         return;
     }
@@ -263,13 +271,24 @@ void EventRouter::dispatch_mouse_scroll(const event::InputEvent& event)
     }
     raise(target, Event::wheel(event.mouse_pos, delta));
 }
-bool EventRouter::focus_in_modal_scope() const
+
+Node* EventRouter::key_target() const
 {
-    if (!focus_.get()) return false;
-    if (Node* scope = root_ != nullptr ? root_->modal_top() : nullptr) {
-        return contains(scope, focus_.get());
+    // 捕获者优先：右键菜单不抢焦点 靠它接 Esc / 方向键
+    // 两者都必须在最上层模态子树内（有模态时） 否则键盘会漏到浮层
+    Node* scope = root_ != nullptr ? root_->modal_top() : nullptr;
+    auto in_scope = [scope](const Node* node) { return scope == nullptr || contains(scope, node); };
+    if (key_capture_.valid() && contains(root_, key_capture_.node) && in_scope(key_capture_.node)) {
+        return key_capture_.node;
     }
-    return true;
+    if (focus_.get() == nullptr || !in_scope(focus_.get())) return nullptr;
+    return focus_.get();
+}
+
+bool EventRouter::right_press_moved(glm::vec2 pos) const
+{
+    if (thresholds_.double_click_slop <= 0.0f) return false;
+    return glm::length(pos - right_press_pos_) > thresholds_.double_click_slop;
 }
 
 void EventRouter::dispatch_key(const event::InputEvent& event)
@@ -278,18 +297,16 @@ void EventRouter::dispatch_key(const event::InputEvent& event)
         focus_next(event::has_modifier(event.mods, event::Modifier::Shift));
         return;
     }
-    if (!focus_in_modal_scope()) return;
 
-    raise(focus_.get(), Event::key_event(event.type == event::InputEvent::Type::KeyDown
-                                        ? Event::Kind::KeyDown
-                                        : Event::Kind::KeyUp,
-                                    event.key, event.mods));
+    raise(key_target(),
+          Event::key_event(event.type == event::InputEvent::Type::KeyDown ? Event::Kind::KeyDown
+                                                                        : Event::Kind::KeyUp,
+                           event.key, event.mods));
 }
 
 void EventRouter::dispatch_char(const event::InputEvent& event)
 {
-    if (!focus_in_modal_scope()) return;
-
-    raise(focus_.get(), Event::character(event.codepoint));
+    raise(key_target(), Event::character(event.codepoint));
 }
+
 } // namespace xel::ui::input

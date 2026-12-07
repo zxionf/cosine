@@ -487,6 +487,19 @@ bool SceneView::on_scroll(glm::vec2 pos, glm::vec2 delta)
     return true;
 }
 
+bool SceneView::on_right_click(glm::vec2 pos)
+{
+    if (!on_context_menu_ || !bounds_.contains(pos)) return false;
+    // 右键先选中命中的节点（与场景树一致：菜单动作必须有明确对象）
+    const scene::NodeId id = node_at(pos);
+    if (id != scene::kInvalidNode) {
+        selection_ = id;
+        if (on_pick_) on_pick_(id);
+    }
+    on_context_menu_(id, pos);
+    return true;
+}
+
 bool SceneView::on_double_click(glm::vec2 pos, int button)
 {
     if (button != 0 || !bounds_.contains(pos)) return false;

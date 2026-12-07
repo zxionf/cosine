@@ -331,6 +331,9 @@ private:
 
     int hovered_row(glm::vec2 pos) const { return row_at(pos); }
 
+    // ListView 的右键上报需要行号：直接复用它自己的 row_at
+    int row_at_pos(glm::vec2 pos) const override { return row_at(pos); }
+
     std::vector<TableColumn> columns_;
     std::vector<std::vector<std::string>> rows_;
     mutable std::vector<float> widths_; // append_to 算好列宽 draw_row 复用

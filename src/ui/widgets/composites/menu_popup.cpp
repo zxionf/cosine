@@ -1,9 +1,10 @@
 // 菜单浮层的实现 MenuScrim / MenuPopup 是独立可测的浮层控件
-// 与 MenuBar 的状态机不是一类东西 所以不放在 menu_bar.hpp 里
+// 与菜单层级状态机（MenuStack）不是一类东西 所以分开文件
 #include "ui/widgets/composites/menu_popup.hpp"
 
-#include "ui/widgets/composites/menu_bar.hpp"
-
+#include "ui/widgets/composites/menu_stack.hpp"
+#include "ui/style/style.hpp"
+#include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/box.hpp"
 #include "graphics/shapes/rectangle.hpp"
 #include "graphics/shapes/triangle.hpp"
@@ -25,7 +26,19 @@ void MenuScrim::paint(PaintContext& ctx) const
 
 bool MenuScrim::on_mouse_down(glm::vec2, int button)
 {
+    // 右键不在这里关：右键菜单允许「原地换内容重开」 由宿主在 RightClick 里决定
     if (button == 0 && dismiss_) dismiss_();
+    return true;
+}
+
+bool MenuScrim::on_right_click(glm::vec2 pos)
+{
+    if (right_click_) {
+        right_click_(pos);
+        return true;
+    }
+    // 没接右键处理时只吐掉不关闭（菜单栏靠左键/Esc 关）
+    if (dismiss_) dismiss_();
     return true;
 }
 
@@ -41,16 +54,8 @@ bool MenuScrim::on_mouse_move(glm::vec2 pos)
     return true;
 }
 
-// ── 菜单内容访问（MenuBar 的 friend） ─────────────────────────────
-const std::vector<MenuItem>& menu_items(const MenuBar& bar, int index)
-{
-    static const std::vector<MenuItem> empty;
-    if (index < 0 || index >= bar.menu_count()) return empty;
-    return bar.menus_[static_cast<std::size_t>(index)];
-}
-
 // ── MenuPopup ─────────────────────────────────────────────────────
-MenuPopup::MenuPopup(MenuBar& owner, float width, float height)
+MenuPopup::MenuPopup(MenuStack& owner, float width, float height)
     : owner_{&owner}
 {
     // 尺寸由 arrange() 经 set_geometry 写入；不要设置 min/max_size
@@ -74,7 +79,14 @@ void MenuPopup::set_items(std::vector<MenuItem> items)
 
 float MenuPopup::row_height() const
 {
-    return owner_->ui_theme().control_height;
+    return ui_theme().control_height;
+}
+
+glm::vec2 MenuPopup::measure_text(std::string_view text) const
+{
+    const auto& t = ui_theme();
+    if (auto* atlas = font_atlas()) return atlas->measure(text, t.text_size);
+    return {graphics::FontAtlas::estimate_text_width(text, t.text_size), t.text_size};
 }
 
 float MenuPopup::separator_height() const
@@ -84,21 +96,22 @@ float MenuPopup::separator_height() const
 
 float MenuPopup::content_width() const
 {
-    const auto& t = owner_->ui_theme();
+    const auto& t = ui_theme();
     float width = 160.0f;
     for (const auto& item : items_) {
         if (item.separator) continue;
         const float shortcut_w = item.shortcut.empty()
-            ? 0.0f : owner_->text_width(item.shortcut) + t.padding * 2.0f;
+            ? 0.0f : measure_text(item.shortcut).x + t.padding * 2.0f;
         const float arrow_w = item.has_submenu() ? t.control_height * 0.5f : 0.0f;
-        width = std::max(width, owner_->text_width(item.label) + shortcut_w + arrow_w + t.padding * 3.0f);
+        width = std::max(width, measure_text(item.label).x + shortcut_w + arrow_w
+                                    + t.padding * 3.0f);
     }
     return width;
 }
 
 float MenuPopup::content_height() const
 {
-    const auto& t = owner_->ui_theme();
+    const auto& t = ui_theme();
     float height = t.padding * 2.0f;
     for (const auto& item : items_) {
         height += item.separator ? separator_height() : row_height();
@@ -108,7 +121,7 @@ float MenuPopup::content_height() const
 
 float MenuPopup::item_top(int index) const
 {
-    float y = bounds_.pos.y + owner_->ui_theme().padding - scroll_offset_;
+    float y = bounds_.pos.y + ui_theme().padding - scroll_offset_;
     const int count = std::min(index, static_cast<int>(items_.size()));
     for (int i = 0; i < count; ++i) {
         y += items_[static_cast<std::size_t>(i)].separator ? separator_height() : row_height();
@@ -123,13 +136,14 @@ float MenuPopup::max_scroll() const
 
 void MenuPopup::ensure_visible(int index)
 {
-    if (index < 0) return;
+    if (index < 0 || index >= static_cast<int>(items_.size())) return;
     const float top = item_top(index);
     const float row = items_[static_cast<std::size_t>(index)].separator
         ? separator_height()
         : row_height();
-    const float view_top = bounds_.pos.y + owner_->ui_theme().padding;
-    const float view_bottom = bounds_.pos.y + bounds_.size.y - owner_->ui_theme().padding;
+    const float pad = ui_theme().padding;
+    const float view_top = bounds_.pos.y + pad;
+    const float view_bottom = bounds_.pos.y + bounds_.size.y - pad;
     if (top < view_top) scroll_offset_ -= view_top - top;
     else if (top + row > view_bottom) scroll_offset_ += top + row - view_bottom;
     scroll_offset_ = std::clamp(scroll_offset_, 0.0f, max_scroll());
@@ -145,7 +159,7 @@ bool MenuPopup::on_scroll(glm::vec2, glm::vec2 delta)
 int MenuPopup::index_at(glm::vec2 pos) const
 {
     if (!bounds_.contains(pos)) return -1;
-    float y = bounds_.pos.y + owner_->ui_theme().padding - scroll_offset_;
+    float y = bounds_.pos.y + ui_theme().padding - scroll_offset_;
     for (std::size_t i = 0; i < items_.size(); ++i) {
         const float row = items_[i].separator ? separator_height() : row_height();
         if (pos.y >= y && pos.y <= y + row) return items_[i].separator ? -1 : static_cast<int>(i);
@@ -157,7 +171,7 @@ int MenuPopup::index_at(glm::vec2 pos) const
 void MenuPopup::paint(PaintContext& ctx) const
 {
     graphics::DrawList& list = ctx.list;
-    const auto& t = owner_->ui_theme();
+    const auto& t = ui_theme();
     const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
     const BoxStyle surface = t.style(StyleRole::Surface, ControlState::Normal);
     const float radius = corner_radius(t.radius_medium);
@@ -167,7 +181,7 @@ void MenuPopup::paint(PaintContext& ctx) const
         graphics::append_rounded_ring(list, bounds, radius, surface.border_width, surface.border);
     }
 
-    auto* atlas = owner_->font_atlas();
+    auto* atlas = font_atlas();
     float y = bounds_.pos.y + t.padding - scroll_offset_;
     const float line_h = atlas ? atlas->line_height(t.text_size) : t.text_size;
     const int highlighted_index = highlighted();
@@ -235,7 +249,7 @@ bool MenuPopup::on_mouse_move(glm::vec2 pos)
     if (index != hovered_) {
         hovered_ = index;
         keyboard_highlight_ = -1;
-        owner_->on_popup_hover(this, index);
+        if (owner_ != nullptr) owner_->on_popup_hover(this, index);
     }
     return true;
 }
@@ -244,7 +258,7 @@ bool MenuPopup::on_click(glm::vec2 pos, int)
 {
     const int index = index_at(pos);
     if (index < 0) return true;
-    owner_->activate(this, index);
+    if (owner_ != nullptr) owner_->activate(this, index);
     return true;
 }
 } // namespace detail

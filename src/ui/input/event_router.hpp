@@ -48,6 +48,11 @@ public:
     void set_focus(Node* node);
     void focus_next(bool backwards);
 
+    // 键盘捕获：右键菜单这类不抢焦点但要收键的浮层用
+    // 有效且在树内时 KeyDown/KeyUp/Char 先给它 未消费再交给焦点控件
+    void set_key_capture(Node* node) { key_capture_ = node; }
+    Node* key_capture() const { return key_capture_.node; }
+
     // 每帧：推进长按；移除已失效的 hover / press / focus 目标
     void update();
     void prune();
@@ -68,8 +73,10 @@ private:
     std::vector<Node*> hit_path(glm::vec2 pos) const;
     // 派发一个语义事件（带 phase）：target → 冒泡到根 遇到 consumed 停
     bool raise(Node* target, Event event) const;
-    // 模态作用域：焦点不在最上层模态子树内时 键盘/字符输入忽略
-    bool focus_in_modal_scope() const;
+    // 键盘接收者：捕获者（在树内且在模态作用域内）优先 否则焦点控件
+    Node* key_target() const;
+    // 右键拖拽：按下到抬起的位移上限 超过则不发 RightClick
+    bool right_press_moved(glm::vec2 pos) const;
 
     static constexpr int kButtonLeft = 0;
     static constexpr int kButtonRight = 1;
@@ -81,6 +88,9 @@ private:
     gesture::Target hovered_;
     gesture::PressSession press_;
     FocusManager focus_;
+    gesture::Target key_capture_;
+    // 右键按下位置：抬起时用它判断是否属于拖拽（超出阈值就不弹菜单）
+    glm::vec2 right_press_pos_{0.0f, 0.0f};
 
     gesture::Thresholds thresholds_{};
     float elapsed_ = 0.0f;

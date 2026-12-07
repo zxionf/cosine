@@ -2,6 +2,7 @@ add_library(cosine_editor STATIC
     app/action.cpp
     app/editor.cpp
     app/editor_actions.cpp
+    app/editor_context_menu.cpp
     app/export.cpp
     app/project_actions.cpp
     app/shell.cpp

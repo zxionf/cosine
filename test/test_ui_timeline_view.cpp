@@ -149,8 +149,8 @@ void test_click_label_column_ignored()
     assert(seeked < 0.0f);
 }
 
-// 右键只上报删除（实际删除由编辑器走 RemoveKeyCommand）
-void test_right_click_removes_key()
+// 右键只上报上下文菜单（实际删除由编辑器走 RemoveKeyCommand）
+void test_right_click_reports_context_menu()
 {
     Timeline timeline;
     timeline.set_duration(5.0f);
@@ -162,24 +162,30 @@ void test_right_click_removes_key()
     view.set_pixels_per_second(100.0f);
     view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
 
-    int removed_track = -1;
-    float removed_time = -1.0f;
-    view.set_on_remove_key([&](int track_index, float time) {
-        removed_track = track_index;
-        removed_time = time;
+    glm::vec2 menu_pos{0.0f, 0.0f};
+    bool menu_on_key = false;
+    std::size_t menu_keys = 0;
+    view.set_on_context_menu([&](glm::vec2 pos, bool on_key, std::size_t keys) {
+        menu_pos = pos;
+        menu_on_key = on_key;
+        menu_keys = keys;
     });
 
     // x = 168 + 100 = 268；首行中心 y = 34 + 18 = 52
     assert(view.on_right_click({268.0f, 52.0f}));
-    assert(removed_track == 0);
-    assert(std::fabs(removed_time - 1.0f) < kEps);
+    assert(menu_on_key);
+    assert(menu_keys == 1);
+    assert(std::fabs(menu_pos.x - 268.0f) < kEps);
     // 右键不直接改数据 交给命令栈
     assert(timeline.tracks().size() == 1);
+    assert(timeline.tracks()[0].keys().size() == 1);
 
-    // 点空白处不触发删除上报
-    removed_track = -1;
-    assert(!view.on_right_click({600.0f, 200.0f}));
-    assert(removed_track == -1);
+    // 点轨道空白：仍弹菜单 但不带关键帧上下文
+    menu_on_key = true;
+    menu_keys = 9;
+    assert(view.on_right_click({600.0f, 200.0f}));
+    assert(!menu_on_key);
+    assert(menu_keys == 0);
 }
 
 // 双击只上报插值切换（from → to）
@@ -434,7 +440,7 @@ int main()
     test_drag_playhead();
     test_drag_keyframe();
     test_click_label_column_ignored();
-    test_right_click_removes_key();
+    test_right_click_reports_context_menu();
     test_double_click_cycles_easing();
     test_drag_snaps_to_second();
     test_box_select_and_move();

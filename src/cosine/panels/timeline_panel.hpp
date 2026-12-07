@@ -25,14 +25,16 @@ public:
     void set_time(float seconds);
     ui::TimelineView& view() { return *view_; }
 
+    // 右键菜单 / 工具栏共用的两个动作（不重复实现命令合成）
+    void delete_selected_keys();
+    void add_key_for_selection();
+
 private:
     void bind(Document& document);
     void build_toolbar();
     void sync_options();
 
     void add_key_at(int track, float time);
-    void add_key_for_selection();
-    void delete_selected_keys();
     model::TimelineOptions current_options() const;
     void push_options(model::TimelineOptions before);
 
