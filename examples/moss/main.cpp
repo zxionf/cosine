@@ -6,6 +6,8 @@
 #include "ui/widgets/containers/scroll_view.hpp"
 #include "ui/widgets/composites/window.hpp"
 #include "ui/widgets/primitives/color_rect.hpp"
+#include "ui/widgets/composites/tab_view.hpp"
+#include "ui/widgets/composites/debug_window.hpp"
 
 #include "graphics/text/text_debug.hpp"
 
@@ -21,7 +23,7 @@ int main()
     xel::ui::Theme base_theme = xel::ui::Theme::dark();
     base_theme = base_theme.with_rounding(false)
         .with_radius_scale(0.0f)
-        .with_focus_policy(xel::ui::FocusPolicy::Always)
+        .with_focus_policy(xel::ui::FocusPolicy::Keyboard)
         .with_transition_ms(60.0f);
     base_theme.scroll_mode = xel::ui::ScrollMode::Smooth;
     base_theme.padding = 2.0f;
@@ -42,6 +44,17 @@ int main()
     scroll_view->set_axis(xel::ui::ScrollView::Axis::Both);
     window->add(std::move(scroll_view));
     window->content()->set_padding(0.0f);
+
+    auto tab_view = std::make_unique<xel::ui::TabView>();
+    tab_view->set_pos(20, 20);
+    tab_view->set_max_size({300, 200});
+    tab_view->add_page("Tab 1", std::make_unique<xel::ui::ColorRect>(0,0, 300,200, glm::vec4{1,0,0,1}));
+    tab_view->add_page("Tab 2", std::make_unique<xel::ui::ColorRect>(0,0, 300,200, glm::vec4{0,1,0,1}));
+    tab_view->add_page("Tab 3", std::make_unique<xel::ui::ColorRect>(0,0, 300,200, glm::vec4{0,0,1,1}));
+    app.ui().root().add(std::move(tab_view));
+
+    auto debug_window = std::make_unique<xel::ui::DebugWindow>(app.ui().root());
+    debug_window->show();
 
     app.ui().root().add(std::move(window));
 

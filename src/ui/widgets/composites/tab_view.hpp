@@ -234,16 +234,17 @@ public:
         graphics::DrawList& list = ctx.list;
         if (is_debug()) debug_rect(list);
 
-        const auto& t = ui_theme();
-        if (t.border > 0.0f) {
-            const float b = t.border;
-            graphics::Rectangle bottom{bounds_.pos.x, bounds_.pos.y + bounds_.size.y - b,
-                                       bounds_.size.x, b, t.panel_border};
-            graphics::Rectangle right{bounds_.pos.x + bounds_.size.x - b, bounds_.pos.y,
-                                      b, bounds_.size.y, t.panel_border};
-            bottom.append_to(list);
-            right.append_to(list);
-        }
+        // 右和下 的线
+        // const auto& t = ui_theme();
+        // if (t.border > 0.0f) {
+        //     const float b = t.border;
+        //     graphics::Rectangle bottom{bounds_.pos.x, bounds_.pos.y + bounds_.size.y - b,
+        //                                bounds_.size.x, b, t.panel_border};
+        //     graphics::Rectangle right{bounds_.pos.x + bounds_.size.x - b, bounds_.pos.y,
+        //                               b, bounds_.size.y, t.panel_border};
+        //     bottom.append_to(list);
+        //     right.append_to(list);
+        // }
 
         list.push_clip({bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y});
         tab_bar().append_to(list);

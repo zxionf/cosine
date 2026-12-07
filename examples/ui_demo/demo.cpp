@@ -254,6 +254,9 @@ void Demo::build_top_bar(ui::Vbox& column)
             ui::MenuItem::make("1.00x", [this] { set_ui_scale(1.0f); }),
             ui::MenuItem::make("1.25x", [this] { set_ui_scale(1.25f); }),
             ui::MenuItem::make("1.50x", [this] { set_ui_scale(1.5f); }),
+            ui::MenuItem::make("2.00x", [this] { set_ui_scale(2.0f); }),
+            ui::MenuItem::make("3.00x", [this] { set_ui_scale(3.0f); }),
+            ui::MenuItem::make("4.00x", [this] { set_ui_scale(4.0f); }),
         }),
     });
     menu_raw->add_menu("调试", {

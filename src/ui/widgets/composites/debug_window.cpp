@@ -380,7 +380,7 @@ void DebugWindow::build()
 void DebugWindow::build_inspector_page()
 {
     auto page = std::make_unique<ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
-    page->set_padding(8.0f);
+    page->set_padding({4.0f, 4.0f, 0.0f, 4.0f});
     page->set_min_size({0.0f, 0.0f});
     page->set_max_size({1.0e5f, 1.0e5f});
     Vbox* body = page->content();
