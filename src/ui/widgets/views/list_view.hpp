@@ -72,10 +72,19 @@ public:
     float scroll_target() const { return scroll_.target(); }
     float scroll_offset() const { return scroll_.offset(); }
     // 程序化恢复滚动位置 结构重建后使用
+    // 注意：jump_to 会同时把 target 同步到同位置 平滑动画只能重新开始
     void set_scroll_offset(float offset)
     {
         sync_scroll_range();
         scroll_.jump_to(offset);
+    }
+    // 结构重建后恢复滚动：offset 与 target 分开写
+    // 只用 set_scroll_offset 会把正在进行的平滑滚动“吃掉”（target 被拉回当前位置）
+    void restore_scroll(float offset, float target)
+    {
+        sync_scroll_range();
+        scroll_.jump_to(offset);
+        scroll_.scroll_by(target - offset, false);
     }
 
     // 子类实现：条目总数与单行绘制（背景/斑马纹由子类决定 基类不介入）

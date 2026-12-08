@@ -289,7 +289,8 @@ COSINE_EXIT_AFTER=3 ./build/examples/multi_window # 冒烟
 
 ## moss — 手写冒烟用例
 
-最小手工验证程序（约 50 行）：一个 `Window` → `Panel` → `ScrollView` → `ColorRect` 的嵌套，
+最小手工验证程序（约 80 行）：一个 `Window` → `Panel` → `ScrollView` → `ColorRect` 的嵌套，
+外加 `TabView` / `TreeView` / `DebugWindow`，
 用来快速确认「构建 → 布局 → 绘制」链路和主题参数（圆角关闭、焦点环常显、2× 缩放）。
 
 ```bash

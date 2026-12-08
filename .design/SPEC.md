@@ -160,8 +160,9 @@ return app.run([&](float dt) { editor.tick(dt); });
 
 - `ScrollState`：一维滚动（值/目标/平滑逼近，Smooth/Fast/Line 三档）。
 - `ListView`：行列表行为基元——可见行窗口、像素对齐（`snapped_offset`=round）、`append_rows`、`row_at`、`draw_row` 契约。
+- 结构重建后恢复滚动用 `restore_scroll(offset, target)`：`set_scroll_offset` 走 `jump_to` 会把 target 拉到当前位置，吃掉进行中的平滑动画。
 - `Table` / `TreeView` 继承 `ListView`（滚动、行循环、取整口径收敛到基类）。
-- `ScrollView`：独立的二维滚动（不接 `ScrollState`）。
+- `ScrollView`：二维滚动，两轴各一份 `ScrollState`（与 `ListView` 共用同一套平滑/步长/取整实现）。
 
 ### 缩放与坐标
 
@@ -192,6 +193,7 @@ return app.run([&](float dt) { editor.tick(dt); });
 
 - `InputEvent`（鼠标移动/按下/抬起/滚轮/键盘/字符）。
 - 命中返回根到目标的路径；事件从目标向上冒泡，`bool` 返回值表示是否消费。
+- 滚轮按**当前坐标重算**命中链（`hovered_` 只在 MouseMove 时更新，仅作命中失败兜底），滚轮同时刷新缓存指针位置。
 - 鼠标按下捕获 `pressed_`；抬起仍在同一目标触发 `click`；右键/双击/长按为独立手势。
 - 焦点由 `focused_` 管理；Tab/Shift+Tab 循环；焦点环显示时机由 `FocusPolicy`（Keyboard/Always/Never）决定。
 

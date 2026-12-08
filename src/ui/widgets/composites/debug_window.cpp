@@ -321,13 +321,16 @@ void DebugWindow::build()
     toolbar->add(std::make_unique<Button>("Refresh", [this] { refresh(); }));
     toolbar->add(std::make_unique<Button>("Expand", [this] {
         if (tree_ == nullptr) return;
+        // 先清意图再改树：否则 capture_expanded 会把刚展开的状态又采回来
+        collapsed_nodes_.clear();
         tree_->expand_all();
-        capture_expanded();
         sync_tree_selection();
     }));
     toolbar->add(std::make_unique<Button>("Collapse", [this] {
         if (tree_ == nullptr) return;
+        collapsed_nodes_.clear();
         tree_->collapse_all();
+        // collapse_all 只折叠有子项的节点 采集时自动填满 collapsed_nodes_
         capture_expanded();
         sync_tree_selection();
     }));
@@ -854,11 +857,12 @@ std::size_t DebugWindow::hash_tree(const Node& node, std::size_t hash) const
     const auto mix = [&hash](std::size_t value) {
         hash ^= value + 0x9e3779b97f4a7c15ULL + (hash << 6) + (hash >> 2);
     };
+    // 只混入「结构」：身份 + 子项数 + 角色
+    // 绝不能混 semantics_label()：Label/Button 的文本是运行时数据（FPS、坐标、统计）
+    // 混进来会让签名每帧变化 → 每帧 rebuild_tree → 滚动位置被反复清零
     mix(reinterpret_cast<std::uintptr_t>(&node));
     mix(node.child_count());
     mix(static_cast<std::size_t>(node.semantics_role()));
-    const std::string_view label = node.semantics_label();
-    mix(std::hash<std::string_view>{}(label));
     for (const auto& child : node.children()) {
         if (child) hash = hash_tree(*child, hash);
     }
@@ -903,19 +907,20 @@ void DebugWindow::compute_matches(RawNode& raw) const
     }
 }
 
+// 把当前树里的折叠状态采集回来（只记可折叠/已折叠的节点）
 void DebugWindow::capture_expanded()
 {
     if (tree_ == nullptr || !filter_text_.empty()) return;
-    expanded_.clear();
+    collapsed_nodes_.clear();
     const auto walk = [&](const auto& self, const std::vector<TreeNode>& nodes,
                           std::vector<int> base) -> void {
         for (std::size_t i = 0; i < nodes.size(); ++i) {
             std::vector<int> path = base;
             path.push_back(static_cast<int>(i));
-            if (nodes[i].expanded) {
+            if (!nodes[i].expanded) {
                 const auto it = path_nodes_.find(path_key(path));
                 if (it != path_nodes_.end() && it->second != nullptr) {
-                    expanded_.insert(it->second);
+                    collapsed_nodes_.insert(it->second);
                 }
             }
             self(self, nodes[i].children, path);
@@ -954,20 +959,25 @@ void DebugWindow::rebuild_tree(bool capture_expansion)
 
             TreeNode child_tree;
             child_tree.title = node_title(*child.node);
+            // 默认展开：首次打开就能看到整棵树（否则只有 UIRoot 一行 无内容可滚）
+            // 筛选时全部展开 便于看到命中的深层节点
             child_tree.expanded = filtering
                 ? !child.children.empty()
-                : expanded_.count(child.node) > 0;
+                : collapsed_nodes_.count(child.node) == 0;
             self(self, child, path, child_tree);
             out.children.push_back(std::move(child_tree));
         }
     };
     append(append, raw, {0}, root_tree);
 
+    // 结构重建后恢复滚动：offset 与 target 都要带过去
+    // 只恢复 offset 会把正在进行的平滑滚动吃掉（target 被 jump_to 拉回当前位置）
     const float scroll = tree_->scroll_offset();
+    const float target = tree_->scroll_target();
     std::vector<TreeNode> roots;
     roots.push_back(std::move(root_tree));
     tree_->set_roots(std::move(roots));
-    tree_->set_scroll_offset(scroll);
+    tree_->restore_scroll(scroll, target);
     sync_tree_selection();
     tree_hash_cache_ = tree_signature();
 }
@@ -979,10 +989,11 @@ void DebugWindow::reveal_target()
         return;
     }
     capture_expanded();
+    // 沿父链把路径上所有节点从「折叠集合」里拿出来 保证目标可见
     for (Node* node = target_->parent(); node != nullptr; node = node->parent()) {
-        expanded_.insert(node);
+        collapsed_nodes_.erase(node);
     }
-    expanded_.insert(root_);
+    collapsed_nodes_.erase(root_);
     rebuild_tree(false);
 }
 

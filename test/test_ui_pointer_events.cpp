@@ -32,6 +32,7 @@ struct Probe : ui::Node
     bool on_right_click(glm::vec2) override { events.push_back("right"); return true; }
     bool on_double_click(glm::vec2, int) override { events.push_back("double"); return true; }
     bool on_long_press(glm::vec2, int) override { events.push_back("long"); return true; }
+    bool on_scroll(glm::vec2, glm::vec2) override { events.push_back("scroll"); return true; }
 
     int count(const std::string& what) const
     {
@@ -120,6 +121,25 @@ void test_right_click_does_not_click_or_focus()
     assert(f.probe->count("click") == 0);
     // 右键不改变焦点
     assert(f.system->focused() == nullptr);
+}
+
+void test_scroll_reaches_target_without_prior_move()
+{
+    // 回归：滚轮目标必须按当前坐标重算命中链
+    // 曾经直接信任 hovered_ 而它只在 MouseMove 时更新
+    // → 指针未先移动就滚轮时 滚轮会送给错控件
+    Fixture f;
+    event::InputEvent wheel;
+    wheel.type = event::InputEvent::Type::MouseScroll;
+    wheel.mouse_pos = {50.0f, 30.0f};
+    wheel.scroll_delta = -1.0f;
+    f.system->dispatch(wheel);
+    assert(f.probe->count("scroll") == 1);
+
+    // 指针在控件之外：不产生事件
+    wheel.mouse_pos = {380.0f, 280.0f};
+    f.system->dispatch(wheel);
+    assert(f.probe->count("scroll") == 1);
 }
 
 void test_double_click_within_threshold()
@@ -279,6 +299,7 @@ int main()
 {
     test_left_click_focuses();
     test_right_click_does_not_click_or_focus();
+    test_scroll_reaches_target_without_prior_move();
     test_double_click_within_threshold();
     test_double_click_timeout();
     test_double_click_slop();

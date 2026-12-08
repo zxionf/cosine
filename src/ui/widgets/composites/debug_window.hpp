@@ -153,7 +153,10 @@ private:
 
     std::string filter_text_;
     std::size_t tree_hash_cache_ = 0;
-    std::unordered_set<const Node*> expanded_;
+    // 展开状态：记录「用户显式折叠过」的节点
+    // 默认展开（否则首次打开只有 UIRoot 一行 整个列表无内容可滚）
+    // 用折叠集合而不是展开集合：新出现的节点默认也是展开的
+    std::unordered_set<const Node*> collapsed_nodes_;
     std::unordered_map<std::string, Node*> path_nodes_;
     std::unordered_map<const Node*, std::vector<int>> node_paths_;
 

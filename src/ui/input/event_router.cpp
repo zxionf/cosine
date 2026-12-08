@@ -257,18 +257,22 @@ void EventRouter::update_long_press()
 
 void EventRouter::dispatch_mouse_scroll(const event::InputEvent& event)
 {
-    Node* target = hovered_.node;
-    if (!target) {
-        const auto path = hit_path(event.mouse_pos);
-        target = path.empty() ? nullptr : path.back();
-    }
-    if (!target) return;
+    // 滚轮目标必须与光标位置一致：hovered_ 只在 MouseMove 时更新
+    // 指针刚移入/滚动前没移动过时 hovered_ 可能还是上一个控件 用它会把滚轮送给错的人
+    // 因此先按当前坐标重算命中链 hovered_ 只作为「命中失败」的兜底
+    Node* target = nullptr;
+    const auto path = hit_path(event.mouse_pos);
+    if (!path.empty()) target = path.back();
+    if (target == nullptr && hovered_.valid()) target = hovered_.node;
+    if (target == nullptr) return;
 
     glm::vec2 delta{event.scroll_delta_x, event.scroll_delta};
     if (event::has_modifier(event.mods, event::Modifier::Shift) && delta.x == 0.0f) {
         delta.x = delta.y;
         delta.y = 0.0f;
     }
+    // 滚轮也算「指针活动」：更新缓存位置 供长按/双击判定使用
+    pointer_pos_ = event.mouse_pos;
     raise(target, Event::wheel(event.mouse_pos, delta));
 }
 
