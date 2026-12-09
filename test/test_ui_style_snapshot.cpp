@@ -33,10 +33,10 @@ using namespace xel;
 //   833878f4  UI-38 完成时（Checkbox 框体仍直读 checkbox_bg/border）
 //   c8a0966c  UI-40 完成后（框体改走 Input 角色 与 TextInput 同色）
 //   8982dc5d  Slider 改成 ImGui 形态（外框 + 竖 grab + 数值常显居中）
-//   4e148cbd  grab 两端留内边距（margin = border+1 与上下一致，不再贴框边）
-constexpr uint32_t kSceneBaselineHash = 0x4e148cbd;
+//   4f35aff0  grab 两端留内边距（margin = border+1 与上下一致，不再贴框边）
+constexpr uint32_t kSceneBaselineHash = 0x4f35aff0;
 // 深色场景同一套控件 + Theme::light()（盯住 accent_on 与浅色调色板）
-constexpr uint32_t kLightBaselineHash = 0x488d8dbc;
+constexpr uint32_t kLightBaselineHash = 0x80583585;
 
 uint32_t fnv1a(const unsigned char* data, std::size_t n)
 {

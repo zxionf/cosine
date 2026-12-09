@@ -71,6 +71,22 @@ cosine_apply_sanitizers(graphics_demo)
 cosine_apply_sanitizers(font_lab)
 cosine_apply_sanitizers(moss)
 
+# cube：三维旋转立方体
+# 后端只有 2D 批管线 所以 3D 变换在 CPU 侧完成（旋转 → 投影 → 背面剔除 → 深度排序）
+add_executable(cube
+    cube/main.cpp
+    cube/cube.cpp
+)
+target_link_libraries(cube PRIVATE cosine_app)
+target_include_directories(cube PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/cube
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(cube PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(cube shaders copy_assets)
+cosine_apply_sanitizers(cube)
+
 # 多窗口验证（P2）：一个 device 驱动 N 个窗口 各自独立 UI 树
 # 存在的意义是目视验证 Window/Renderer/FrameLoop 的 per-window 归属
 # 以及 FontAtlasOwner / pipeline 缓存 / VulkanResources 的设备级共享

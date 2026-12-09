@@ -266,6 +266,26 @@ COSINE_EXPORT_PNG=font_lab.png ./build/examples/font_lab
 
 ---
 
+## cube — 三维旋转立方体
+
+三轴自转 + 透视投影的立方体。**它是 CPU 侧 3D**，用来展示“3D 内容不需要后端支持 3D”：
+后端只有一条 2D 批管线（顶点 `vec2` / 无深度附件），所以变换在 CPU 做完再交给现有图元。
+
+流水线：三轴旋转（Rz·Ry·Rx）→ 透视投影 → 背面剔除 → 按视图空间深度排序 → 2D 三角形。
+立方体是**凸体**，剔除 + 画家算法就是精确解，与深度测试结果一致（`test_example_cube`
+用解析式锁住了可见面数 = 三对面法线 z 分量非零的个数）。
+
+```bash
+./build/examples/cube
+COSINE_EXIT_AFTER=2 ./build/examples/cube                 # 冒烟
+COSINE_EXPORT_PNG=/tmp/cube.png ./build/examples/cube    # 离屏导出
+COSINE_EXPORT_DELAY=2.0 COSINE_EXPORT_PNG=... ./build/examples/cube   # 导出前先跑 2 秒
+```
+
+按键：`Space` 暂停 / `R` 重置 / `W` 线框 / `H` HUD / 左键拖动旋转 / `Esc` 退出。
+
+---
+
 ## multi_window — 多窗口验证（P2）
 
 一个 `VkDevice` 驱动 N 个窗口，每个窗口一棵独立 UI 树（标题 + 进度条）。
@@ -309,7 +329,7 @@ COSINE_EXIT_AFTER=2 ./build/examples/moss
 cmake --build build -j
 
 # 逐个冒烟（正常退出 + 校验错误计数）
-for ex in ui_demo graphics_demo font_lab multi_window moss; do
+for ex in ui_demo graphics_demo font_lab cube multi_window moss; do
   (cd build/examples && COSINE_EXIT_AFTER=2 ./$ex 2>&1 \
      | grep -Ei 'VUID-|validation (error|warning)' && echo "$ex: 有校验问题" || echo "$ex: ok")
 done

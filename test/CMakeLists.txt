@@ -153,6 +153,13 @@ target_link_libraries(test_graphics_demo PRIVATE cosine_text)
 
 add_executable(test_multi_window test_multi_window.cpp)
 target_link_libraries(test_multi_window PRIVATE cosine_app)
+# 示例 cube 的纯逻辑：三轴旋转 / 投影 / 背面剔除 / 深度排序（不需窗口与 GPU）
+add_executable(test_example_cube
+    test_example_cube.cpp
+    ${PROJECT_SOURCE_DIR}/examples/cube/cube.cpp
+)
+target_include_directories(test_example_cube PRIVATE ${PROJECT_SOURCE_DIR}/examples/cube)
+target_link_libraries(test_example_cube PRIVATE cosine_text)
 
 add_executable(test_display_scale test_display_scale.cpp)
 target_link_libraries(test_display_scale PRIVATE cosine_text)
@@ -427,6 +434,7 @@ set(COSINE_TEST_TARGETS
     test_ui_pixel_grid
     test_graphics_sdf_icon
     test_multi_window
+    test_example_cube
     test_ui_demo
     test_ui_transition
     test_ui_style_snapshot
@@ -572,6 +580,7 @@ add_test(NAME ui_transition COMMAND test_ui_transition)
 add_test(NAME ui_style_snapshot COMMAND test_ui_style_snapshot)
 add_test(NAME ui_render_snapshot COMMAND test_ui_render_snapshot)
 add_test(NAME multi_window COMMAND test_multi_window)
+add_test(NAME example_cube COMMAND test_example_cube)
 add_test(NAME ui_pointer_events COMMAND test_ui_pointer_events)
 add_test(NAME ui_scroll_snap COMMAND test_ui_scroll_snap)
 add_test(NAME ui_focus_order COMMAND test_ui_focus_order)

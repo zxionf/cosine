@@ -37,6 +37,7 @@ ctest --test-dir build --output-on-failure
 ./build/src/cosine/cosine                          # 编辑器（产品本体）
 ./build/examples/ui_demo                           # UI 展示台
 ./build/examples/graphics_demo                     # 图形实验台
+./build/examples/cube                              # 三维旋转立方体（CPU 侧 3D）
 (cd build/examples && COSINE_EXIT_AFTER=3 ./ui_demo)  # 冒烟：无 VUID 即通过
 ```
 
@@ -54,7 +55,7 @@ src/
 ├── cosine/     编辑器产品层
 └── xel_application.*  窗口 + Vulkan + UI 装配
 interpreter/    XEL 解释器
-examples/       ui_demo / graphics_demo / font_lab / moss / multi_window
+examples/       ui_demo / graphics_demo / font_lab / cube / moss / multi_window
 test/           CTest 用例
 scripts/        CI、打包、冒烟
 assets/         shader、字体与图集

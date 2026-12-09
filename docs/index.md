@@ -46,7 +46,7 @@ src/
 │   └── views/        SceneView / TimelineView / PreviewPane（含 SceneView / TimelineView 等领域视图）
 └── xel_application.*  窗口 + Vulkan + UI 的装配与事件桥接
 
-examples/       ui_demo / graphics_demo / font_lab / moss / multi_window
+examples/       ui_demo / graphics_demo / font_lab / cube / moss / multi_window
 test/           CTest 用例（93 个）
 interpreter/    XEL 解释器（与 UI 解耦，可嵌入）
 scripts/        CI、打包、冒烟
