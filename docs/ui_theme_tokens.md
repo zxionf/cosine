@@ -33,7 +33,7 @@
 | `text_input_bg` / `text_input_border` / `text_input_border_hover` | `Input` | 表单框：三态 + `Checked`（编辑/展开中 → accent 边框） | Checkbox/Radio 框体也走它 |
 | `slider_track` / `track_hover` | `Track` | 槽（滑轨 / 进度底 / 滚动条轨道）：常态 / hover（`Pressed` → accent） | **不含滚动条滑块**（UI-46 拆出 `Thumb`） |
 | `thumb` / `thumb_hover` | `Thumb` | 滚动条滑块：常态 / hover（`Pressed` → accent） | 与 `Track` 槽对比度 ≥ 2.2:1（dark 2.31 / light 2.42） |
-| `slider_handle` | `Knob` | 可拖动手柄（`Hovered`/`Checked` 在主题里向 accent 混） | Slider |
+| `slider_handle` | `Knob` | 可拖动手柄（`Hovered`/`Checked` 在主题里向 accent 混） | 当前无控件使用（Slider 改成 ImGui 形态后 grab 走 `Accent`） |
 | `accent` | `Accent` / `RowSelected` / `Chrome:Checked` / `Track:Pressed` | 强调色 | 仍有 18 处直读（焦点环/播放头/选框等 accent 语义本身） |
 | `accent_on` | `Accent` | accent 填充上的文字色（dark 6.89:1 / light 5.43:1） | 取代原硬编码 `0x0F1419` |
 | `elevated` | 窗口底 | 浮起层底色 | `Window` 直接读（窗口整体不是角色） |
@@ -80,7 +80,7 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 | `wheel_step` | 40 | `ScrollView` / `ListView` 默认滚轮步长 |
 | `row_height` | 26 | 列表行 / 菜单行 / 时间轴行 |
 | `checkbox_size` | 18 | `Checkbox` / `Radio` |
-| `slider_height` / `slider_handle_radius` | 6 / 7 | `Slider` / `Progress` |
+| `slider_height` | 6 | `Progress` 默认高度（`Slider` 改用 `control_height` 的整块外框） |
 | `scrollbar_width` / `scrollbar_min_thumb` / `scrollbar_margin` | 8 / 20 / 2 | `ScrollView` / `ListView` / `Table` / `TreeView` |
 | `padding` | 8 | 面板 / 按钮 / 输入 / 密集（59 处） |
 | `page_gutter` / `section_gap` / `card_padding` / `control_gap` | 12 / 10 / 10 / 8 | `ui_demo` 页面与卡片布局 |
@@ -144,7 +144,7 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 | 标题栏底色借 `button_hover`、边框手写 `emphasized ? accent : elevated_border` | `window.hpp` | **`Chrome` 角色**（`Checked` = 活跃/聚焦） |
 | 滚动条滑块直读 `scrollbar_thumb`，轨道走 `Track` | `scroll_view.cpp`、`list_view.hpp` | **槽 `Track:Normal` / 滑块 `Thumb`**（UI-46：借用 `Track:Hovered` 会被同帧的槽请求覆盖，滑块看不见） |
 | 勾选框体直读 `checkbox_bg/border` + hover 三元式 | `checkbox.hpp`、`radio.hpp` | **`Input` 角色**（与 TextInput 同口径），两令牌已删 |
-| 手柄 `mix_color(handle, accent, 0.15/0.35)` | `slider.hpp` | **`Knob` 角色**（`Hovered`/`Checked` 在主题里做混合），控件零手写 |
+| 手柄 `mix_color(handle, accent, 0.15/0.35)` | `slider.hpp` | 历史：曾用 `Knob` 角色；现 Slider 为 ImGui 形态（外框 + 竖 grab + 数值常显），grab 走 `Accent` |
 | Panel hover 边框三元式 | `panel.hpp` | **`Surface:Hovered`** |
 | 行选中叠 `accent` 半透明 | `table.hpp`、`tree_view.hpp` | **`RowSelected` 角色**（使用 `selection_bg` 实色） |
 | 输入框/下拉的 `is_focused() ? accent : border` | `text_input.hpp`、`dropdown.hpp` | **`Input:Checked`** |

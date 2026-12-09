@@ -32,9 +32,11 @@ using namespace xel;
 // 历史：
 //   833878f4  UI-38 完成时（Checkbox 框体仍直读 checkbox_bg/border）
 //   c8a0966c  UI-40 完成后（框体改走 Input 角色 与 TextInput 同色）
-constexpr uint32_t kSceneBaselineHash = 0x2e50c90d;
+//   8982dc5d  Slider 改成 ImGui 形态（外框 + 竖 grab + 数值常显居中）
+//   4e148cbd  grab 两端留内边距（margin = border+1 与上下一致，不再贴框边）
+constexpr uint32_t kSceneBaselineHash = 0x4e148cbd;
 // 深色场景同一套控件 + Theme::light()（盯住 accent_on 与浅色调色板）
-constexpr uint32_t kLightBaselineHash = 0xe40f2d79;
+constexpr uint32_t kLightBaselineHash = 0x488d8dbc;
 
 uint32_t fnv1a(const unsigned char* data, std::size_t n)
 {
@@ -165,13 +167,19 @@ int check_pixels()
             return glm::vec4{p[2], p[1], p[0], p[3]} / 255.0f; // → RGBA
         };
 
-        // 滑轨上下两端：左侧为已填充（accent） 右侧为未填充（track）
+        // ImGui 形态：只有 grab 一处是强调色，其余是框体底色
+        // 在 50% 值下 grab 中心应落在控件中点 两侧���保持框体色
         const auto bounds = scene.slider->bounds();
         const float cy = bounds.pos.y + bounds.size.y * 0.5f;
+        const auto grab_px = at(bounds.pos.x + bounds.size.x * 0.5f, cy);
         const auto left = at(bounds.pos.x + bounds.size.x * 0.25f, cy);
         const auto right = at(bounds.pos.x + bounds.size.x * 0.85f, cy);
-        if (near_color(left, right, 0.03f)) {
-            std::printf("FAIL  slider pixels: filled and empty track are the same color\n");
+        if (near_color(grab_px, left, 0.03f) || near_color(grab_px, right, 0.03f)) {
+            std::printf("FAIL  slider pixels: grab does not stand out from the frame\n");
+            ++failures;
+        }
+        if (!near_color(left, right, 0.03f)) {
+            std::printf("FAIL  slider pixels: frame is not uniform on both sides of the grab\n");
             ++failures;
         }
 

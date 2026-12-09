@@ -20,7 +20,6 @@ Theme Theme::with_density(Density target) const
     theme_value.row_height *= metric;
     theme_value.checkbox_size *= metric;
     theme_value.slider_height *= metric;
-    theme_value.slider_handle_radius *= metric;
     theme_value.scrollbar_width *= metric;
     theme_value.scrollbar_min_thumb *= metric;
     theme_value.scrollbar_margin *= metric;

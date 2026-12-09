@@ -175,6 +175,9 @@ target_link_libraries(test_ui_drag_feedback PRIVATE cosine_ui)
 add_executable(test_ui_progress test_ui_progress.cpp)
 target_link_libraries(test_ui_progress PRIVATE cosine_ui)
 
+add_executable(test_ui_slider test_ui_slider.cpp)
+target_link_libraries(test_ui_slider PRIVATE cosine_ui)
+
 add_executable(test_ui_submenu test_ui_submenu.cpp)
 target_link_libraries(test_ui_submenu PRIVATE cosine_ui)
 
@@ -433,6 +436,7 @@ set(COSINE_TEST_TARGETS
     test_ui_focus_order
     test_ui_drag_feedback
     test_ui_progress
+    test_ui_slider
     test_ui_submenu
     test_ui_context_menu
     test_ui_widgets
@@ -573,6 +577,7 @@ add_test(NAME ui_scroll_snap COMMAND test_ui_scroll_snap)
 add_test(NAME ui_focus_order COMMAND test_ui_focus_order)
 add_test(NAME ui_drag_feedback COMMAND test_ui_drag_feedback)
 add_test(NAME ui_progress COMMAND test_ui_progress)
+add_test(NAME ui_slider COMMAND test_ui_slider)
 add_test(NAME ui_submenu COMMAND test_ui_submenu)
 add_test(NAME ui_context_menu COMMAND test_ui_context_menu)
 add_test(NAME ui_widgets COMMAND test_ui_widgets)

@@ -184,7 +184,7 @@ void build_inputs(Demo& demo, ui::Vbox& column)
     text_row.add(std::move(multiline));
 
     auto& numeric = group(column, "数值 DragFloat / Slider");
-    hint(numeric, "DragFloat 左右拖动改值，支持范围/步长/精度/后缀；Slider 可键盘微调。");
+    hint(numeric, "DragFloat 左右拖动改值（相对）；Slider 点哪里到哪里（绝对），数值常显居中，方向键 / PageUp / PageDown 步进。");
     auto& numeric_row = row(numeric);
     auto drag = std::make_unique<ui::DragFloat>("宽", 160.0f);
     drag->set_range(0.0f, 500.0f);
@@ -198,6 +198,7 @@ void build_inputs(Demo& demo, ui::Vbox& column)
     slider->set_range(0.0f, 100.0f);
     slider->set_step(5.0f);
     slider->set_value(60.0f);
+    slider->set_format("{:.0f}%");
     auto& slider_echo = live_label(numeric_row, "slider = 60");
     slider->set_on_change([&slider_echo](float value) {
         char text_value[32];

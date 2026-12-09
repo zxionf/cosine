@@ -143,7 +143,6 @@ struct Theme
     float row_height = 26.0f;
     float checkbox_size = 18.0f;
     float slider_height = 6.0f;
-    float slider_handle_radius = 7.0f;
     float scrollbar_width = 8.0f;
     float scrollbar_min_thumb = 20.0f;
     float scrollbar_margin = 2.0f;

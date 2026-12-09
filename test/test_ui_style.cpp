@@ -507,7 +507,8 @@ void test_classic_shapes()
     progress.set_context(&ctx);
     radio.set_context(&ctx);
 
-    // 经典：无圆角 但仍然是 SDF quad slider = 轨道 + 填充 + 手柄 = 3 个 quad
+    // 经典（无圆角）下仍是 3 个 SDF quad：外框 + 边框环 + grab
+    // （旧实现是「轨道 + 填充 + 圆手柄」——换成 ImGui 形态后节点数不同 但「不随圆角增长」的约束不变）
     assert(draw(slider).vertices == 12);
     // progress = 轨道 + 填充 + 贴边环（各 1 个 SDF quad）
     assert(draw(progress).vertices == 12);
