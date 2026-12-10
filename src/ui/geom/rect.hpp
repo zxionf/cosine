@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <type_traits>
+#include <tuple>
 
 namespace xel::ui
 {

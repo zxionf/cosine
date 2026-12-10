@@ -13,7 +13,7 @@
 #include "../../graphics/text/font_atlas.hpp"
 #include "../../graphics/frame_stats.hpp"
 
-#define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
+// #define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
 #include <glm/glm.hpp>
 
 #include <chrono>

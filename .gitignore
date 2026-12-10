@@ -19,6 +19,7 @@ build-ci/
 /out
 examples/*.exe
 /log.txt
+/build-msvc
 
 # si4
 *.si4project/

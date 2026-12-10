@@ -132,7 +132,7 @@ add_executable(test_ui_pixel_grid test_ui_pixel_grid.cpp)
 target_link_libraries(test_ui_pixel_grid PRIVATE cosine_text)
 
 add_executable(test_graphics_sdf test_graphics_sdf.cpp)
-target_link_libraries(test_graphics_sdf PRIVATE cosine_text)
+target_link_libraries(test_graphics_sdf PRIVATE cosine_text Vulkan::Vulkan)
 
 # graphics_demo 的纯逻辑测试（相机/画布/场景） 无窗口无 GPU
 file(GLOB GRAPHICS_DEMO_PAGES CONFIGURE_DEPENDS

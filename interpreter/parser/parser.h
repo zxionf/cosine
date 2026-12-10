@@ -3,6 +3,8 @@
 #include "../lexer.h"
 #include "../ast/stmt.h"
 
+#include <stdexcept>
+
 namespace xel
 {
     class Parser
