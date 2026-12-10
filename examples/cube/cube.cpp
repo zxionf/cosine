@@ -220,8 +220,8 @@ void CubeScene::drag_to(glm::vec2 pos)
     // 每 200 逻辑像素转 90°：拖动手感与窗口尺寸无关
     constexpr float kRadiansPerPixel = 1.5707963f / 200.0f;
     const glm::vec2 delta = pos - drag_origin_;
-    angles_.y = drag_angles_.y + delta.x * kRadiansPerPixel;
-    angles_.x = drag_angles_.x + delta.y * kRadiansPerPixel;
+    angles_.y = drag_angles_.y - delta.x * kRadiansPerPixel;
+    angles_.x = drag_angles_.x - delta.y * kRadiansPerPixel;
 }
 
 void CubeScene::reset()
@@ -235,6 +235,34 @@ void CubeScene::reset()
 std::vector<ProjectedFace> CubeScene::visible_faces() const
 {
     return project_cube(angles_, viewport_, distance_);
+}
+
+graphics::Scene3D CubeScene::build_scene3d() const
+{
+    graphics::Scene3D scene;
+    scene.light_direction = kLightDir;
+    if (mesh_ == graphics::kInvalidMesh) return scene;
+    if (viewport_.x <= 1.0f || viewport_.y <= 1.0f) return scene;
+
+    // 与 project_cube 完全一致的相机与姿态：CPU/GPU 两条路径才能逐像素对比
+    const float aspect = viewport_.x / viewport_.y;
+    scene.camera = graphics::Camera::perspective(45.0f, aspect, 0.1f, 100.0f);
+    scene.camera.look_at({0.0f, 0.0f, distance_}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
+
+    graphics::MeshDraw draw;
+    draw.mesh = mesh_;
+    draw.model = glm::rotate(glm::mat4(1.0f), angles_.z, glm::vec3{0.0f, 0.0f, 1.0f}) *
+                 glm::rotate(glm::mat4(1.0f), angles_.y, glm::vec3{0.0f, 1.0f, 0.0f}) *
+                 glm::rotate(glm::mat4(1.0f), angles_.x, glm::vec3{1.0f, 0.0f, 0.0f});
+    draw.tint = {1.0f, 1.0f, 1.0f, 1.0f};
+    scene.draws.push_back(draw);
+
+    // 线框也走 3D 管线：line-list 拓扑 + 深度测试 被面挡住的棱会被自己剔掉
+    if (wireframe_ && edges_ != graphics::kInvalidMesh) {
+        scene.lines.push_back(graphics::MeshDraw{
+            .mesh = edges_, .model = draw.model, .tint = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f)});
+    }
+    return scene;
 }
 
 void CubeScene::draw_wireframe(graphics::DrawList& list,
@@ -284,18 +312,25 @@ void CubeScene::append_to(graphics::DrawList& list) const
 
     const std::vector<ProjectedFace> faces = visible_faces();
 
-    // 由远到近画实心面（ProjectedFace 已排序）
-    for (const ProjectedFace& face : faces) {
-        const glm::vec2& a = face.point[0];
-        const glm::vec2& b = face.point[1];
-        const glm::vec2& c = face.point[2];
-        const glm::vec2& d = face.point[3];
-        // 一个面拆两个三角形 顶点色相同所以不会看到接缝
-        graphics::Triangle{a.x, a.y, b.x, b.y, c.x, c.y, face.color}.append_to(list);
-        graphics::Triangle{a.x, a.y, c.x, c.y, d.x, d.y, face.color}.append_to(list);
+    // GPU 模式下实心面由 3D 管线画 这里只叠线框与 HUD
+    if (!gpu_) {
+        // 由远到近画实心面（ProjectedFace 已排序）
+        for (const ProjectedFace& face : faces) {
+            const glm::vec2& a = face.point[0];
+            const glm::vec2& b = face.point[1];
+            const glm::vec2& c = face.point[2];
+            const glm::vec2& d = face.point[3];
+            // 一个面拆两个三角形 顶点色相同所以不会看到接缝
+            graphics::Triangle{a.x, a.y, b.x, b.y, c.x, c.y, face.color}.append_to(list);
+            graphics::Triangle{a.x, a.y, c.x, c.y, d.x, d.y, face.color}.append_to(list);
+        }
     }
 
-    if (wireframe_) draw_wireframe(list, faces);
+    if (gpu_) {
+        // GPU 模式下实心面与线框都由 3D 管线画 这里只叠 HUD
+    } else if (wireframe_) {
+        draw_wireframe(list, faces);
+    }
     if (show_hud_) draw_hud(list);
 }
 } // namespace xcube

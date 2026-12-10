@@ -4,8 +4,11 @@
 #include "../../graphics/shapes/rectangle.hpp"
 
 #include <chrono>
+#include <cstring>
 #include <iostream>
 #include <cmath>
+#include <stdexcept>
+#include <tuple>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -18,6 +21,9 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
 {
     // 同 key 重复注册返回同一个 id：多窗口下只是再一次取回共享的规格
     ui_pipeline_ = pipelines_.add("ui", ui_pipeline_desc());
+    scene3d_pipeline_ = pipelines_.add("scene3d", scene3d_pipeline_desc());
+    scene3d_line_pipeline_ = pipelines_.add(
+        "scene3d_lines", scene3d_line_pipeline_desc(context_.wide_lines() ? 2.0f : 1.0f));
     dynamic_sizes_ = fonts_.atlas().dynamic_sizes();
 
     create_command_pool();
@@ -79,6 +85,62 @@ void Renderer::clear_texture(uint32_t image_index)
 void Renderer::set_image_name(uint32_t image_index, std::string name)
 {
     image_slots_.set_name(image_index, std::move(name));
+}
+
+Renderer::MeshId Renderer::create_mesh(const graphics::Mesh& mesh)
+{
+    if (!mesh.valid()) {
+        throw std::invalid_argument("[Renderer] create_mesh needs a non-empty mesh with in-range indices");
+    }
+
+    const vk::DeviceSize vertex_bytes =
+        static_cast<vk::DeviceSize>(mesh.vertices.size() * sizeof(graphics::MeshVertex));
+    const vk::DeviceSize index_bytes =
+        static_cast<vk::DeviceSize>(mesh.indices.size() * sizeof(std::uint32_t));
+
+    // staging：映射 → memcpy → 上传
+    auto [vertex_staging, vertex_staging_memory] = resources_.create_buffer(
+        vertex_bytes, vk::BufferUsageFlagBits::eTransferSrc,
+        vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
+    auto [index_staging, index_staging_memory] = resources_.create_buffer(
+        index_bytes, vk::BufferUsageFlagBits::eTransferSrc,
+        vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
+
+    void* vertex_mapped = vertex_staging_memory.mapMemory(0, vertex_bytes);
+    std::memcpy(vertex_mapped, mesh.vertices.data(), vertex_bytes);
+    vertex_staging_memory.unmapMemory();
+    void* index_mapped = index_staging_memory.mapMemory(0, index_bytes);
+    std::memcpy(index_mapped, mesh.indices.data(), index_bytes);
+    index_staging_memory.unmapMemory();
+
+    MeshBuffers buffers;
+    std::tie(buffers.vertex_buffer, buffers.vertex_memory) = resources_.create_buffer(
+        vertex_bytes, vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst,
+        vk::MemoryPropertyFlagBits::eDeviceLocal);
+    std::tie(buffers.index_buffer, buffers.index_memory) = resources_.create_buffer(
+        index_bytes, vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst,
+        vk::MemoryPropertyFlagBits::eDeviceLocal);
+
+    vk::raii::CommandBuffer command_buffer = resources_.begin_single_time_commands();
+    command_buffer.copyBuffer(*vertex_staging, *buffers.vertex_buffer,
+                              vk::BufferCopy{.size = vertex_bytes});
+    command_buffer.copyBuffer(*index_staging, *buffers.index_buffer,
+                              vk::BufferCopy{.size = index_bytes});
+    resources_.end_single_time_commands(std::move(command_buffer));
+
+    buffers.index_count = static_cast<std::uint32_t>(mesh.indices.size());
+
+    const MeshId id = next_mesh_id_++;
+    meshes_.emplace(id, std::move(buffers));
+    return id;
+}
+
+void Renderer::destroy_mesh(MeshId id)
+{
+    if (meshes_.empty()) return;
+    // 释放前必须确保 GPU 不再引用 否则可能正在被已提交的帧读取
+    context_.graphics_queue().waitIdle();
+    meshes_.erase(id);
 }
 
 std::vector<graphics::TextureResource> Renderer::texture_resources() const
@@ -283,29 +345,27 @@ void Renderer::update_push_constants(uint32_t frame_index, const RenderTarget& t
     // 逻辑坐标 → NDC；viewport 仍是物理像素 因此整体被放大 pixel_scale_ 倍
     const float logical_w = static_cast<float>(extent.width) / pixel_scale_;
     const float logical_h = static_cast<float>(extent.height) / pixel_scale_;
-    PushConstant push_constant{
+    frame_push_ = PushConstant{
         .scale      = glm::vec2(2.0f / logical_w, 2.0f / logical_h),
         .translate  = glm::vec2(-1.0f,                -1.0f),
         .time = static_cast<float>(glfwGetTime()),
         .inv_pixel_scale = 1.0f / pixel_scale_
     };
-    command_buffers_[frame_index].pushConstants<PushConstant>(*pipeline_layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, push_constant);
+    command_buffers_[frame_index].pushConstants<PushConstant>(*pipeline_layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, frame_push_);
 }
 
 void Renderer::update_uniform_buffer(uint32_t frame_index, vk::Extent2D extent)
 {
-    static auto start_time = std::chrono::high_resolution_clock::now();
-
-    auto current_time = std::chrono::high_resolution_clock::now();
-    float time = std::chrono::duration<float, std::chrono::seconds::period>(current_time - start_time).count();
-
-    time /= 3.0f;
-
-    UniformBufferObject ubo;
-    ubo.model = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    ubo.view = glm::lookAt(glm::vec3(1.0f, 1.0f, 1.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    ubo.proj = glm::perspective(glm::radians(45.0f), static_cast<float>(extent.width) / static_cast<float>(extent.height), 0.1f, 10.0f);
-    memcpy(uniform_buffers_mapped_[frame_index], &ubo, sizeof(ubo));
+    (void)extent;
+    UniformBufferObject ubo{};
+    if (scene_camera_valid_) {
+        ubo.view_proj = scene_camera_.view_proj();
+        ubo.camera_pos = glm::vec4(scene_camera_.position(), 1.0f);
+        ubo.light_dir = glm::vec4(glm::normalize(scene_light_), 0.0f);
+    } else {
+        ubo.view_proj = glm::mat4(1.0f);
+    }
+    std::memcpy(uniform_buffers_mapped_[frame_index], &ubo, sizeof(ubo));
 }
 
 void Renderer::draw(const graphics::Drawable& d)
@@ -356,12 +416,60 @@ void Renderer::begin_frame(const FrameContext& frame, glm::vec4 clear_color)
 
     draw_list_.clear();
     reset_scissor();
+    scene_camera_valid_ = false;
 
     // 动态字号开关会影响字形采样器（放大基准字形用就近） 换档时重写字体槽描述符
     if (fonts_.atlas().dynamic_sizes() != dynamic_sizes_) {
         dynamic_sizes_ = fonts_.atlas().dynamic_sizes();
         update_font_sampler_descriptors();
     }
+}
+
+void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
+{
+    if (scene.draws.empty() && scene.lines.empty()) return;
+
+    // 3D 铺满整个目标；深度在 begin_rendering 已清，后续 UI 批的深度测试是关的
+    draw_list_.set_clip({0.0f, 0.0f, clip.x, clip.y});
+
+    draw_list_.set_pipeline(scene3d_pipeline_);
+    draw_list_.set_texture(graphics::TextureSlot::White);
+    for (const auto& item : scene.draws) {
+        if (!has_mesh(item.mesh)) continue;
+        draw_list_.set_mesh(item.mesh);
+        draw_list_.batch().push.set(
+            graphics::ScenePush{.model = item.model, .tint = item.tint, .unlit = 0.0f});
+    }
+
+    // 线框：在实体面之后画 深度测试开、深度写关
+    if (!scene.lines.empty()) {
+        draw_list_.set_pipeline(scene3d_line_pipeline_);
+        for (const auto& item : scene.lines) {
+            if (!has_mesh(item.mesh)) continue;
+            draw_list_.set_mesh(item.mesh);
+            draw_list_.batch().push.set(
+                graphics::ScenePush{.model = item.model, .tint = item.tint, .unlit = 1.0f});
+        }
+    }
+
+    // 恢复默认状态 避免后续 UI 批继承 3D 管线 / 网格
+    draw_list_.set_pipeline(graphics::kDefaultPipeline);
+    draw_list_.set_mesh(graphics::kInvalidMesh);
+    draw_list_.set_texture(graphics::TextureSlot::White);
+}
+
+void Renderer::draw_scene3d(const graphics::Scene3D& scene)
+{
+    if (!frame_open_) return;
+
+    // 相机供 end_frame 写 UBO：即使没有可见网格也要记下 否则会沿用上一帧的相机
+    scene_camera_ = scene.camera;
+    scene_light_ = scene.light_direction;
+    scene_camera_valid_ = true;
+
+    append_scene3d(scene, {static_cast<float>(active_target_.extent.width),
+                           static_cast<float>(active_target_.extent.height)});
+    reset_scissor();
 }
 
 void Renderer::end_frame(const FrameContext& frame)
@@ -448,14 +556,28 @@ void Renderer::begin_rendering(vk::raii::CommandBuffer& command_buffer, const Re
         .loadOp      = vk::AttachmentLoadOp::eClear,
         .storeOp     = vk::AttachmentStoreOp::eStore,
         .clearValue  = clear_value};
+
+    // 深度只在渲染时被测试/写入 不回读 → storeOp 用 DontCare 省带宽
+    const bool has_depth = target.has_depth();
+    vk::RenderingAttachmentInfo depth_attachment{};
+    if (has_depth) {
+        depth_attachment = {
+            .imageView   = target.depth_view,
+            .imageLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+            .loadOp      = vk::AttachmentLoadOp::eClear,
+            .storeOp     = vk::AttachmentStoreOp::eDontCare,
+            .clearValue  = vk::ClearDepthStencilValue{1.0f, 0}};
+    }
+
     vk::RenderingInfo rendering_info = {
         .renderArea           = {.offset = {0, 0}, .extent = target.extent},
         .layerCount           = 1,
         .colorAttachmentCount = 1,
-        .pColorAttachments    = &attachment_info};
+        .pColorAttachments    = &attachment_info,
+        .pDepthAttachment     = has_depth ? &depth_attachment : nullptr};
 
     command_buffer.beginRendering(rendering_info);
-    command_buffer.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_for(target.format));
+    // 管线在 record_batches 里按批绑：一帧内可能有多条管线（3D 场景 + UI 叠加）
 
     const float viewport_w = static_cast<float>(target.extent.width);
     const float viewport_h = static_cast<float>(target.extent.height);
@@ -498,6 +620,29 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
                                                       uint32_t width, uint32_t height,
                                                       float pixel_scale)
 {
+    return render_offscreen_impl(&drawable, nullptr, width, height, pixel_scale);
+}
+
+std::vector<unsigned char> Renderer::capture_scene3d(const graphics::Scene3D& scene,
+                                                     uint32_t width, uint32_t height,
+                                                     float pixel_scale)
+{
+    return render_offscreen_impl(nullptr, &scene, width, height, pixel_scale);
+}
+
+std::vector<unsigned char> Renderer::capture_scene3d(const graphics::Scene3D& scene,
+                                                     const graphics::Drawable& overlay,
+                                                     uint32_t width, uint32_t height,
+                                                     float pixel_scale)
+{
+    return render_offscreen_impl(&overlay, &scene, width, height, pixel_scale);
+}
+
+std::vector<unsigned char> Renderer::render_offscreen_impl(const graphics::Drawable* drawable,
+                                                          const graphics::Scene3D* scene,
+                                                          uint32_t width, uint32_t height,
+                                                          float pixel_scale)
+{
     if (width == 0 || height == 0) return {};
     if (!(pixel_scale > 0.0f)) pixel_scale = 1.0f;
 
@@ -511,9 +656,20 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     draw_list_.set_full_clip({0.0f, 0.0f,
                               static_cast<float>(width) / pixel_scale,
                               static_cast<float>(height) / pixel_scale});
-    draw_list_.set_texture(drawable.texture_slot());
     draw_list_.set_pixel_scale(pixel_scale);
-    drawable.append_to(draw_list_);
+
+    // 3D 在前 UI 在后：与窗口路径的批顺序一致
+    scene_camera_valid_ = scene != nullptr;
+    if (scene != nullptr) {
+        scene_camera_ = scene->camera;
+        scene_light_ = scene->light_direction;
+        append_scene3d(*scene, {static_cast<float>(width), static_cast<float>(height)});
+    }
+
+    if (drawable != nullptr) {
+        draw_list_.set_texture(drawable->texture_slot());
+        drawable->append_to(draw_list_);
+    }
 
     fonts_.sync_texture();
 
@@ -535,6 +691,17 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     target.final_layout = vk::ImageLayout::eTransferSrcOptimal;
     target.is_swapchain = false;
 
+    // 离屏也要深度：3D 内容的快照必须与窗口路径逐像素一致
+    const vk::Format depth_format = resources_.find_depth_format();
+    auto [depth_image, depth_memory] = resources_.create_image(
+        width, height, depth_format, vk::ImageTiling::eOptimal,
+        vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::MemoryPropertyFlagBits::eDeviceLocal);
+    vk::raii::ImageView depth_view = resources_.create_image_view(
+        *depth_image, depth_format, vk::ImageAspectFlagBits::eDepth);
+    target.depth_image = *depth_image;
+    target.depth_view = *depth_view;
+    target.depth_format = depth_format;
+
     const vk::DeviceSize image_size = static_cast<vk::DeviceSize>(width) * height * 4;
     auto [staging_buffer, staging_memory] = resources_.create_buffer(
         image_size, vk::BufferUsageFlagBits::eTransferDst,
@@ -543,17 +710,24 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     vk::raii::CommandBuffer command_buffer = resources_.begin_single_time_commands();
     // 离屏是单次命令缓冲 且前面已 waitIdle：固定用第 0 组缓冲
     upload_vertex_data(command_buffer, 0);
+    // 创建后只转一次：之后每帧由 beginRendering 直接清写 不再离开该布局
+    resources_.transition_image_layout(command_buffer, depth_image, vk::ImageLayout::eUndefined,
+                                      vk::ImageLayout::eDepthStencilAttachmentOptimal,
+                                      vk::ImageAspectFlagBits::eDepth);
 
     const float logical_w = static_cast<float>(width) / pixel_scale;
     const float logical_h = static_cast<float>(height) / pixel_scale;
-    const PushConstant push_constant{
+    frame_push_ = PushConstant{
         .scale = glm::vec2(2.0f / logical_w, 2.0f / logical_h),
         .translate = glm::vec2(-1.0f, -1.0f),
         .time = static_cast<float>(glfwGetTime()),
         .inv_pixel_scale = 1.0f / pixel_scale};
     command_buffer.pushConstants<PushConstant>(
         *pipeline_layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
-        push_constant);
+        frame_push_);
+
+    // 离屏也要写相机 UBO，3D 批才能用对视图投影
+    update_uniform_buffer(0, target.extent);
 
     begin_rendering(command_buffer, target, clear_color_);
     record_batches(command_buffer, target, 0, pixel_scale);
@@ -577,14 +751,18 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
     staging_memory.unmapMemory();
 
     draw_list_.clear();
+    scene_camera_valid_ = false;
     return pixels;
 }
 
 void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
                               uint32_t frame_index, float scale)
 {
+    // bound_id 用“尚未绑定”哨兵值：kDefaultPipeline 本身是合法值 不能当哨兵
+    PipelineId bound_id = PipelineCache::kInvalid;
     for (const auto& batch : draw_list_.batches()) {
-        if (batch.indices.empty()) continue;
+        // 3D 批没有 CPU 侧索引（在网格静态缓冲里） 不能按 indices 过滤
+        if (batch.mesh == graphics::kInvalidMesh && batch.indices.empty()) continue;
         const float sx0 = batch.scissor.x;
         const float sy0 = batch.scissor.y;
         const float sx1 = sx0 + std::max(0.0f, batch.scissor.z);
@@ -597,13 +775,50 @@ void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const Ren
         const uint32_t scissor_h = static_cast<uint32_t>(std::max(0, y1 - y0));
         if (scissor_w == 0 || scissor_h == 0) continue;
 
-        command_buffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipeline_layout(), 0,
+        const PipelineId pipeline_id =
+            batch.pipeline == graphics::kDefaultPipeline ? ui_pipeline_ : batch.pipeline;
+        const bool switched = pipeline_id != bound_id;
+        if (switched) {
+            bound_id = pipeline_id;
+            command_buffer.bindPipeline(
+                vk::PipelineBindPoint::eGraphics,
+                *pipelines_.pipeline(pipeline_id, target.format, target.depth_format));
+        }
+        // 推送常量按 pipeline layout 隔离：切到 UI 管线后必须重新下发帧级常量
+        // （绑定不同 push range 的布局会让之前推送的值失效）
+        if (pipeline_id == ui_pipeline_) {
+            if (switched) {
+                command_buffer.pushConstants<PushConstant>(
+                    *pipelines_.layout(ui_pipeline_),
+                    vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
+                    frame_push_);
+            }
+        } else if (batch.push.size > 0) {
+            command_buffer.pushConstants(*pipelines_.layout(pipeline_id),
+                                         vk::ShaderStageFlagBits::eVertex |
+                                             vk::ShaderStageFlagBits::eFragment,
+                                         0, batch.push.size, batch.push.bytes.data());
+        }
+
+        command_buffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
+                                          *pipelines_.layout(pipeline_id), 0,
             *descriptor_sets_[frame_index * graphics::kMaxTextureSlots + batch.texture_slot], nullptr);
         vk::Rect2D scissor{
             .offset = {x0, y0},
             .extent = {scissor_w, scissor_h}
         };
         command_buffer.setScissor(0, scissor);
+
+        if (batch.mesh != graphics::kInvalidMesh) {
+            // 3D 批：顶点/索引在网格的静态缓冲里 不经每帧 staging
+            const auto mesh = meshes_.find(batch.mesh);
+            if (mesh == meshes_.end()) continue;
+            command_buffer.bindVertexBuffers(0, *mesh->second.vertex_buffer, {0});
+            command_buffer.bindIndexBuffer(*mesh->second.index_buffer, 0, vk::IndexType::eUint32);
+            command_buffer.drawIndexed(mesh->second.index_count, 1, 0, 0, 0);
+            continue;
+        }
+
         command_buffer.bindVertexBuffers(0, *device_vertex_buffers_[frame_index], {batch.vertex_offset});
         command_buffer.bindIndexBuffer(*device_index_buffers_[frame_index], batch.index_offset, vk::IndexType::eUint32);
         command_buffer.drawIndexed(static_cast<uint32_t>(batch.indices.size()), 1, 0, 0, 0);
@@ -620,8 +835,13 @@ void Renderer::upload_vertex_data(vk::raii::CommandBuffer& command_buffer, uint3
         batch.index_offset  = static_cast<uint32_t>(total_index_bytes);
         total_vertex_bytes += batch.vertices.size() * sizeof(graphics::Vertex);
         total_index_bytes  += batch.indices.size()  * sizeof(uint32_t);
+    }    if (total_vertex_bytes == 0 || total_index_bytes == 0) return;
+    // 越界必须在 memcpy 之前报错：写坏映射内存是难查的堆损坏
+    if (total_vertex_bytes > MAX_VERTEX_BYTES_ || total_index_bytes > MAX_INDEX_BYTES_) {
+        throw std::runtime_error(
+            "[Renderer] per-frame geometry exceeds the dynamic buffer capacity");
     }
-    if (total_vertex_bytes == 0 || total_index_bytes == 0) return;
+
     uint8_t* vtx_dst = static_cast<uint8_t*>(staging_vertex_mapped_[frame_index]);
     uint8_t* idx_dst = static_cast<uint8_t*>(staging_index_mapped_[frame_index]);
 

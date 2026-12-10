@@ -21,6 +21,17 @@ struct RenderTarget
     bool            is_swapchain = false;
     uint32_t        image_index = 0;
 
+    // 深度附件：eUndefined + 空句柄 = 本目标不参与深度测试
+    // 布局约定：创建时一次性转到 eDepthStencilAttachmentOptimal 后不再离开
+    vk::Image       depth_image{};
+    vk::ImageView   depth_view{};
+    vk::Format      depth_format = vk::Format::eUndefined;
+
+    bool has_depth() const
+    {
+        return depth_view != nullptr && depth_format != vk::Format::eUndefined;
+    }
+
     bool valid() const
     {
         return image != nullptr && view != nullptr && extent.width > 0 && extent.height > 0;

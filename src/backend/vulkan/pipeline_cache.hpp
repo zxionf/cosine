@@ -3,6 +3,7 @@
 #include "pipeline_desc.hpp"
 #include "vulkan_context.hpp"
 
+#include <cstdint>
 #include <deque>
 #include <string>
 #include <string_view>
@@ -35,7 +36,8 @@ public:
     bool has(std::string_view key) const;
     PipelineId id(std::string_view key) const;
 
-    const vk::raii::Pipeline& pipeline(PipelineId id, vk::Format color_format);
+    const vk::raii::Pipeline& pipeline(PipelineId id, vk::Format color_format,
+                                      vk::Format depth_format = vk::Format::eUndefined);
     vk::DescriptorSetLayout descriptor_set_layout(PipelineId id) const;
     const vk::raii::PipelineLayout& layout(PipelineId id) const;
 
@@ -46,13 +48,15 @@ private:
         PipelineDesc desc;
         vk::raii::DescriptorSetLayout set_layout = nullptr;
         vk::raii::PipelineLayout layout = nullptr;
-        std::unordered_map<vk::Format, vk::raii::Pipeline> pipelines;
+        // key = 颜色格式 << 32 | 深度格式：同一份规格在不同输出目标上各建一份
+        std::unordered_map<std::uint64_t, vk::raii::Pipeline> pipelines;
     };
 
     Entry& entry(PipelineId id);
     const Entry& entry(PipelineId id) const;
     vk::raii::ShaderModule& shader_module(const std::string& path);
-    vk::raii::Pipeline create_pipeline(Entry& item, vk::Format color_format);
+    vk::raii::Pipeline create_pipeline(Entry& item, vk::Format color_format,
+                                       vk::Format depth_format);
 
     VulkanContext& context_;
     // deque：push_back 不会让已发出的引用失效

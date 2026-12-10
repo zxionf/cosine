@@ -75,7 +75,7 @@ std::unique_ptr<Application::WindowInstance> Application::create_instance(Option
 
 void Application::finish_instance(WindowInstance& inst)
 {
-    inst.swap_chain = std::make_unique<backend::vulkan::SwapChain>(*vulkan_context_, *inst.surface);
+    inst.swap_chain = std::make_unique<backend::vulkan::SwapChain>(*vulkan_context_, *inst.surface, *resources_);
     inst.renderer = std::make_unique<backend::vulkan::Renderer>(*vulkan_context_, *resources_, *fonts_,
                                                                *pipeline_cache_);
     inst.frame_loop = std::make_unique<backend::vulkan::FrameLoop>(*vulkan_context_, *inst.swap_chain);

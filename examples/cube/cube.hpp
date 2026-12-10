@@ -1,6 +1,7 @@
 #pragma once
 
 #include "graphics/drawable.hpp"
+#include "graphics/scene3d.hpp"
 #include "graphics/text/font_atlas.hpp"
 
 #include <array>
@@ -100,6 +101,19 @@ public:
 
     std::size_t face_count() const { return cube_faces().size(); }
 
+    // GPU 路径：网格由调用方在 Renderer 上创建后传入（场景本身不持有 GPU 资源）
+    // gpu 为 true 时 append_to 只画线框与 HUD 实心面交给 3D 管线
+    void set_mesh(std::uint32_t mesh) { mesh_ = mesh; }
+    std::uint32_t mesh() const { return mesh_; }
+    // 线框单独的网格（line-list） 与实心面共用同一个 model 矩阵
+    void set_edges(std::uint32_t edges) { edges_ = edges; }
+    std::uint32_t edges() const { return edges_; }
+    void set_gpu(bool enabled) { gpu_ = enabled; }
+    bool gpu() const { return gpu_; }
+
+    // 相机 + 立方体实例；mesh 未设置时 draws 为空
+    graphics::Scene3D build_scene3d() const;
+
     void append_to(graphics::DrawList& list) const override;
     graphics::TextureSlot texture_slot() const override { return graphics::TextureSlot::White; }
 
@@ -115,6 +129,9 @@ private:
     glm::vec2 drag_origin_{0.0f, 0.0f};
     float distance_ = 5.0f;
     float fps_ = 0.0f;
+    std::uint32_t mesh_ = graphics::kInvalidMesh;
+    std::uint32_t edges_ = graphics::kInvalidMesh;
+    bool gpu_ = false;
     bool dragging_ = false;
     bool paused_ = false;
     bool wireframe_ = true;

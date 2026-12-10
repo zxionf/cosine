@@ -5,9 +5,9 @@
 ## 项目定位
 
 - 近期：通用 2D GUI 框架（自研 retained-mode UI，Vulkan，Linux Wayland + Windows）。
-- 中期：脚本驱动动画（XEL）、时间轴关键帧编辑器、2D 动画导出（离屏 + 视频编码）。
-- 长期：2.5D / 3D。
-- 非目标：3D 网格/光照/物理、音频/视频解码、插件系统、多人协作、完整 IDE、即时模式 GUI。
+- 中期：脚本驱动动画（XEL）、时间轴关键帧编辑器、2D 动画导出（离屏 + 视频编码）；独立 3D 管线（深度缓冲 + 深度测试，与 2D UI 管线并行）。
+- 长期：2.5D / 3D 场景编辑。
+- 非目标：3D 骨骼动画、物理、音频/视频解码、插件系统、多人协作、完整 IDE、即时模式 GUI。
 
 ## 技术栈
 
@@ -21,7 +21,7 @@
 
 ## 约束
 
-- Vulkan-only；当前 2D，接口不写死 2D 假设。
+- Vulkan-only；2D UI 与 3D 两条管线并行，接口不写死 2D 假设。
 - Linux Wayland 与 Windows 一级目标；资源统一 `assets/`，按 `COSINE_ASSET_DIR` → 可执行文件旁 → 构建期注入定位。
 - 依赖保持最小集；新增依赖先记决策。
 - 视频导出走外部编码器（ffmpeg）管道。
@@ -188,6 +188,35 @@ return app.run([&](float dt) { editor.tick(dt); });
   编辑器与示例不需要认识具体 Vulkan 类型。
 - 实现：`vulkan::Renderer : RenderBackend`（`set_scale` 同时管投影与字体栅格化）；
   新后端（Null/软件）只需实现该接口，examples 与快照测试不用改。
+
+### 3D 管线
+
+- 与 2D UI 管线并行，二者共用一份 `PipelineCache`（设备级，按 `(颜色格式, 深度格式)` 建变体）。
+- 深度：`RenderTarget` 携带 `depth_image/depth_view/depth_format`；交换链每张图像一张深度图
+  （图像数 ≥3 与 frames-in-flight=2 不等，共用会竞争），离屏目标自己建。
+  深度图创建时一次性转到 `eDepthStencilAttachmentOptimal`，之后每帧由 dynamic rendering 清写。
+- 一帧可以有多条管线：`DrawBatch::pipeline` + `PushConstantData`（128 字节载荷上限）
+  让 `record_batches` 按批绑管线与推常量。3D 批先于 UI 批（调用顺序即绘制顺序）。
+- 推送常量按 pipeline layout 隔离：绑定 push range 不同的管线后 之前推送的值失效。
+  所以 UI 的帧级常量在切到 UI 管线时由 `record_batches` 重推（`Renderer::frame_push_`）。
+- `DrawList::batch()` 只复用「还没顶点且还没推送常量」的空批：3D 批一旦写入
+  `PushConstantData` 就算已提交 否则后面的 UI 批会把它吃掉。
+- 深度只在 3D 阶段清；UI 管线 `depth_test=false` 直接叠在上面，所以一帧只需一个 rendering 实例。
+- 顶点：`graphics::MeshVertex`（位置/法线/颜色/uv，48 字节）与 2D 的 `Vertex` 完全独立；
+  网格一次性上传到 device-local 静态缓冲（`Renderer::create_mesh`），不走每帧 staging。
+  拓扑由管线决定（`Mesh::valid()` 不校验索引个数），所以同一份 `Mesh` 可以是三角形或线段。
+- 线框：`Scene3D::lines` 单独一条管线（`scene3d_line_pipeline_desc`），
+  line-list 拓扑 + 不剔面 + 深度测试开/深度写关 + 负深度偏移避免 z-fighting；
+  着色器与实体面共用，靠 `ScenePush::unlit` 关掉光照。
+  线宽 >1 需要 `wideLines` 特性：`VulkanContext::wide_lines()` 探测不到时回落 1.0。
+- 相机：`graphics::Camera`（透视/正交，右手系，深度 [0,1]）。投影照 GLM 的 Y 向上 NDC，
+  再翻 `proj[1][1]` 对齐 Vulkan 的视口；翻转会反转屏幕绕序，所以 3D 管线配
+  `front_face=eCounterClockwise`。
+- 绕序约定：`graphics::make_box` 的面从外侧看是逆时针。
+- 接口：`Renderer::draw_scene3d(Scene3D)` / `capture_scene3d(...)`；应用层只碰
+  `graphics::Scene3D`（相机 + 光照 + `MeshDraw` 列表 + 线框列表），不认识 Vulkan 类型。
+- 回归：`test_graphics_mesh`（CPU 网格/棱拓扑、包围盒、绕序、3D 批不被 UI 批吃掉）、
+  `test_graphics_scene3d`（投影与视口占位、+Y 朝向、正面剔除）锁住这些约定。
 
 ## 事件模型
 

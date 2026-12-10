@@ -268,21 +268,27 @@ COSINE_EXPORT_PNG=font_lab.png ./build/examples/font_lab
 
 ## cube — 三维旋转立方体
 
-三轴自转 + 透视投影的立方体。**它是 CPU 侧 3D**，用来展示“3D 内容不需要后端支持 3D”：
-后端只有一条 2D 批管线（顶点 `vec2` / 无深度附件），所以变换在 CPU 做完再交给现有图元。
+三轴自转 + 透视投影的立方体。**同时提供 GPU 3D 管线与 CPU 参照两条路径**，按键 `G` 切换。
 
-流水线：三轴旋转（Rz·Ry·Rx）→ 透视投影 → 背面剔除 → 按视图空间深度排序 → 2D 三角形。
-立方体是**凸体**，剔除 + 画家算法就是精确解，与深度测试结果一致（`test_example_cube`
-用解析式锁住了可见面数 = 三对面法线 z 分量非零的个数）。
+- **GPU 路径（默认）**：`Renderer::draw_scene3d()` → `scene3d.slang` + 真深度测试 + 背面剔除。
+  深度附件随交换链图像创建，UI 批叠在其上（UI 管线的深度测试是关的）。
+  线框也走 3D 管线（`Scene3D::lines` → line-list 拓扑 + 深度测试），
+  所以被面挡住的棱会自动隐掉，不需要在 CPU 侧算可见面。
+- **CPU 路径**：三轴旋转（Rz·Ry·Rx）→ 透视投影 → 背面剔除 → 按视图空间深度排序 → 2D 三角形。
+  立方体是**凸体**，剔除 + 画家算法是精确解，因此可以和 GPU 路径逐像素对拖（`test_example_cube`
+  用解析式锁住了可见面数 = 三对面法线 z 分量非零的个数）。
+
+两条路径共用同一个 `Camera`/姿态，所以切 `G` 时画面应该完全重合。
 
 ```bash
 ./build/examples/cube
 COSINE_EXIT_AFTER=2 ./build/examples/cube                 # 冒烟
-COSINE_EXPORT_PNG=/tmp/cube.png ./build/examples/cube    # 离屏导出
+COSINE_EXPORT_PNG=/tmp/cube.png ./build/examples/cube    # 离屏导出（走 GPU 路径）
 COSINE_EXPORT_DELAY=2.0 COSINE_EXPORT_PNG=... ./build/examples/cube   # 导出前先跑 2 秒
+COSINE_CUBE_CPU=1 COSINE_EXPORT_PNG=... ./build/examples/cube         # 导出 CPU 参照
 ```
 
-按键：`Space` 暂停 / `R` 重置 / `W` 线框 / `H` HUD / 左键拖动旋转 / `Esc` 退出。
+按键：`Space` 暂停 / `R` 重置 / `W` 线框 / `H` HUD / `G` 切 GPU/CPU / 左键拖动旋转 / `Esc` 退出。
 
 ---
 

@@ -58,5 +58,19 @@ struct PipelineDesc
     uint32_t push_size = 0;
     vk::PrimitiveTopology topology = vk::PrimitiveTopology::eTriangleList;
     vk::PipelineColorBlendAttachmentState blend = premultiplied_alpha_blend();
+    // 线宽 >1 需要 wideLines 特性；不支持时驱动会把值钳到 1.0
+    float line_width = 1.0f;
+
+    // 光栅化与深度：2D UI 管线保持默认值（不剔面 不测深度）
+    vk::CullModeFlags cull_mode = vk::CullModeFlagBits::eNone;
+    vk::FrontFace     front_face = vk::FrontFace::eCounterClockwise;
+    bool              depth_bias_enable = false;
+    float             depth_bias_constant = 0.0f;
+    float             depth_bias_slope = 0.0f;
+
+    // 深度状态：是否需要由 depth_test 决定 但格式永远跟随渲染目标
+    bool          depth_test = false;
+    bool          depth_write = false;
+    vk::CompareOp depth_compare = vk::CompareOp::eLessOrEqual;
 };
 } // namespace xel::backend::vulkan

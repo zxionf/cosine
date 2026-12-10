@@ -19,12 +19,7 @@ struct VSOutput
     nointerpolation uint fragKind;
 };
 
-struct UniformBuffer {
-    float4x4 model;
-    float4x4 view;
-    float4x4 proj;
-};
-ConstantBuffer<UniformBuffer> ubo;
+// 相机 UBO（binding 0）只由 scene3d.slang 使用；2D 管线不读它
 
 struct PushConstants
 {
@@ -49,7 +44,9 @@ VSOutput vertMain(VSInput input) {
     return output;
 }
 
-Sampler2D texture;
+// 显式 binding：binding 0 是相机 UBO（只由 scene3d.slang 读取）
+// 依赖隐式编号的话 一旦增删绑定就会错位
+[[vk::binding(1)]] Sampler2D texture;
 
 // ── SDF 图元 ──────────────────────────────────────────────────────
 //

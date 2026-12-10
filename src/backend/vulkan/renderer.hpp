@@ -6,10 +6,13 @@
 #include "frame_loop.hpp"
 #include "pipeline_cache.hpp"
 #include "ui_pipeline.hpp"
+#include "scene3d_pipeline.hpp"
 #include "image_slots.hpp"
 #include "vertex_layout.hpp"
 #include "../render_backend.hpp"
 #include "../../graphics/drawable.hpp"
+#include "../../graphics/mesh.hpp"
+#include "../../graphics/scene3d.hpp"
 #include "../../graphics/text/font_atlas.hpp"
 #include "../../graphics/frame_stats.hpp"
 
@@ -18,6 +21,7 @@
 
 #include <chrono>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace xel::backend::vulkan
@@ -25,15 +29,21 @@ namespace xel::backend::vulkan
 
 struct UniformBufferObject
 {
-    alignas(16) glm::mat4 model;
-    alignas(16) glm::mat4 view;
-    alignas(16) glm::mat4 proj;
+    // 相机 UBO：只有 scene3d.slang 读取；2D 管线不用
+    alignas(16) glm::mat4 view_proj;
+    alignas(16) glm::vec4 camera_pos;
+    alignas(16) glm::vec4 light_dir;
 };
+static_assert(sizeof(UniformBufferObject) == sizeof(graphics::SceneCamera),
+              "UBO must match graphics::SceneCamera");
 
 class Renderer : public RenderBackend
 {
 public:
     constexpr static int MAX_FRAMES_IN_FLIGHT = FrameLoop::kFramesInFlight;
+
+    using MeshId = std::uint32_t;
+    static constexpr MeshId kInvalidMesh = ~0u;
 
     // 管线缓存与具体着色器无关（见 PipelineCache）；Renderer 只注册自己的规格
     Renderer(VulkanContext& context, VulkanResources& resources, FontAtlasOwner& fonts,
@@ -45,6 +55,8 @@ public:
     // 设备级共享的管线缓存（多窗口下同一个对象）
     PipelineCache& pipeline_cache() { return pipelines_; }
     PipelineId ui_pipeline_id() const { return ui_pipeline_; }
+    PipelineId scene3d_pipeline_id() const { return scene3d_pipeline_; }
+    PipelineId scene3d_line_pipeline_id() const { return scene3d_line_pipeline_; }
     const graphics::FrameStats& stats() const override { return frame_stats_; }
     const graphics::FrameStats& frame_stats() const { return frame_stats_; }
 
@@ -55,6 +67,8 @@ public:
 
     void begin_frame(const FrameContext& frame, glm::vec4 clear_color);
     void draw(const graphics::Drawable& d);
+    // 3D 内容：必须在 append UI 之前调用（本帧先 3D 后 UI 的顺序 = 调用顺序）
+    void draw_scene3d(const graphics::Scene3D& scene);
     void end_frame(const FrameContext& frame);
 
     void set_scissor(float x, float y, float w, float h);
@@ -79,9 +93,23 @@ public:
 
     std::vector<graphics::TextureResource> texture_resources() const override;
 
+    // 3D 网格：一次性上传到 device-local 只读缓冲 不经每帧 staging
+    MeshId create_mesh(const graphics::Mesh& mesh);
+    void destroy_mesh(MeshId id);
+    bool has_mesh(MeshId id) const { return meshes_.find(id) != meshes_.end(); }
+
     std::vector<unsigned char> render_offscreen(const graphics::Drawable& drawable,
                                                uint32_t width, uint32_t height,
                                                float pixel_scale = 1.0f);
+
+    // 3D 内容的离屏读回：与窗口路径共用同一套深度/管线 快照才能逐像素对应
+    std::vector<unsigned char> capture_scene3d(const graphics::Scene3D& scene, uint32_t width,
+                                               uint32_t height, float pixel_scale = 1.0f);
+
+    // 3D + 2D 叠加层：与窗口路径的批顺序一致（先 3D 后 UI）
+    std::vector<unsigned char> capture_scene3d(const graphics::Scene3D& scene,
+                                               const graphics::Drawable& overlay, uint32_t width,
+                                               uint32_t height, float pixel_scale = 1.0f);
 
     std::vector<unsigned char> capture(const graphics::Drawable& drawable, std::uint32_t width,
                                        std::uint32_t height) override
@@ -89,9 +117,10 @@ public:
         return render_offscreen(drawable, width, height, pixel_scale_);
     }
 private:
-    const vk::raii::Pipeline& pipeline_for(vk::Format color_format)
+    const vk::raii::Pipeline& pipeline_for(vk::Format color_format,
+                                           vk::Format depth_format = vk::Format::eUndefined)
     {
-        return pipelines_.pipeline(ui_pipeline_, color_format);
+        return pipelines_.pipeline(ui_pipeline_, color_format, depth_format);
     }
     const vk::raii::PipelineLayout& pipeline_layout() const
     {
@@ -115,7 +144,15 @@ private:
     void recreate_render_finished_semaphores();
 
     void update_uniform_buffer(uint32_t frame_index, vk::Extent2D extent);
+    // 把 Scene3D 的实体面与线框追加成批（窗口与离屏共用）
+    void append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip);
     void update_push_constants(uint32_t frame_index, const RenderTarget& target);
+    // UI 管线的帧级推送常量：一帧只算一次 绑管线时才真正下发
+    PushConstant frame_push_{};
+
+    std::vector<unsigned char> render_offscreen_impl(const graphics::Drawable* drawable,
+                                                     const graphics::Scene3D* scene, uint32_t width,
+                                                     uint32_t height, float pixel_scale);
 
     void upload_vertex_data(vk::raii::CommandBuffer& command_buffer, uint32_t frame_index);
     void record_batches(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
@@ -189,14 +226,34 @@ private:
     std::vector<vk::raii::Buffer>       device_index_buffers_;
     std::vector<vk::raii::DeviceMemory> device_index_memories_;
 
+    struct MeshBuffers
+    {
+        vk::raii::Buffer       vertex_buffer = nullptr;
+        vk::raii::DeviceMemory vertex_memory = nullptr;
+        vk::raii::Buffer       index_buffer = nullptr;
+        vk::raii::DeviceMemory index_memory = nullptr;
+        std::uint32_t          index_count = 0;
+    };
+    std::unordered_map<MeshId, MeshBuffers> meshes_;
+    MeshId                                  next_mesh_id_ = 0;
+
     static constexpr size_t MAX_VERTICES_ = 65536 * 4;
     static constexpr size_t MAX_INDICES_ = 65536 * 4 * 3 / 2;
+    static constexpr size_t MAX_VERTEX_BYTES_ = sizeof(graphics::Vertex) * MAX_VERTICES_;
+    static constexpr size_t MAX_INDEX_BYTES_ = sizeof(uint32_t) * MAX_INDICES_;
 
     VulkanContext& context_;
     VulkanResources& resources_;
     FontAtlasOwner& fonts_;
     PipelineCache& pipelines_;
     PipelineId ui_pipeline_ = PipelineCache::kInvalid;
+    PipelineId scene3d_pipeline_ = PipelineCache::kInvalid;
+    PipelineId scene3d_line_pipeline_ = PipelineCache::kInvalid;
+    // 本帧的 3D 相机（draw_scene3d 设置 end_frame 写 UBO）
+    // 存值而不是指针：调用方传的常是临时 Scene3D end_frame 时早已水解析
+    graphics::Camera scene_camera_;
+    glm::vec3        scene_light_{-0.45f, -0.72f, -0.52f};
+    bool             scene_camera_valid_ = false;
     // 必须声明在 context_/resources_ 之后：它的构造要用到这两个引用
     ImageSlots image_slots_{context_, resources_};
 };

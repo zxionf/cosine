@@ -303,6 +303,10 @@ target_link_libraries(test_ui_scale PRIVATE cosine_ui)
 add_executable(test_ui_render_snapshot test_ui_render_snapshot.cpp)
 target_link_libraries(test_ui_render_snapshot PRIVATE cosine_app)
 
+# 3D 管线的几何契约：投影/视口/朝向/剔除 需要 Vulkan
+add_executable(test_graphics_scene3d test_graphics_scene3d.cpp)
+target_link_libraries(test_graphics_scene3d PRIVATE cosine_app)
+
 # 样式快照安全网（UI-38）：语义断言进 ctest；像素/哈希部分无 Vulkan 时自行 skip
 add_executable(test_ui_style_snapshot test_ui_style_snapshot.cpp)
 target_link_libraries(test_ui_style_snapshot PRIVATE cosine_app)
@@ -336,6 +340,10 @@ target_link_libraries(test_font_atlas_metrics PRIVATE cosine_text)
 
 add_executable(test_graphics_opacity test_graphics_opacity.cpp)
 target_link_libraries(test_graphics_opacity PRIVATE cosine_text)
+
+# 3D 网格：纯 CPU 数据 无需 GPU
+add_executable(test_graphics_mesh test_graphics_mesh.cpp)
+target_link_libraries(test_graphics_mesh PRIVATE cosine_text)
 
 add_executable(test_font_atlas_dpi test_font_atlas_dpi.cpp)
 target_link_libraries(test_font_atlas_dpi PRIVATE cosine_text)
@@ -409,6 +417,7 @@ set(COSINE_TEST_TARGETS
     test_ui_list_view
     test_font_atlas_metrics
     test_graphics_opacity
+    test_graphics_mesh
     test_font_atlas_dpi
     test_ui_events
     test_ui_controls
@@ -541,6 +550,7 @@ add_test(NAME ui_scroll_state COMMAND test_ui_scroll_state)
 add_test(NAME ui_list_view COMMAND test_ui_list_view)
 add_test(NAME font_atlas_metrics COMMAND test_font_atlas_metrics)
 add_test(NAME graphics_opacity COMMAND test_graphics_opacity)
+add_test(NAME graphics_mesh COMMAND test_graphics_mesh)
 add_test(NAME font_atlas_dpi COMMAND test_font_atlas_dpi)
 add_test(NAME ui_events COMMAND test_ui_events)
 add_test(NAME interpreter_token COMMAND test_interpreter_token)
@@ -579,6 +589,7 @@ add_test(NAME ui_demo COMMAND test_ui_demo)
 add_test(NAME ui_transition COMMAND test_ui_transition)
 add_test(NAME ui_style_snapshot COMMAND test_ui_style_snapshot)
 add_test(NAME ui_render_snapshot COMMAND test_ui_render_snapshot)
+add_test(NAME graphics_scene3d COMMAND test_graphics_scene3d)
 add_test(NAME multi_window COMMAND test_multi_window)
 add_test(NAME example_cube COMMAND test_example_cube)
 add_test(NAME ui_pointer_events COMMAND test_ui_pointer_events)

@@ -66,6 +66,9 @@ bool FrameLoop::acquire(FrameContext& out)
     out.target.final_layout = vk::ImageLayout::ePresentSrcKHR;
     out.target.is_swapchain = true;
     out.target.image_index = index;
+    out.target.depth_image = swap_chain_.depth_image(index);
+    out.target.depth_view = swap_chain_.depth_view(index);
+    out.target.depth_format = swap_chain_.depth_format();
 
     out.frame_index = frame_index_;
     out.image_index = index;

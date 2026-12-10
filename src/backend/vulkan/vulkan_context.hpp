@@ -35,6 +35,8 @@ public:
     auto& device()           { return device_; }
     auto& graphics_queue()   { return graphics_queue_; }
     uint32_t queue_index() const { return queue_index_; }
+    // wideLines 是可选特性：不支持时线宽被强制为 1.0
+    bool wide_lines() const { return wide_lines_; }
 
 private:
     void create_instance();
@@ -52,6 +54,7 @@ private:
     vk::raii::Device                 device_            = nullptr;
     vk::raii::Queue                  graphics_queue_    = nullptr;
     uint32_t queue_index_ = ~0u;
+    bool     wide_lines_ = false;
 
     const std::vector<const char*> validation_layers = {"VK_LAYER_KHRONOS_validation"};
     std::vector<const char*> required_device_extension = {vk::KHRSwapchainExtensionName};

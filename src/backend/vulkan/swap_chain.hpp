@@ -1,6 +1,7 @@
 #pragma once
 
 #include "vulkan_context.hpp"
+#include "vulkan_resources.hpp"
 #include "surface.hpp"
 
 namespace xel::backend::vulkan
@@ -8,13 +9,18 @@ namespace xel::backend::vulkan
 class SwapChain
 {
 public:
-    SwapChain(VulkanContext& context, Surface& surface);
+    SwapChain(VulkanContext& context, Surface& surface, VulkanResources& resources);
 
     vk::Extent2D extent() const { return swap_chain_extent_; }
     auto& surface_format()      { return swap_chain_surface_format_; }
     auto& images()              { return swap_chain_images_; }
     auto& image_views()         { return swap_chain_image_views_; }
     auto& handle()              { return swap_chain_; }
+
+    // 深度附件与交换链图像一一对应：图像数（≥3）与 frames-in-flight（2）不等 共用会竞争
+    vk::Format depth_format() const { return depth_format_; }
+    vk::Image depth_image(uint32_t index) const { return *depth_[index].image; }
+    vk::ImageView depth_view(uint32_t index) const { return *depth_[index].view; }
 
     void recreate();
     void cleanup();
@@ -27,6 +33,7 @@ public:
 private:
     void create_swap_chain();
     void create_image_views();
+    void create_depth_resources();
 
     vk::SurfaceFormatKHR choose_swap_surface_format(const std::vector<vk::SurfaceFormatKHR>& available_formats);
     vk::PresentModeKHR choose_swap_chain_present_mode(const std::vector<vk::PresentModeKHR>& available_present_modes);
@@ -41,7 +48,17 @@ private:
 
     std::vector<vk::raii::ImageView> swap_chain_image_views_;
 
+    struct DepthBuffer
+    {
+        vk::raii::Image        image = nullptr;
+        vk::raii::DeviceMemory memory = nullptr;
+        vk::raii::ImageView    view = nullptr;
+    };
+    std::vector<DepthBuffer> depth_;
+    vk::Format               depth_format_ = vk::Format::eUndefined;
+
     VulkanContext& context_;
+    VulkanResources& resources_;
     Surface& surface_;
 };
 } // namespace xel::backend::vulkan

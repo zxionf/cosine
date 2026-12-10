@@ -11,6 +11,7 @@
 #include "cube.hpp"
 
 #include "backend/render_backend.hpp"
+#include "graphics/mesh.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "xel_application.hpp"
 
@@ -45,6 +46,18 @@ int main()
     scene.set_font_atlas(&app.gfx().font_atlas());
     scene.set_viewport(logical_viewport(app));
 
+    // 立方体网格：make_box 的 6 个面顺序与 cube_faces() 一致 直接套用调色板
+    xel::graphics::Mesh cube_mesh = xel::graphics::make_box(glm::vec3(1.0f));
+    for (std::size_t f = 0; f < xcube::cube_faces().size(); ++f) {
+        for (std::size_t v = 0; v < 4; ++v) {
+            cube_mesh.vertices[f * 4 + v].color = xcube::cube_faces()[f].color;
+        }
+    }
+    scene.set_mesh(app.renderer().create_mesh(cube_mesh));
+    scene.set_edges(app.renderer().create_mesh(xel::graphics::make_box_edges(glm::vec3(1.0f))));
+    // 默认走 GPU 3D 管线（真深度测试）；G 键或 COSINE_CUBE_CPU 切回 CPU 参照实现
+    scene.set_gpu(std::getenv("COSINE_CUBE_CPU") == nullptr);
+
     std::string export_path;
     if (const char* png = std::getenv("COSINE_EXPORT_PNG")) export_path = png;
     float export_delay = 0.8f;
@@ -66,6 +79,7 @@ int main()
                         case KeyCode::Space: scene.toggle_paused(); break;
                         case KeyCode::R: scene.reset(); break;
                         case KeyCode::W: scene.toggle_wireframe(); break;
+                        case KeyCode::G: scene.set_gpu(!scene.gpu()); break;
                         case KeyCode::H: scene.toggle_hud(); break;
                         case KeyCode::Escape: app.request_quit(); break;
                         default: break;
@@ -87,6 +101,8 @@ int main()
 
         scene.set_fps(static_cast<float>(app.gfx().stats().fps));
         scene.advance(dt);
+        // 3D 必须在 append UI 之前：批顺序就是绘制顺序 深度测试只在 3D 阶段有意义
+        if (scene.gpu()) app.renderer().draw_scene3d(scene.build_scene3d());
         app.renderer().draw(scene);
 
         elapsed += dt;
@@ -94,7 +110,9 @@ int main()
             exported = true;
             const auto width = static_cast<std::uint32_t>(viewport.x);
             const auto height = static_cast<std::uint32_t>(viewport.y);
-            const auto pixels = app.gfx().capture(scene, width, height);
+            const auto pixels = scene.gpu()
+                ? app.renderer().capture_scene3d(scene.build_scene3d(), scene, width, height)
+                : app.gfx().capture(scene, width, height);
             if (xel::backend::write_png(export_path, width, height, pixels)) {
                 std::printf("exported %s (%ux%u)\n", export_path.c_str(), width, height);
             } else {

@@ -128,6 +128,7 @@ add_library(cosine_backend STATIC
     backend/vulkan/font_atlas_owner.cpp
     backend/vulkan/renderer.cpp
     backend/vulkan/ui_pipeline.cpp
+    backend/vulkan/scene3d_pipeline.cpp
     backend/vulkan/pipeline_cache.cpp
     backend/vulkan/image_slots.cpp
 )

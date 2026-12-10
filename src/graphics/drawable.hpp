@@ -3,7 +3,9 @@
 #include "vertex.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 namespace xel::graphics
@@ -35,6 +37,31 @@ constexpr bool is_image_slot(uint32_t slot)
 
 inline constexpr glm::vec2 kWhiteUv{0.5f, 0.5f};
 
+// 批的管线：默认值表示「本帧主管线」（UI）
+// 其他值是后端分配的 PipelineId 对 graphics/ 层不透明
+constexpr uint32_t kDefaultPipeline = ~0u;
+
+// 推送常量下限：Vulkan 保证至少 128 字节
+constexpr uint32_t kMaxPushConstantBytes = 128;
+
+// 一批的推送常量载荷：内容由管线决定 后端只按 size 原样上传
+// size == 0 表示不推（沿用该管线上一次的值 或由后端按管线约定填充）
+struct PushConstantData
+{
+    std::array<std::uint8_t, kMaxPushConstantBytes> bytes{};
+    std::uint32_t size = 0;
+
+    template <typename T>
+    void set(const T& value)
+    {
+        static_assert(sizeof(T) <= kMaxPushConstantBytes, "push constant block too large");
+        std::memcpy(bytes.data(), &value, sizeof(T));
+        size = sizeof(T);
+    }
+
+    void clear() { size = 0; }
+};
+
 struct DrawBatch
 {
     std::vector<Vertex> vertices;
@@ -44,6 +71,10 @@ struct DrawBatch
     uint32_t texture_slot = static_cast<uint32_t>(TextureSlot::White);
     glm::vec4 scissor{0.0f, 0.0f, 0.0f, 0.0f};
     float opacity = 1.0f;
+    uint32_t pipeline = kDefaultPipeline;
+    PushConstantData push;
+    // 非 kInvalidMesh 时顶点来自网格的静态缓冲 忽略 vertices/indices
+    uint32_t mesh = ~0u;
 
     void add_vertex(glm::vec2 pos, glm::vec4 color, glm::vec2 uv = {0.0f, 0.0f},
                     glm::vec2 sdf_half = {0.0f, 0.0f}, glm::vec2 sdf_extra = {0.0f, 0.0f},
@@ -65,6 +96,8 @@ public:
         clips_.clear();
         clips_.push_back(full_clip_);
         texture_slot_ = static_cast<uint32_t>(TextureSlot::White);
+        pipeline_ = kDefaultPipeline;
+        mesh_ = ~0u;
         opacity_ = 1.0f;
         opacity_stack_.clear();
         needs_new_batch_ = true;
@@ -156,18 +189,48 @@ public:
 
     uint32_t texture_slot() const { return texture_slot_; }
 
+    // 换管线与换纹理槽同理：起新批 保证一个批只属于一条管线
+    void set_pipeline(uint32_t pipeline)
+    {
+        if (pipeline_ != pipeline) {
+            pipeline_ = pipeline;
+            needs_new_batch_ = true;
+        }
+    }
+
+    uint32_t pipeline() const { return pipeline_; }
+
+    // 3D 批：顶点来自网格静态缓冲 不经过每帧 staging
+    void set_mesh(uint32_t mesh)
+    {
+        if (mesh_ != mesh) {
+            mesh_ = mesh;
+            needs_new_batch_ = true;
+        }
+    }
+
+    uint32_t mesh() const { return mesh_; }
+
     DrawBatch& batch()
     {
         if (batches_.empty() || needs_new_batch_) {
-            if (!batches_.empty() && batches_.back().vertices.empty()) {
+            // 复用空批的前提：它还没被给定过推送常量 否则就是已提交的绘制（3D 网格实例）
+            // 漏了这一条的话 后面的 UI 批会把前面的 3D 批的 pipeline/mesh 覆盖掉
+            const bool reusable = !batches_.empty() && batches_.back().vertices.empty() &&
+                                  batches_.back().push.size == 0;
+            if (reusable) {
                 batches_.back().texture_slot = texture_slot_;
                 batches_.back().scissor = current_clip();
                 batches_.back().opacity = opacity_;
+                batches_.back().pipeline = pipeline_;
+                batches_.back().mesh = mesh_;
             } else {
                 DrawBatch batch;
                 batch.texture_slot = texture_slot_;
                 batch.scissor = current_clip();
                 batch.opacity = opacity_;
+                batch.pipeline = pipeline_;
+                batch.mesh = mesh_;
                 batches_.push_back(std::move(batch));
             }
             needs_new_batch_ = false;
@@ -192,6 +255,8 @@ private:
     std::vector<glm::vec4> clips_;
     glm::vec4 full_clip_{0.0f, 0.0f, 0.0f, 0.0f};
     uint32_t texture_slot_ = static_cast<uint32_t>(TextureSlot::White);
+    uint32_t pipeline_ = kDefaultPipeline;
+    uint32_t mesh_ = ~0u;
     bool needs_new_batch_ = true;
     float opacity_ = 1.0f;
     float pixel_scale_ = 1.0f;

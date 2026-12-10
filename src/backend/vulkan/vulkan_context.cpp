@@ -139,6 +139,9 @@ void VulkanContext::create_logical_device(vk::SurfaceKHR probe)
 
     queue_index_ = queue_index;
 
+    // wideLines 可选：只查支持情况 不支持就保持 1.0 线宽
+    wide_lines_ = physical_device_.getFeatures().wideLines == vk::True;
+
     // auto graphics_queue_family_property = std::ranges::find_if(queue_family_properties, [](auto const &qfp) { return (qfp.queueFlags & vk::QueueFlagBits::eGraphics) != static_cast<vk::QueueFlags>(0); });
     // auto graphics_index = static_cast<uint32_t>(std::distance(queue_family_properties.begin(), graphics_queue_family_property));
 
@@ -147,7 +150,8 @@ void VulkanContext::create_logical_device(vk::SurfaceKHR probe)
     vk::PhysicalDeviceVulkan13Features,
     vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>
     freatures_chain = {
-        {.features = {.samplerAnisotropy = VK_TRUE}},
+        {.features = {.wideLines = wide_lines_ ? VK_TRUE : VK_FALSE,
+                      .samplerAnisotropy = VK_TRUE}},
         {.shaderDrawParameters = VK_TRUE},
         {.synchronization2 = true, .dynamicRendering = VK_TRUE},
         {.extendedDynamicState = VK_TRUE}

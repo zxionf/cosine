@@ -2,14 +2,16 @@
 
 #include <iostream>
 #include <stdexcept>
+#include <tuple>
 
 namespace xel::backend::vulkan
 {
-SwapChain::SwapChain(VulkanContext& context, Surface& surface)
-: context_{context}, surface_{surface}
+SwapChain::SwapChain(VulkanContext& context, Surface& surface, VulkanResources& resources)
+: context_{context}, resources_{resources}, surface_{surface}
 {
     create_swap_chain();
     create_image_views();
+    create_depth_resources();
 }
 
 bool SwapChain::take_resize_flag()
@@ -22,6 +24,7 @@ bool SwapChain::take_resize_flag()
 
 void SwapChain::cleanup()
 {
+    depth_.clear();
     swap_chain_image_views_.clear();
     swap_chain_ = nullptr;
 }
@@ -40,6 +43,7 @@ void SwapChain::recreate()
 
     create_swap_chain();
     create_image_views();
+    create_depth_resources();
 }
 
 void SwapChain::create_swap_chain()
@@ -98,8 +102,34 @@ void SwapChain::create_image_views()
     }
 }
 
-vk::SurfaceFormatKHR SwapChain::choose_swap_surface_format(const std::vector<vk::SurfaceFormatKHR>& available_formats) {
-    if (available_formats.empty()) {
+void SwapChain::create_depth_resources()
+{
+    depth_format_ = resources_.find_depth_format();
+    depth_.clear();
+    depth_.reserve(swap_chain_images_.size());
+
+    for (size_t i = 0; i < swap_chain_images_.size(); ++i) {
+        DepthBuffer buffer;
+        std::tie(buffer.image, buffer.memory) = resources_.create_image(
+            swap_chain_extent_.width, swap_chain_extent_.height, depth_format_,
+            vk::ImageTiling::eOptimal, vk::ImageUsageFlagBits::eDepthStencilAttachment,
+            vk::MemoryPropertyFlagBits::eDeviceLocal);
+        buffer.view = resources_.create_image_view(*buffer.image, depth_format_,
+                                                   vk::ImageAspectFlagBits::eDepth);
+        depth_.push_back(std::move(buffer));
+    }
+
+    // 创建时一次性转到深度附件布局：之后每帧的 beginRendering 直接清写 不需要再转
+    vk::raii::CommandBuffer command_buffer = resources_.begin_single_time_commands();
+    for (auto& buffer : depth_) {
+        resources_.transition_image_layout(command_buffer, buffer.image, vk::ImageLayout::eUndefined,
+                                          vk::ImageLayout::eDepthStencilAttachmentOptimal,
+                                          vk::ImageAspectFlagBits::eDepth);
+    }
+    resources_.end_single_time_commands(std::move(command_buffer));
+}
+
+vk::SurfaceFormatKHR SwapChain::choose_swap_surface_format(const std::vector<vk::SurfaceFormatKHR>& available_formats) {    if (available_formats.empty()) {
         throw std::runtime_error("[Swapchain] surface exposes no formats");
     }
     const auto format_it = std::ranges::find_if(available_formats, [](const auto& format){

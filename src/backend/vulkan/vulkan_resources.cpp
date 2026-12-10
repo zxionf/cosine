@@ -69,13 +69,14 @@ std::pair<vk::raii::Image, vk::raii::DeviceMemory> VulkanResources::create_image
     return {std::move(image), std::move(image_memory)};
 }
 
-vk::raii::ImageView VulkanResources::create_image_view(const vk::Image& image, vk::Format format)
+vk::raii::ImageView VulkanResources::create_image_view(const vk::Image& image, vk::Format format,
+                                                      vk::ImageAspectFlags aspect)
 {
     vk::ImageViewCreateInfo view_info{
         .image   = image,
         .viewType = vk::ImageViewType::e2D,
         .format   = format,
-        .subresourceRange = {.aspectMask = vk::ImageAspectFlagBits::eColor, .baseMipLevel = 0,
+        .subresourceRange = {.aspectMask = aspect, .baseMipLevel = 0,
                              .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
     };
     return vk::raii::ImageView{context_.device(), view_info};
@@ -83,13 +84,14 @@ vk::raii::ImageView VulkanResources::create_image_view(const vk::Image& image, v
 
 void VulkanResources::copy_buffer_to_image(vk::raii::CommandBuffer& command_buffer,
                                            const vk::raii::Buffer& buffer, vk::raii::Image& image,
-                                           uint32_t width, uint32_t height)
+                                           uint32_t width, uint32_t height,
+                                           vk::ImageAspectFlags aspect)
 {
     vk::BufferImageCopy region{
         .bufferOffset      = 0,
         .bufferRowLength   = 0,
         .bufferImageHeight = 0,
-        .imageSubresource  = {.aspectMask = vk::ImageAspectFlagBits::eColor, .mipLevel = 0,
+        .imageSubresource  = {.aspectMask = aspect, .mipLevel = 0,
                               .baseArrayLayer = 0, .layerCount = 1},
         .imageOffset       = vk::Offset3D{0, 0, 0},
         .imageExtent       = vk::Extent3D{width, height, 1}
@@ -99,7 +101,8 @@ void VulkanResources::copy_buffer_to_image(vk::raii::CommandBuffer& command_buff
 
 void VulkanResources::transition_image_layout(vk::raii::CommandBuffer& command_buffer,
                                               const vk::raii::Image& image,
-                                              vk::ImageLayout old_layout, vk::ImageLayout new_layout)
+                                              vk::ImageLayout old_layout, vk::ImageLayout new_layout,
+                                              vk::ImageAspectFlags aspect)
 {
     vk::ImageMemoryBarrier barrier{
         .oldLayout = old_layout,
@@ -107,13 +110,19 @@ void VulkanResources::transition_image_layout(vk::raii::CommandBuffer& command_b
         .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
         .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
         .image = image,
-        .subresourceRange = {.aspectMask = vk::ImageAspectFlagBits::eColor, .levelCount = 1,
-                             .layerCount = 1}
+        .subresourceRange = {.aspectMask = aspect, .levelCount = 1, .layerCount = 1}
     };
     vk::PipelineStageFlags source_stage;
     vk::PipelineStageFlags destination_stage;
 
     if (old_layout == vk::ImageLayout::eUndefined &&
+        new_layout == vk::ImageLayout::eDepthStencilAttachmentOptimal) {
+        barrier.srcAccessMask = {};
+        barrier.dstAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentRead |
+                                vk::AccessFlagBits::eDepthStencilAttachmentWrite;
+        source_stage      = vk::PipelineStageFlagBits::eTopOfPipe;
+        destination_stage = vk::PipelineStageFlagBits::eEarlyFragmentTests;
+    } else if (old_layout == vk::ImageLayout::eUndefined &&
         new_layout == vk::ImageLayout::eTransferDstOptimal) {
         barrier.srcAccessMask = {};
         barrier.dstAccessMask = vk::AccessFlagBits::eTransferWrite;
@@ -161,6 +170,18 @@ void VulkanResources::copy_buffer(vk::raii::Buffer& src, vk::raii::Buffer& dst, 
     vk::raii::CommandBuffer command_buffer = begin_single_time_commands();
     command_buffer.copyBuffer(*src, *dst, vk::BufferCopy{.size = size});
     end_single_time_commands(std::move(command_buffer));
+}
+
+vk::Format VulkanResources::find_depth_format()
+{
+    // 只考虑纯深度格式：不需要模板 避免 aspect 变成 Depth|Stencil
+    for (const vk::Format candidate : {vk::Format::eD32Sfloat, vk::Format::eD16Unorm}) {
+        const vk::FormatProperties props = context_.physical_device().getFormatProperties(candidate);
+        if (props.optimalTilingFeatures & vk::FormatFeatureFlagBits::eDepthStencilAttachment) {
+            return candidate;
+        }
+    }
+    throw std::runtime_error("[Vulkan] no supported depth attachment format");
 }
 
 uint32_t VulkanResources::find_memory_type(uint32_t type_filter, vk::MemoryPropertyFlags properties)

@@ -26,16 +26,22 @@ public:
         uint32_t width, uint32_t height, vk::Format format, vk::ImageTiling tiling,
         vk::ImageUsageFlags usage, vk::MemoryPropertyFlags properties);
 
-    vk::raii::ImageView create_image_view(const vk::Image& image, vk::Format format);
+    vk::raii::ImageView create_image_view(const vk::Image& image, vk::Format format,
+                                          vk::ImageAspectFlags aspect = vk::ImageAspectFlagBits::eColor);
 
     void copy_buffer_to_image(vk::raii::CommandBuffer& command_buffer,
                               const vk::raii::Buffer& buffer, vk::raii::Image& image,
-                              uint32_t width, uint32_t height);
+                              uint32_t width, uint32_t height,
+                              vk::ImageAspectFlags aspect = vk::ImageAspectFlagBits::eColor);
 
     // 只覆盖三种常用转换；其他组合是编程错误 直接抛
     void transition_image_layout(vk::raii::CommandBuffer& command_buffer,
                                  const vk::raii::Image& image,
-                                 vk::ImageLayout old_layout, vk::ImageLayout new_layout);
+                                 vk::ImageLayout old_layout, vk::ImageLayout new_layout,
+                                 vk::ImageAspectFlags aspect = vk::ImageAspectFlagBits::eColor);
+
+    // 深度附件格式：按可用性降级返回纯深度格式（不含模板 避免 aspect 变成 Depth|Stencil）
+    vk::Format find_depth_format();
 
     // buffer
     std::pair<vk::raii::Buffer, vk::raii::DeviceMemory> create_buffer(

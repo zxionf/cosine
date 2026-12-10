@@ -1,0 +1,17 @@
+#pragma once
+
+#include "pipeline_desc.hpp"
+
+namespace xel::backend::vulkan
+{
+// 3D 管线规格：深度测试 + 背面剔除 + 逐物体推送常量
+//
+// 与 ui 管线共用描述符布局（binding 0 = 相机 UBO，binding 1 = 纹理）
+// 共享方式见 Renderer::create_descriptor_sets —— 3D 直接复用 UI 的描述符集
+PipelineDesc scene3d_pipeline_desc();
+
+// 线框：line-list 拓扑、不剔面、不写深度（线不应该遮挡后面的几何）
+// 着色器与实体面共用 靠 push constant 的 unlit 关闭光照
+// line_width > 1 需要 wideLines 特性
+PipelineDesc scene3d_line_pipeline_desc(float line_width = 1.0f);
+} // namespace xel::backend::vulkan
