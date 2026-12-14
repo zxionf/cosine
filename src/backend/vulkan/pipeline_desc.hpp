@@ -29,6 +29,18 @@ struct DescriptorBinding
     vk::ShaderStageFlags stages{};
 };
 
+// 相机 UBO（binding 0）+ 纹理槽（binding 1）
+// 2D UI / 3D 实体面 / 无限网格共用同一份布局 所以放在这里统一
+inline std::vector<DescriptorBinding> camera_and_texture_bindings()
+{
+    return {
+        {.binding = 0, .type = vk::DescriptorType::eUniformBuffer,
+         .stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment},
+        {.binding = 1, .type = vk::DescriptorType::eCombinedImageSampler,
+         .stages = vk::ShaderStageFlagBits::eFragment},
+    };
+}
+
 // 预乘 alpha：源色已乘 alpha rgb 与 a 都按 One / OneMinusSrcAlpha 混合
 inline vk::PipelineColorBlendAttachmentState premultiplied_alpha_blend()
 {
@@ -52,6 +64,9 @@ struct PipelineDesc
     std::string shader; // 相对 assets 的 SPIR-V 路径
     std::string vertex_entry = "vertMain";
     std::string fragment_entry = "fragMain";
+    // 非空时按该 key 共用 descriptor set layout（多套管线绑同一批描述符集）
+    // 共用同一 key 的管线必须声明完全相同的 bindings 否则描述符集不兼容
+    std::string set_layout_key;
     VertexLayout vertices;
     std::vector<DescriptorBinding> bindings;
     vk::ShaderStageFlags push_stages{};

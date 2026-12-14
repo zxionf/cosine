@@ -24,6 +24,7 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
     scene3d_pipeline_ = pipelines_.add("scene3d", scene3d_pipeline_desc());
     scene3d_line_pipeline_ = pipelines_.add(
         "scene3d_lines", scene3d_line_pipeline_desc(context_.wide_lines() ? 2.0f : 1.0f));
+    grid_pipeline_ = pipelines_.add("grid", grid_pipeline_desc());
     dynamic_sizes_ = fonts_.atlas().dynamic_sizes();
 
     create_command_pool();
@@ -427,10 +428,21 @@ void Renderer::begin_frame(const FrameContext& frame, glm::vec4 clear_color)
 
 void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
 {
-    if (scene.draws.empty() && scene.lines.empty()) return;
+    if (scene.draws.empty() && scene.lines.empty() &&
+        scene.grid.mesh == graphics::kInvalidMesh) {
+        return;
+    }
 
     // 3D 铺满整个目标；深度在 begin_rendering 已清，后续 UI 批的深度测试是关的
     draw_list_.set_clip({0.0f, 0.0f, clip.x, clip.y});
+
+    // 无限网格先画：它会写深度 后续实体面靠深度测试正确遮挡
+    if (scene.grid.mesh != graphics::kInvalidMesh && has_mesh(scene.grid.mesh)) {
+        draw_list_.set_pipeline(grid_pipeline_);
+        draw_list_.set_texture(graphics::TextureSlot::White);
+        draw_list_.set_mesh(scene.grid.mesh);
+        draw_list_.batch().push.set(scene.grid.push);
+    }
 
     draw_list_.set_pipeline(scene3d_pipeline_);
     draw_list_.set_texture(graphics::TextureSlot::White);

@@ -328,6 +328,63 @@ COSINE_EXIT_AFTER=2 ./build/examples/moss
 
 ---
 
+## grid — 无限网格地面
+
+编辑器式的地面网格。**地面不是几何体**，而是 `y = 0` 上的一个大四边形 + 程序化着色器：
+
+- 片元里把世界坐标除以格距，用 `fwidth` 归一化 `abs(frac(c - 0.5) - 0.5)`，
+  得到“每像素到最近格线的距离”—— 除以 `thickness` 后就是约 1 像素宽、自带抗锯齿的线
+- 三级层次：次线 / 主线（每 10 格）/ 轴线（`x = 0` 与 `z = 0`，单独上色）
+- 按到相机的水平距离平方衰减，远处平滑融进背景 → 视觉上无限延伸
+- 覆盖率低于阈值的片元直接 `discard`，否则半透明片元也会写进深度
+
+**绘制顺序**：网格先画并写深度 → 实体面后画。所以浮在网格上方的物体能正确遮挡它，
+不会出现“网格透过物体”的穿帮。
+
+四边形的半边长（2000）远大于渐隐距离（默认 90），所以看不到它的边；
+相机远平面给到 700 避免网格被裁在远处。
+
+```bash
+./build/examples/grid
+COSINE_EXIT_AFTER=2 ./build/examples/grid                    # 冒烟
+COSINE_EXPORT_PNG=/tmp/grid.png ./build/examples/grid        # 离屏导出
+```
+
+按键：拖拽轨道 / `Shift` + 拖拽在地面上平移 / 滚轮缩放 / `[` `]` 调格距 /
+`-` `=` 调渐隐距离 / `W` 线框 / `G` 网格开关 / `R` 重置 / `Esc` 退出。
+
+---
+
+## scene3d — 3D 管线能力展示
+
+程序化生成的**体素浮岛 + 三件图元（球 / 环面 / 胶囊） + 地面网格线**，全部走 GPU 3D 管线。
+
+它验证的是整条 3D 路径，而不只是“能画三角形”：
+
+- **程序化几何**：`make_sphere` / `make_torus` / `make_capsule` / `make_voxel_terrain` / `make_grid_lines`。
+  后端没有网格文件加载，形状全部是闭式公式。绕序统一为“从外侧看逆时针”。
+- **体素地形**：高度图量化成整格，只生成暴露的顶面与侧面，**合并成一个 Mesh**，顶点色按高度插值，
+  所以整个浮岛只要一次 draw call。
+- **线框**：`make_edges` 按位置去重后收集唯一边，交给 line-list 管线（深度测试开 / 深度写关）。
+  被面挡住的棱自动隐掉，不需要 CPU 侧算可见面。
+- **投影标签**：`Camera::view_proj()` 把世界坐标投回屏幕像素，再用 `FontAtlas` 画 2D 文字。
+  超过视锥边距或落在相机背后的标签直接跳过。
+- **逐物体变换**：三个图元各自绕一个轴自转，模型矩阵在应用侧拼。
+- **离屏**：`capture_scene3d(scene, overlay, w, h)` 的批顺序与窗口路径一致，导出的 PNG 可逐像素比对。
+
+```bash
+./build/examples/scene3d
+COSINE_EXIT_AFTER=2 ./build/examples/scene3d                        # 冒烟
+COSINE_EXPORT_PNG=/tmp/scene3d.png ./build/examples/scene3d        # 离屏导出
+COSINE_SCENE3D_WIRE=1 COSINE_EXPORT_PNG=... ./build/examples/scene3d   # 强制线框
+```
+
+按键：左键拖拽轨道 / 滚轮缩放 / `W` 线框 / `G` 网格 / `L` 太阳自转 / `T` 标签 / `H` HUD / `Esc` 退出。
+
+纯逻辑（几何生成 / 高度图 / 绕序）由 `test_example_scene3d` 锁住，不需要 GPU。
+
+---
+
 ## 构建与冒烟速查
 
 ```bash
@@ -335,7 +392,7 @@ COSINE_EXIT_AFTER=2 ./build/examples/moss
 cmake --build build -j
 
 # 逐个冒烟（正常退出 + 校验错误计数）
-for ex in ui_demo graphics_demo font_lab cube multi_window moss; do
+for ex in ui_demo graphics_demo font_lab cube grid scene3d multi_window moss; do
   (cd build/examples && COSINE_EXIT_AFTER=2 ./$ex 2>&1 \
      | grep -Ei 'VUID-|validation (error|warning)' && echo "$ex: 有校验问题" || echo "$ex: ok")
 done

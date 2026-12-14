@@ -3,7 +3,6 @@
 #include "events/key_code.hpp"
 #include "graphics/drawable.hpp"
 #include "ui/geom/align.hpp"
-#include "ui/geom/layout_metrics.hpp"
 #include "ui/geom/rect.hpp"
 #include "ui/input/cursor.hpp"
 #include "ui/input/event.hpp"

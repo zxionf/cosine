@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/node.hpp"

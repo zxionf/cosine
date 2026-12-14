@@ -202,6 +202,25 @@ void test_3d_batch_survives_following_ui_batch()
     check(list.batches()[1].vertices.size() == 1, "UI batch keeps its vertex");
 }
 
+// 同一个网格的多个实例必须各自一个批：否则后一个实例的 model 会盖掉前一个
+void test_same_mesh_instances_stay_separate()
+{
+    graphics::DrawList list;
+    list.set_full_clip({0.0f, 0.0f, 200.0f, 200.0f});
+    list.set_pipeline(3);
+
+    for (int i = 0; i < 3; ++i) {
+        list.set_mesh(9); // 三个实例共用 mesh 9
+        list.batch().push.set(graphics::ScenePush{.model = glm::mat4(1.0f)});
+    }
+
+    check(list.batches().size() == 3, "each mesh instance gets its own batch");
+    for (const auto& batch : list.batches()) {
+        check(batch.mesh == 9, "mesh instance batch keeps the mesh id");
+        check(batch.push.size == sizeof(graphics::ScenePush), "mesh instance batch keeps its push");
+    }
+}
+
 } // namespace
 
 int main()
@@ -216,6 +235,7 @@ int main()
     test_empty_bounds_are_zero();
     test_mesh_vertex_gpu_layout();
     test_3d_batch_survives_following_ui_batch();
+    test_same_mesh_instances_stay_separate();
 
     if (g_failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", g_failures);

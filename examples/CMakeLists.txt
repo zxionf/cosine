@@ -87,6 +87,36 @@ endif()
 add_dependencies(cube shaders copy_assets)
 cosine_apply_sanitizers(cube)
 
+# grid：无限网格地面（程序化着色器 + 大四边形 + 距离渐隐）
+add_executable(grid
+    grid/main.cpp
+    grid/grid_scene.cpp
+)
+target_link_libraries(grid PRIVATE cosine_app)
+target_include_directories(grid PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/grid
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(grid PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(grid shaders copy_assets)
+cosine_apply_sanitizers(grid)
+
+# scene3d：3D 管线能力展示（程序化体素地形 + 图元 + 投影标签）
+add_executable(scene3d
+    scene3d/main.cpp
+    scene3d/scene.cpp
+)
+target_link_libraries(scene3d PRIVATE cosine_app)
+target_include_directories(scene3d PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/scene3d
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(scene3d PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(scene3d shaders copy_assets)
+cosine_apply_sanitizers(scene3d)
+
 # 多窗口验证（P2）：一个 device 驱动 N 个窗口 各自独立 UI 树
 # 存在的意义是目视验证 Window/Renderer/FrameLoop 的 per-window 归属
 # 以及 FontAtlasOwner / pipeline 缓存 / VulkanResources 的设备级共享

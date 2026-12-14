@@ -201,12 +201,12 @@ public:
     uint32_t pipeline() const { return pipeline_; }
 
     // 3D 批：顶点来自网格静态缓冲 不经过每帧 staging
+    // 每次 set_mesh 都开新批：同一个网格的多个实例也必须各自一个 draw
+    // （否则后面的 push 会盖掉前一个实例的 model 矩阵）
     void set_mesh(uint32_t mesh)
     {
-        if (mesh_ != mesh) {
-            mesh_ = mesh;
-            needs_new_batch_ = true;
-        }
+        mesh_ = mesh;
+        needs_new_batch_ = true;
     }
 
     uint32_t mesh() const { return mesh_; }

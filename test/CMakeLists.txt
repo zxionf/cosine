@@ -161,6 +161,11 @@ add_executable(test_example_cube
 target_include_directories(test_example_cube PRIVATE ${PROJECT_SOURCE_DIR}/examples/cube)
 target_link_libraries(test_example_cube PRIVATE cosine_text)
 
+# 示例 scene3d 的纯逻辑：程序化几何 / 高度图 / 绕序（不需 GPU）
+add_executable(test_example_scene3d test_example_scene3d.cpp)
+target_include_directories(test_example_scene3d PRIVATE ${PROJECT_SOURCE_DIR}/examples/scene3d)
+target_link_libraries(test_example_scene3d PRIVATE cosine_text)
+
 add_executable(test_display_scale test_display_scale.cpp)
 target_link_libraries(test_display_scale PRIVATE cosine_text)
 
@@ -592,6 +597,7 @@ add_test(NAME ui_render_snapshot COMMAND test_ui_render_snapshot)
 add_test(NAME graphics_scene3d COMMAND test_graphics_scene3d)
 add_test(NAME multi_window COMMAND test_multi_window)
 add_test(NAME example_cube COMMAND test_example_cube)
+add_test(NAME example_scene3d COMMAND test_example_scene3d)
 add_test(NAME ui_pointer_events COMMAND test_ui_pointer_events)
 add_test(NAME ui_scroll_snap COMMAND test_ui_scroll_snap)
 add_test(NAME ui_focus_order COMMAND test_ui_focus_order)

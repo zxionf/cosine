@@ -214,7 +214,11 @@ return app.run([&](float dt) { editor.tick(dt); });
   `front_face=eCounterClockwise`。
 - 绕序约定：`graphics::make_box` 的面从外侧看是逆时针。
 - 接口：`Renderer::draw_scene3d(Scene3D)` / `capture_scene3d(...)`；应用层只碰
-  `graphics::Scene3D`（相机 + 光照 + `MeshDraw` 列表 + 线框列表），不认识 Vulkan 类型。
+  `graphics::Scene3D`（相机 + 光照 + 网格 + 实体列表 + 线框列表），不认识 Vulkan 类型。
+- 无限网格：`Scene3D::grid` 一个 `make_grid_plane` 的大四边形 + 程序化着色器
+  （`grid.slang`）算格线与距离渐隐，写深度；先于实体面画所以能被正确遮挡。
+  它自带 `GridPush` 推送常量，但与 UI/实体面**共用** descriptor set layout
+  （`PipelineDesc::set_layout_key`），所以复用同一批描述符集。
 - 回归：`test_graphics_mesh`（CPU 网格/棱拓扑、包围盒、绕序、3D 批不被 UI 批吃掉）、
   `test_graphics_scene3d`（投影与视口占位、+Y 朝向、正面剔除）锁住这些约定。
 

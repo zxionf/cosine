@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/geom/layout_metrics.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/shapes/rectangle.hpp"
 #include "ui/paint/glyphs.hpp"

@@ -46,16 +46,33 @@ PipelineId PipelineCache::add(std::string_view key, const PipelineDesc& desc)
             .stageFlags = binding.stages
         });
     }
-    const vk::DescriptorSetLayoutCreateInfo set_layout_info{
-        .bindingCount = static_cast<uint32_t>(bindings.size()),
-        .pBindings = bindings.data()
-    };
-    item.set_layout = vk::raii::DescriptorSetLayout{context_.device(), set_layout_info};
+
+    // 共用 layout 的管线必须声明完全相同的绑定 否则绑同一批描述符集是非法操作
+    const std::string layout_key = desc.set_layout_key.empty() ? name : desc.set_layout_key;
+    if (const auto it = set_layouts_.find(layout_key); it != set_layouts_.end()) {
+        if (it->second.bindings != bindings) {
+            throw std::runtime_error("[PipelineCache] pipeline '" + name +
+                                     "' shares set layout '" + layout_key +
+                                     "' but declares different bindings");
+        }
+        item.set_layout = it->second.handle;
+    } else {
+        const vk::DescriptorSetLayoutCreateInfo set_layout_info{
+            .bindingCount = static_cast<uint32_t>(bindings.size()),
+            .pBindings = bindings.data()
+        };
+        SharedLayout shared;
+        shared.handle = std::make_shared<vk::raii::DescriptorSetLayout>(
+            vk::raii::DescriptorSetLayout{context_.device(), set_layout_info});
+        shared.bindings = bindings;
+        item.set_layout = shared.handle;
+        set_layouts_.emplace(layout_key, std::move(shared));
+    }
 
     const vk::PushConstantRange push_range{desc.push_stages, 0, desc.push_size};
     const vk::PipelineLayoutCreateInfo layout_info{
         .setLayoutCount = 1,
-        .pSetLayouts = &*item.set_layout,
+        .pSetLayouts = &**item.set_layout,
         .pushConstantRangeCount = desc.push_size > 0 ? 1u : 0u,
         .pPushConstantRanges = desc.push_size > 0 ? &push_range : nullptr
     };
@@ -92,7 +109,7 @@ const PipelineCache::Entry& PipelineCache::entry(PipelineId id) const
 
 vk::DescriptorSetLayout PipelineCache::descriptor_set_layout(PipelineId id) const
 {
-    return *entry(id).set_layout;
+    return **entry(id).set_layout;
 }
 
 const vk::raii::PipelineLayout& PipelineCache::layout(PipelineId id) const

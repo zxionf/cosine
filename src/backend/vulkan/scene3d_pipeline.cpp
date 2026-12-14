@@ -23,12 +23,8 @@ PipelineDesc scene3d_pipeline_desc()
         });
     }
 
-    desc.bindings = {
-        {.binding = 0, .type = vk::DescriptorType::eUniformBuffer,
-         .stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment},
-        {.binding = 1, .type = vk::DescriptorType::eCombinedImageSampler,
-         .stages = vk::ShaderStageFlagBits::eFragment},
-    };
+    desc.bindings = camera_and_texture_bindings();
+    desc.set_layout_key = "camera_texture";
 
     desc.push_stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
     desc.push_size = sizeof(graphics::ScenePush);
@@ -57,6 +53,40 @@ PipelineDesc scene3d_line_pipeline_desc(float line_width)
     desc.depth_bias_enable = true;
     desc.depth_bias_constant = -1.0f;
     desc.depth_bias_slope = -1.0f;
+    return desc;
+}
+
+PipelineDesc grid_pipeline_desc()
+{
+    PipelineDesc desc;
+    desc.shader = "shaders/grid.slang.spv";
+    desc.vertex_entry = "vertMain";
+    desc.fragment_entry = "fragMain";
+
+    // 复用 MeshVertex 布局（只用到 pos）
+    desc.vertices.stride = sizeof(graphics::MeshVertex);
+    for (const auto& attribute : mesh_vertex_attribute_descriptions()) {
+        desc.vertices.attributes.push_back({
+            .location = attribute.location,
+            .offset = attribute.offset,
+            .format = attribute.format
+        });
+    }
+
+    // 读相机 UBO 的 viewProj；与 UI/实体面共用描述符集布局
+    desc.bindings = camera_and_texture_bindings();
+    desc.set_layout_key = "camera_texture";
+
+    desc.push_stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
+    desc.push_size = sizeof(graphics::GridPush);
+    desc.topology = vk::PrimitiveTopology::eTriangleList;
+    desc.blend = premultiplied_alpha_blend();
+
+    // 相机可能在地面下方 所以不剔面；写深度的目的是让实体面正确遮挡网格
+    desc.cull_mode = vk::CullModeFlagBits::eNone;
+    desc.depth_test = true;
+    desc.depth_write = true;
+    desc.depth_compare = vk::CompareOp::eLessOrEqual;
     return desc;
 }
 } // namespace xel::backend::vulkan

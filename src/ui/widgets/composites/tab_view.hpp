@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/geom/layout_metrics.hpp"
 #include "ui/widgets/primitives/tab_bar.hpp"
 #include "ui/layout/layout_utils.hpp"
 #include "ui/system/uicontext.hpp"

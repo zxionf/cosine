@@ -23,12 +23,9 @@ PipelineDesc ui_pipeline_desc()
         });
     }
 
-    desc.bindings = {
-        {.binding = 0, .type = vk::DescriptorType::eUniformBuffer,
-         .stages = vk::ShaderStageFlagBits::eVertex},
-        {.binding = 1, .type = vk::DescriptorType::eCombinedImageSampler,
-         .stages = vk::ShaderStageFlagBits::eFragment},
-    };
+    desc.bindings = camera_and_texture_bindings();
+    // 与 3D 实体面、无限网格共用同一份描述符集布局
+    desc.set_layout_key = "camera_texture";
 
     desc.push_stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
     desc.push_size = sizeof(PushConstant);

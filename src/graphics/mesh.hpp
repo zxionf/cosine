@@ -27,11 +27,13 @@ static_assert(offsetof(MeshVertex, normal) == 12, "normal offset must match shad
 static_assert(offsetof(MeshVertex, color) == 24, "color offset must match shader location 2");
 static_assert(offsetof(MeshVertex, uv) == 40, "uv offset must match shader location 3");
 
+// 网格句柄的无效值（由后端分配）
+constexpr std::uint32_t kInvalidMesh = ~0u;
+
 struct Mesh
 {
     std::vector<MeshVertex> vertices;
     std::vector<std::uint32_t> indices;
-
     bool empty() const { return vertices.empty() || indices.empty(); }
     std::uint32_t triangle_count() const
     {
@@ -116,6 +118,24 @@ inline Mesh make_box(glm::vec3 half_extents)
         mesh.indices.insert(mesh.indices.end(),
                             {base + 0, base + 1, base + 2, base + 0, base + 2, base + 3});
     }
+    return mesh;
+}
+
+// y = 0 平面上的一个大四边形：无限网格的载体
+// 尺寸要远超渐隐距离 否则会看到四边形的边
+// 绕序：从 +Y 往下看是逆时针
+inline Mesh make_grid_plane(float half_extent)
+{
+    const float e = std::abs(half_extent);
+    const glm::vec3 up{0.0f, 1.0f, 0.0f};
+    Mesh mesh;
+    mesh.vertices = {
+        {.pos = {-e, 0.0f, -e}, .normal = up, .color = glm::vec4(1.0f), .uv = {0.0f, 0.0f}},
+        {.pos = {-e, 0.0f, e}, .normal = up, .color = glm::vec4(1.0f), .uv = {0.0f, 1.0f}},
+        {.pos = {e, 0.0f, e}, .normal = up, .color = glm::vec4(1.0f), .uv = {1.0f, 1.0f}},
+        {.pos = {e, 0.0f, -e}, .normal = up, .color = glm::vec4(1.0f), .uv = {1.0f, 0.0f}},
+    };
+    mesh.indices = {0, 1, 2, 0, 2, 3};
     return mesh;
 }
 

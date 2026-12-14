@@ -29,7 +29,7 @@ struct SceneCamera
 };
 static_assert(sizeof(SceneCamera) == 96, "SceneCamera layout is part of the GPU contract");
 
-constexpr std::uint32_t kInvalidMesh = ~0u;
+// 网格 id 的无效值在 mesh.hpp（kInvalidMesh）
 
 // 一台网格实例：网格 + 世界变换 + 颜色调制
 struct MeshDraw
@@ -39,11 +39,34 @@ struct MeshDraw
     glm::vec4 tint{1.0f};
 };
 
+// 无限网格的推送常量：与 src/shaders/grid.slang 的 PushConstants 一致
+struct GridPush
+{
+    glm::vec4 camera_pos{0.0f, 0.0f, 0.0f, 1.0f}; // 16
+    glm::vec4 minor_color{0.30f, 0.34f, 0.40f, 0.55f};
+    glm::vec4 major_color{0.45f, 0.50f, 0.58f, 0.85f};
+    glm::vec4 axis_color{0.42f, 0.72f, 1.00f, 1.00f};
+    float cell = 1.0f;          // 次线间距（世界单位）
+    float fade_distance = 90.0f;
+    float major_every = 10.0f;  // 每多少条次线一根主线
+    float thickness = 1.0f;     // 线宽（像素）
+};
+static_assert(sizeof(GridPush) == 80, "GridPush layout is part of the GPU contract");
+
+// 无限网格：mesh 是 make_grid_plane() 造的大四边形
+struct GridDraw
+{
+    std::uint32_t mesh = kInvalidMesh;
+    GridPush push{};
+};
+
 // 一帧的 3D 内容；相机光照默认值从左上后方打过来
 struct Scene3D
 {
     Camera camera;
     glm::vec3 light_direction{-0.45f, -0.72f, -0.52f};
+    // 顺序：网格（先画 写深度）→ 实体面 → 线框
+    GridDraw grid{};
     std::vector<MeshDraw> draws;
     // 线框：用 line-list 管线画 在 draws 之后（深度测试开、深度写关）
     std::vector<MeshDraw> lines;

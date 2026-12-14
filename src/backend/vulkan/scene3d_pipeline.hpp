@@ -14,4 +14,8 @@ PipelineDesc scene3d_pipeline_desc();
 // 着色器与实体面共用 靠 push constant 的 unlit 关闭光照
 // line_width > 1 需要 wideLines 特性
 PipelineDesc scene3d_line_pipeline_desc(float line_width = 1.0f);
+
+// 无限网格：程序化着色器 + 大四边形
+// 不剔面（四边形从上看是逆时针 但相机可能在地面下方） 深度写开以便正确遮挡
+PipelineDesc grid_pipeline_desc();
 } // namespace xel::backend::vulkan

@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -46,7 +47,8 @@ private:
     {
         std::string key;
         PipelineDesc desc;
-        vk::raii::DescriptorSetLayout set_layout = nullptr;
+        // 多条管线可能共用同一份 layout（见 PipelineDesc::set_layout_key）
+        std::shared_ptr<vk::raii::DescriptorSetLayout> set_layout;
         vk::raii::PipelineLayout layout = nullptr;
         // key = 颜色格式 << 32 | 深度格式：同一份规格在不同输出目标上各建一份
         std::unordered_map<std::uint64_t, vk::raii::Pipeline> pipelines;
@@ -63,5 +65,12 @@ private:
     std::deque<Entry> entries_;
     std::unordered_map<std::string, PipelineId> by_key_;
     std::unordered_map<std::string, vk::raii::ShaderModule> modules_;
+
+    struct SharedLayout
+    {
+        std::shared_ptr<vk::raii::DescriptorSetLayout> handle;
+        std::vector<vk::DescriptorSetLayoutBinding> bindings;
+    };
+    std::unordered_map<std::string, SharedLayout> set_layouts_;
 };
 } // namespace xel::backend::vulkan

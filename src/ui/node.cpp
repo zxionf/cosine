@@ -1,13 +1,9 @@
 #include "ui/node.hpp"
 
-#include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/line.hpp"
 #include "ui/layout/measure_child.hpp"
 #include "ui/paint/painters.hpp"
-#include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/style/widget_style.hpp"
 #include "ui/system/uicontext.hpp"
 
 #include <algorithm>
