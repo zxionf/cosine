@@ -34,6 +34,10 @@ public:
     FrameLoop(const FrameLoop&) = delete;
     FrameLoop& operator=(const FrameLoop&) = delete;
 
+    // 尺寸变了就把 swapchain 追上来（在 acquire 之前调 一帧就能到位）
+    // 返回 false 表示这一帧不能画（窗口最小化 / 已请求退出）
+    bool ensure_current();
+
     bool acquire(FrameContext& out);
 
     void present(FrameContext& frame);

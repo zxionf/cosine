@@ -1,17 +1,12 @@
 #include "renderer.hpp"
-#include "../../graphics/shapes/triangle.hpp"
-#include "../../graphics/text/font_atlas_builder.hpp"
-#include "../../graphics/shapes/rectangle.hpp"
 
 #include <chrono>
 #include <cstring>
-#include <iostream>
 #include <cmath>
 #include <stdexcept>
 #include <tuple>
 
 #include <glm/gtc/matrix_transform.hpp>
-
 
 namespace xel::backend::vulkan
 {
@@ -444,6 +439,7 @@ void Renderer::begin_frame(const FrameContext& frame, glm::vec4 clear_color)
     if (!frame_open_) return;
 
     const auto now = std::chrono::steady_clock::now();
+    ++frame_stats_.frame_count;
     if (has_last_frame_) {
         const double frame_ms = std::chrono::duration<double, std::milli>(now - last_frame_time_).count();
         frame_stats_.frame_time_ms = frame_ms;

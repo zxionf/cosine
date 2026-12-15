@@ -29,13 +29,12 @@ void SwapChain::cleanup()
     swap_chain_ = nullptr;
 }
 
-void SwapChain::recreate()
+bool SwapChain::recreate()
 {
-    // 等窗口恢复成非零尺寸 窗口已请求退出则放弃重建
-    vk::Extent2D framebuffer_extent{};
-    if (!surface_.wait_for_nonzero_extent(framebuffer_extent)) {
-        return;
-    }
+    // 最小化时尺寸为 0：建不了 swapchain 直接返回 false 让调用方跳过这一帧
+    const vk::Extent2D extent = surface_.framebuffer_extent();
+    if (extent.width == 0 || extent.height == 0) return false;
+    if (surface_.window().quit_requested()) return false;
 
     context_.device().waitIdle();
 
@@ -44,6 +43,7 @@ void SwapChain::recreate()
     create_swap_chain();
     create_image_views();
     create_depth_resources();
+    return true;
 }
 
 void SwapChain::create_swap_chain()

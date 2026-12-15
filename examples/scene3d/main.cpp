@@ -88,6 +88,7 @@ int main()
     bool exported = false;
     float elapsed = 0.0f;
 
+    app.set_overlay(&view); // 应用层 2D（HUD）交给引擎持有
     app.run([&](float dt) {
         const glm::vec2 viewport = logical_viewport(app);
         if (viewport != view.viewport()) view.set_viewport(viewport);
@@ -126,8 +127,8 @@ int main()
         view.advance(dt);
 
         // 3D 必须在 append UI 之前：批顺序就是绘制顺序
-        renderer.draw_scene3d(view.build_scene3d());
-        renderer.draw(view);
+        // 只交内容 不直接画：引擎可以在 WM_PAINT 里脱离 update 重画（实时缩放）
+        app.set_scene3d(view.build_scene3d());
 
         elapsed += dt;
         if (!export_path.empty() && !exported && elapsed >= export_delay) {

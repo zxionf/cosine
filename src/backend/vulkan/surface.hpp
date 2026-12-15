@@ -1,7 +1,6 @@
 #pragma once
 
 #include "vulkan_context.hpp"
-
 #include "platform/window.hpp"
 
 namespace xel::backend::vulkan
@@ -22,10 +21,6 @@ public:
 
     // 当前 framebuffer 尺寸 窗口最小化时可能为 0 物理尺寸
     vk::Extent2D framebuffer_extent() const;
-
-    // SwapChain 重建时需要等窗口恢复成非零尺寸；这里把「等待 + 退出检查」收在一处
-    // 返回 false 表示窗口已请求退出 调用方应放弃重建
-    bool wait_for_nonzero_extent(vk::Extent2D& out_extent) const;
 
     Window& window() { return window_; }
     const Window& window() const { return window_; }

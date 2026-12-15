@@ -11,6 +11,7 @@
 
 #include <glm/glm.hpp>
 
+#include <functional>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -57,6 +58,12 @@ public:
     void hide();
     bool key_down(event::KeyCode key) const override;
 
+    // 窗口内容需要重画（WM_PAINT）时触发
+    // Windows 拖动边框缩放时 DefWindowProc 会进入自己的模态循环 主循环拿不回控制权，
+    // 只有这个回调能在拖动期间被调到 —— 实时缩放的唯一入口
+    using RefreshHandler = std::function<void()>;
+    void set_refresh_handler(RefreshHandler handler) { refresh_handler_ = std::move(handler); }
+
     enum class Cursor
     {
         Arrow,
@@ -84,6 +91,7 @@ private:
     int width_;
     int height_;
     bool framebuffer_resized_ = false;
+    RefreshHandler refresh_handler_;
     graphics::DisplayScale scale_{};
 
     std::string window_name_;

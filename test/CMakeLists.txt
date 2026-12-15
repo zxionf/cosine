@@ -321,6 +321,10 @@ target_link_libraries(test_graphics_scene3d PRIVATE cosine_app)
 add_executable(test_graphics_texture test_graphics_texture.cpp)
 target_link_libraries(test_graphics_texture PRIVATE cosine_app)
 
+# 拖动缩放的实时重画契约：update 与绘制解耦 + WM_PAINT 重画 需要窗口与 Vulkan
+add_executable(test_window_resize_repaint test_window_resize_repaint.cpp)
+target_link_libraries(test_window_resize_repaint PRIVATE cosine_app)
+
 # 样式快照安全网（UI-38）：语义断言进 ctest；像素/哈希部分无 Vulkan 时自行 skip
 add_executable(test_ui_style_snapshot test_ui_style_snapshot.cpp)
 target_link_libraries(test_ui_style_snapshot PRIVATE cosine_app)
@@ -607,6 +611,7 @@ add_test(NAME ui_style_snapshot COMMAND test_ui_style_snapshot)
 add_test(NAME ui_render_snapshot COMMAND test_ui_render_snapshot)
 add_test(NAME graphics_scene3d COMMAND test_graphics_scene3d)
 add_test(NAME graphics_texture COMMAND test_graphics_texture)
+add_test(NAME window_resize_repaint COMMAND test_window_resize_repaint)
 add_test(NAME multi_window COMMAND test_multi_window)
 add_test(NAME example_cube COMMAND test_example_cube)
 add_test(NAME example_scene3d COMMAND test_example_scene3d)

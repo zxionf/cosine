@@ -84,14 +84,27 @@ tools/          mtsdf_gen（开发期工具，不参与运行时；依赖 msdfge
 ```
 xel::Application app{{1280, 840, "cosine"}};   // window / vulkan / renderer / ui 全部私有成员
 editor = ...(app.ui().root(), app.ui().uisys(), app.gfx())
-return app.run([&](float dt) { editor.tick(dt); });
+app.set_overlay(&hud);                        // 应用层 2D 内容（一次）
+return app.run([&](float dt) { editor.tick(dt); app.set_scene3d(scene); });
 ```
 
-- `run(frame)` 每帧：`poll_events()` → `gfx().begin(主题背景)` → `frame(dt)` → `ui().tick(dt)` → `gfx().draw(ui().root())` → `gfx().end()`；
+- **update 只改状态 不画**：每帧要画的东西（`set_scene3d` / `set_overlay`）是
+  引擎持有的状态，绘制在 `render_window()` 里做。这是拖动缩放能实时刷新的前提 ——
+  Windows 的 `DefWindowProc` 在拖动边框时会进入自己的模态循环，`glfwPollEvents()`
+  拿不回控制权，只有窗口的 `WM_PAINT` 能在拖动期间被派到 →
+  引擎在那里面用**上一帧的状态**重画一帧（`dt = 0` 不跑 update 回调）。
+- `run(update)` 每轮：`poll_events()` → `update(dt)`（每轮一次）→ 每个窗口 `render_window()`；
+  `render_window` = `ensure_current()`（尺寸变了先重建 swapchain）→ `acquire` →
+  `begin_frame` → 3D → 应用层 2D → `ui().tick(dt)` → `draw(ui().root())` → `end_frame` → `present`；
   `dt` 取上一帧耗时并夹到 [0, 0.1]；`COSINE_EXIT_AFTER` 在 `run()` 内统一处理，退出前 `device().waitIdle()`。
-- 对外只有窄接口：`ui()`（UiRuntime）、`gfx()`（RenderBackend，含图片槽上传）、`renderer()`（Vulkan 专用：管线/帧循环等调试入口）、`window()`；数据成员全部私有。
+- 拖动缩放：`Window::set_refresh_handler`（GLFW `glfwSetWindowRefreshCallback`）→
+  `Application::refresh_window` → `render_window(dt = 0)`；有 `rendering` 标志防重入。
+  最小化（尺寸 0）时 `SwapChain::recreate()` 返回 false 直接跳过该帧 不内部泵事件。
+- 对外只有窄接口：`ui()`（UiRuntime）、`gfx()`（RenderBackend，含纹理上传）、`renderer()`（Vulkan 专用：管线/帧循环等调试入口）、`window()`；数据成员全部私有。
 - `save_png(path, w, h)`：固定逻辑尺寸离屏导出（内部 `capture` + `write_png`），examples 的导出分支共用它。
 - 由此全仓只有 **1 份主循环**（在 `Application::run`）；examples 只写建树 + 每帧回调。
+- 回归：`test_window_resize_repaint`（update 不画也能出内容、`clear_scene3d` 真的去掉 3D 批、
+  尺寸变化后不跑主循环也会重画一帧）。
 
 ## UI 架构
 

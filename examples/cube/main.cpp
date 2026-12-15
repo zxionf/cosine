@@ -67,6 +67,7 @@ int main()
     bool exported = false;
     float elapsed = 0.0f;
 
+    app.set_overlay(&scene); // 应用层 2D（HUD）交给引擎持有
     app.run([&](float dt) {
         // 视口跟随窗口尺寸：DPI 或 resize 后投影的 aspect 才对
         const glm::vec2 viewport = logical_viewport(app);
@@ -101,9 +102,9 @@ int main()
 
         scene.set_fps(static_cast<float>(app.gfx().stats().fps));
         scene.advance(dt);
-        // 3D 必须在 append UI 之前：批顺序就是绘制顺序 深度测试只在 3D 阶段有意义
-        if (scene.gpu()) app.renderer().draw_scene3d(scene.build_scene3d());
-        app.renderer().draw(scene);
+        // 只交内容 不直接画：引擎可以在 WM_PAINT 里脱离 update 重画（实时缩放）
+        if (scene.gpu()) app.set_scene3d(scene.build_scene3d());
+        else app.clear_scene3d();
 
         elapsed += dt;
         if (!export_path.empty() && !exported && elapsed >= export_delay) {

@@ -1,9 +1,5 @@
 #include "window.hpp"
 
-#include <algorithm>
-#include <stdexcept>
-#include <iostream>
-
 namespace xel::backend
 {
 namespace
@@ -174,6 +170,12 @@ Window* Window::from_glfw(GLFWwindow* window)
 void Window::init_callbacks()
 {
     glfwSetWindowUserPointer(window_, this);
+
+    // 拖动缩放期间主循环被模态循环阻塞 只有这个回调能被调到
+    glfwSetWindowRefreshCallback(window_, [](GLFWwindow* w) {
+        Window* self = from_glfw(w);
+        if (self != nullptr && self->refresh_handler_) self->refresh_handler_();
+    });
 
     glfwSetFramebufferSizeCallback(window_, [](GLFWwindow* w, int width, int height) {
         from_glfw(w)->on_framebuffer_size(width, height);

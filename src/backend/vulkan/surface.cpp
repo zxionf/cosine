@@ -24,16 +24,4 @@ vk::Extent2D Surface::framebuffer_extent() const
         height > 0 ? static_cast<uint32_t>(height) : 0u
     };
 }
-
-bool Surface::wait_for_nonzero_extent(vk::Extent2D& out_extent) const
-{
-    vk::Extent2D extent{};
-    while ((extent.width == 0 || extent.height == 0) && !window_.quit_requested()) {
-        glfwWaitEventsTimeout(0.01);
-        extent = framebuffer_extent();
-    }
-    if (window_.quit_requested()) return false;
-    out_extent = extent;
-    return true;
-}
 } // namespace xel::backend::vulkan

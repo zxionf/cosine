@@ -97,6 +97,10 @@ void Application::finish_instance(WindowInstance& inst)
     const auto extent = window->get_extent();
     ui.set_viewport({static_cast<float>(extent.width), static_cast<float>(extent.height)});
     apply_display_scale(inst);
+
+    // WM_PAINT 入口：只能捕获对象地址（unique_ptr 里的 WindowInstance 地址稳定）
+    WindowInstance* self = &inst;
+    inst.window->set_refresh_handler([this, self]() { refresh_window(*self); });
 }
 
 WindowHandle Application::create_window(Options options)
@@ -186,18 +190,42 @@ void Application::poll_events()
     }
 }
 
+void Application::sync_viewport(WindowInstance& inst)
+{
+    if (!inst.window->has_pending_viewport()) return;
+    inst.ui->set_viewport(inst.window->take_viewport());
+}
+
 void Application::poll_events(WindowInstance& inst)
 {
     inst.window->poll();
     for (const auto& event : inst.window->events()) inst.ui->dispatch(event);
     if (!inst.window->has_pending_viewport()) return;
 
-    inst.ui->set_viewport(inst.window->take_viewport());
+    sync_viewport(inst);
     const float dpr = inst.window->framebuffer_scale().first;
     if (dpr > 0.0f && dpr != inst.scale.dpr) {
         inst.scale = inst.scale.with_dpr(dpr);
         apply_display_scale(inst);
     }
+}
+
+void Application::set_scene3d(const graphics::Scene3D& scene, WindowHandle handle)
+{
+    if (!valid(handle)) return;
+    instance(handle).content_scene = scene;
+}
+
+void Application::clear_scene3d(WindowHandle handle)
+{
+    if (!valid(handle)) return;
+    instance(handle).content_scene.reset();
+}
+
+void Application::set_overlay(const graphics::Drawable* overlay, WindowHandle handle)
+{
+    if (!valid(handle)) return;
+    instance(handle).content_overlay = overlay;
 }
 
 float Application::frame_dt(const WindowInstance& inst) const
@@ -206,7 +234,43 @@ float Application::frame_dt(const WindowInstance& inst) const
     return std::clamp(seconds, 0.0f, 0.1f);
 }
 
-int Application::run(const FrameFn& frame)
+void Application::render_window(WindowInstance& inst, float dt)
+{
+    if (inst.closed || inst.rendering) return;
+    inst.rendering = true;
+    struct Guard
+    {
+        bool& flag;
+        ~Guard() { flag = false; }
+    } guard{inst.rendering};
+
+    // 窗口尺寸可能在两次 poll 之间变了（拖动缩放期间只会走 refresh 路径）
+    sync_viewport(inst);
+
+    // 尺寸变了先跟上 否则 acquire 会直接 out-of-date 白丢一帧
+    if (!inst.frame_loop->ensure_current()) return;
+
+    backend::vulkan::FrameContext frame_ctx;
+    if (!inst.frame_loop->acquire(frame_ctx)) return;
+
+    inst.renderer->begin_frame(frame_ctx, inst.ui->context()->theme().window_bg);
+    // 绘制顺序：3D → 应用层 2D → UI（调用顺序 = 画的顺序）
+    if (inst.content_scene.has_value()) inst.renderer->draw_scene3d(*inst.content_scene);
+    if (inst.content_overlay != nullptr) inst.renderer->draw(*inst.content_overlay);
+    inst.ui->tick(dt);
+    inst.renderer->draw(inst.ui->root());
+    inst.renderer->end_frame(frame_ctx);
+    inst.frame_loop->present(frame_ctx);
+}
+
+void Application::refresh_window(WindowInstance& inst)
+{
+    // 从 modal 循环里被调（WM_PAINT）：只重画 不跑 update 也不消费输入
+    if (inst.closed || inst.rendering) return;
+    render_window(inst, 0.0f);
+}
+
+int Application::run(const FrameFn& update)
 {
     const float exit_after = exit_after_from_env();
     float total_time = 0.0f;
@@ -214,7 +278,7 @@ int Application::run(const FrameFn& frame)
     while (!quit_requested()) {
         poll_events();
 
-        bool frame_called = false;
+        bool updated = false;
         float frame_dt_seconds = 0.0f;
 
         for (auto& w : windows_) {
@@ -231,22 +295,14 @@ int Application::run(const FrameFn& frame)
                 continue;
             }
 
-            backend::vulkan::FrameContext frame_ctx;
-            if (!w->frame_loop->acquire(frame_ctx)) continue;
-
-            w->renderer->begin_frame(frame_ctx, w->ui->context()->theme().window_bg);
             const float dt = frame_dt(*w);
-
-            if (!frame_called) {
+            // update 每轮只调一次（主窗口 dt）；它只改状态 不负责画
+            if (!updated) {
                 frame_dt_seconds = dt;
-                if (frame) frame(dt);
-                frame_called = true;
+                if (update) update(dt);
+                updated = true;
             }
-            w->ui->tick(dt);
-
-            w->renderer->draw(w->ui->root());
-            w->renderer->end_frame(frame_ctx);
-            w->frame_loop->present(frame_ctx);
+            render_window(*w, dt);
         }
 
         total_time += frame_dt_seconds;

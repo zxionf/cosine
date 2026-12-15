@@ -71,6 +71,7 @@ void Demo::upload_demo_images()
 
 void Demo::run()
 {
+    app_->set_overlay(&canvas_); // 应用层 2D 内容交给引擎持有
     app_->run([this](float dt) { frame(dt); });
 }
 
@@ -204,8 +205,6 @@ void Demo::frame(float dt)
                  HudInfo{stats.fps, stats.frame_time_ms, stats.draw.draw_calls, stats.draw.vertices,
                          app_->ui_scale()});
     }
-    app_->renderer().draw(canvas_);
-
     export_png();
 }
 

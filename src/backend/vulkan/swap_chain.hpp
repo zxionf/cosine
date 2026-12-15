@@ -22,7 +22,10 @@ public:
     vk::Image depth_image(uint32_t index) const { return *depth_[index].image; }
     vk::ImageView depth_view(uint32_t index) const { return *depth_[index].view; }
 
-    void recreate();
+    // 重建 swapchain（含 image view 与逐图深度）
+    // 窗口缩到 0 尺寸（最小化）或已请求退出时不建 返回 false
+    // 不在这里等窗口恢复：内部嵌套泵事件会与消息循环重入
+    bool recreate();
     void cleanup();
 
     // 帧时序用的窗口状态转发

@@ -1,7 +1,11 @@
 # 示例（examples/）
 
-示例是 `Application` 的最小外壳：**建树 + `app.run(每帧回调)`**，主循环只在
+示例是 `Application` 的最小外壳：**建树 + `app.set_overlay()` + `app.run(每帧回调)`**，主循环只在
 `Application::run()` 里存在一份。构建产物在 `build/examples/`。
+
+> 回调只改状态不画：3D 用 `app.set_scene3d(scene)` 交给引擎（每帧），
+> 2D 叠加层用 `app.set_overlay(&hud)`（一次）。
+> 这样引擎能脱离回调重画（拖动缩放时 Windows 的 `WM_PAINT` 路径）—— 详见 `SPEC.md`。
 
 ```bash
 cmake --build build -j

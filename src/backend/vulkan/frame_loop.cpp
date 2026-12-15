@@ -30,6 +30,15 @@ void FrameLoop::recreate_render_finished_semaphores()
     }
 }
 
+bool FrameLoop::ensure_current()
+{
+    if (swap_chain_.window_quit_requested()) return false;
+    if (!swap_chain_.take_resize_flag()) return true;
+    if (!swap_chain_.recreate()) return false;
+    recreate_render_finished_semaphores();
+    return true;
+}
+
 bool FrameLoop::acquire(FrameContext& out)
 {
     auto fence_result = context_.device().waitForFences(*in_flight_fences_[frame_index_], vk::True, UINT64_MAX);
@@ -41,8 +50,7 @@ bool FrameLoop::acquire(FrameContext& out)
         UINT64_MAX, *image_available_[frame_index_], nullptr);
 
     if (result == vk::Result::eErrorOutOfDateKHR) {
-        swap_chain_.recreate();
-        if (swap_chain_.window_quit_requested()) return false;
+        if (!swap_chain_.recreate()) return false;
         recreate_render_finished_semaphores();
         return false;
     }
@@ -93,10 +101,7 @@ void FrameLoop::present(FrameContext& frame)
     if ((result == vk::Result::eSuboptimalKHR) ||
         (result == vk::Result::eErrorOutOfDateKHR) ||
         swap_chain_.take_resize_flag()) {
-        swap_chain_.recreate();
-        if (!swap_chain_.window_quit_requested()) {
-            recreate_render_finished_semaphores();
-        }
+        if (swap_chain_.recreate()) recreate_render_finished_semaphores();
     } else {
         // presentKHR 除了 eSuccess 外只会抛异常 不会返回其他成功码
         assert(result == vk::Result::eSuccess);

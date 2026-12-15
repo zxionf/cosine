@@ -109,6 +109,7 @@ int main()
 
     bool pan_modifier = false;
 
+    app.set_overlay(&scene); // 应用层 2D（HUD）交给引擎持有
     app.run([&](float dt) {
         const glm::vec2 viewport = logical_viewport(app);
         if (viewport != scene.viewport()) scene.set_viewport(viewport);
@@ -152,8 +153,8 @@ int main()
         }
 
         scene.set_fps(static_cast<float>(app.gfx().stats().fps));
-        renderer.draw_scene3d(scene.build_scene3d());
-        renderer.draw(scene);
+        // 只交内容 不直接画：引擎可以在 WM_PAINT 里脱离 update 重画（实时缩放）
+        app.set_scene3d(scene.build_scene3d());
 
         elapsed += dt;
         if (!export_path.empty() && !exported && elapsed >= export_delay) {
