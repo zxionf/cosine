@@ -455,6 +455,40 @@ COSINE_SCENE3D_WIRE=1 COSINE_EXPORT_PNG=... ./build/examples/scene3d   # 强制�
 
 ---
 
+## node_editor — 节点编辑器（Blender 风格）
+
+纯 2D 示例：一个**单控件**节点图画布（1 个 `Node` 子类）+ 一套纯数据的图模型。
+
+```text
+examples/node_editor/
+├── graph.{hpp,cpp}    节点定义 / 端口 / 连线 / 求值（无 UI 无 GPU 可单测）
+├── node_canvas.{hpp,cpp}  画布：世界 ↔ 视图换算 + 绘制 + 全部交互
+├── menu.hpp           右键菜单项组装（画布只上报位置与命中）
+└── main.cpp           初始图：渐变 + 颜色 → 混合（系数来自数值）→ 预览
+```
+
+- **数据与视图分离**：`Graph` 只有 `nodes` / `links` 两个数组；`node_layout()` 是绘制与命中共用的唯一几何来源。
+- **类型化端口**：`Float` / `Color` 两种。`connect()` 校验端口存在、类型一致、禁止自连；一个输入口只保留一条线。
+- **求值**：`evaluate_output()` 按 uv 递归求值（`Checker` / `Gradient` 直接读 uv），带记忆表；
+  遇到环返回洋红而不是死循环。`Preview` 节点对 16×16 采样点求值画成预览板。
+- **绘制**：连线是三次贝塞尔采样后按切线生成带状网格（不会在折点断裂）；
+  网格线随缩放自适应格距；节点标题条 = 圆角矩形 + 底色盖掉下半段圆角。
+- **视图变换**只有 `to_view()` / `to_world()` 两个函数，缩放时保持光标下的世界点不动。
+
+交互：左键拖节点（`Shift` 点选） / 拖插口拉线 / **从已连线的输入口拖出 = 摘下来改接** /
+左键拖空白框选 / 中键平移 / 滚轮以光标为锚点缩放 / 右键加节点（命中节点时先给删除项）/
+`Delete` 删除选中 / `F`、`Home` 框全 / `Ctrl+A` 全选。
+
+```bash
+./build/examples/node_editor
+COSINE_EXIT_AFTER=2 ./build/examples/node_editor                        # 冒烟
+COSINE_EXPORT_PNG=/tmp/nodes.png ./build/examples/node_editor          # 离屏导出
+```
+
+图模型 + 画布交互（拖节点 / 连线 / 改接 / 框选 / 缩放锚点 / 删节点 / 右键上报）由 `test_example_node_editor` 锁住，不需要 GPU。
+
+---
+
 ## 构建与冒烟速查
 
 ```bash
@@ -462,7 +496,7 @@ COSINE_SCENE3D_WIRE=1 COSINE_EXPORT_PNG=... ./build/examples/scene3d   # 强制�
 cmake --build build -j
 
 # 逐个冒烟（正常退出 + 校验错误计数）
-for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d multi_window moss; do
+for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor multi_window moss; do
   (cd build/examples && COSINE_EXIT_AFTER=2 ./$ex 2>&1 \
      | grep -Ei 'VUID-|validation (error|warning)' && echo "$ex: 有校验问题" || echo "$ex: ok")
 done

@@ -171,6 +171,15 @@ add_executable(test_example_city test_example_city.cpp)
 target_include_directories(test_example_city PRIVATE ${PROJECT_SOURCE_DIR}/examples/city)
 target_link_libraries(test_example_city PRIVATE cosine_graphics)
 
+# 示例 node_editor 的图模型 + 画布交互（不含 GPU）
+add_executable(test_example_node_editor
+    test_example_node_editor.cpp
+    ${PROJECT_SOURCE_DIR}/examples/node_editor/graph.cpp
+    ${PROJECT_SOURCE_DIR}/examples/node_editor/node_canvas.cpp
+)
+target_include_directories(test_example_node_editor PRIVATE ${PROJECT_SOURCE_DIR}/examples/node_editor)
+target_link_libraries(test_example_node_editor PRIVATE cosine_ui)
+
 add_executable(test_display_scale test_display_scale.cpp)
 target_link_libraries(test_display_scale PRIVATE cosine_text)
 
@@ -464,6 +473,7 @@ set(COSINE_TEST_TARGETS
     test_example_cube
     test_example_scene3d
     test_example_city
+    test_example_node_editor
     test_ui_demo
     test_ui_transition
     test_ui_style_snapshot
@@ -616,6 +626,7 @@ add_test(NAME multi_window COMMAND test_multi_window)
 add_test(NAME example_cube COMMAND test_example_cube)
 add_test(NAME example_scene3d COMMAND test_example_scene3d)
 add_test(NAME example_city COMMAND test_example_city)
+add_test(NAME example_node_editor COMMAND test_example_node_editor)
 add_test(NAME ui_pointer_events COMMAND test_ui_pointer_events)
 add_test(NAME ui_scroll_snap COMMAND test_ui_scroll_snap)
 add_test(NAME ui_focus_order COMMAND test_ui_focus_order)

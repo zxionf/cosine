@@ -102,6 +102,22 @@ endif()
 add_dependencies(city shaders copy_assets)
 cosine_apply_sanitizers(city)
 
+# node_editor：Blender 风格节点编辑器
+add_executable(node_editor
+    node_editor/main.cpp
+    node_editor/graph.cpp
+    node_editor/node_canvas.cpp
+)
+target_link_libraries(node_editor PRIVATE cosine_app)
+target_include_directories(node_editor PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/node_editor
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(node_editor PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(node_editor shaders copy_assets)
+cosine_apply_sanitizers(node_editor)
+
 # shading：调试着色演示（法线 / 深度 / uv 可视化）
 add_executable(shading
     shading/main.cpp
