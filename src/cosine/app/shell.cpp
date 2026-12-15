@@ -14,11 +14,11 @@
 namespace xel::editor
 {
 Shell::Shell(ui::UIRoot& root, Document& document, const ActionMap& actions, ShellLayout layout,
-             const graphics::SdfAtlas* icons, int icon_slot,
+             const graphics::SdfAtlas* icons, graphics::TextureHandle icon_texture,
              const std::vector<std::string>& recent_files,
              std::function<void(const std::string&)> open_recent)
     : root_(&root), document_(&document), actions_(&actions), icon_atlas_(icons),
-      icon_slot_(icon_slot), recent_files_(recent_files), open_recent_(std::move(open_recent))
+      icon_texture_(icon_texture), recent_files_(recent_files), open_recent_(std::move(open_recent))
 {
     build();
     apply_layout(layout);
@@ -165,7 +165,7 @@ void Shell::build_toolbar()
     auto add = [&toolbar, this](const std::string& id, const std::string& icon) {
         const Action* action = actions_ != nullptr ? actions_->find(id) : nullptr;
         if (action == nullptr) return;
-        auto button = std::make_unique<ToolButton>(icon_atlas_, icon_slot_, icon, action->label,
+        auto button = std::make_unique<ToolButton>(icon_atlas_, icon_texture_, icon, action->label,
                                                    action->run);
         if (id == "play.toggle") {
             button->set_label("Pause");

@@ -1,6 +1,6 @@
 // MTSDF 图集图标的端到端验证（需要 GPU）
 //
-// 链路：PNG+JSON → SdfAtlas → upload_texture（图片槽）→ kind=3 quad →
+// 链路：PNG+JSON → SdfAtlas → create_texture（图片槽）→ kind=3 quad →
 //       fragment 里 median(RGB) 重建距离 → 1px 过渡
 //
 // 断言的是「与分辨率无关」：同一图标画 32px 与 128px 边缘覆盖率曲线形状一致
@@ -39,7 +39,7 @@ void check(bool condition, const std::string& name, const std::string& detail = 
 class IconDrawable final : public xel::graphics::Drawable
 {
 public:
-    IconDrawable(int slot, glm::vec4 uv, glm::vec4 rect, float px_range, float outline_px = 0.0f)
+    IconDrawable(xel::graphics::TextureHandle slot, glm::vec4 uv, glm::vec4 rect, float px_range, float outline_px = 0.0f)
     : slot_{slot}, uv_{uv}, rect_{rect}, px_range_{px_range}, outline_px_{outline_px}
     {}
 
@@ -49,13 +49,13 @@ public:
                                        px_range_, outline_px_);
     }
 
-    xel::graphics::TextureSlot texture_slot() const override
+    xel::graphics::TextureHandle texture() const override
     {
-        return xel::graphics::TextureSlot::Texture;
+        return xel::graphics::kFontTexture;
     }
 
 private:
-    int slot_;
+    xel::graphics::TextureHandle slot_;
     glm::vec4 uv_;
     glm::vec4 rect_;
     float px_range_;
@@ -113,11 +113,12 @@ int main()
 
     xel::Application app{{320, 320, "sdf icon"}};
 
-    // SDF 图集放最后一个图片槽 避免和业务图片抢号
-    const int slot = static_cast<int>(xel::graphics::kMaxImageSlots) - 1;
-    check(app.renderer().upload_texture(static_cast<uint32_t>(slot), atlas.width(), atlas.height(),
-                                        atlas.pixels().data()),
-          "atlas uploads to an image slot");
+    // 图标图集占一个普通图片槽（句柄由后端分配 不再抢号）
+    const auto slot = app.renderer().create_texture(
+        static_cast<std::uint32_t>(atlas.width()), static_cast<std::uint32_t>(atlas.height()),
+        atlas.pixels().data(), xel::graphics::TextureFormat::Srgb,
+        xel::graphics::TextureWrap::Clamp);
+    check(slot != xel::graphics::kNoTexture, "atlas uploads to an image slot");
 
     const auto render = [&](int size) {
         IconDrawable drawable(slot, uv, {0.0f, 0.0f, static_cast<float>(size),

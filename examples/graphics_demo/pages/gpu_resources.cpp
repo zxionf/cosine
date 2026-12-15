@@ -13,8 +13,8 @@ namespace gdemo::pages
 {
 namespace
 {
-constexpr uint32_t kWhiteSlot = static_cast<uint32_t>(graphics::TextureSlot::White);
-constexpr uint32_t kFontSlot = static_cast<uint32_t>(graphics::TextureSlot::Texture);
+constexpr uint32_t kWhiteSlot = graphics::kWhiteSlot;
+constexpr uint32_t kFontSlot = graphics::kFontSlot;
 
 std::string size_text(const graphics::TextureResource& resource)
 {
@@ -79,7 +79,7 @@ void draw_card(Canvas& c, const graphics::TextureResource& resource, glm::vec2 o
     const glm::vec2 preview{origin.x + 75.0f, origin.y + 52.0f};
     const glm::vec2 preview_size{200.0f, 200.0f};
     c.rect(preview, preview_size, kBackdrop);
-    c.image(preview, preview_size, resource.slot);
+    c.image(preview, preview_size, resource.handle);
     c.outline(preview, preview_size, 1.0f, kMuted);
     c.text({origin.x + 14.0f, origin.y + 262.0f}, 13.0f, caption, kMuted);
 }
@@ -118,7 +118,8 @@ void draw_previews(Canvas& c, std::span<const graphics::TextureResource> texture
     const auto* uploaded = find_first_image(textures, true);
     const auto* empty = find_first_image(textures, false);
     if (uploaded != nullptr) {
-        draw_card(c, *uploaded, {100.0f, -90.0f}, "程序上传的图片：走 image_slot(i) → 槽 2..15");
+        draw_card(c, *uploaded, {100.0f, -90.0f},
+                  "程序上传的图片：句柄由后端分配 → 槽 3..255");
     } else if (empty != nullptr) {
         draw_card(c, *empty, {100.0f, -90.0f}, "没有上传图片：图片槽都采样 8×8 棋盘占位");
     }
@@ -143,15 +144,16 @@ void draw_summary(Canvas& c, std::span<const graphics::TextureResource> textures
     }
 
     c.text({100.0f, 220.0f}, 16.0f,
-           "常驻 " + std::to_string(resident) + "/" + std::to_string(textures.size()) +
-               " 个纹理槽 · 合计 " + bytes_text(total_bytes) + " · 用户图片 " +
-               std::to_string(images) + "/" + std::to_string(graphics::kMaxImageSlots) + " 张",
+           "占用 " + std::to_string(resident) + " 个纹理槽（共 " +
+               std::to_string(graphics::kMaxTextureSlots) + "）· 合计 " +
+               bytes_text(total_bytes) + " · 用户图片 " + std::to_string(images) + "/" +
+               std::to_string(graphics::kMaxImageSlots) + " 张",
            kInk);
     c.text({100.0f, 248.0f}, 14.0f,
-           "槽号进批次键：换槽 = 换 batch。图片用 graphics::image_slot(i) 映射到 2..15，槽不够时夹到最后一张。",
+           "槽号进批次键：换槽 = 换 batch。一个描述符集装下 256 个槽 着色器按 push constant 的序号动态索引。",
            kMuted);
     c.text({100.0f, 272.0f}, 14.0f,
-           "上传走 RenderBackend/Renderer::upload_texture(i, w, h, RGBA8)；未上传的槽采样 8×8 占位，不会读到脏数据。",
+           "句柄 = 世代 + 槽号：槽回收后旧句柄会失效 渲染落到占位棋盘 不会画成另一张图。",
            kMuted);
 }
 } // namespace

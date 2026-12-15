@@ -115,7 +115,7 @@ public:
     graphics::Scene3D build_scene3d() const;
 
     void append_to(graphics::DrawList& list) const override;
-    graphics::TextureSlot texture_slot() const override { return graphics::TextureSlot::White; }
+    graphics::TextureHandle texture() const override { return graphics::kWhiteTexture; }
 
 private:
     void draw_wireframe(graphics::DrawList& list, const std::vector<ProjectedFace>& faces) const;

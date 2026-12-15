@@ -409,9 +409,12 @@ void test_scene_gpu_resource_page()
     camera.fit({1280.0f, 840.0f}, gdemo::kContentSize);
 
     const std::vector<xel::graphics::TextureResource> textures{
-        {.slot = 0, .name = "白", .width = 1, .height = 1, .resident = true},
-        {.slot = 1, .name = "字体图集", .width = 1024, .height = 1024, .resident = true},
-        {.slot = 2, .name = "image 0", .width = 512, .height = 512, .resident = true},
+        {.slot = 0, .handle = xel::graphics::kWhiteTexture, .name = "白", .width = 1,
+         .height = 1, .resident = true},
+        {.slot = 1, .handle = xel::graphics::kFontTexture, .name = "字体图集", .width = 1024,
+         .height = 1024, .resident = true},
+        {.slot = 3, .handle = xel::graphics::image_handle(0), .name = "image 0", .width = 512,
+         .height = 512, .resident = true},
     };
 
     gdemo::SceneOptions options;
@@ -425,9 +428,11 @@ void test_scene_gpu_resource_page()
     gdemo::draw_scene(ctx);
     check(canvas.vertex_count() > 0, "gpu page: draws the resource table and previews");
 
-    std::set<uint32_t> slots;
-    for (const auto& batch : canvas.batches()) slots.insert(batch.texture_slot);
-    check(slots.count(0) > 0 && slots.count(1) > 0 && slots.count(2) > 0,
+    std::set<xel::graphics::TextureHandle> handles;
+    for (const auto& batch : canvas.batches()) handles.insert(batch.texture);
+    check(handles.count(xel::graphics::kWhiteTexture) > 0 &&
+              handles.count(xel::graphics::kFontTexture) > 0 &&
+              handles.count(xel::graphics::image_handle(0)) > 0,
           "gpu page: previews sample the slots they describe");
 
     // 没后端资源时仍能构建（只画说明） 不会崩
@@ -471,7 +476,7 @@ void test_scene_font_atlas_page()
     bool samples_atlas = false;
     for (const auto& batch : canvas.batches()) {
         const auto slot = static_cast<uint32_t>(xel::graphics::TextureSlot::Texture);
-        if (batch.texture_slot == slot) samples_atlas = true;
+        if (batch.texture == slot) samples_atlas = true;
     }
     check(samples_atlas, "font page: previews sample the font atlas slot");
 

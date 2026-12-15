@@ -23,7 +23,7 @@ model::Easing next_easing(model::Easing easing)
 // 菱形关键帧
 void append_diamond(graphics::DrawList& list, glm::vec2 center, float radius, glm::vec4 color)
 {
-    list.set_texture_slot(static_cast<uint32_t>(graphics::TextureSlot::White));
+    list.set_texture(graphics::kWhiteTexture);
     auto& batch = list.batch();
     const glm::vec4 premultiplied{color.r * color.a, color.g * color.a, color.b * color.a,
                                   color.a};

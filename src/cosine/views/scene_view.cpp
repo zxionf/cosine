@@ -25,9 +25,9 @@ float clamp_zoom(float zoom)
 }
 
 void append_rotated_quad(graphics::DrawList& list, glm::vec2 top_left, glm::vec2 size, float angle,
-                         glm::vec4 color, uint32_t slot, glm::vec4 uv)
+                         glm::vec4 color, graphics::TextureHandle texture, glm::vec4 uv)
 {
-    list.set_texture_slot(slot);
+    list.set_texture(texture);
     auto& batch = list.batch();
     const glm::vec4 premultiplied{color.r * color.a, color.g * color.a, color.b * color.a,
                                   color.a};
@@ -57,7 +57,7 @@ void append_rotated_rect(graphics::DrawList& list, glm::vec2 top_left, glm::vec2
 {
     const glm::vec2 white = graphics::kWhiteUv;
     append_rotated_quad(list, top_left, size, angle, color,
-                        static_cast<uint32_t>(graphics::TextureSlot::White),
+                        graphics::kWhiteTexture,
                         glm::vec4{white.x, white.y, white.x, white.y});
 }
 
@@ -330,12 +330,13 @@ void SceneView::draw_node(graphics::DrawList& list, scene::NodeId id, const Worl
                 break;
             }
 
-            const uint32_t slot = graphics::image_slot(node->texture_id - 1);
+            // node->texture_id 就是纹理句柄（世代 + 槽号）
+            const graphics::TextureHandle texture = node->texture_id;
             const glm::vec4 uv{0.0f, 0.0f, 1.0f, 1.0f};
             if (rotated) {
-                append_rotated_quad(list, screen, size, world.rotation, node->color, slot, uv);
+                append_rotated_quad(list, screen, size, world.rotation, node->color, texture, uv);
             } else {
-                graphics::Sprite{screen.x, screen.y, size.x, size.y, slot, node->color, uv}
+                graphics::Sprite{screen.x, screen.y, size.x, size.y, texture, node->color, uv}
                     .append_to(list);
             }
             break;

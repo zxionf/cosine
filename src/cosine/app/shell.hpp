@@ -43,7 +43,7 @@ class Shell
 {
 public:
     Shell(ui::UIRoot& root, Document& document, const ActionMap& actions, ShellLayout layout,
-          const graphics::SdfAtlas* icons, int icon_slot,
+          const graphics::SdfAtlas* icons, graphics::TextureHandle icon_texture,
           const std::vector<std::string>& recent_files,
           std::function<void(const std::string&)> open_recent);
     ~Shell();
@@ -80,7 +80,7 @@ private:
     Document* document_ = nullptr;
     const ActionMap* actions_ = nullptr;
     const graphics::SdfAtlas* icon_atlas_ = nullptr;
-    int icon_slot_ = -1;
+    graphics::TextureHandle icon_texture_ = graphics::kNoTexture;
     std::vector<std::string> recent_files_;
     std::function<void(const std::string&)> open_recent_;
 

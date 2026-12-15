@@ -44,7 +44,7 @@ public:
     }
     const std::string& source() const { return source_; }
 
-    // 纹理句柄：图片槽索引 + 1（与 scene::Node::texture_id、TextureCache 一致）；0 = 无纹理
+    // 纹理句柄（世代 + 槽号，见 graphics/texture.hpp）；0 = 无纹理
     void set_texture_id(std::uint32_t id) { texture_id_ = id; }
     std::uint32_t texture_id() const { return texture_id_; }
 
@@ -127,7 +127,7 @@ public:
     {
         graphics::DrawList& list = ctx.list;
         const Rect rect{bounds_.pos, bounds_.size};
-        if (texture_id_ != 0) {
+        if (graphics::is_valid_texture_handle(texture_id_)) {
             append_texture(list, rect);
             return;
         }
@@ -198,14 +198,14 @@ private:
             graphics::append_rounded_rect(list, bounds, 0.0f, background_);
         }
 
-        const std::uint32_t slot = graphics::image_slot(texture_id_ - 1);
+        // texture_id_ 就是纹理句柄（世代 + 槽号）；槽被回收后旧句柄由后端落到占位槽
         const Placement placement = compute_placement(rect, texture_size_, fit_);
         if (placement.dst.size.x <= 0.0f || placement.dst.size.y <= 0.0f) return;
 
         // Cover 会超出 rect 统一用裁剪保证不溢出；Contain 的留白不绘制
         list.push_clip(bounds);
         graphics::Sprite{placement.dst.pos.x, placement.dst.pos.y, placement.dst.size.x,
-                         placement.dst.size.y, slot, tint_, placement.uv}
+                         placement.dst.size.y, texture_id_, tint_, placement.uv}
             .append_to(list);
         list.pop_clip();
 

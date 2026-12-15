@@ -22,7 +22,7 @@ constexpr float kSizes[] = {16.0f, 24.0f, 32.0f, 48.0f, 64.0f};
 ui::Icon* add_icon(ui::Node& parent, Demo& demo, const std::string& name, float size,
                    glm::vec4 color)
 {
-    auto icon = std::make_unique<ui::Icon>(&demo.sdf_atlas(), demo.sdf_slot(), name, size);
+    auto icon = std::make_unique<ui::Icon>(&demo.sdf_atlas(), demo.sdf_texture(), name, size);
     icon->set_color(color);
     auto* ref = icon.get();
     parent.add(std::move(icon));
@@ -41,9 +41,9 @@ void build_icons(Demo& demo, ui::Vbox& column)
          "所以同一份 96px cell 在 16~64px 都清晰 —— 这是位图缩放做不到的。");
     char summary[256];
     std::snprintf(summary, sizeof(summary),
-                  "atlas %dx%d · cell %dpx · px_range %.1f · %d 个图标 · 图片槽 %d%s",
+                  "atlas %dx%d · cell %dpx · px_range %.1f · %d 个图标 · 纹理句柄 0x%x%s",
                   atlas.width(), atlas.height(), atlas.cell(),
-                  static_cast<double>(atlas.px_range()), atlas.icon_count(), demo.sdf_slot(),
+                  static_cast<double>(atlas.px_range()), atlas.icon_count(), demo.sdf_texture(),
                   atlas.valid() ? "" : "（未加载：显示占位）");
     hint(intro, summary);
 
@@ -56,7 +56,7 @@ void build_icons(Demo& demo, ui::Vbox& column)
     // 单色加粗：本体直接外扩
     auto& thick_row = row(bordered, 16.0f);
     for (const float outline : {0.0f, 1.0f, 2.0f, 3.0f}) {
-        auto icon = std::make_unique<ui::Icon>(&atlas, demo.sdf_slot(), "circle", 40.0f);
+        auto icon = std::make_unique<ui::Icon>(&atlas, demo.sdf_texture(), "circle", 40.0f);
         icon->set_color(thick_row.ui_theme().text);
         icon->set_outline(outline);
         thick_row.add(std::move(icon));
@@ -66,7 +66,7 @@ void build_icons(Demo& demo, ui::Vbox& column)
     // 双色描边：先画外扩后的描边色 再画本体
     auto& two_tone_row = row(bordered, 16.0f);
     for (const float outline : {1.0f, 2.0f, 3.0f}) {
-        auto icon = std::make_unique<ui::Icon>(&atlas, demo.sdf_slot(), "plus", 40.0f);
+        auto icon = std::make_unique<ui::Icon>(&atlas, demo.sdf_texture(), "plus", 40.0f);
         icon->set_color({0.36f, 0.62f, 1.00f, 1.0f});
         icon->set_outline_color({0.98f, 0.84f, 0.36f, 1.0f});
         icon->set_outline(outline);
@@ -77,7 +77,7 @@ void build_icons(Demo& demo, ui::Vbox& column)
     // 同一图标三档尺寸下的描边：宽度不随尺寸缩放（像素单位）
     auto& scale_row = row(bordered, 16.0f);
     for (const float size : {16.0f, 32.0f, 64.0f}) {
-        auto icon = std::make_unique<ui::Icon>(&atlas, demo.sdf_slot(), "chevron", size);
+        auto icon = std::make_unique<ui::Icon>(&atlas, demo.sdf_texture(), "chevron", size);
         icon->set_color({0.16f, 0.45f, 0.30f, 1.0f});
         icon->set_outline_color({0.55f, 0.95f, 0.70f, 1.0f});
         icon->set_outline(2.0f);

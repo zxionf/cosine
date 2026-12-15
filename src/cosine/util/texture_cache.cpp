@@ -4,11 +4,30 @@
 
 namespace xel::editor
 {
-std::uint32_t TextureCache::load(const std::string& path)
+void TextureCache::evict_one()
 {
-    if (path.empty()) return 0;
-    if (const auto it = by_path_.find(path); it != by_path_.end()) return it->second.slot + 1;
-    if (next_slot_ >= backend_.max_image_slots()) return 0;
+    if (by_path_.empty()) return;
+    auto oldest = by_path_.end();
+    for (auto it = by_path_.begin(); it != by_path_.end(); ++it) {
+        if (it->second.pinned) continue;
+        if (oldest == by_path_.end() || it->second.last_use < oldest->second.last_use) oldest = it;
+    }
+    if (oldest == by_path_.end()) return;
+    backend_.destroy_texture(oldest->second.handle);
+    by_path_.erase(oldest);
+}
+
+graphics::TextureHandle TextureCache::load(const std::string& path, bool pinned)
+{
+    if (path.empty()) return graphics::kNoTexture;
+    if (const auto it = by_path_.find(path); it != by_path_.end()) {
+        it->second.last_use = ++tick_;
+        if (pinned) it->second.pinned = true;
+        return it->second.handle;
+    }
+
+    // 满槽就先腾一个：后端槽位有限 不能只增不减
+    if (by_path_.size() >= capacity()) evict_one();
 
     int width = 0;
     int height = 0;
@@ -16,31 +35,38 @@ std::uint32_t TextureCache::load(const std::string& path)
     stbi_uc* pixels = stbi_load(path.c_str(), &width, &height, &channels, STBI_rgb_alpha);
     if (pixels == nullptr || width <= 0 || height <= 0) {
         if (pixels != nullptr) stbi_image_free(pixels);
-        return 0;
+        return graphics::kNoTexture;
     }
 
-    const bool ok = backend_.upload_texture(
-        next_slot_, static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), pixels);
+    const graphics::TextureHandle handle = backend_.create_texture(
+        static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), pixels,
+        graphics::TextureFormat::Srgb, graphics::TextureWrap::Clamp);
     stbi_image_free(pixels);
-    if (!ok) return 0;
+    if (handle == graphics::kNoTexture) return handle;
 
-    const std::uint32_t slot = next_slot_++;
-    by_path_.emplace(path, Entry{slot, static_cast<std::uint32_t>(width),
-                                 static_cast<std::uint32_t>(height)});
-    return slot + 1;
+    backend_.set_texture_name(handle, path);
+    by_path_.emplace(path, Entry{handle, static_cast<std::uint32_t>(width),
+                                 static_cast<std::uint32_t>(height), ++tick_, pinned});
+    return handle;
 }
 
-std::uint32_t TextureCache::find(const std::string& path) const
+graphics::TextureHandle TextureCache::find(const std::string& path) const
 {
     const auto it = by_path_.find(path);
-    return it == by_path_.end() ? 0 : it->second.slot + 1;
+    return it == by_path_.end() ? graphics::kNoTexture : it->second.handle;
 }
 
 void TextureCache::clear()
 {
-    // 槽位由 backend 持有：这里只清映射 不主动回收 GPU 资源
-    // 重新加载项目时会走 load() 重新上传（槽索引从 0 重新分配）
-    by_path_.clear();
-    next_slot_ = 0;
+    // 真的释放后端槽位：旧句柄的世代随之失效 不会再指向别的内容
+    // 钉住的条目（图标图集）保留：切项目后图标还得能用
+    for (auto it = by_path_.begin(); it != by_path_.end();) {
+        if (it->second.pinned) {
+            ++it;
+            continue;
+        }
+        backend_.destroy_texture(it->second.handle);
+        it = by_path_.erase(it);
+    }
 }
 } // namespace xel::editor

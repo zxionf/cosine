@@ -28,6 +28,8 @@ struct PushConstants
     float time;
     // 1 / pixel_scale：物理像素 → 逻辑像素 只用于 fwidth 退化时的 AA 兜底宽度
     float inv_pixel_scale;
+    // 纹理槽序号：索引 textures[] 数组
+    uint textureIndex;
 };
 [[vk::push_constant]]
 ConstantBuffer<PushConstants> pc;
@@ -44,9 +46,13 @@ VSOutput vertMain(VSInput input) {
     return output;
 }
 
-// 显式 binding：binding 0 是相机 UBO（只由 scene3d.slang 读取）
-// 依赖隐式编号的话 一旦增删绑定就会错位
-[[vk::binding(1)]] Sampler2D texture;
+// 纹理数组：一个描述符集装下所有槽 着色器按 push constant 的槽序号动态索引
+// 槽位：0 白  1 字体图集  2 占位棋盘  3.. 用户图片
+[[vk::binding(1)]] Sampler2D textures[256];
+
+float4 sample_texture(uint index, float2 uv) {
+    return textures[index].Sample(uv);
+}
 
 // ── SDF 图元 ──────────────────────────────────────────────────────
 //
@@ -78,12 +84,12 @@ float4 premultiply_coverage(float4 color, float coverage) {
 [shader("fragment")]
 float4 fragMain(VSOutput vertIn) : SV_TARGET {
     if (vertIn.fragKind == 0u) {
-        return vertIn.fragColor * texture.Sample(vertIn.fragTexCoord);
+        return vertIn.fragColor * sample_texture(pc.textureIndex, vertIn.fragTexCoord);
     }
 
     // MTSDF 图集：RGB 是 MSDF（保尖角） A 是真 SDF（像素单位 用于描边/发光）
     if (vertIn.fragKind == 3u) {
-        float4 tex = texture.Sample(vertIn.fragTexCoord);
+        float4 tex = sample_texture(pc.textureIndex, vertIn.fragTexCoord);
 
         // 填充：三通道取中位数重建距离 0.5 = 边界
         float sd = msdf_median(tex.rgb);

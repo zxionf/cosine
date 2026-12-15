@@ -69,23 +69,44 @@ void Renderer::create_white_texture()
     white_image_view_ = resources_.create_image_view(*white_image_, vk::Format::eR8G8B8A8Unorm);
 }
 
-bool Renderer::upload_texture(uint32_t image_index, uint32_t width, uint32_t height,
-                              const unsigned char* rgba)
+graphics::TextureHandle Renderer::create_texture(uint32_t width, uint32_t height,
+                                                 const unsigned char* rgba,
+                                                 graphics::TextureFormat format,
+                                                 graphics::TextureWrap wrap)
 {
-    if (!image_slots_.upload(image_index, width, height, rgba)) return false;
-    update_image_slot_descriptors(image_index);
+    context_.graphics_queue().waitIdle();
+    const graphics::TextureHandle handle = image_slots_.create(width, height, rgba, format, wrap);
+    if (handle == graphics::kNoTexture) return handle;
+    update_texture_descriptor(graphics::texture_handle_slot(handle));
+    return handle;
+}
+
+bool Renderer::destroy_texture(graphics::TextureHandle handle)
+{
+    // 先等 GPU 静止再销毁图像：上一帧的命令缓冲可能还在采样它
+    context_.graphics_queue().waitIdle();
+    if (!image_slots_.destroy(handle)) return false;
+    // 槽回到占位棋盘：旧句柄的世代已不匹配 不会再索引到这里
+    update_texture_descriptor(graphics::texture_handle_slot(handle));
     return true;
 }
 
-void Renderer::clear_texture(uint32_t image_index)
+void Renderer::set_texture_name(graphics::TextureHandle handle, std::string name)
 {
-    image_slots_.clear(image_index);
-    update_image_slot_descriptors(image_index);
+    image_slots_.set_name(handle, std::move(name));
 }
 
-void Renderer::set_image_name(uint32_t image_index, std::string name)
+uint32_t Renderer::resolve_texture_index(graphics::TextureHandle handle) const
 {
-    image_slots_.set_name(image_index, std::move(name));
+    if (!graphics::is_valid_texture_handle(handle)) return graphics::kPlaceholderSlot;
+    const uint32_t slot = graphics::texture_handle_slot(handle);
+    if (slot < graphics::kFirstImageSlot) {
+        // 系统槽世代恒为 0 不参与失效判定
+        return graphics::texture_handle_generation(handle) == 0 ? slot : graphics::kPlaceholderSlot;
+    }
+    return image_slots_.resolve(handle) < graphics::kMaxImageSlots
+               ? slot
+               : graphics::kPlaceholderSlot;
 }
 
 Renderer::MeshId Renderer::create_mesh(const graphics::Mesh& mesh)
@@ -146,12 +167,15 @@ void Renderer::destroy_mesh(MeshId id)
 
 std::vector<graphics::TextureResource> Renderer::texture_resources() const
 {
+    // 只列「当前真的有东西」的槽：系统槽 + 已上传的图片槽
+    // 253 个空槽列出来没意义 还会把调试页撑爆
     std::vector<graphics::TextureResource> out;
-    out.reserve(graphics::kMaxTextureSlots);
+    out.reserve(graphics::kFirstImageSlot + image_slots_.live_count());
 
     const auto& atlas = fonts_.atlas();
     out.push_back(graphics::TextureResource{
-        .slot = 0,
+        .slot = graphics::kWhiteSlot,
+        .handle = graphics::kWhiteTexture,
         .name = "1×1 白",
         .width = 1,
         .height = 1,
@@ -159,7 +183,8 @@ std::vector<graphics::TextureResource> Renderer::texture_resources() const
         .detail = "纯色图元 / HUD 底板（UNORM）",
     });
     out.push_back(graphics::TextureResource{
-        .slot = 1,
+        .slot = graphics::kFontSlot,
+        .handle = graphics::kFontTexture,
         .name = "字体图集",
         .width = static_cast<uint32_t>(std::max(atlas.width(), 0)),
         .height = static_cast<uint32_t>(std::max(atlas.height(), 0)),
@@ -167,46 +192,51 @@ std::vector<graphics::TextureResource> Renderer::texture_resources() const
         .detail = "基准字号 " + std::to_string(atlas.base_pixel_size()) + "px · 用量 " +
                   std::to_string(static_cast<int>(atlas.used_ratio() * 100.0f + 0.5f)) + "%",
     });
+    out.push_back(graphics::TextureResource{
+        .slot = graphics::kPlaceholderSlot,
+        .handle = graphics::kPlaceholderTexture,
+        .name = "占位棋盘",
+        .width = 8,
+        .height = 8,
+        .resident = true,
+        .detail = "空槽 / 失效句柄采样它",
+    });
 
     for (uint32_t i = 0; i < graphics::kMaxImageSlots; ++i) {
+        if (!image_slots_.valid(i)) continue;
         graphics::TextureResource resource;
-        resource.slot = graphics::image_slot(i);
-        resource.detail = "image_index " + std::to_string(i);
-        if (image_slots_.valid(i)) {
-            const std::string& name = image_slots_.name(i);
-            resource.name = name.empty() ? "image " + std::to_string(i) : name;
-            resource.width = image_slots_.width(i);
-            resource.height = image_slots_.height(i);
-            resource.resident = true;
-        } else {
-            resource.name = "空图片槽";
-            resource.width = 8;
-            resource.height = 8;
-            resource.detail += " · 采样 8×8 棋盘占位";
-        }
+        resource.slot = graphics::kFirstImageSlot + i;
+        resource.handle = image_slots_.handle(i);
+        const std::string& name = image_slots_.name(i);
+        resource.name = name.empty() ? "image " + std::to_string(i) : name;
+        resource.width = image_slots_.width(i);
+        resource.height = image_slots_.height(i);
+        resource.resident = true;
+        resource.detail = "image_index " + std::to_string(i) + " · 世代 " +
+                          std::to_string(graphics::texture_handle_generation(resource.handle));
         out.push_back(std::move(resource));
     }
     return out;
 }
 
-void Renderer::update_image_slot_descriptors(uint32_t image_index)
+void Renderer::update_texture_descriptor(uint32_t slot)
 {
-    if (image_index >= graphics::kMaxImageSlots) return;
+    if (slot < graphics::kFirstImageSlot || slot >= graphics::kMaxTextureSlots) return;
 
-    const uint32_t slot = graphics::image_slot(image_index);
+    const uint32_t index = slot - graphics::kFirstImageSlot;
     const vk::DescriptorImageInfo image_info{
-        .sampler = fonts_.sampler(),
-        .imageView = image_slots_.view(image_index),
-        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal
+        .sampler = image_slots_.sampler(index),
+        .imageView = image_slots_.view(index),
+        .imageLayout = image_slots_.layout()
     };
 
     std::vector<vk::WriteDescriptorSet> writes;
     writes.reserve(MAX_FRAMES_IN_FLIGHT);
     for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
         writes.push_back({
-            .dstSet          = descriptor_sets_[i * graphics::kMaxTextureSlots + slot],
+            .dstSet          = descriptor_sets_[i],
             .dstBinding      = 1,
-            .dstArrayElement = 0,
+            .dstArrayElement = slot,
             .descriptorCount = 1,
             .descriptorType  = vk::DescriptorType::eCombinedImageSampler,
             .pImageInfo      = &image_info
@@ -218,7 +248,7 @@ void Renderer::update_image_slot_descriptors(uint32_t image_index)
 // 字体槽 1 只换采样器（图像不变）：动态字号开关切换时调用
 void Renderer::update_font_sampler_descriptors()
 {
-    const uint32_t slot = static_cast<uint32_t>(graphics::TextureSlot::Texture);
+    const uint32_t slot = graphics::kFontSlot;
     const vk::DescriptorImageInfo image_info{
         .sampler = font_sampler(),
         .imageView = fonts_.view(),
@@ -229,9 +259,9 @@ void Renderer::update_font_sampler_descriptors()
     writes.reserve(MAX_FRAMES_IN_FLIGHT);
     for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
         writes.push_back({
-            .dstSet          = descriptor_sets_[i * graphics::kMaxTextureSlots + slot],
+            .dstSet          = descriptor_sets_[i],
             .dstBinding      = 1,
-            .dstArrayElement = 0,
+            .dstArrayElement = slot,
             .descriptorCount = 1,
             .descriptorType  = vk::DescriptorType::eCombinedImageSampler,
             .pImageInfo      = &image_info
@@ -255,18 +285,20 @@ void Renderer::create_uniform_buffers()
 
 void Renderer::create_descriptor_pool()
 {
+    // 每帧一个描述符集：binding 0 相机 UBO，binding 1 是 kMaxTextureSlots 个元素的采样器数组
+    const uint32_t frames = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
     std::array<vk::DescriptorPoolSize, 2> pool_size{{
         {
             .type = vk::DescriptorType::eUniformBuffer,
-            .descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * graphics::kMaxTextureSlots
+            .descriptorCount = frames
         },{
             .type = vk::DescriptorType::eCombinedImageSampler,
-            .descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * graphics::kMaxTextureSlots
+            .descriptorCount = frames * graphics::kMaxTextureSlots
         }
     }};
     vk::DescriptorPoolCreateInfo pool_info{
         .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
-        .maxSets = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * graphics::kMaxTextureSlots,
+        .maxSets = frames,
         .poolSizeCount = static_cast<uint32_t>(pool_size.size()),
         .pPoolSizes = pool_size.data()
     };
@@ -275,58 +307,63 @@ void Renderer::create_descriptor_pool()
 
 void Renderer::create_descriptor_sets()
 {
-    const uint32_t slots = graphics::kMaxTextureSlots;
-    std::vector<vk::DescriptorSetLayout> layouts(MAX_FRAMES_IN_FLIGHT * slots, descriptor_set_layout());
+    const uint32_t frames = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+    std::vector<vk::DescriptorSetLayout> layouts(frames, descriptor_set_layout());
     vk::DescriptorSetAllocateInfo alloc_info{
         .descriptorPool = descriptor_pool_,
-        .descriptorSetCount = static_cast<uint32_t>(layouts.size()),
+        .descriptorSetCount = frames,
         .pSetLayouts = layouts.data()
     };
     descriptor_sets_ = context_.device().allocateDescriptorSets(alloc_info);
 
-    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-        vk::DescriptorBufferInfo buffer_info{
+    // 初始化时把整个数组写一遍：
+    //   0 白  1 字体图集  2 占位棋盘  3.. 未上传槽（先指向占位棋盘）
+    std::vector<vk::DescriptorImageInfo> infos(graphics::kMaxTextureSlots);
+    const auto view_at = [&](uint32_t slot) {
+        if (slot == graphics::kWhiteSlot) return *white_image_view_;
+        if (slot == graphics::kFontSlot) return fonts_.view();
+        if (slot == graphics::kPlaceholderSlot) return image_slots_.placeholder_view();
+        return image_slots_.view(slot - graphics::kFirstImageSlot);
+    };
+    const auto sampler_at = [&](uint32_t slot) {
+        if (slot == graphics::kWhiteSlot || slot == graphics::kPlaceholderSlot) {
+            return fonts_.nearest_sampler();
+        }
+        if (slot == graphics::kFontSlot) return font_sampler();
+        return image_slots_.sampler(slot - graphics::kFirstImageSlot);
+    };
+    for (uint32_t slot = 0; slot < graphics::kMaxTextureSlots; ++slot) {
+        infos[slot] = vk::DescriptorImageInfo{
+            .sampler = sampler_at(slot),
+            .imageView = view_at(slot),
+            .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+        };
+    }
+
+    for (uint32_t i = 0; i < frames; ++i) {
+        const vk::DescriptorBufferInfo buffer_info{
             .buffer = uniform_buffers_[i],
             .offset = 0,
-            .range = sizeof(UniformBufferObject)
+            .range = sizeof(UniformBufferObject),
         };
-
-        for (uint32_t slot = 0; slot < slots; ++slot) {
-            vk::ImageView view = *white_image_view_;
-            vk::Sampler sampler = fonts_.sampler();
-            if (slot == static_cast<uint32_t>(graphics::TextureSlot::Texture)) {
-                view = fonts_.view();
-                sampler = font_sampler();
-            } else if (slot >= graphics::kFirstImageSlot) {
-                view = image_slots_.view(slot - graphics::kFirstImageSlot);
+        std::array<vk::WriteDescriptorSet, 2> descriptor_write{{
+            {
+                .dstSet          = descriptor_sets_[i],
+                .dstBinding      = 0,
+                .dstArrayElement = 0,
+                .descriptorCount = 1,
+                .descriptorType  = vk::DescriptorType::eUniformBuffer,
+                .pBufferInfo     = &buffer_info
+            },{
+                .dstSet          = descriptor_sets_[i],
+                .dstBinding      = 1,
+                .dstArrayElement = 0,
+                .descriptorCount = graphics::kMaxTextureSlots,
+                .descriptorType  = vk::DescriptorType::eCombinedImageSampler,
+                .pImageInfo      = infos.data()
             }
-
-            vk::DescriptorImageInfo image_info{
-                .sampler = sampler,
-                .imageView = view,
-                .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal
-            };
-
-            auto& set = descriptor_sets_[i * slots + slot];
-            std::array<vk::WriteDescriptorSet, 2> descriptor_write{{
-                {
-                    .dstSet          = set,
-                    .dstBinding      = 0,
-                    .dstArrayElement = 0,
-                    .descriptorCount = 1,
-                    .descriptorType  = vk::DescriptorType::eUniformBuffer,
-                    .pBufferInfo     = &buffer_info
-                },{
-                    .dstSet          = set,
-                    .dstBinding      = 1,
-                    .dstArrayElement = 0,
-                    .descriptorCount = 1,
-                    .descriptorType  = vk::DescriptorType::eCombinedImageSampler,
-                    .pImageInfo      = &image_info
-                }
-            }};
-            context_.device().updateDescriptorSets(descriptor_write, {});
-        }
+        }};
+        context_.device().updateDescriptorSets(descriptor_write, {});
     }
 }
 
@@ -371,7 +408,7 @@ void Renderer::update_uniform_buffer(uint32_t frame_index, vk::Extent2D extent)
 
 void Renderer::draw(const graphics::Drawable& d)
 {
-    draw_list_.set_texture(d.texture_slot());
+    draw_list_.set_texture(d.texture());
     draw_list_.set_pixel_scale(pixel_scale_);
     d.append_to(draw_list_);
 }
@@ -452,8 +489,12 @@ void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
     for (const auto& item : scene.draws) {
         if (!has_mesh(item.mesh)) continue;
         draw_list_.set_mesh(item.mesh);
-        draw_list_.batch().push.set(
-            graphics::ScenePush{.model = item.model, .tint = item.tint, .debug = debug});
+        draw_list_.batch().push.set(graphics::ScenePush{
+            .model = item.model,
+            .tint = item.tint,
+            .debug = debug,
+            .texture = glm::uvec4(resolve_texture_index(item.texture), 0u, 0u, 0u),
+        });
     }
 
     // 线框：在实体面之后画 深度测试开、深度写关
@@ -464,8 +505,12 @@ void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
         for (const auto& item : scene.lines) {
             if (!has_mesh(item.mesh)) continue;
             draw_list_.set_mesh(item.mesh);
-            draw_list_.batch().push.set(
-                graphics::ScenePush{.model = item.model, .tint = item.tint, .debug = line_debug});
+            draw_list_.batch().push.set(graphics::ScenePush{
+                .model = item.model,
+                .tint = item.tint,
+                .debug = line_debug,
+                .texture = glm::uvec4(graphics::kWhiteSlot, 0u, 0u, 0u),
+            });
         }
     }
 
@@ -684,7 +729,7 @@ std::vector<unsigned char> Renderer::render_offscreen_impl(const graphics::Drawa
     }
 
     if (drawable != nullptr) {
-        draw_list_.set_texture(drawable->texture_slot());
+        draw_list_.set_texture(drawable->texture());
         drawable->append_to(draw_list_);
     }
 
@@ -804,12 +849,12 @@ void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const Ren
         // 推送常量按 pipeline layout 隔离：切到 UI 管线后必须重新下发帧级常量
         // （绑定不同 push range 的布局会让之前推送的值失效）
         if (pipeline_id == ui_pipeline_) {
-            if (switched) {
-                command_buffer.pushConstants<PushConstant>(
-                    *pipelines_.layout(ui_pipeline_),
-                    vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
-                    frame_push_);
-            }
+            // 纹理槽序号是每批的：先拷贝帧级常量再改纹理槽
+            PushConstant push = frame_push_;
+            push.texture_index = resolve_texture_index(batch.texture);
+            command_buffer.pushConstants<PushConstant>(
+                *pipelines_.layout(ui_pipeline_),
+                vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, push);
         } else if (batch.push.size > 0) {
             command_buffer.pushConstants(*pipelines_.layout(pipeline_id),
                                          vk::ShaderStageFlagBits::eVertex |
@@ -817,9 +862,10 @@ void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const Ren
                                          0, batch.push.size, batch.push.bytes.data());
         }
 
+        // 描述符集每帧只有一个（binding 1 是纹理数组）
         command_buffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
                                           *pipelines_.layout(pipeline_id), 0,
-            *descriptor_sets_[frame_index * graphics::kMaxTextureSlots + batch.texture_slot], nullptr);
+            *descriptor_sets_[frame_index], nullptr);
         vk::Rect2D scissor{
             .offset = {x0, y0},
             .extent = {scissor_w, scissor_h}

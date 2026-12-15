@@ -393,7 +393,9 @@ void InspectorPanel::sync()
         texture_input_->set_text(node->texture_path);
         texture_info_->set_text(node->texture_id == 0
                                     ? "(no texture)"
-                                    : std::format("slot {}", node->texture_id - 1));
+                                    : std::format("slot {} gen {}",
+                                                  graphics::texture_handle_slot(node->texture_id),
+                                                  graphics::texture_handle_generation(node->texture_id)));
     }
 
     camera_section_->set_visible(is_camera);

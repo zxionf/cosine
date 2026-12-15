@@ -78,7 +78,7 @@ public:
     Node& operator=(const Node&) = delete;
     ~Node() override;
 
-    graphics::TextureSlot texture_slot() const override { return graphics::TextureSlot::Texture; }
+    graphics::TextureHandle texture() const override { return graphics::kFontTexture; }
 
     // ════════════════════════════════════════════════════════════════
     // 几何：读随处可读 写只经 set_geometry（K3）

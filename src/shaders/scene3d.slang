@@ -27,11 +27,16 @@ struct PushConstants
 {
     float4x4 model;
     float4 tint;
-    // x = graphics::ShadeMode  y = 深度可视化的归一化距离
+    // x = graphics::ShadeMode  y = 深度窗口近端  z = 深度窗口远端
     float4 debug;
+    // x = 纹理槽序号
+    uint4 texture;
 };
 [[vk::push_constant]]
 ConstantBuffer<PushConstants> pc;
+
+// 纹理数组（与 ui.slang 共用同一份描述符集）
+[[vk::binding(1)]] Sampler2D textures[256];
 
 // 矩阵用 mul(矩阵, 向量)：GLM 的 column-major 内存 + Slang 默认布局由此得到数学上的 M * v
 [shader("vertex")]
@@ -97,12 +102,13 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
 
     if (mode == 4) return float4(uv_debug(vertIn.uv), 1.0);
 
-    // 0 = Lambert
+    // 0 = Lambert：乘上纹理（默认是 1×1 白 乘上去不变）
     float3 normal = normalize(vertIn.worldNormal);
     float3 toLight = normalize(camera.lightDir.xyz);
     float lambert = saturate(dot(normal, toLight));
 
+    float4 albedo = vertIn.fragColor * textures[pc.texture.x].Sample(vertIn.uv);
     // 环境项保证暗面不是纯黑 与 2D 主题的对比度口径接近
-    float3 lit = vertIn.fragColor.rgb * (0.38 + 0.72 * lambert);
-    return float4(lit, vertIn.fragColor.a);
+    float3 lit = albedo.rgb * (0.38 + 0.72 * lambert);
+    return float4(lit, albedo.a);
 }

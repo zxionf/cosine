@@ -40,7 +40,7 @@ public:
     void polyline(std::span<const glm::vec2> points, float width, glm::vec4 color);
     void grid(glm::vec2 min, glm::vec2 max, float step, glm::vec4 color);
     // 采样某个纹理槽的一块 UV 区域（默认整张） 用于把 GPU 上的图直接画出来
-    void image(glm::vec2 pos, glm::vec2 size, uint32_t texture_slot,
+    void image(glm::vec2 pos, glm::vec2 size, graphics::TextureHandle texture,
                glm::vec2 uv0 = {0.0f, 0.0f}, glm::vec2 uv1 = {1.0f, 1.0f},
                glm::vec4 tint = {1.0f, 1.0f, 1.0f, 1.0f});
     void text(glm::vec2 pos, float size, std::string_view text, glm::vec4 color);
@@ -59,7 +59,7 @@ public:
     std::size_t index_count() const;
 
     void append_to(graphics::DrawList& out) const override;
-    graphics::TextureSlot texture_slot() const override { return graphics::TextureSlot::Texture; }
+    graphics::TextureHandle texture() const override { return graphics::kFontTexture; }
 
 private:
     void quad(glm::vec2 a, glm::vec2 b, glm::vec2 c, glm::vec2 d, glm::vec4 color);

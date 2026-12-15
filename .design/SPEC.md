@@ -179,15 +179,26 @@ return app.run([&](float dt) { editor.tick(dt); });
 
 ## 渲染
 
-- `DrawList`/`DrawBatch`：顶点、scissor、纹理槽、透明度栈。
-- 纹理槽：0=White、1=字体图集、2–15=图片（`texture_id` = 槽索引 + 1）。
+- `DrawList`/`DrawBatch`：顶点、scissor、纹理句柄、透明度栈。
+- 纹理槽（`graphics/texture.hpp`）：256 个槽，0=White、1=字体图集、2=占位棋盘、3..255=图片。
+  句柄 = `(世代 << 9) | (槽号 + 1)`，0=无纹理；槽回收时世代 +1，旧句柄自动失效
+  （后端解析到占位槽）。换纹理 = 换批（纹理是批的离散维度）。
+- 描述符布局：每帧**一个**描述符集 —— binding 0 相机 UBO + binding 1 是 256 元素的
+  `Sampler2D textures[]` 数组，着色器用 push constant 里的槽序号动态索引
+  （需要设备特性 `shaderSampledImageArrayDynamicIndexing`）。上传/销毁只改写数组里的一项，
+  不再一槽一个 set。
+- 纹理由后端分配与回收：`create_texture(w,h,rgba, format, wrap)` / `destroy_texture(handle)`；
+  格式可选 `Srgb`（颜色图）/ `Unorm`（数据纹理），寻址可选 `Clamp`（UI 图）/ `Repeat`（平铺）；
+  上传时生成完整 mipmap 链（线性 + 三线性）；创建/销毁都先 `waitIdle`。
 - 应用层只依赖 `backend::RenderBackend`（`backend/render_backend.hpp`）：
   `begin(clear) → draw(Drawable) → end()`（窗口目标在 `end()` 内 present），
   离屏读回统一为 `capture(Drawable, w, h)`，PNG 写出是不绑后端的 `backend::write_png`。
-- 图片槽也在接口里：`upload_texture` / `clear_texture` / `set_image_name` / `max_image_slots`，
-  编辑器与示例不需要认识具体 Vulkan 类型。
+- 纹理接口也在 `RenderBackend`：`create_texture` / `destroy_texture` / `set_texture_name` /
+  `live_texture_count` / `max_texture_slots`，编辑器与示例不需要认识具体 Vulkan 类型。
 - 实现：`vulkan::Renderer : RenderBackend`（`set_scale` 同时管投影与字体栅格化）；
   新后端（Null/软件）只需实现该接口，examples 与快照测试不用改。
+- 回归：`test_graphics_texture`（句柄编解码、回收后世代失效、失效句柄采到占位棋盘、
+  253 槽预算、非 2 的幂 mipmap）。
 
 ### 3D 管线
 

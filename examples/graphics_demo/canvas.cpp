@@ -292,12 +292,12 @@ void Canvas::grid(glm::vec2 min, glm::vec2 max, float step, glm::vec4 color)
     }
 }
 
-void Canvas::image(glm::vec2 pos, glm::vec2 size, uint32_t texture_slot, glm::vec2 uv0,
+void Canvas::image(glm::vec2 pos, glm::vec2 size, graphics::TextureHandle texture, glm::vec2 uv0,
                    glm::vec2 uv1, glm::vec4 tint)
 {
     if (size.x <= 0.0f || size.y <= 0.0f) return;
-    const uint32_t previous_slot = list_.texture_slot();
-    list_.set_texture_slot(texture_slot);
+    const graphics::TextureHandle previous = list_.texture();
+    list_.set_texture(texture);
     auto& batch = list_.batch();
     const glm::vec4 rgba = premultiply(tint);
     const auto base = static_cast<uint32_t>(batch.vertices.size());
@@ -306,7 +306,7 @@ void Canvas::image(glm::vec2 pos, glm::vec2 size, uint32_t texture_slot, glm::ve
     batch.add_vertex(screen_of(pos + size), rgba, {uv1.x, uv1.y});
     batch.add_vertex(screen_of(pos + glm::vec2{0.0f, size.y}), rgba, {uv0.x, uv1.y});
     batch.indices.insert(batch.indices.end(), {base, base + 1, base + 2, base + 2, base + 3, base});
-    list_.set_texture_slot(previous_slot);
+    list_.set_texture(previous);
 }
 
 void Canvas::text(glm::vec2 pos, float size, std::string_view text_value, glm::vec4 color)
@@ -367,7 +367,7 @@ void Canvas::append_to(graphics::DrawList& out) const
     for (const auto& src : list_.batches()) {
         if (src.vertices.empty() || src.indices.empty()) continue;
         out.set_clip(src.scissor);
-        out.set_texture_slot(src.texture_slot);
+        out.set_texture(src.texture);
         auto& dst = out.batch();
         const auto base = static_cast<uint32_t>(dst.vertices.size());
         dst.vertices.insert(dst.vertices.end(), src.vertices.begin(), src.vertices.end());

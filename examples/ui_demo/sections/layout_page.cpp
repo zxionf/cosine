@@ -205,7 +205,7 @@ void build_layout_page(Demo& demo, ui::Vbox& column)
     auto& icons = row(media, 12.0f);
     for (const char* name : {"circle", "play", "plus", "gear", "arrow"}) {
         for (const float size : {16.0f, 24.0f, 32.0f, 48.0f}) {
-            auto icon = std::make_unique<ui::Icon>(&demo.sdf_atlas(), demo.sdf_slot(),
+            auto icon = std::make_unique<ui::Icon>(&demo.sdf_atlas(), demo.sdf_texture(),
                                                     name, size);
             icon->set_color(icons.ui_theme().text);
             icons.add(std::move(icon));

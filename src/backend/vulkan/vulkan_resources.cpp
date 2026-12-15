@@ -45,13 +45,13 @@ void VulkanResources::end_single_time_commands(vk::raii::CommandBuffer&& command
 
 std::pair<vk::raii::Image, vk::raii::DeviceMemory> VulkanResources::create_image(
     uint32_t width, uint32_t height, vk::Format format, vk::ImageTiling tiling,
-    vk::ImageUsageFlags usage, vk::MemoryPropertyFlags properties)
+    vk::ImageUsageFlags usage, vk::MemoryPropertyFlags properties, uint32_t mip_levels)
 {
     vk::ImageCreateInfo image_info{
         .imageType   = vk::ImageType::e2D,
         .format      = format,
         .extent      = vk::Extent3D{width, height, 1},
-        .mipLevels   = 1,
+        .mipLevels   = mip_levels,
         .arrayLayers = 1,
         .tiling      = tiling,
         .usage       = usage,
@@ -70,14 +70,15 @@ std::pair<vk::raii::Image, vk::raii::DeviceMemory> VulkanResources::create_image
 }
 
 vk::raii::ImageView VulkanResources::create_image_view(const vk::Image& image, vk::Format format,
-                                                      vk::ImageAspectFlags aspect)
+                                                      vk::ImageAspectFlags aspect,
+                                                      uint32_t mip_levels)
 {
     vk::ImageViewCreateInfo view_info{
         .image   = image,
         .viewType = vk::ImageViewType::e2D,
         .format   = format,
         .subresourceRange = {.aspectMask = aspect, .baseMipLevel = 0,
-                             .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
+                             .levelCount = mip_levels, .baseArrayLayer = 0, .layerCount = 1}
     };
     return vk::raii::ImageView{context_.device(), view_info};
 }

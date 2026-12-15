@@ -33,15 +33,14 @@ namespace xel::editor
 {
 namespace
 {
-void load_icons(graphics::SdfAtlas& atlas, TextureCache& cache, int* slot)
+void load_icons(graphics::SdfAtlas& atlas, TextureCache& cache, graphics::TextureHandle* handle)
 {
     const auto png = backend::asset_path("sdf/ui_icons.png");
     const auto json = backend::asset_path("sdf/ui_icons.json");
     std::string error;
     if (!atlas.load(png.string(), json.string(), &error)) return;
-    const std::uint32_t handle = cache.load(png.string());
-    if (handle == 0) return;
-    *slot = static_cast<int>(handle) - 1;
+    // 钉住：切项目时 clear() 不能把图标图集一起释放
+    *handle = cache.load(png.string(), true);
 }
 } // namespace
 
@@ -60,7 +59,7 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
         if (size >= 8.0f && size <= 48.0f) settings_.ui_text_size = size;
     }
 
-    load_icons(icon_atlas_, texture_cache_, &icon_slot_);
+    load_icons(icon_atlas_, texture_cache_, &icon_texture_);
 
     ProjectActions::Hooks hooks;
     hooks.status = [this](std::string text, std::optional<ui::Tone> tone) {
@@ -78,7 +77,7 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
     build_actions();
     ShellLayout layout{settings_.tree_width, settings_.property_width, settings_.timeline_ratio};
     shell_ = std::make_unique<Shell>(
-        *root_, document_, actions_, layout, &icon_atlas_, icon_slot_, settings_.recent_files,
+        *root_, document_, actions_, layout, &icon_atlas_, icon_texture_, settings_.recent_files,
         [this](const std::string& path) {
             if (project_actions_) project_actions_->load(path);
         });
@@ -307,7 +306,7 @@ bool Editor::assign_image(scene::NodeId node, const std::string& path)
 
 void Editor::rebind_textures()
 {
-    // 旧槽可能属于上一个项目 先清映射再按新项目的路径重新上传
+    // 旧纹理全部释放（旧句柄随之失效） 再按新项目的路径重新上传
     texture_cache_.clear();
     for (const auto& [id, source] : document_.scene().nodes()) {
         if (source.type != scene::NodeType::Image || source.texture_path.empty()) continue;

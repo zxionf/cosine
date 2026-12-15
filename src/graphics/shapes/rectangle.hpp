@@ -49,7 +49,7 @@ public:
         return x >= x_ && x <= x_ + w_ && y >= y_ && y <= y_ + h_;
     }
 
-    TextureSlot texture_slot() const override { return TextureSlot::White; }
+    TextureHandle texture() const override { return kWhiteTexture; }
 
     std::function<void()> on_click_;
 private:

@@ -317,6 +317,10 @@ target_link_libraries(test_ui_render_snapshot PRIVATE cosine_app)
 add_executable(test_graphics_scene3d test_graphics_scene3d.cpp)
 target_link_libraries(test_graphics_scene3d PRIVATE cosine_app)
 
+# 纹理槽生命周期与句柄契约：分配/回收/世代/预算 需要 Vulkan
+add_executable(test_graphics_texture test_graphics_texture.cpp)
+target_link_libraries(test_graphics_texture PRIVATE cosine_app)
+
 # 样式快照安全网（UI-38）：语义断言进 ctest；像素/哈希部分无 Vulkan 时自行 skip
 add_executable(test_ui_style_snapshot test_ui_style_snapshot.cpp)
 target_link_libraries(test_ui_style_snapshot PRIVATE cosine_app)
@@ -602,6 +606,7 @@ add_test(NAME ui_transition COMMAND test_ui_transition)
 add_test(NAME ui_style_snapshot COMMAND test_ui_style_snapshot)
 add_test(NAME ui_render_snapshot COMMAND test_ui_render_snapshot)
 add_test(NAME graphics_scene3d COMMAND test_graphics_scene3d)
+add_test(NAME graphics_texture COMMAND test_graphics_texture)
 add_test(NAME multi_window COMMAND test_multi_window)
 add_test(NAME example_cube COMMAND test_example_cube)
 add_test(NAME example_scene3d COMMAND test_example_scene3d)

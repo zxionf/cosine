@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../graphics/texture.hpp"
 #include "vulkan_context.hpp"
 #include "vulkan_resources.hpp"
 
@@ -12,7 +13,7 @@
 
 namespace xel::backend::vulkan
 {
-// 用户图片槽（graphics::kMaxImageSlots 个）：上传 / 清空 / 未上传时绑定 8×8 占位棋盘
+// 用户图片槽：分配 / 上传（含 mipmap）/ 释放 / 句柄校验
 //
 // 只管图像本身与元数据；描述符回写由持有描述符集的 Renderer 负责（它才知道 set 的排布）
 class ImageSlots
@@ -23,20 +24,36 @@ public:
     ImageSlots(const ImageSlots&) = delete;
     ImageSlots& operator=(const ImageSlots&) = delete;
 
-    // 尺寸可变：重新上传会丢掉旧图像 颜色格式固定 RGBA8 sRGB
-    bool upload(uint32_t index, uint32_t width, uint32_t height, const unsigned char* rgba);
-    void clear(uint32_t index);
-    void set_name(uint32_t index, std::string name);
+    // 分配一个空槽并上传：返回带世代的句柄 槽满 / 参数非法返回 kNoTexture
+    graphics::TextureHandle create(uint32_t width, uint32_t height, const unsigned char* rgba,
+                                   graphics::TextureFormat format, graphics::TextureWrap wrap);
+    // 释放：销毁图像并把槽还回池子 世代号 +1 使旧句柄失效
+    bool destroy(graphics::TextureHandle handle);
+
+    void set_name(graphics::TextureHandle handle, std::string name);
+    // 已上传且世代匹配的槽索引；否则 kMaxImageSlots（越界哨兵）
+    uint32_t resolve(graphics::TextureHandle handle) const;
 
     bool valid(uint32_t index) const;
     uint32_t width(uint32_t index) const;
     uint32_t height(uint32_t index) const;
+    uint32_t live_count() const { return live_; }
     const std::string& name(uint32_t index) const;
-    // 采样用：已上传返回自己的 view 否则返回占位棋盘
+    // 采样用：槽自己的 view / sampler
     vk::ImageView view(uint32_t index) const;
+    vk::Sampler sampler(uint32_t index) const;
+    // 槽当前有效时对应的句柄（带世代）；无效返回 kNoTexture
+    graphics::TextureHandle handle(uint32_t index) const;
+    // 未上传 / 失效句柄采样的 8×8 棋盘
+    vk::ImageView placeholder_view() const { return *placeholder_view_; }
+    vk::ImageLayout layout() const { return vk::ImageLayout::eShaderReadOnlyOptimal; }
 
 private:
     void create_placeholder();
+    void create_samplers();
+    void generate_mipmaps(vk::raii::CommandBuffer& command_buffer, const vk::raii::Image& image,
+                          uint32_t width, uint32_t height, uint32_t mip_levels,
+                          vk::ImageAspectFlags aspect);
     bool inside(uint32_t index) const { return index < slots_.size(); }
 
     struct Slot
@@ -47,6 +64,10 @@ private:
         std::string name;
         uint32_t width = 0;
         uint32_t height = 0;
+        uint32_t mip_levels = 0;
+        // 槽的世代号：每次释放 +1 句柄里的世代不一致就判为失效
+        uint32_t generation = 0;
+        graphics::TextureWrap wrap = graphics::TextureWrap::Clamp;
         bool valid = false;
     };
 
@@ -55,6 +76,10 @@ private:
     vk::raii::Image placeholder_image_ = nullptr;
     vk::raii::DeviceMemory placeholder_memory_ = nullptr;
     vk::raii::ImageView placeholder_view_ = nullptr;
+    vk::raii::Sampler clamp_sampler_ = nullptr;
+    vk::raii::Sampler repeat_sampler_ = nullptr;
     std::vector<Slot> slots_;
+    std::vector<uint32_t> free_slots_;
+    uint32_t live_ = 0;
 };
 } // namespace xel::backend::vulkan

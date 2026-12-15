@@ -49,7 +49,7 @@ public:
         });
     }
 
-    TextureSlot texture_slot() const override { return TextureSlot::White; }
+    TextureHandle texture() const override { return kWhiteTexture; }
 private:
     float x1_, y1_, x2_, y2_, width_;
     glm::vec4 color_;

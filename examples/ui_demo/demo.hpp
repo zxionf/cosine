@@ -39,7 +39,7 @@ class Demo;
 
 // 图集上传：由 main 注入（需要 Application::renderer） 返回图片槽号 失败返回 -1
 // 放在构造期间执行 这样展示页里构建的图标一出生就有 slot
-using AtlasUploadFn = std::function<int(graphics::SdfAtlas&)>;
+using AtlasUploadFn = std::function<graphics::TextureHandle(graphics::SdfAtlas&)>;
 
 // 展示页注册项 widgets = 可交互控件 layout = 容器与布局
 using BuildFn = void (*)(Demo&, ui::Vbox& column);
@@ -68,7 +68,7 @@ class Demo
 {
 public:
     // set_ui_scale 由 main 注入（Application::set_ui_scale）；留空则不提供缩放开关
-    // upload_atlas 由 main 注入（Renderer::upload_texture）；留空则图标画占位
+    // upload_atlas 由 main 注入（Renderer::create_texture）；留空则图标画占位
     Demo(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
          AtlasUploadFn upload_atlas = {}, ui::UISystem* uisys = nullptr);
     ~Demo();
@@ -110,7 +110,7 @@ public:
     graphics::SdfAtlas& sdf_atlas() { return sdf_atlas_; }
     const graphics::SdfAtlas& sdf_atlas() const { return sdf_atlas_; }
     // 图集所在的图片槽（0 基）；-1 表示还没上传
-    int sdf_slot() const { return sdf_slot_; }
+    graphics::TextureHandle sdf_texture() const { return sdf_texture_; }
     // 交互反馈 任何页面都可以调用 写到状态栏
     void note(std::string text);
 
@@ -167,7 +167,7 @@ private:
     ui::HoverHelpHost hover_help_;
 
     graphics::SdfAtlas sdf_atlas_{};
-    int sdf_slot_ = -1;
+    graphics::TextureHandle sdf_texture_ = graphics::kNoTexture;
 
     std::string note_;
 };

@@ -70,14 +70,14 @@ inline void append_sdf_ring(DrawList& list, glm::vec4 rect_in, float radius, flo
     });
 }
 
-inline void append_sdf_icon(DrawList& list, int image_slot_index, glm::vec4 uv, glm::vec4 rect_in,
+inline void append_sdf_icon(DrawList& list, TextureHandle texture, glm::vec4 uv, glm::vec4 rect_in,
                             glm::vec4 color, float px_range = 0.0f, float outline_px = 0.0f)
 {
     if (rect_in.z <= 0.0f || rect_in.w <= 0.0f || color.a <= 0.0f) return;
-    if (image_slot_index < 0 || image_slot_index >= static_cast<int>(kMaxImageSlots)) return;
+    if (!is_valid_texture_handle(texture)) return;
     const glm::vec4 rect = list.snap_rect(rect_in);
     if (rect.z <= 0.0f || rect.w <= 0.0f) return;
-    list.set_texture_slot(image_slot(static_cast<uint32_t>(image_slot_index)));
+    list.set_texture(texture);
     const glm::vec4 premultiplied = premultiply_color(color);
 
     auto& batch = list.batch();

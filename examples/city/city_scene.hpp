@@ -51,10 +51,7 @@ public:
     xel::graphics::Scene3D build_scene3d() const;
 
     void append_to(xel::graphics::DrawList& list) const override;
-    xel::graphics::TextureSlot texture_slot() const override
-    {
-        return xel::graphics::TextureSlot::White;
-    }
+    xel::graphics::TextureHandle texture() const override { return xel::graphics::kWhiteTexture; }
 
 private:
     void draw_hud(xel::graphics::DrawList& list) const;

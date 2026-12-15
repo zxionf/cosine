@@ -106,7 +106,7 @@ void test_texture_render_slot_and_uv()
 {
     xel::ui::Image image{100.0f, 100.0f};
     image.arrange({{0.0f, 0.0f}, {100.0f, 100.0f}});
-    image.set_texture_id(3); // 图片槽索引 2 → slot 4
+    image.set_texture_id(xel::graphics::image_handle(2));
     image.set_texture_size({200.0f, 100.0f});
     image.set_fit(xel::ui::Image::Fit::Contain);
 
@@ -116,7 +116,7 @@ void test_texture_render_slot_and_uv()
 
     bool found = false;
     for (const auto& batch : list.batches()) {
-        if (batch.texture_slot != xel::graphics::image_slot(2)) continue;
+        if (batch.texture != xel::graphics::image_handle(2)) continue;
         found = true;
         assert(batch.vertices.size() == 4);
         assert(nearly(batch.vertices[0].uv.x, 0.0f) && nearly(batch.vertices[0].uv.y, 0.0f));
@@ -132,7 +132,7 @@ void test_texture_tint_and_opacity()
 {
     xel::ui::Image image{100.0f, 100.0f};
     image.arrange({{0.0f, 0.0f}, {100.0f, 100.0f}});
-    image.set_texture_id(1);
+    image.set_texture_id(xel::graphics::image_handle(0));
     image.set_texture_size({100.0f, 100.0f});
     image.set_tint({0.5f, 0.25f, 1.0f, 0.5f});
 
@@ -144,7 +144,7 @@ void test_texture_tint_and_opacity()
 
     bool found = false;
     for (const auto& batch : list.batches()) {
-        if (batch.texture_slot != xel::graphics::image_slot(0)) continue;
+        if (batch.texture != xel::graphics::image_handle(0)) continue;
         found = true;
         const glm::vec4 c = batch.vertices[0].color;
         // tint 预乘 (0.25, 0.125, 0.5, 0.5) 再乘 DrawList opacity 0.5
@@ -165,7 +165,7 @@ void test_placeholder_has_no_texture_slot()
 
     assert(!list.batches().empty());
     for (const auto& batch : list.batches()) {
-        assert(!xel::graphics::is_image_slot(batch.texture_slot));
+        assert(!xel::graphics::is_image_handle(batch.texture));
     }
 }
 
@@ -173,7 +173,7 @@ void test_texture_background_and_border_flags()
 {
     xel::ui::Image image{100.0f, 100.0f};
     image.arrange({{0.0f, 0.0f}, {100.0f, 100.0f}});
-    image.set_texture_id(1);
+    image.set_texture_id(xel::graphics::image_handle(0));
     image.set_texture_size({100.0f, 100.0f});
     image.set_background({0.1f, 0.2f, 0.3f, 1.0f});
     assert(image.background_visible());
@@ -183,7 +183,7 @@ void test_texture_background_and_border_flags()
     image.append_to(list);
     assert(!list.batches().empty());
     // 底板是纯色圆角矩形 → 白纹理槽；纹理本身走 image slot
-    assert(list.batches().front().texture_slot ==
+    assert(list.batches().front().texture ==
            static_cast<std::uint32_t>(xel::graphics::TextureSlot::White));
 
     image.set_border_visible(false);

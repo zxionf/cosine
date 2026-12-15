@@ -85,11 +85,14 @@ public:
 
     float scale() const override { return pixel_scale_; }
 
-    bool upload_texture(std::uint32_t image_index, std::uint32_t width, std::uint32_t height,
-                        const unsigned char* rgba) override;
-    void clear_texture(std::uint32_t image_index) override;
-    void set_image_name(std::uint32_t image_index, std::string name) override;
-    std::uint32_t max_image_slots() const override { return graphics::kMaxImageSlots; }
+    graphics::TextureHandle create_texture(std::uint32_t width, std::uint32_t height,
+                                          const unsigned char* rgba,
+                                          graphics::TextureFormat format,
+                                          graphics::TextureWrap wrap) override;
+    bool destroy_texture(graphics::TextureHandle handle) override;
+    void set_texture_name(graphics::TextureHandle handle, std::string name) override;
+    std::uint32_t live_texture_count() const override { return image_slots_.live_count(); }
+    std::uint32_t max_texture_slots() const override { return graphics::kMaxImageSlots; }
 
     std::vector<graphics::TextureResource> texture_resources() const override;
 
@@ -163,18 +166,14 @@ private:
     void begin_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
     void end_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
 
-    void update_image_slot_descriptors(uint32_t image_index);
+    void update_texture_descriptor(std::uint32_t slot);
     void update_font_sampler_descriptors();
+    // 句柄 → 着色器里的纹理数组下标：世代对不上或槽未上传就落到占位槽
+    std::uint32_t resolve_texture_index(graphics::TextureHandle handle) const;
     vk::Sampler font_sampler() const
     {
         return fonts_.atlas().dynamic_sizes() ? fonts_.sampler() : fonts_.nearest_sampler();
     }
-
-    vk::raii::DescriptorSet& descriptor_set(uint32_t index, uint32_t slot)
-    {
-        return descriptor_sets_[index * graphics::kMaxTextureSlots + slot];
-    }
-
     void transition_image_layout(
         vk::raii::CommandBuffer& command_buffer,
         const RenderTarget&     target,

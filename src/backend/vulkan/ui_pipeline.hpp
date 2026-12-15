@@ -14,6 +14,8 @@ struct PushConstant
     float time;
     // 1 / pixel_scale：物理像素 → 逻辑像素 只用于 fwidth 退化时的 AA 兜底宽度
     float inv_pixel_scale;
+    // 纹理槽序号（不是句柄）：着色器用它索引 textures[] 数组
+    uint32_t texture_index;
 };
 
 // ui.slang 的管线规格：着色器路径 / 入口、顶点布局、UBO + 采样器绑定、推送常量、预乘混合

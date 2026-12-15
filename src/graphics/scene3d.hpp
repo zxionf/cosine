@@ -2,6 +2,7 @@
 
 #include "camera.hpp"
 #include "mesh.hpp"
+#include "texture.hpp"
 
 #include <glm/glm.hpp>
 
@@ -27,8 +28,10 @@ struct ScenePush
     glm::vec4 tint;  // 16
     // 16：x = ShadeMode, y = Depth 模式的近端距离, z = 远端距离
     glm::vec4 debug{0.0f, 0.0f, 100.0f, 0.0f};
+    // 16：x = 纹理槽序号（不是句柄，后端解析后填入）
+    glm::uvec4 texture{0u, 0u, 0u, 0u};
 };
-static_assert(sizeof(ScenePush) == 96, "ScenePush layout is part of the GPU contract");
+static_assert(sizeof(ScenePush) == 112, "ScenePush layout is part of the GPU contract");
 
 // 相机光照：必须与 scene3d.slang 的 CameraUniform 一致
 // 写入的是 Renderer 的 UBO 前 96 字节
@@ -42,12 +45,14 @@ static_assert(sizeof(SceneCamera) == 96, "SceneCamera layout is part of the GPU 
 
 // 网格 id 的无效值在 mesh.hpp（kInvalidMesh）
 
-// 一台网格实例：网格 + 世界变换 + 颜色调制
+// 一台网格实例：网格 + 世界变换 + 颜色调制 + 可选纹理
 struct MeshDraw
 {
     std::uint32_t mesh = kInvalidMesh;
     glm::mat4 model{1.0f};
     glm::vec4 tint{1.0f};
+    // 纹理句柄；kWhiteTexture 表示不上纹理（乘上 1 不变）
+    TextureHandle texture = kWhiteTexture;
 };
 
 // 无限网格的推送常量：与 src/shaders/grid.slang 的 PushConstants 一致
@@ -82,6 +87,8 @@ struct Scene3D
     // Depth 模式的视线距离窗口 超出窗口的裁到两端颜色
     float debug_depth_near = 0.0f;
     float debug_depth_far = 100.0f;
+    // 无纹理时的默认采样：白色（乘上去不变）
+    TextureHandle default_texture = kWhiteTexture;
     // 顺序：网格（先画 写深度）→ 实体面 → 线框
     GridDraw grid{};
     std::vector<MeshDraw> draws;

@@ -20,7 +20,8 @@ namespace xel::editor
 class ToolButton final : public ui::Node
 {
 public:
-    ToolButton(const graphics::SdfAtlas* atlas, int slot, std::string icon, std::string label,
+    ToolButton(const graphics::SdfAtlas* atlas, graphics::TextureHandle slot, std::string icon,
+               std::string label,
                std::function<void()> onClick)
         : atlas_(atlas), slot_(slot), icon_(std::move(icon)), label_(std::move(label)),
           on_click_(std::move(onClick))
@@ -104,13 +105,14 @@ public:
 private:
     bool has_icon() const
     {
-        return atlas_ != nullptr && atlas_->valid() && slot_ >= 0 && index_ >= 0;
+        return atlas_ != nullptr && atlas_->valid() && graphics::is_valid_texture_handle(slot_) &&
+               index_ >= 0;
     }
 
     static constexpr float kIconSize = 16.0f;
 
     const graphics::SdfAtlas* atlas_ = nullptr;
-    int slot_ = -1;
+    graphics::TextureHandle slot_ = graphics::kNoTexture;
     std::string icon_;
     std::string label_;
     int index_ = -1;

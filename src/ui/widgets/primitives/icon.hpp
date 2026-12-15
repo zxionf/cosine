@@ -24,8 +24,9 @@ class Icon final : public Node
 public:
     NodeRole semantics_role() const override { return NodeRole::Image; }
 
-    Icon(const graphics::SdfAtlas* atlas, int image_slot, std::string icon_name, float size = 20.0f)
-    : atlas_{atlas}, slot_{image_slot}, name_{std::move(icon_name)}, size_{size}
+    Icon(const graphics::SdfAtlas* atlas, graphics::TextureHandle texture, std::string icon_name,
+         float size = 20.0f)
+    : atlas_{atlas}, texture_{texture}, name_{std::move(icon_name)}, size_{size}
     {
         set_preferred_size({size_, size_});
         set_size(size_, size_);
@@ -91,7 +92,8 @@ public:
         const float y = bounds_.pos.y + (bounds_.size.y - side) * 0.5f;
 
         glm::vec4 uv{0.0f};
-        if (atlas_ == nullptr || !atlas_->valid() || slot_ < 0 || index_ < 0 ||
+        if (atlas_ == nullptr || !atlas_->valid() ||
+            !graphics::is_valid_texture_handle(texture_) || index_ < 0 ||
             !atlas_->icon_uv(index_, uv)) {
             append_placeholder(list, {x, y, side, side});
             return;
@@ -102,11 +104,11 @@ public:
         //   单色（没给）→ 本体直接向外扩 等于加粗
         const bool two_tone = outline_px_ > 0.0f && outline_color_.a > 0.0f;
         if (two_tone) {
-            graphics::append_sdf_icon(list, slot_, uv, rect, outline_color_, atlas_->px_range(),
+            graphics::append_sdf_icon(list, texture_, uv, rect, outline_color_, atlas_->px_range(),
                                       outline_px_);
         }
         const float body_outline = outline_px_ > 0.0f && !two_tone ? outline_px_ : 0.0f;
-        graphics::append_sdf_icon(list, slot_, uv, rect, color_, atlas_->px_range(), body_outline);
+        graphics::append_sdf_icon(list, texture_, uv, rect, color_, atlas_->px_range(), body_outline);
     }
 
     // 图标是装饰性叶子 本身不参与点击/焦点命中（交给宿主按钮）
@@ -125,7 +127,7 @@ private:
     }
 
     const graphics::SdfAtlas* atlas_ = nullptr;
-    int slot_ = -1;
+    graphics::TextureHandle texture_ = graphics::kNoTexture;
     std::string name_;
     float size_ = 20.0f;
     glm::vec4 color_{1.0f, 1.0f, 1.0f, 1.0f};

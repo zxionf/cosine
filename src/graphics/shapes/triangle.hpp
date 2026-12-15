@@ -29,7 +29,7 @@ public:
         batch.indices.push_back(base + 2);
     }
 
-    TextureSlot texture_slot() const override { return TextureSlot::White; }
+    TextureHandle texture() const override { return kWhiteTexture; }
 
 private:
     glm::vec2 p0_, p1_, p2_;

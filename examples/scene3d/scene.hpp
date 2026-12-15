@@ -72,10 +72,7 @@ public:
     xel::graphics::Scene3D build_scene3d() const;
 
     void append_to(xel::graphics::DrawList& list) const override;
-    xel::graphics::TextureSlot texture_slot() const override
-    {
-        return xel::graphics::TextureSlot::White;
-    }
+    xel::graphics::TextureHandle texture() const override { return xel::graphics::kWhiteTexture; }
 
     // 世界坐标 → 屏幕像素；点在相机背后或超出边距时返回 false
     bool project(glm::vec3 world, glm::vec2& screen) const;

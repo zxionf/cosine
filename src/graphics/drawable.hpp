@@ -1,5 +1,6 @@
 #pragma once
 
+#include "texture.hpp"
 #include "vertex.hpp"
 
 #include <algorithm>
@@ -10,30 +11,12 @@
 
 namespace xel::graphics
 {
-enum class TextureSlot : uint32_t
+// 两个系统槽的句柄别名（句柄在 texture.hpp 定义）
+enum class TextureSlot : TextureHandle
 {
-    White = 0,   // 1×1 白 纯色图元用它
-    Texture = 1, // 字体图集（历史命名 保留以免改动调用点）
+    White = kWhiteTexture,   // 1×1 白
+    Texture = kFontTexture,  // 字体图集（历史命名 保留以免改动调用点）
 };
-
-// 多纹理槽：
-//   0        White（1×1 白）
-//   1        字体图集
-//   2..15    用户图片 最多 14 张同时在屏
-// 槽号是绘制时的离散维度：同一槽 + 同一裁剪 → 同一批
-constexpr uint32_t kMaxTextureSlots = 16;
-constexpr uint32_t kFirstImageSlot = 2;
-constexpr uint32_t kMaxImageSlots = kMaxTextureSlots - kFirstImageSlot;
-
-constexpr uint32_t image_slot(uint32_t index)
-{
-    return kFirstImageSlot + (index < kMaxImageSlots ? index : kMaxImageSlots - 1);
-}
-
-constexpr bool is_image_slot(uint32_t slot)
-{
-    return slot >= kFirstImageSlot && slot < kMaxTextureSlots;
-}
 
 inline constexpr glm::vec2 kWhiteUv{0.5f, 0.5f};
 
@@ -68,7 +51,8 @@ struct DrawBatch
     std::vector<uint32_t> indices;
     uint32_t vertex_offset = 0;
     uint32_t index_offset = 0;
-    uint32_t texture_slot = static_cast<uint32_t>(TextureSlot::White);
+    // 纹理句柄（不是槽号）：换纹理就是换批
+    TextureHandle texture = kWhiteTexture;
     glm::vec4 scissor{0.0f, 0.0f, 0.0f, 0.0f};
     float opacity = 1.0f;
     uint32_t pipeline = kDefaultPipeline;
@@ -95,7 +79,7 @@ public:
         batches_.clear();
         clips_.clear();
         clips_.push_back(full_clip_);
-        texture_slot_ = static_cast<uint32_t>(TextureSlot::White);
+        texture_ = kWhiteTexture;
         pipeline_ = kDefaultPipeline;
         mesh_ = ~0u;
         opacity_ = 1.0f;
@@ -177,17 +161,18 @@ public:
         return clips_.empty() ? full_clip_ : clips_.back();
     }
 
-    void set_texture(TextureSlot slot) { set_texture_slot(static_cast<uint32_t>(slot)); }
+    void set_texture(TextureSlot slot) { set_texture(static_cast<TextureHandle>(slot)); }
 
-    void set_texture_slot(uint32_t slot)
+    // 纹理是批的一个离散维度：换纹理（包括同一张图的不同世代）就断批
+    void set_texture(TextureHandle texture)
     {
-        if (texture_slot_ != slot) {
-            texture_slot_ = slot;
+        if (texture_ != texture) {
+            texture_ = texture;
             needs_new_batch_ = true;
         }
     }
 
-    uint32_t texture_slot() const { return texture_slot_; }
+    TextureHandle texture() const { return texture_; }
 
     // 换管线与换纹理槽同理：起新批 保证一个批只属于一条管线
     void set_pipeline(uint32_t pipeline)
@@ -219,14 +204,14 @@ public:
             const bool reusable = !batches_.empty() && batches_.back().vertices.empty() &&
                                   batches_.back().push.size == 0;
             if (reusable) {
-                batches_.back().texture_slot = texture_slot_;
+                batches_.back().texture = texture_;
                 batches_.back().scissor = current_clip();
                 batches_.back().opacity = opacity_;
                 batches_.back().pipeline = pipeline_;
                 batches_.back().mesh = mesh_;
             } else {
                 DrawBatch batch;
-                batch.texture_slot = texture_slot_;
+                batch.texture = texture_;
                 batch.scissor = current_clip();
                 batch.opacity = opacity_;
                 batch.pipeline = pipeline_;
@@ -254,7 +239,7 @@ private:
     std::vector<DrawBatch> batches_;
     std::vector<glm::vec4> clips_;
     glm::vec4 full_clip_{0.0f, 0.0f, 0.0f, 0.0f};
-    uint32_t texture_slot_ = static_cast<uint32_t>(TextureSlot::White);
+    TextureHandle texture_ = kWhiteTexture;
     uint32_t pipeline_ = kDefaultPipeline;
     uint32_t mesh_ = ~0u;
     bool needs_new_batch_ = true;
@@ -269,6 +254,6 @@ class Drawable
 public:
     virtual ~Drawable() = default;
     virtual void append_to(DrawList& list) const = 0;
-    virtual TextureSlot texture_slot() const { return TextureSlot::White; }
+    virtual TextureHandle texture() const { return kWhiteTexture; }
 };
 } // namespace xel::graphics

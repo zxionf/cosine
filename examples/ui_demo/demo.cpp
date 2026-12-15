@@ -138,7 +138,7 @@ Demo::Demo(ui::UIRoot& root, std::function<void(float)> set_ui_scale,
     }
     // 上传必须在构建页面之前：图标构造时就拿 slot 不靠事后回填
     if (upload_atlas_ && sdf_atlas_.valid()) {
-        sdf_slot_ = upload_atlas_(sdf_atlas_);
+        sdf_texture_ = upload_atlas_(sdf_atlas_);
     }
 
     build_shell();

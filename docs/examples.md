@@ -129,7 +129,7 @@ COSINE_EXPORT_SCALE=2 COSINE_EXPORT_PNG=shot2x.png ./build/examples/graphics_dem
 | 文字 | `text` | 字号阶梯、`text_width()` 右对齐、多行、96px 特写 |
 | 批处理与裁剪 | `batching` | N×N 方块（顶点变多而 draw call 不变）、三张带 clip 的卡片、不裁剪对照组 |
 | SDF 对照 | `sdf` | 同一圆角矩形 / 圆：几何细分 vs 逐格 SDF 覆盖率；距离场热图（蓝内/红外/白等值线）；CSG 并/交/差；半径参数化 |
-| GPU 图像资源 | `gpu` | 后端当前绑定的 16 个纹理槽：尺寸 / 显存占用 / 用途，并把每个槽的图像本身画出来 |
+| GPU 图像资源 | `gpu` | 后端当前占用到的纹理槽：尺寸 / 显存占用 / 用途，并把每个槽的图像本身画出来 |
 | 字体图集 | `font` | 图集实时状态、整张预览、左上角 10×10 texel 放大、单字形 UV 放大、行框/基线度量、字号 → 栅格对照 |
 
 ### GPU 图像资源页
@@ -140,11 +140,14 @@ COSINE_EXPORT_SCALE=2 COSINE_EXPORT_PNG=shot2x.png ./build/examples/graphics_dem
 |---|---|
 | 0 | 1×1 白（UNORM），纯色图元与 HUD 底板共用 |
 | 1 | 字体图集（2048×2048 RGBA8），字形覆盖率 |
-| 2..15 | 用户图片：`Renderer::upload_texture(i, w, h, RGBA8)`；空槽绑定 8×8 棋盘占位 |
+| 2 | 8×8 占位棋盘：空槽与失效句柄采样它 |
+| 3..255 | 用户图片：`Renderer::create_texture(w, h, RGBA8, format, wrap)` |
 
-示例启动时把 `assets/sdf/ui_icons.png`（MTSDF 图标图集）传到图片槽 0（即纹理槽 2），
-所以这页能看到一张真正由程序上传的图。画图用的是新增的 `Canvas::image(pos, size, slot, uv0, uv1)`：
-换槽就是换批次键，因此列表 / 每张预览都对应真实的 descriptor 绑定。
+这一页只列「当前占用到的槽」（系统槽 + 已上传的图片），不是 256 行空表。
+
+示例启动时把 `assets/sdf/ui_icons.png`（MTSDF 图标图集）传成一个普通图片槽（槽 3），
+所以这页能看到一张真正由程序上传的图。画图用的是 `Canvas::image(pos, size, handle, uv0, uv1)`：
+换纹理句柄就是换批次键，因此列表 / 每张预览都对应真实的采样。
 
 ### 字体图集页
 

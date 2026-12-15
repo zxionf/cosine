@@ -11,15 +11,15 @@ namespace xel::graphics
 class Sprite : public Drawable
 {
 public:
-    Sprite(float x, float y, float width, float height, uint32_t texture_slot,
+    Sprite(float x, float y, float width, float height, TextureHandle texture,
            glm::vec4 color = glm::vec4{1.0f},
            glm::vec4 uv = glm::vec4{0.0f, 0.0f, 1.0f, 1.0f})
-        : x_{x}, y_{y}, w_{width}, h_{height}, slot_{texture_slot}, color_{color}, uv_{uv}
+        : x_{x}, y_{y}, w_{width}, h_{height}, texture_{texture}, color_{color}, uv_{uv}
     {}
 
     void append_to(DrawList& list) const override
     {
-        list.set_texture_slot(slot_);
+        list.set_texture(texture_);
         auto& batch = list.batch();
 
         const glm::vec4 r = list.snap_rect({x_, y_, w_, h_});
@@ -47,14 +47,14 @@ public:
         });
     }
 
-    uint32_t slot() const { return slot_; }
+    TextureHandle texture() const override { return texture_; }
 
 private:
     float x_ = 0.0f;
     float y_ = 0.0f;
     float w_ = 0.0f;
     float h_ = 0.0f;
-    uint32_t slot_ = 0;
+    TextureHandle texture_ = kWhiteTexture;
     glm::vec4 color_{1.0f};
     glm::vec4 uv_{0.0f, 0.0f, 1.0f, 1.0f};
 };

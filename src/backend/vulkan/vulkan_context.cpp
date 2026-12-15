@@ -151,7 +151,8 @@ void VulkanContext::create_logical_device(vk::SurfaceKHR probe)
     vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>
     freatures_chain = {
         {.features = {.wideLines = wide_lines_ ? VK_TRUE : VK_FALSE,
-                      .samplerAnisotropy = VK_TRUE}},
+                      .samplerAnisotropy = VK_TRUE,
+                      .shaderSampledImageArrayDynamicIndexing = VK_TRUE}},
         {.shaderDrawParameters = VK_TRUE},
         {.synchronization2 = true, .dynamicRendering = VK_TRUE},
         {.extendedDynamicState = VK_TRUE}
@@ -191,6 +192,7 @@ bool VulkanContext::is_device_suitable(vk::raii::PhysicalDevice const& device) {
         vk::PhysicalDeviceVulkan13Features,
         vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
     bool supports_required_features = features.template get<vk::PhysicalDeviceFeatures2>().features.samplerAnisotropy &&
+                                    features.template get<vk::PhysicalDeviceFeatures2>().features.shaderSampledImageArrayDynamicIndexing &&
                                     features.template get<vk::PhysicalDeviceVulkan11Features>().shaderDrawParameters &&
                                     features.template get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering &&
                                     features.template get<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().extendedDynamicState;

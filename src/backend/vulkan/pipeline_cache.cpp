@@ -42,7 +42,7 @@ PipelineId PipelineCache::add(std::string_view key, const PipelineDesc& desc)
         bindings.push_back({
             .binding = binding.binding,
             .descriptorType = binding.type,
-            .descriptorCount = 1,
+            .descriptorCount = binding.count,
             .stageFlags = binding.stages
         });
     }

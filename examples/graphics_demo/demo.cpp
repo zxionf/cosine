@@ -60,10 +60,13 @@ void Demo::upload_demo_images()
         return;
     }
 
-    const bool uploaded = app_->renderer().upload_texture(
-        0, static_cast<std::uint32_t>(icons.width()), static_cast<std::uint32_t>(icons.height()),
-        icons.pixels().data());
-    if (uploaded) app_->renderer().set_image_name(0, "ui_icons.png（MTSDF）");
+    const auto handle = app_->renderer().create_texture(
+        static_cast<std::uint32_t>(icons.width()), static_cast<std::uint32_t>(icons.height()),
+        icons.pixels().data(), xel::graphics::TextureFormat::Srgb,
+        xel::graphics::TextureWrap::Clamp);
+    if (handle != xel::graphics::kNoTexture) {
+        app_->renderer().set_texture_name(handle, "ui_icons.png（MTSDF）");
+    }
 }
 
 void Demo::run()

@@ -105,7 +105,7 @@ private:
     EditorSettings settings_;
     TextureCache texture_cache_;
     graphics::SdfAtlas icon_atlas_;
-    int icon_slot_ = -1;
+    graphics::TextureHandle icon_texture_ = graphics::kNoTexture;
 
     std::unique_ptr<ProjectActions> project_actions_;
     std::unique_ptr<Shell> shell_;
