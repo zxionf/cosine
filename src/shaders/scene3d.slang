@@ -8,8 +8,10 @@ struct VSInput {
 struct VSOutput
 {
     float4 pos : SV_Position;
+    float3 worldPos;
     float3 worldNormal;
     float4 fragColor;
+    float2 uv;
 };
 
 // 前 96 字节与 graphics::SceneCamera 一一对应
@@ -25,8 +27,8 @@ struct PushConstants
 {
     float4x4 model;
     float4 tint;
-    // 1 = 不做光照（线框） 0 = Lambert
-    float unlit;
+    // x = graphics::ShadeMode  y = 深度可视化的归一化距离
+    float4 debug;
 };
 [[vk::push_constant]]
 ConstantBuffer<PushConstants> pc;
@@ -37,16 +39,65 @@ VSOutput vertMain(VSInput input) {
     VSOutput output;
     float4 world = mul(pc.model, float4(input.inPos, 1.0));
     output.pos = mul(camera.viewProj, world);
+    output.worldPos = world.xyz;
     // 模型矩阵只含刚体旋转/缩放时 直接用法线矩阵的左上 3x3 足够
     output.worldNormal = normalize(mul((float3x3)pc.model, input.inNormal));
     output.fragColor = input.inColor * pc.tint;
+    output.uv = input.inTexCoord;
     return output;
+}
+
+// 深度色带：蓝 → 青 → 绿 → 黄 → 红
+float3 depth_ramp(float t) {
+    const float3 c0 = float3(0.10, 0.15, 0.60);
+    const float3 c1 = float3(0.10, 0.72, 0.86);
+    const float3 c2 = float3(0.36, 0.86, 0.36);
+    const float3 c3 = float3(0.98, 0.86, 0.26);
+    const float3 c4 = float3(0.95, 0.25, 0.20);
+    float s = saturate(t) * 4.0;
+    if (s < 1.0) return lerp(c0, c1, s);
+    if (s < 2.0) return lerp(c1, c2, s - 1.0);
+    if (s < 3.0) return lerp(c2, c3, s - 2.0);
+    return lerp(c3, c4, s - 3.0);
+}
+
+// uv 棋盘 + 抗锯齿格线 每 1.0 uv 一条暗线方便数格子
+float3 uv_debug(float2 uv) {
+    float2 cells = uv * 8.0;
+    float checker = frac((floor(cells.x) + floor(cells.y)) * 0.5) * 2.0;
+    float3 color = lerp(float3(0.22, 0.26, 0.34), float3(0.88, 0.92, 0.98), checker);
+
+    float2 w = max(fwidth(cells), float2(1e-5, 1e-5));
+    float2 d = abs(frac(cells - 0.5) - 0.5) / w;
+    float line = saturate(1.0 - min(d.x, d.y) / 1.5);
+    // 每 1.0 uv（= 8 格）的边界再压一道粗线 用来找接缝
+    float2 big = abs(frac(uv - 0.5) - 0.5) * 8.0 / w;
+    float major = saturate(1.0 - min(big.x, big.y) / 2.5);
+    color = lerp(color, float3(0.55, 0.60, 0.70), line * 0.8);
+    return lerp(color, float3(1.0, 0.35, 0.85), major);
 }
 
 [shader("fragment")]
 float4 fragMain(VSOutput vertIn) : SV_TARGET {
-    if (pc.unlit > 0.5) return vertIn.fragColor; // 线框：不参与光照
+    uint mode = uint(pc.debug.x + 0.5);
 
+    if (mode == 1) return vertIn.fragColor; // 线框：不参与光照
+
+    if (mode == 2) {
+        // 世界法线 翻转能一眼看出（颜色对不上）
+        return float4(normalize(vertIn.worldNormal) * 0.5 + 0.5, 1.0);
+    }
+
+    if (mode == 3) {
+        // 线性视线距离 映射到 [near, far] 窗口后走色带
+        float dist = distance(vertIn.worldPos, camera.cameraPos.xyz);
+        float t = (dist - pc.debug.y) / max(pc.debug.z - pc.debug.y, 1e-3);
+        return float4(depth_ramp(t), 1.0);
+    }
+
+    if (mode == 4) return float4(uv_debug(vertIn.uv), 1.0);
+
+    // 0 = Lambert
     float3 normal = normalize(vertIn.worldNormal);
     float3 toLight = normalize(camera.lightDir.xyz);
     float lambert = saturate(dot(normal, toLight));

@@ -446,21 +446,26 @@ void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
 
     draw_list_.set_pipeline(scene3d_pipeline_);
     draw_list_.set_texture(graphics::TextureSlot::White);
+    // 调试着色模式对所有实体面生效 线框始终 unlit
+    const glm::vec4 debug{static_cast<float>(scene.shading), scene.debug_depth_near,
+                          scene.debug_depth_far, 0.0f};
     for (const auto& item : scene.draws) {
         if (!has_mesh(item.mesh)) continue;
         draw_list_.set_mesh(item.mesh);
         draw_list_.batch().push.set(
-            graphics::ScenePush{.model = item.model, .tint = item.tint, .unlit = 0.0f});
+            graphics::ScenePush{.model = item.model, .tint = item.tint, .debug = debug});
     }
 
     // 线框：在实体面之后画 深度测试开、深度写关
     if (!scene.lines.empty()) {
         draw_list_.set_pipeline(scene3d_line_pipeline_);
+        const glm::vec4 line_debug{static_cast<float>(graphics::ShadeMode::Unlit),
+                                   scene.debug_depth_near, scene.debug_depth_far, 0.0f};
         for (const auto& item : scene.lines) {
             if (!has_mesh(item.mesh)) continue;
             draw_list_.set_mesh(item.mesh);
             draw_list_.batch().push.set(
-                graphics::ScenePush{.model = item.model, .tint = item.tint, .unlit = 1.0f});
+                graphics::ScenePush{.model = item.model, .tint = item.tint, .debug = line_debug});
         }
     }
 

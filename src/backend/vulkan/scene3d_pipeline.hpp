@@ -11,7 +11,7 @@ namespace xel::backend::vulkan
 PipelineDesc scene3d_pipeline_desc();
 
 // 线框：line-list 拓扑、不剔面、不写深度（线不应该遮挡后面的几何）
-// 着色器与实体面共用 靠 push constant 的 unlit 关闭光照
+// 着色器与实体面共用 靠 push constant 的 ShadeMode::Unlit 关闭光照
 // line_width > 1 需要 wideLines 特性
 PipelineDesc scene3d_line_pipeline_desc(float line_width = 1.0f);
 

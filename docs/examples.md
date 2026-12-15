@@ -328,6 +328,69 @@ COSINE_EXIT_AFTER=2 ./build/examples/moss
 
 ---
 
+## shading — 调试着色（法线 / 深度 / uv）
+
+同一个场景（球 / 环面 / 胶囊 / 盒子 / 体素浮岛）按 `1`~`5` 切着色模式：
+
+| 键 | 模式 | 片元输出 |
+|---|---|---|
+| `1` | Lambert | `color * (0.38 + 0.72 * max(dot(n, l), 0))` |
+| `2` | Unlit | 顶点色 × tint（线框用的模式） |
+| `3` | Normal | 世界法线当 RGB：`n * 0.5 + 0.5` |
+| `4` | Depth | 线性视线距离 → 热力色带 |
+| `5` | Uv | 棋盘 8 格/uv 单位 洋红 = uv 整数边界 |
+
+模式编号是 `graphics::ShadeMode` 写进 `ScenePush::debug.x` 的 由 `scene3d.slang` 分支；
+`Scene3D::shading` 是应用层唯一的入口（线框永远 Unlit）。
+
+**为什么深度不用原始 z 缓冲**：透视下 z 在 `[0,1]` 上被近平面压得很不均匀
+（本场景大多数片元都挤在 0.99 以上） 看不出东西。所以改用
+`distance(worldPos, cameraPos)` 映射到 `[debug_depth_near, debug_depth_far]` 窗口，
+示例里窗口自动以相机到注视点的距离为中心（`-` `=` 调半宽）→ 缩放时色带依旧铺满画面。
+
+**uv 模式**用 `fwidth` 做抗锯齿：棋盘看拉伸 洋红粗线看接缝（球体的经线缝、
+环面的环绕都一目了然）。盒子的 uv 是每面 0~1 所以每面正好一个方块。
+
+```bash
+./build/examples/shading
+COSINE_EXIT_AFTER=2 ./build/examples/shading                      # 冒烟
+COSINE_SHADE_MODE=normal COSINE_EXPORT_PNG=/tmp/n.png ./build/examples/shading
+```
+
+按键：拖拽轨道 / `Shift` + 拖拽平移 / 滚轮缩放 / `1`~`5` 切模式 / `W` 线框 /
+`-` `=` 深度窗口半宽 / `G` 网格 / `H` HUD / `R` 重置。
+
+---
+
+## city — 等距体素小城（正交 ↔ 透视）
+
+唯一一个用 **`Camera::orthographic`** 的示例。默认是标准等距角：方位 45°、
+俯角 `atan(1/√2) ≈ 35.26°`（真等距投影的三轴角度）加正交投影；按 `P` 切透视，
+视角不变但立刻出现近大远小。
+
+城市是程序化生成的体素盒子（`city_build.hpp`）：
+
+- 9×9 地块，每块 3×3 占地 + 1 单位街道 → 占地 35×35
+- 楼高由“到市中心的距离”驱动：中心摩天楼、外围低层，再加一个随机高度
+- 每栋楼只生成 4 面墙 + 屋顶 + **每层一圈窗带**（比墙面抬 0.03 避开深度打架）
+- 全部合并成**一个网格** → 整座城一次 draw call
+- 颜色随高度从暖色石材渐变到冷色玻璃
+
+正交下有一个坑：网格的渐隐中心用的是 `GridPush::camera_pos`，而正交相机在
+120 单位外 它当渐隐中心的话整片网格都会淡掉。所以正交时传 `target()`。
+
+```bash
+./build/examples/city
+COSINE_EXIT_AFTER=2 ./build/examples/city                     # 冒烟
+COSINE_EXPORT_PNG=/tmp/city.png ./build/examples/city        # 离屏导出
+COSINE_CITY_PERSP=1 COSINE_EXPORT_PNG=/tmp/c.png ./build/examples/city  # 导出透视版
+```
+
+按键：拖拽轨道 / `Shift` + 拖拽平移 / 滚轮缩放 / `P` 正交↔透视 /
+`N` 换一座城（换种子重建网格）/ `L` 太阳自转 / `G` 网格 / `H` HUD / `R` 重置。
+
+---
+
 ## grid — 无限网格地面
 
 编辑器式的地面网格。**地面不是几何体**，而是 `y = 0` 上的一个大四边形 + 程序化着色器：
@@ -392,7 +455,7 @@ COSINE_SCENE3D_WIRE=1 COSINE_EXPORT_PNG=... ./build/examples/scene3d   # 强制�
 cmake --build build -j
 
 # 逐个冒烟（正常退出 + 校验错误计数）
-for ex in ui_demo graphics_demo font_lab cube grid scene3d multi_window moss; do
+for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d multi_window moss; do
   (cd build/examples && COSINE_EXIT_AFTER=2 ./$ex 2>&1 \
      | grep -Ei 'VUID-|validation (error|warning)' && echo "$ex: 有校验问题" || echo "$ex: ok")
 done

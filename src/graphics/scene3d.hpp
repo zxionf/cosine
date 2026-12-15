@@ -10,14 +10,25 @@
 
 namespace xel::graphics
 {
+// 调试着色模式：编号与 scene3d.slang 的分支一一对应
+enum class ShadeMode : std::uint32_t
+{
+    Lambert = 0, // 方向光 Lambert（默认）
+    Unlit = 1,   // 不参与光照（线框）
+    Normal = 2,  // 世界法线 → RGB = n * 0.5 + 0.5
+    Depth = 3,   // 线性视线距离 → 热力色带
+    Uv = 4,      // uv 棋盘 + 格线
+};
+
 // 逐物体的推送常量：必须与 `src/shaders/scene3d.slang` 的 PushConstants 一致
 struct ScenePush
 {
-    glm::mat4 model;        // 64
-    glm::vec4 tint;         // 16
-    float     unlit = 0.0f; // 80：1 = 不做光照（线框）
+    glm::mat4 model; // 64
+    glm::vec4 tint;  // 16
+    // 16：x = ShadeMode, y = Depth 模式的近端距离, z = 远端距离
+    glm::vec4 debug{0.0f, 0.0f, 100.0f, 0.0f};
 };
-static_assert(sizeof(ScenePush) == 84, "ScenePush layout is part of the GPU contract");
+static_assert(sizeof(ScenePush) == 96, "ScenePush layout is part of the GPU contract");
 
 // 相机光照：必须与 scene3d.slang 的 CameraUniform 一致
 // 写入的是 Renderer 的 UBO 前 96 字节
@@ -64,7 +75,13 @@ struct GridDraw
 struct Scene3D
 {
     Camera camera;
-    glm::vec3 light_direction{-0.45f, -0.72f, -0.52f};
+    // 指向光源的单位向量（从上方偏侧打过来）
+    glm::vec3 light_direction{0.45f, 0.72f, 0.52f};
+    // 调试着色：全局作用于所有实体面（线框始终 unlit）
+    ShadeMode shading = ShadeMode::Lambert;
+    // Depth 模式的视线距离窗口 超出窗口的裁到两端颜色
+    float debug_depth_near = 0.0f;
+    float debug_depth_far = 100.0f;
     // 顺序：网格（先画 写深度）→ 实体面 → 线框
     GridDraw grid{};
     std::vector<MeshDraw> draws;

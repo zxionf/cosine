@@ -87,6 +87,37 @@ endif()
 add_dependencies(cube shaders copy_assets)
 cosine_apply_sanitizers(cube)
 
+# city：等距体素小城（正交投影 可切透视）
+add_executable(city
+    city/main.cpp
+    city/city_scene.cpp
+)
+target_link_libraries(city PRIVATE cosine_app)
+target_include_directories(city PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/city
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(city PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(city shaders copy_assets)
+cosine_apply_sanitizers(city)
+
+# shading：调试着色演示（法线 / 深度 / uv 可视化）
+add_executable(shading
+    shading/main.cpp
+    shading/shading_scene.cpp
+)
+target_link_libraries(shading PRIVATE cosine_app)
+target_include_directories(shading PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/shading
+    ${CMAKE_CURRENT_SOURCE_DIR}/scene3d
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(shading PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(shading shaders copy_assets)
+cosine_apply_sanitizers(shading)
+
 # grid：无限网格地面（程序化着色器 + 大四边形 + 距离渐隐）
 add_executable(grid
     grid/main.cpp

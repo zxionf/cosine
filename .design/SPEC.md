@@ -211,7 +211,10 @@ return app.run([&](float dt) { editor.tick(dt); });
   线宽 >1 需要 `wideLines` 特性：`VulkanContext::wide_lines()` 探测不到时回落 1.0。
 - 相机：`graphics::Camera`（透视/正交，右手系，深度 [0,1]）。投影照 GLM 的 Y 向上 NDC，
   再翻 `proj[1][1]` 对齐 Vulkan 的视口；翻转会反转屏幕绕序，所以 3D 管线配
-  `front_face=eCounterClockwise`。
+  `front_face=eCounterClockwise`。正交相机沿视线平移不改变屏幕位置（`examples/city`
+  用它做等距视角，`test_example_city` 锁这个契约）。
+- 顶点色按线性空间参与光照，源色写 sRGB 直觉值 → `graphics::srgb_to_linear`
+  （`graphics/color.hpp`）。
 - 绕序约定：`graphics::make_box` 的面从外侧看是逆时针。
 - 接口：`Renderer::draw_scene3d(Scene3D)` / `capture_scene3d(...)`；应用层只碰
   `graphics::Scene3D`（相机 + 光照 + 网格 + 实体列表 + 线框列表），不认识 Vulkan 类型。
@@ -219,8 +222,13 @@ return app.run([&](float dt) { editor.tick(dt); });
   （`grid.slang`）算格线与距离渐隐，写深度；先于实体面画所以能被正确遮挡。
   它自带 `GridPush` 推送常量，但与 UI/实体面**共用** descriptor set layout
   （`PipelineDesc::set_layout_key`），所以复用同一批描述符集。
+- 调试着色：`Scene3D::shading`（`graphics::ShadeMode`：Lambert / Unlit / Normal / Depth / Uv）
+  写进 `ScenePush::debug.x`，在 `scene3d.slang` 的片元里分支。线框永远 Unlit。
+  Depth 用线性视线距离 `distance(worldPos, cameraPos)` 映射到
+  `[debug_depth_near, debug_depth_far]` 窗口（不用原始 z 缓冲：透视下挤在 0.99 以上）。
 - 回归：`test_graphics_mesh`（CPU 网格/棱拓扑、包围盒、绕序、3D 批不被 UI 批吃掉）、
-  `test_graphics_scene3d`（投影与视口占位、+Y 朝向、正面剔除）锁住这些约定。
+  `test_graphics_scene3d`（投影与视口占位、+Y 朝向、正面剔除、四种调试着色的模式分发）。
+  注意离屏目标是 `eR8G8B8A8Srgb`：着色器的线性输出被硬件编码 断言要按 sRGB 算。
 
 ## 事件模型
 

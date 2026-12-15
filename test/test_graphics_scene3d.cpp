@@ -10,6 +10,8 @@
 #include "graphics/scene3d.hpp"
 #include "xel_application.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <vector>
@@ -165,6 +167,71 @@ void test_y_axis_points_up(xel::backend::vulkan::Renderer& renderer)
 
     renderer.destroy_mesh(tri_mesh);
 }
+// 离屏目标是 eR8G8B8A8Srgb：着色器输出线性值 写入时被硬件编码成 sRGB
+int srgb8(float linear)
+{
+    const float v = linear <= 0.0031308f ? linear * 12.92f
+                                         : 1.055f * std::pow(linear, 1.0f / 2.4f) - 0.055f;
+    return static_cast<int>(v * 255.0f + 0.5f);
+}
+
+// 调试着色的模式分发：同一个立方体 四个模式必须给出不同的图像
+void test_shade_modes(xel::backend::vulkan::Renderer& renderer)
+{
+    const auto mesh = renderer.create_mesh(colored_box());
+    // 正交相机在 z=10 看原点 → 正面 (+Z) 到相机的距离正好是 9
+    const auto render_mode = [&](graphics::ShadeMode mode) {
+        graphics::Scene3D scene = make_scene(mesh, glm::mat4(1.0f));
+        scene.shading = mode;
+        scene.debug_depth_near = 0.0f;
+        scene.debug_depth_far = 9.0f;
+        return renderer.capture_scene3d(scene, kW, kH);
+    };
+
+    const auto normal_pixels = render_mode(graphics::ShadeMode::Normal);
+    if (normal_pixels.empty()) {
+        std::printf("skip: capture_scene3d returned empty\n");
+        renderer.destroy_mesh(mesh);
+        return;
+    }
+    {
+        const Rgba center = pixel_at(normal_pixels, kW / 2, kH / 2);
+        const auto near8 = [](int a, int b) { return std::abs(a - b) <= 6; };
+        check(near8(center.r, srgb8(0.5f)) && near8(center.g, srgb8(0.5f)) &&
+                  near8(center.b, srgb8(1.0f)),
+              "normal mode: +Z face encodes as (0.5, 0.5, 1.0)");
+    }
+    {
+        const auto pixels = render_mode(graphics::ShadeMode::Depth);
+        const Rgba center = pixel_at(pixels, kW / 2, kH / 2);
+        check(center.r > 200 && center.r > center.g && center.r > center.b,
+              "depth mode: face at the far end of the window is red");
+    }
+    {
+        const auto pixels = render_mode(graphics::ShadeMode::Uv);
+        int darkest = 9999;
+        int brightest = -1;
+        for (std::uint32_t y = 70; y < 130; y += 3) {
+            for (std::uint32_t x = 70; x < 130; x += 3) {
+                const Rgba p = pixel_at(pixels, x, y);
+                const int luma = p.r + p.g + p.b;
+                darkest = std::min(darkest, luma);
+                brightest = std::max(brightest, luma);
+            }
+        }
+        check(brightest - darkest > 60, "uv mode: checker pattern spans the face");
+    }
+    {
+        const auto pixels = render_mode(graphics::ShadeMode::Unlit);
+        const Rgba center = pixel_at(pixels, kW / 2, kH / 2);
+        // +Z 面的顶点色是 (0.10, 0.25, 0.95)
+        const auto near8 = [](int a, int b) { return std::abs(a - b) <= 6; };
+        check(near8(center.r, srgb8(0.10f)) && near8(center.g, srgb8(0.25f)) &&
+                  near8(center.b, srgb8(0.95f)),
+              "unlit mode: raw vertex color without lighting");
+    }
+    renderer.destroy_mesh(mesh);
+}
 } // namespace
 
 int main()
@@ -174,6 +241,7 @@ int main()
         auto& renderer = app.renderer();
         test_orthographic_fills_half_the_frame(renderer);
         test_y_axis_points_up(renderer);
+        test_shade_modes(renderer);
     } catch (const std::exception& error) {
         std::printf("skip (no vulkan?): %s\n", error.what());
         return 0;
