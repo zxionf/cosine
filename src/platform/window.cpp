@@ -57,6 +57,12 @@ event::KeyCode map_key(int key)
     }
 }
 
+// A..Z 用上面的算术分支算 不走 switch；switch 里不可能列全它们
+// 屏蔽 -Wswitch（MSVC 不认识这个 pragma 会报 C4068 所以包在 __GNUC__ 里）
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wswitch"
+#endif
 int glfw_key_of(event::KeyCode key)
 {
     if (key >= event::KeyCode::A && key <= event::KeyCode::Z) {
@@ -108,6 +114,9 @@ int glfw_key_of(event::KeyCode key)
     }
     return GLFW_KEY_UNKNOWN;
 }
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 
 event::Modifier map_mods(int mods)
 {

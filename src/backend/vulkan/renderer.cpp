@@ -382,7 +382,9 @@ void Renderer::update_push_constants(uint32_t frame_index, const RenderTarget& t
         .scale      = glm::vec2(2.0f / logical_w, 2.0f / logical_h),
         .translate  = glm::vec2(-1.0f,                -1.0f),
         .time = static_cast<float>(glfwGetTime()),
-        .inv_pixel_scale = 1.0f / pixel_scale_
+        .inv_pixel_scale = 1.0f / pixel_scale_,
+        // 纹理槽序号是每批的（record_batches 重推） 帧级常量用白色占位
+        .texture_index = graphics::kWhiteSlot
     };
     command_buffers_[frame_index].pushConstants<PushConstant>(*pipeline_layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, frame_push_);
 }
@@ -779,7 +781,8 @@ std::vector<unsigned char> Renderer::render_offscreen_impl(const graphics::Drawa
         .scale = glm::vec2(2.0f / logical_w, 2.0f / logical_h),
         .translate = glm::vec2(-1.0f, -1.0f),
         .time = static_cast<float>(glfwGetTime()),
-        .inv_pixel_scale = 1.0f / pixel_scale};
+        .inv_pixel_scale = 1.0f / pixel_scale,
+        .texture_index = graphics::kWhiteSlot};
     command_buffer.pushConstants<PushConstant>(
         *pipeline_layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
         frame_push_);
