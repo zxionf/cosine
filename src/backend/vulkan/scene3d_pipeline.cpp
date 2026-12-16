@@ -89,4 +89,36 @@ PipelineDesc grid_pipeline_desc()
     desc.depth_compare = vk::CompareOp::eLessOrEqual;
     return desc;
 }
+PipelineDesc noise_pipeline_desc()
+{
+    PipelineDesc desc;
+    desc.shader = "shaders/noise.slang.spv";
+    desc.vertex_entry = "vertMain";
+    desc.fragment_entry = "fragMain";
+
+    // 复用 MeshVertex 布局（只用到 pos）
+    desc.vertices.stride = sizeof(graphics::MeshVertex);
+    for (const auto& attribute : mesh_vertex_attribute_descriptions()) {
+        desc.vertices.attributes.push_back({
+            .location = attribute.location,
+            .offset = attribute.offset,
+            .format = attribute.format
+        });
+    }
+
+    // 不用相机 UBO 但布局还是共用一份（ui.slang 也不读 camera）
+    desc.bindings = camera_and_texture_bindings();
+    desc.set_layout_key = "camera_texture";
+
+    desc.push_stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
+    desc.push_size = sizeof(graphics::NoisePush);
+    desc.topology = vk::PrimitiveTopology::eTriangleList;
+    desc.blend = premultiplied_alpha_blend();
+
+    desc.cull_mode = vk::CullModeFlagBits::eNone;
+    // 2D 覆盖：不测深度也不写深度（屏幕空间 quad 没有有意义的深度）
+    desc.depth_test = false;
+    desc.depth_write = false;
+    return desc;
+}
 } // namespace xel::backend::vulkan

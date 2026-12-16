@@ -180,6 +180,11 @@ add_executable(test_example_node_editor
 target_include_directories(test_example_node_editor PRIVATE ${PROJECT_SOURCE_DIR}/examples/node_editor)
 target_link_libraries(test_example_node_editor PRIVATE cosine_ui)
 
+# 示例 noise 的参数映射与预设（不含 GPU）
+add_executable(test_example_noise test_example_noise.cpp)
+target_include_directories(test_example_noise PRIVATE ${PROJECT_SOURCE_DIR}/examples/noise)
+target_link_libraries(test_example_noise PRIVATE cosine_graphics)
+
 add_executable(test_display_scale test_display_scale.cpp)
 target_link_libraries(test_display_scale PRIVATE cosine_text)
 
@@ -325,6 +330,10 @@ target_link_libraries(test_ui_render_snapshot PRIVATE cosine_app)
 # 3D 管线的几何契约：投影/视口/朝向/剔除 需要 Vulkan
 add_executable(test_graphics_scene3d test_graphics_scene3d.cpp)
 target_link_libraries(test_graphics_scene3d PRIVATE cosine_app)
+
+# 程序化噪声管线的契约：类型/合成/显示分发 / 确定性 / 平铺（需要 Vulkan）
+add_executable(test_graphics_noise test_graphics_noise.cpp)
+target_link_libraries(test_graphics_noise PRIVATE cosine_app)
 
 # 纹理槽生命周期与句柄契约：分配/回收/世代/预算 需要 Vulkan
 add_executable(test_graphics_texture test_graphics_texture.cpp)
@@ -474,6 +483,7 @@ set(COSINE_TEST_TARGETS
     test_example_scene3d
     test_example_city
     test_example_node_editor
+    test_example_noise
     test_ui_demo
     test_ui_transition
     test_ui_style_snapshot
@@ -620,6 +630,7 @@ add_test(NAME ui_transition COMMAND test_ui_transition)
 add_test(NAME ui_style_snapshot COMMAND test_ui_style_snapshot)
 add_test(NAME ui_render_snapshot COMMAND test_ui_render_snapshot)
 add_test(NAME graphics_scene3d COMMAND test_graphics_scene3d)
+add_test(NAME graphics_noise COMMAND test_graphics_noise)
 add_test(NAME graphics_texture COMMAND test_graphics_texture)
 add_test(NAME window_resize_repaint COMMAND test_window_resize_repaint)
 add_test(NAME multi_window COMMAND test_multi_window)
@@ -627,6 +638,7 @@ add_test(NAME example_cube COMMAND test_example_cube)
 add_test(NAME example_scene3d COMMAND test_example_scene3d)
 add_test(NAME example_city COMMAND test_example_city)
 add_test(NAME example_node_editor COMMAND test_example_node_editor)
+add_test(NAME example_noise COMMAND test_example_noise)
 add_test(NAME ui_pointer_events COMMAND test_ui_pointer_events)
 add_test(NAME ui_scroll_snap COMMAND test_ui_scroll_snap)
 add_test(NAME ui_focus_order COMMAND test_ui_focus_order)

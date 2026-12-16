@@ -249,6 +249,7 @@ private:
     PipelineId scene3d_pipeline_ = PipelineCache::kInvalid;
     PipelineId scene3d_line_pipeline_ = PipelineCache::kInvalid;
     PipelineId grid_pipeline_ = PipelineCache::kInvalid;
+    PipelineId noise_pipeline_ = PipelineCache::kInvalid;
     // 本帧的 3D 相机（draw_scene3d 设置 end_frame 写 UBO）
     // 存值而不是指针：调用方传的常是临时 Scene3D end_frame 时早已水解析
     graphics::Camera scene_camera_;

@@ -55,6 +55,53 @@ struct MeshDraw
     TextureHandle texture = kWhiteTexture;
 };
 
+// 程序化噪声：编号与 noise.slang 的分发一一对应
+enum class NoiseType : std::uint32_t
+{
+    Value = 0,       // 格点值 + 五次插值
+    Perlin = 1,      // 梯度噪声（柏林）
+    Simplex = 2,     // 单纯形（斜坐标 3 角）
+    Worley = 3,      // 细胞：到最近特征点的距离（F1）
+    WorleyEdge = 4,  // 细胞边界（F2 - F1）
+    White = 5,       // 坐标直接哈希（白噪）
+};
+
+enum class NoiseCompose : std::uint32_t
+{
+    Single = 0,     // 单层
+    Fbm = 1,        // 分形叠加（fBm）
+    Turbulence = 2, // |n| 叠加
+    Ridged = 3,     // 1 - |n| 叠加（山脊）
+};
+
+enum class NoiseDisplay : std::uint32_t
+{
+    Gray = 0,    // 灰度
+    Heat = 1,    // 热力色带
+    Contour = 2, // 等高线
+    Relief = 3,  // 高度场打光的起伏
+    Rgb = 4,     // 三个通道各自的噪声
+};
+
+// 噪声的推送常量：必须与 src/shaders/noise.slang 的 PushConstants 一致
+struct NoisePush
+{
+    glm::vec4 rect{0.0f, 0.0f, 1.0f, 1.0f};     // x, y, w, h（逻辑像素）
+    glm::vec4 viewport{1.0f, 1.0f, 0.0f, 0.0f}; // 逻辑宽高（xy）
+    glm::vec4 field{4.0f, 2.0f, 0.5f, 0.0f};    // scale, lacunarity, gain, warp
+    glm::vec4 offset{0.0f, 0.0f, 1.0f, 0.0f};   // offset.xy, contrast, bias
+    glm::uvec4 flags{1u, 1u, 1u, 5u};           // type, compose, display, octaves
+    glm::vec4 extra{0.0f, 0.0f, 0.0f, 8.0f};    // seed, time, tileable(0/1), contour spacing
+};
+static_assert(sizeof(NoisePush) == 96, "NoisePush layout is part of the GPU contract");
+
+// 一块噪声画布：mesh 是 make_noise_quad() 造的屏幕空间 quad
+struct NoiseDraw
+{
+    std::uint32_t mesh = kInvalidMesh;
+    NoisePush push{};
+};
+
 // 无限网格的推送常量：与 src/shaders/grid.slang 的 PushConstants 一致
 struct GridPush
 {
@@ -91,6 +138,8 @@ struct Scene3D
     TextureHandle default_texture = kWhiteTexture;
     // 顺序：网格（先画 写深度）→ 实体面 → 线框
     GridDraw grid{};
+    // 程序化噪声（屏幕空间矩形 不测深度 画在 3D 之后）
+    std::vector<NoiseDraw> noises;
     std::vector<MeshDraw> draws;
     // 线框：用 line-list 管线画 在 draws 之后（深度测试开、深度写关）
     std::vector<MeshDraw> lines;

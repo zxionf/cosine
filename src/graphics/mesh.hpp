@@ -139,6 +139,20 @@ inline Mesh make_grid_plane(float half_extent)
     return mesh;
 }
 
+// 屏幕空间单位 quad（xy 在 [-1,1]）：程序化噪声用
+inline Mesh make_noise_quad()
+{
+    Mesh mesh;
+    mesh.vertices = {
+        {.pos = {-1.0f, -1.0f, 0.0f}, .normal = {0.0f, 0.0f, 1.0f}, .color = glm::vec4(1.0f), .uv = {0.0f, 1.0f}},
+        {.pos = {-1.0f, 1.0f, 0.0f}, .normal = {0.0f, 0.0f, 1.0f}, .color = glm::vec4(1.0f), .uv = {0.0f, 0.0f}},
+        {.pos = {1.0f, 1.0f, 0.0f}, .normal = {0.0f, 0.0f, 1.0f}, .color = glm::vec4(1.0f), .uv = {1.0f, 0.0f}},
+        {.pos = {1.0f, -1.0f, 0.0f}, .normal = {0.0f, 0.0f, 1.0f}, .color = glm::vec4(1.0f), .uv = {1.0f, 1.0f}},
+    };
+    mesh.indices = {0, 1, 2, 0, 2, 3};
+    return mesh;
+}
+
 // 长方体的 12 条棱：8 个顶点 + 24 个索引，配 line-list 拓扑
 inline Mesh make_box_edges(glm::vec3 half_extents)
 {

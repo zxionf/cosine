@@ -489,6 +489,39 @@ COSINE_EXPORT_PNG=/tmp/nodes.png ./build/examples/node_editor          # 离屏�
 
 ---
 
+## noise — 程序化噪声展示台
+
+GPU 噪声：`Scene3D::noises`（`NoisePush` + `noise.slang`）在 3D 阶段画一块屏幕矩形，
+`NoiseCanvas` 只吃交互并上报 bounds。
+
+```text
+examples/noise/
+├── noise_params.hpp    NoiseParams -> NoisePush（钳制 / 取整，无 GPU 可单测）
+├── noise_presets.hpp   4 套预设：云 / 地形 / 细胞 / 大理石
+├── noise_canvas.hpp    画布控件：拖平移 / 滚轮缩放（光标锚点）/ 双击复位
+└── main.cpp            参数面板（Slider / Dropdown / Checkbox / Button）+ 快捷键
+```
+
+- 噪声：Value / Perlin / Simplex / Worley F1 / Worley F2−F1 / White。
+- 合成：Single / fBm / Turbulence / Ridged；八度 1..8。
+- 显示：Gray / Heat / Contour（fwidth 等高线）/ Relief（屏幕空间高度场法线 + 光照）/ RGB。
+- 可平铺：scale 取整 + 每层整数周期；动画 = 时间平移；总览 = 3×2 六种并排。
+
+按键：`1..6` 切类型 / `Space` 动画 / `Tab` 切合成 / `D` 切显示 / `N` 随机种子 /
+`R` 重置 / `G` 总览 / `Esc` 退出。
+
+```bash
+./build/examples/noise
+COSINE_EXIT_AFTER=2 ./build/examples/noise                              # 冒烟
+COSINE_EXPORT_PNG=/tmp/noise.png ./build/examples/noise                 # 离屏导出
+COSINE_NOISE_PRESET=1 COSINE_EXPORT_PNG=/tmp/terrain.png ./build/examples/noise
+```
+
+GPU 契约（6 种噪声互异 / 参数生效 / 平铺周期 / 5 种显示）由 `test_graphics_noise` 锁住；
+参数钳制与预设由 `test_example_noise` 锁住。
+
+---
+
 ## 构建与冒烟速查
 
 ```bash
@@ -496,7 +529,7 @@ COSINE_EXPORT_PNG=/tmp/nodes.png ./build/examples/node_editor          # 离屏�
 cmake --build build -j
 
 # 逐个冒烟（正常退出 + 校验错误计数）
-for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor multi_window moss; do
+for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor noise moss multi_window; do
   (cd build/examples && COSINE_EXIT_AFTER=2 ./$ex 2>&1 \
      | grep -Ei 'VUID-|validation (error|warning)' && echo "$ex: 有校验问题" || echo "$ex: ok")
 done

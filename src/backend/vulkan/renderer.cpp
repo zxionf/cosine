@@ -31,6 +31,7 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
     scene3d_line_pipeline_ = pipelines_.add(
         "scene3d_lines", scene3d_line_pipeline_desc(context_.wide_lines() ? 2.0f : 1.0f));
     grid_pipeline_ = pipelines_.add("grid", grid_pipeline_desc());
+    noise_pipeline_ = pipelines_.add("noise", noise_pipeline_desc());
     dynamic_sizes_ = fonts_.atlas().dynamic_sizes();
 
     create_command_pool();
@@ -475,7 +476,7 @@ void Renderer::begin_frame(const FrameContext& frame, glm::vec4 clear_color)
 void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
 {
     if (scene.draws.empty() && scene.lines.empty() &&
-        scene.grid.mesh == graphics::kInvalidMesh) {
+        scene.grid.mesh == graphics::kInvalidMesh && scene.noises.empty()) {
         return;
     }
 
@@ -520,6 +521,17 @@ void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
                 .debug = line_debug,
                 .texture = glm::uvec4(graphics::kWhiteSlot, 0u, 0u, 0u),
             });
+        }
+    }
+
+    // 噪声矩形：屏幕空间 不测深度 盖在 3D 上面
+    if (!scene.noises.empty()) {
+        draw_list_.set_pipeline(noise_pipeline_);
+        draw_list_.set_texture(graphics::TextureSlot::White);
+        for (const auto& item : scene.noises) {
+            if (!has_mesh(item.mesh)) continue;
+            draw_list_.set_mesh(item.mesh);
+            draw_list_.batch().push.set(item.push);
         }
     }
 

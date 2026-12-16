@@ -118,6 +118,20 @@ endif()
 add_dependencies(node_editor shaders copy_assets)
 cosine_apply_sanitizers(node_editor)
 
+# noise：程序化噪声展示台（GPU 噪声管线 + UI 参数面板）
+add_executable(noise
+    noise/main.cpp
+)
+target_link_libraries(noise PRIVATE cosine_app)
+target_include_directories(noise PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/noise
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(noise PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(noise shaders copy_assets)
+cosine_apply_sanitizers(noise)
+
 # shading：调试着色演示（法线 / 深度 / uv 可视化）
 add_executable(shading
     shading/main.cpp

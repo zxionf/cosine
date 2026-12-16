@@ -253,12 +253,18 @@ return app.run([&](float dt) { editor.tick(dt); app.set_scene3d(scene); });
   （`grid.slang`）算格线与距离渐隐，写深度；先于实体面画所以能被正确遮挡。
   它自带 `GridPush` 推送常量，但与 UI/实体面**共用** descriptor set layout
   （`PipelineDesc::set_layout_key`），所以复用同一批描述符集。
+- 程序化噪声：`Scene3D::noises`（`NoiseDraw` = mesh + `NoisePush` 96 字节）用 `noise.slang`
+  在 3D 阶段画屏幕空间矩形（`rect` 逻辑坐标 + `viewport` 逻辑尺寸 → NDC），
+  不写深度（`depth_test/depth_write=false`）、不剔面，画在实体面 / 线框之后，
+  与它们共用 `camera_texture` 描述符布局。六种噪声 / 四种合成 / 五种显示全在片元里，
+  同一份 `make_noise_quad` 网格在管线间复用。
 - 调试着色：`Scene3D::shading`（`graphics::ShadeMode`：Lambert / Unlit / Normal / Depth / Uv）
   写进 `ScenePush::debug.x`，在 `scene3d.slang` 的片元里分支。线框永远 Unlit。
   Depth 用线性视线距离 `distance(worldPos, cameraPos)` 映射到
   `[debug_depth_near, debug_depth_far]` 窗口（不用原始 z 缓冲：透视下挤在 0.99 以上）。
 - 回归：`test_graphics_mesh`（CPU 网格/棱拓扑、包围盒、绕序、3D 批不被 UI 批吃掉）、
   `test_graphics_scene3d`（投影与视口占位、+Y 朝向、正面剔除、四种调试着色的模式分发）。
+  `test_graphics_noise`（6 种噪声互异、参数生效、平铺周期、5 种显示模式）。
   注意离屏目标是 `eR8G8B8A8Srgb`：着色器的线性输出被硬件编码 断言要按 sRGB 算。
 
 ## 事件模型

@@ -125,12 +125,13 @@ add_custom_command(
             "-DOUT=${COSINE_EMBEDDED_ASSETS_CPP}"
             "-DASSET_BUILD_DIR=${COSINE_ASSET_BUILD_DIR}"
             "-DASSET_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/../assets"
-            "-DASSETS=shaders/ui.slang.spv|shaders/scene3d.slang.spv|shaders/grid.slang.spv|fonts/default8.png"
+            "-DASSETS=shaders/ui.slang.spv|shaders/scene3d.slang.spv|shaders/grid.slang.spv|shaders/noise.slang.spv|fonts/default8.png"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/../cmake/embed_assets.cmake"
     DEPENDS
         ${COSINE_ASSET_BUILD_DIR}/shaders/ui.slang.spv
         ${COSINE_ASSET_BUILD_DIR}/shaders/scene3d.slang.spv
         ${COSINE_ASSET_BUILD_DIR}/shaders/grid.slang.spv
+        ${COSINE_ASSET_BUILD_DIR}/shaders/noise.slang.spv
         ${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts/default8.png
         ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/embed_assets.cmake
     COMMENT "Embedding shaders and default font"
