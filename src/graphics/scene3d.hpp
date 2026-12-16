@@ -21,17 +21,28 @@ enum class ShadeMode : std::uint32_t
     Uv = 4,      // uv 棋盘 + 格线
 };
 
+// 光照模型：编号与 scene3d.slang 的片元分支一一对应
+enum class LightModel : std::uint32_t
+{
+    Lambert = 0,     // 漫反射（默认）
+    HalfLambert = 1, // 半 Lambert（背面不死黑）
+    Phong = 2,       // 经典反射向量高光
+    BlinnPhong = 3,  // 半程向量高光
+    Toon = 4,        // 3 阶色阶卡通
+    Flat = 5,        // 屏幕导数面法线（无平滑）
+};
+
 // 逐物体的推送常量：必须与 `src/shaders/scene3d.slang` 的 PushConstants 一致
 struct ScenePush
 {
     glm::mat4 model; // 64
     glm::vec4 tint;  // 16
-    // 16：x = ShadeMode, y = Depth 模式的近端距离, z = 远端距离
-    glm::vec4 debug{0.0f, 0.0f, 100.0f, 0.0f};
-    // 16：x = 纹理槽序号（不是句柄，后端解析后填入）
-    glm::uvec4 texture{0u, 0u, 0u, 0u};
-    // 16：x = 法线贴图强度；y = 1 时用错误的 mat3(model) 变换法线（演示对比）
-    glm::vec4 shading{1.0f, 0.0f, 0.0f, 0.0f};
+    // 16：x = ShadeMode, y = Depth 模式的近端距离, z = 远端距离, w = 高光强度
+    glm::vec4 debug{0.0f, 0.0f, 100.0f, 0.35f};
+    // 16：x = 纹理槽序号, y = 法线贴图槽序号, z = 环境光, w = 漫反射强度（以浮点存）
+    glm::vec4 texture{0.0f, 0.0f, 0.38f, 0.72f};
+    // 16：x = 法线贴图强度, y = 1 时用错误 mat3(model), z = LightModel, w = 高光指数
+    glm::vec4 shading{1.0f, 0.0f, 0.0f, 32.0f};
 };
 static_assert(sizeof(ScenePush) == 128, "ScenePush layout is part of the GPU contract");
 
@@ -144,6 +155,12 @@ struct Scene3D
     float normal_map_strength = 1.0f;
     // 演示对比：true 时用法线变换退回旧的 mat3(model)（错误做法）
     bool naive_normal_matrix = false;
+    // 单方向光光照参数：默认值对应原来的 lambert = 0.38 + 0.72 * dot(N,L)
+    LightModel light_model = LightModel::Lambert;
+    float light_ambient = 0.38f;
+    float light_intensity = 0.72f;
+    float specular_strength = 0.35f;
+    float shininess = 32.0f;
     // 顺序：网格（先画 写深度）→ 实体面 → 线框
     GridDraw grid{};
     // 程序化噪声（屏幕空间矩形 不测深度 画在 3D 之后）

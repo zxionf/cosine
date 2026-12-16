@@ -190,6 +190,11 @@ add_executable(test_example_normals test_example_normals.cpp)
 target_include_directories(test_example_normals PRIVATE ${PROJECT_SOURCE_DIR}/examples/normals)
 target_link_libraries(test_example_normals PRIVATE cosine_graphics)
 
+# 示例 lighting 的方向换算与预设（不含 GPU）
+add_executable(test_example_lighting test_example_lighting.cpp)
+target_include_directories(test_example_lighting PRIVATE ${PROJECT_SOURCE_DIR}/examples/lighting)
+target_link_libraries(test_example_lighting PRIVATE cosine_graphics)
+
 add_executable(test_display_scale test_display_scale.cpp)
 target_link_libraries(test_display_scale PRIVATE cosine_text)
 
@@ -343,6 +348,9 @@ target_link_libraries(test_graphics_noise PRIVATE cosine_app)
 add_executable(test_graphics_normals test_graphics_normals.cpp)
 target_link_libraries(test_graphics_normals PRIVATE cosine_app)
 
+add_executable(test_graphics_lighting test_graphics_lighting.cpp)
+target_link_libraries(test_graphics_lighting PRIVATE cosine_app)
+
 # 纹理槽生命周期与句柄契约：分配/回收/世代/预算 需要 Vulkan
 add_executable(test_graphics_texture test_graphics_texture.cpp)
 target_link_libraries(test_graphics_texture PRIVATE cosine_app)
@@ -493,6 +501,7 @@ set(COSINE_TEST_TARGETS
     test_example_node_editor
     test_example_noise
     test_example_normals
+    test_example_lighting
     test_ui_demo
     test_ui_transition
     test_ui_style_snapshot
@@ -641,6 +650,7 @@ add_test(NAME ui_render_snapshot COMMAND test_ui_render_snapshot)
 add_test(NAME graphics_scene3d COMMAND test_graphics_scene3d)
 add_test(NAME graphics_noise COMMAND test_graphics_noise)
 add_test(NAME graphics_normals COMMAND test_graphics_normals)
+add_test(NAME graphics_lighting COMMAND test_graphics_lighting)
 add_test(NAME graphics_texture COMMAND test_graphics_texture)
 add_test(NAME window_resize_repaint COMMAND test_window_resize_repaint)
 add_test(NAME multi_window COMMAND test_multi_window)
@@ -650,6 +660,7 @@ add_test(NAME example_city COMMAND test_example_city)
 add_test(NAME example_node_editor COMMAND test_example_node_editor)
 add_test(NAME example_noise COMMAND test_example_noise)
 add_test(NAME example_normals COMMAND test_example_normals)
+add_test(NAME example_lighting COMMAND test_example_lighting)
 add_test(NAME ui_pointer_events COMMAND test_ui_pointer_events)
 add_test(NAME ui_scroll_snap COMMAND test_ui_scroll_snap)
 add_test(NAME ui_focus_order COMMAND test_ui_focus_order)

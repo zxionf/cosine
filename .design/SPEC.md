@@ -269,10 +269,17 @@ return app.run([&](float dt) { editor.tick(dt); app.set_scene3d(scene); });
   （`ScenePush::texture.y` / `shading.x`）。片元 Lambert 分支用 `ddx/ddy(worldPos)` 与纹理 uv
   的屏幕导数构造 TBN（不需要切线顶点属性），贴图解码 `*2-1` 后缩放 xy 归一化扰动法线；
   Normal 等调试着色不扰动，强度 0 或槽位 0 等价关闭。`ScenePush` 现为 128 字节满额。
+- 光照模型：`Scene3D::light_model`（`graphics::LightModel`：Lambert / Half-Lambert / Phong /
+  Blinn-Phong / Toon / Flat）+ `light_ambient` / `light_intensity` / `specular_strength` /
+  `shininess`，打包进 `ScenePush` 已满 128 字节里的 `debug.w` / `texture.z,w` /
+  `shading.z,w`（`ScenePush::texture` 因此改为 float4，槽序号按浮点整数存）。
+  默认值（0.38 / 0.72 / Lambert）与原公式一致；Flat 在片元用 `cross(ddy, ddx)` 面法线。
+  线框仍走 Unlit 不吃光照模型。
 - 回归：`test_graphics_mesh`（CPU 网格/棱拓扑、包围盒、绕序、3D 批不被 UI 批吃掉）、
   `test_graphics_scene3d`（投影与视口占位、+Y 朝向、正面剔除、四种调试着色的模式分发）。
   `test_graphics_noise`（6 种噪声互异、参数生效、平铺周期、5 种显示模式）。
   `test_graphics_normals`（逆转置 vs naive mat3 亮度差、法线贴图开关/强度、Normal 调试不扰动）。
+  `test_graphics_lighting`（6 种模型互异、环境光/强度、高光强度与指数）。
   注意离屏目标是 `eR8G8B8A8Srgb`：着色器的线性输出被硬件编码 断言要按 sRGB 算。
 
 ## 事件模型

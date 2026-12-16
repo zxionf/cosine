@@ -132,6 +132,22 @@ endif()
 add_dependencies(noise shaders copy_assets)
 cosine_apply_sanitizers(noise)
 
+# lighting：光照实验室（单方向光 + 多光照模型对比）
+add_executable(lighting
+    lighting/main.cpp
+    lighting/lighting_scene.cpp
+)
+target_link_libraries(lighting PRIVATE cosine_app)
+target_include_directories(lighting PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/lighting
+    ${CMAKE_CURRENT_SOURCE_DIR}/scene3d
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(lighting PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(lighting shaders copy_assets)
+cosine_apply_sanitizers(lighting)
+
 # normals：法线实验室（法线着色 / 法线向量 / 非均匀缩放 / 法线贴图）
 add_executable(normals
     normals/main.cpp

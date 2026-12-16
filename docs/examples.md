@@ -553,6 +553,37 @@ GPU 契约（逆转置 vs naive mat3 亮度差 / 法线贴图开关与强度 / N
 
 ---
 
+## lighting — 光照实验室
+
+单方向光 + 6 种光照模型同屏对比：`Scene3D::light_model` / `light_ambient` /
+`light_intensity` / `specular_strength` / `shininess` + `light_direction`。
+
+```text
+examples/lighting/
+├── lighting_config.hpp   LightingConfig / 方向换算（azimuth/elevation → 单位向量）
+├── lighting_presets.hpp  6 套预设：默认日光 / 柔光 / 强高光 / 经典高光 / 卡通 / 逆光
+├── lighting_scene.hpp/.cpp  Drawable：相机 / HUD / 场景搭建
+└── main.cpp            场景模型 + 右侧参数面板（Slider / Dropdown / Checkbox）
+```
+
+模型：`1` Lambert / `2` Half-Lambert / `3` Phong / `4` Blinn-Phong / `5` Toon 3 阶 /
+`6` Flat（屏幕导数面法线硬边）。参数：光源方位/高度、环境光、漫反射强度、
+高光强度、高光指数；DropDown 选预设。
+
+按键：`1..6` 切模型 / `W` 线框 / `G` 网格 / `H` HUD / `Tab` 下一个预设 / `R` 重置 / `Esc` 退出。
+
+```bash
+./build/examples/lighting
+COSINE_EXIT_AFTER=2 ./build/examples/lighting                            # 冒烟
+COSINE_LIGHTING_MODEL=4 COSINE_EXPORT_PNG=/tmp/toon.png ./build/examples/lighting
+COSINE_LIGHTING_PRESET=2 COSINE_EXPORT_PNG=/tmp/spec.png ./build/examples/lighting
+```
+
+GPU 契约（6 种模型互异 / 环境光与强度 / 高光强度与指数）由 `test_graphics_lighting` 锁住；
+方向换算与预设由 `test_example_lighting` 锁住。
+
+---
+
 ## 构建与冒烟速查
 
 ```bash
@@ -560,7 +591,7 @@ GPU 契约（逆转置 vs naive mat3 亮度差 / 法线贴图开关与强度 / N
 cmake --build build -j
 
 # 逐个冒烟（正常退出 + 校验错误计数）
-for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor noise normals moss multi_window; do
+for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor noise normals lighting moss multi_window; do
   (cd build/examples && COSINE_EXIT_AFTER=2 ./$ex 2>&1 \
      | grep -Ei 'VUID-|validation (error|warning)' && echo "$ex: 有校验问题" || echo "$ex: ok")
 done

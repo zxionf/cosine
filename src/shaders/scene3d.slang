@@ -29,9 +29,10 @@ struct PushConstants
     float4 tint;
     // x = graphics::ShadeMode  y = 深度窗口近端  z = 深度窗口远端
     float4 debug;
-    // x = 纹理槽序号  y = 法线贴图槽序号
-    uint4 texture;
+    // x = 纹理槽序号  y = 法线贴图槽序号  z = 环境光  w = 漫反射强度
+    float4 texture;
     // x = 法线贴图强度  y = 1 时用错误的 mat3(model) 变换法线（演示对比）
+    // z = 光照模型 (LightModel)  w = 高光指数
     float4 shading;
 };
 [[vk::push_constant]]
@@ -96,7 +97,7 @@ float3 uv_debug(float2 uv) {
 // 法线贴图：用屏幕导数构造切线基（不需要顶点切线属性）
 // 与常见切线空间贴图一致：xy = 切向扰动 z = 1
 float3 normal_map_perturb(VSOutput vertIn, float3 N, float strength) {
-    float3 nSample = textures[pc.texture.y].Sample(vertIn.uv).xyz * 2.0 - 1.0;
+    float3 nSample = textures[uint(pc.texture.y + 0.5)].Sample(vertIn.uv).xyz * 2.0 - 1.0;
     float3 dp1 = ddx(vertIn.worldPos);
     float3 dp2 = ddy(vertIn.worldPos);
     float2 duv1 = ddx(vertIn.uv);
@@ -132,18 +133,48 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
 
     if (mode == 4) return float4(uv_debug(vertIn.uv), 1.0);
 
-    // 0 = Lambert：乘上纹理（默认是 1×1 白 乘上去不变）
+    // 0 = Lambert 系列：乘上纹理（默认是 1×1 白 乘上去不变）
     float3 normal = normalize(vertIn.worldNormal);
+    uint lightModel = uint(pc.shading.z + 0.5);
+    if (lightModel == 5u) {
+        // Flat：屏幕导数求面法线 靠顶点法线定朝向
+        float3 faceNormal = normalize(cross(ddy(vertIn.worldPos), ddx(vertIn.worldPos)));
+        if (dot(faceNormal, normal) < 0.0) faceNormal = -faceNormal;
+        normal = faceNormal;
+    }
     // 有法线贴图且强度 > 0 时扰动法线
     float strength = pc.shading.x;
-    if (pc.texture.y != 0u && strength > 0.0) {
+    if (uint(pc.texture.y + 0.5) != 0u && strength > 0.0) {
         normal = normal_map_perturb(vertIn, normal, strength);
     }
     float3 toLight = normalize(camera.lightDir.xyz);
-    float lambert = saturate(dot(normal, toLight));
+    float3 toView = normalize(camera.cameraPos.xyz - vertIn.worldPos);
+    float ndotl = dot(normal, toLight);
+    float diffuse = saturate(ndotl);
+    float3 specularColor = float3(0.0, 0.0, 0.0);
+    float specStrength = pc.debug.w;
+    float shininess = max(pc.shading.w, 1.0);
 
-    float4 albedo = vertIn.fragColor * textures[pc.texture.x].Sample(vertIn.uv);
-    // 环境项保证暗面不是纯黑 与 2D 主题的对比度口径接近
-    float3 lit = albedo.rgb * (0.38 + 0.72 * lambert);
-    return float4(lit, albedo.a);
+    if (lightModel == 1u) {
+        // Half-Lambert：把背面映射到 0..1 不死黑
+        diffuse = ndotl * 0.5 + 0.5;
+    } else if (lightModel == 4u) {
+        // Toon：3 阶色阶
+        diffuse = floor(diffuse * 3.0) / 3.0;
+    } else if (lightModel == 2u) {
+        // Phong：反射向量与视线的夹角高光
+        float3 R = reflect(-toLight, normal);
+        float spec = pow(saturate(dot(R, toView)), shininess) * step(0.0, ndotl);
+        specularColor = float3(1.0, 1.0, 1.0) * (specStrength * spec);
+    } else if (lightModel == 3u) {
+        // Blinn-Phong：半程向量高光
+        float3 H = normalize(toLight + toView);
+        float spec = pow(saturate(dot(normal, H)), shininess) * step(0.0, ndotl);
+        specularColor = float3(1.0, 1.0, 1.0) * (specStrength * spec);
+    }
+
+    float4 albedo = vertIn.fragColor * textures[uint(pc.texture.x + 0.5)].Sample(vertIn.uv);
+    // 环境光 + 漫反射 + 高光；默认参数与原 Lambert 公式一致
+    float3 lit = albedo.rgb * (pc.texture.z + pc.texture.w * diffuse) + specularColor;
+    return float4(saturate(lit), albedo.a);
 }

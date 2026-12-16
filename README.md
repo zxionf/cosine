@@ -45,6 +45,7 @@ ctest --test-dir build --output-on-failure
 ./build/examples/node_editor                       # 节点编辑器（Blender 风格连线求值）
 ./build/examples/noise                             # 程序化噪声展示台（GPU 噪声 + 参数面板）
 ./build/examples/normals                           # 法线实验室（着色 / 向量 / 非均匀缩放 / 法线贴图）
+./build/examples/lighting                          # 光照实验室（单方向光 + 多种光照模型对比）
 (cd build/examples && COSINE_EXIT_AFTER=3 ./ui_demo)  # 冒烟：无 VUID 即通过
 ```
 
@@ -62,7 +63,7 @@ src/
 ├── cosine/     编辑器产品层
 └── xel_application.*  窗口 + Vulkan + UI 装配
 interpreter/    XEL 解释器
-examples/       ui_demo / graphics_demo / font_lab / cube / grid / city / shading / scene3d / node_editor / noise / normals / moss / multi_window
+examples/       ui_demo / graphics_demo / font_lab / cube / grid / city / shading / scene3d / node_editor / noise / normals / lighting / moss / multi_window
 test/           CTest 用例
 scripts/        CI、打包、冒烟
 assets/         shader、字体与图集
