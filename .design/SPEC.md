@@ -24,7 +24,8 @@
 
 - Vulkan-only；2D UI 与 3D 两条管线并行，接口不写死 2D 假设。
 - Linux Wayland 与 Windows 一级目标；资源统一 `assets/`，按 `COSINE_ASSET_DIR` → 可执行文件旁 → 构建期注入定位；
-  可注入 `backend::set_asset_reader` 换成非文件系统来源（安卓 APK assets）。
+  可注入 `backend::set_asset_reader` 换成非文件系统来源（安卓 APK assets）；
+  `shaders/*.spv` 与 `fonts/default8.png` 编译期嵌进 `cosine_backend`（`read_asset` 的兜底）。
 - 依赖保持最小集；新增依赖先记决策。
 - 视频导出走外部编码器（ffmpeg）管道。
 - Debug 构建必须过 Vulkan validation；资源/初始化失败给出明确错误。

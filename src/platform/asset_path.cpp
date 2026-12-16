@@ -1,5 +1,9 @@
 #include "asset_path.hpp"
 
+#if defined(COSINE_EMBEDDED_ASSETS)
+#include "embedded_assets.hpp"
+#endif
+
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -111,12 +115,28 @@ bool read_asset(const std::string& relative, std::vector<char>& out)
 {
     out.clear();
     if (asset_reader()) return asset_reader()(relative, out);
+
     const AssetLocation location = find_asset(relative);
-    if (!location.found) return false;
-    std::ifstream file(location.path, std::ios::binary);
-    if (!file) return false;
-    out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-    return true;
+    if (location.found) {
+        std::ifstream file(location.path, std::ios::binary);
+        if (file) {
+            out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+            return true;
+        }
+    }
+
+#if defined(COSINE_EMBEDDED_ASSETS)
+    // 文件系统没有 → 用编译期嵌进来的资源（安卓 / 精简部署）
+    std::size_t count = 0;
+    const detail::EmbeddedAsset* assets = detail::embedded_assets(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        if (relative == assets[i].name) {
+            out.assign(assets[i].data, assets[i].data + assets[i].size);
+            return true;
+        }
+    }
+#endif
+    return false;
 }
 
 std::vector<char> require_asset_bytes(const std::string& relative)

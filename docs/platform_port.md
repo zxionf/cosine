@@ -43,8 +43,12 @@ target_link_libraries(my_app PRIVATE cosine_backend)
 `backend::set_asset_reader(AssetReader)` 注入字节读取回调（安卓用 `AAssetManager` 读 APK 里的
 `assets/`）；不注入时走文件系统搜索路径（`COSINE_ASSET_DIR` → 可执行文件旁 `assets/` → 构建期注入目录）。
 
-用到它的地方：
-- `pipeline_cache`：`shaders/*.spv`（必需，`ui.slang.spv` / `scene3d.slang.spv` / `grid.slang.spv`）
+**编译期嵌入**：`shaders/{ui,scene3d,grid}.slang.spv` 与 `fonts/default8.png` 由
+`cmake/embed_assets.cmake` 生成字节数组编进 `cosine_backend`（`platform/embedded_assets.hpp`）；
+`read_asset` 在文件系统找不到时用这份兑底 所以安卓不打包 assets 也能拿到 shader 与字体。
+
+用到 `read_asset` 的地方：
+- `pipeline_cache`：`shaders/*.spv`
 - `font_atlas_owner`：`fonts/default8.png` 回退（安卓上 `find_cjk_font()` 找不到系统字体，自动走这条）
 
 ## 最小出帧骨架
@@ -73,14 +77,29 @@ while (running) {
 
 不需要 `Application` / `Window` / `EventRouter` / `UiRuntime`。
 
+## 安卓落地（txelui 为参考实现）
+
+`D:/zxionf/AndroidStudio/txelui` 的 `app/src/main/cpp/native-lib.cpp` 是完整参考：
+
+- Gradle/CMake：`COSINE_BUILD_* = OFF` + `add_subdirectory(cosine)`；`add_compile_definitions(VK_USE_PLATFORM_ANDROID_KHR)`；
+  `CMAKE_CXX_STANDARD 20`；链接 `cosine_backend`。Android SDK 的 CMake 要升到 4.x（cosine 要 4.0）
+- 取 `ANativeWindow*`（`ANativeWindow_fromSurface` → `VK_USE_PLATFORM_ANDROID_KHR` + `vkCreateAndroidSurfaceKHR`），
+  `WindowState` 用 `ANativeWindow_getWidth/Height`、`take_resize_flag` / `quit_requested` 两个 atomic
+- 生命周期：`SurfaceHolder.surfaceCreated` → `nativeStart` 起渲染线程；`surfaceDestroyed` → 停线程并 join 后再
+  `ANativeWindow_release`（必须在回调返回前停）；`surfaceChanged` → `request_resize`
+- 出帧：`loop.ensure_current()`（false 就跳过这帧）→ `loop.acquire` → `renderer.render(frame, overlay, clear)`
+  → `loop.present(frame)`
+- 已验证：模拟器 x86_64（API 35）与真机 arm64 都出画面（`render loop start: 1260x2624`）。
+
 ## 安卓现状差距（还没做）
 
 - **设备门槛是 Vulkan 1.3 core**：`PhysicalDeviceVulkan13Features`（synchronization2 + dynamic
   rendering）+ `pipelineBarrier2`。1.2 设备要走 `VK_KHR_dynamic_rendering` /
-  `VK_KHR_synchronization2` 扩展路径（1.1 还要 `spirv_1_3` 与旧 barrier API）。
+  `VK_KHR_synchronization2` 扩展路径（1.1 还要 `spirv_1_3` 与旧 barrier API）。已验证的设备都过了。
 - **256 个采样器数组**：`ui.slang` 的 `Sampler2D textures[256]` 与布局 `descriptorCount=256`
-  受 `maxPerStageDescriptorSamplers` 限制（规范只保证 16/阶段）。
+  受 `maxPerStageDescriptorSamplers` 限制（规范只保证 16/阶段）。已验证的设备都过了。
 - `preTransform = currentTransform` 已照抄，但投影没有跟着旋（`currentTransform` 非 identity 时画面方向会错）。
 - `compositeAlpha` 已改成从 `supportedCompositeAlpha` 挑；`wideLines` 已有回退；
   `samplerAnisotropy` 仍被当作硬条件。
-- 字体只能退回 `fonts/default8.png`（`FontFace` 只接受文件路径）。
+- 字体只能退回 `fonts/default8.png`（`FontFace` 只接受文件路径）；界面用 `UiRuntime` 需要先喂 `set_viewport`
+  与 `set_display_scale`（安卓的 density 当 ui_scale）。

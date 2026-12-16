@@ -116,10 +116,33 @@ else()
     target_compile_options(cosine_model PRIVATE -Wall -Wextra -Wshadow)
 endif()
 
+# 把 spv 与 default8.png 嵌成字节数组：文件系统找不到时 read_asset 会兑底
+# （安卓上不用另外打包 assets 也能拿到 shader 与字体）
+set(COSINE_EMBEDDED_ASSETS_CPP "${CMAKE_CURRENT_BINARY_DIR}/generated/embedded_assets.cpp")
+add_custom_command(
+    OUTPUT "${COSINE_EMBEDDED_ASSETS_CPP}"
+    COMMAND "${CMAKE_COMMAND}"
+            "-DOUT=${COSINE_EMBEDDED_ASSETS_CPP}"
+            "-DASSET_BUILD_DIR=${COSINE_ASSET_BUILD_DIR}"
+            "-DASSET_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/../assets"
+            "-DASSETS=shaders/ui.slang.spv|shaders/scene3d.slang.spv|shaders/grid.slang.spv|fonts/default8.png"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/../cmake/embed_assets.cmake"
+    DEPENDS
+        ${COSINE_ASSET_BUILD_DIR}/shaders/ui.slang.spv
+        ${COSINE_ASSET_BUILD_DIR}/shaders/scene3d.slang.spv
+        ${COSINE_ASSET_BUILD_DIR}/shaders/grid.slang.spv
+        ${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts/default8.png
+        ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/embed_assets.cmake
+    COMMENT "Embedding shaders and default font"
+    VERBATIM
+)
+set_source_files_properties("${COSINE_EMBEDDED_ASSETS_CPP}" PROPERTIES GENERATED TRUE)
+
 # 后端只依赖 Vulkan 与自己的代码 不认识任何窗口库（GLFW 在 cosine_platform_glfw 里）
 add_library(cosine_backend STATIC
     platform/asset_path.cpp
     platform/png_writer.cpp
+    ${COSINE_EMBEDDED_ASSETS_CPP}
     backend/vulkan/vulkan_context.cpp
     backend/vulkan/surface.cpp
     backend/vulkan/swap_chain.cpp
@@ -146,7 +169,7 @@ target_link_libraries(cosine_backend PUBLIC
 if(COSINE_VULKAN_INCLUDE_DIR)
     target_include_directories(cosine_backend SYSTEM PUBLIC ${COSINE_VULKAN_INCLUDE_DIR})
 endif()
-target_compile_definitions(cosine_backend PRIVATE COSINE_ASSET_DIR="${COSINE_ASSET_BUILD_DIR}")
+target_compile_definitions(cosine_backend PRIVATE COSINE_ASSET_DIR="${COSINE_ASSET_BUILD_DIR}" COSINE_EMBEDDED_ASSETS)
 
 if(MSVC)
     target_compile_options(cosine_backend PRIVATE /W4)
@@ -197,7 +220,7 @@ endif()
 
 add_custom_target(copy_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_SOURCE_DIR}/assets"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../assets"
             "${COSINE_ASSET_BUILD_DIR}"
     COMMENT "Copying assets directory"
     VERBATIM

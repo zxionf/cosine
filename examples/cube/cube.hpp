@@ -5,9 +5,7 @@
 #include "graphics/text/font_atlas.hpp"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
-#include <string>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -72,6 +70,9 @@ public:
     glm::vec3 angles() const { return angles_; }
     void set_angles(glm::vec3 angles) { angles_ = angles; }
     glm::vec3 spin() const { return spin_; }
+    // 相机到原点的距离（默认 5 窄屏上想留白可以拉远）
+    float distance() const { return distance_; }
+    void set_distance(float distance) { distance_ = distance > 0.1f ? distance : 0.1f; }
     void set_spin(glm::vec3 radians_per_second) { spin_ = radians_per_second; }
 
     bool paused() const { return paused_; }

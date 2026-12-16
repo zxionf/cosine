@@ -51,19 +51,24 @@ option(COSINE_BUILD_TESTS "构建 test/ 与 CTest" ${COSINE_BUILD_DESKTOP})
 option(COSINE_BUILD_TOOLS "构建 tools/（开发期离线工具）" ${COSINE_BUILD_DESKTOP})
 option(COSINE_BUILD_INTERPRETER "构建 interpreter/" ${COSINE_BUILD_DESKTOP})
 set(COSINE_VULKAN_INCLUDE_DIR "" CACHE PATH "额外的 Vulkan 头目录（NDK 自带头缺 vulkan_raii.hpp 时指向 Vulkan-Headers）")
+if(ANDROID AND NOT COSINE_VULKAN_INCLUDE_DIR AND DEFINED ENV{VULKAN_SDK})
+    # 安卓交叉构建：NDK 只有 C 头 用宿主 Vulkan SDK 的头补 vulkan_raii.hpp
+    if(EXISTS "$ENV{VULKAN_SDK}/include/vulkan/vulkan_raii.hpp")
+        set(COSINE_VULKAN_INCLUDE_DIR "$ENV{VULKAN_SDK}/include")
+    endif()
+endif()
 if(COSINE_VULKAN_INCLUDE_DIR)
     include_directories(SYSTEM ${COSINE_VULKAN_INCLUDE_DIR})
 endif()
 
 # find_package(glm CONFIG REQUIRED)
-find_package(Vulkan QUIET)
-if(NOT Vulkan_FOUND)
+if(NOT TARGET Vulkan::Vulkan)
     if(ANDROID)
-        # NDK 的 sysroot 自带 libvulkan 存根与 Vulkan 头 不需要 SDK
+        # NDK 的 sysroot 自带 libvulkan 存根与 Vulkan 头 不要用宿主 SDK 的库
         add_library(Vulkan::Vulkan INTERFACE IMPORTED)
         target_link_libraries(Vulkan::Vulkan INTERFACE vulkan)
     else()
-        message(FATAL_ERROR "Vulkan SDK not found. Install the Vulkan SDK or pass -DVulkan_INCLUDE_DIR=<dir> -DVulkan_LIBRARY=<lib>")
+        find_package(Vulkan REQUIRED)
     endif()
 endif()
 
