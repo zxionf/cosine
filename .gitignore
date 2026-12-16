@@ -20,6 +20,7 @@ build-ci/
 examples/*.exe
 /log.txt
 /build-msvc
+/build-nodekstop
 
 # si4
 *.si4project/

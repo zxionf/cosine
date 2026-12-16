@@ -1,5 +1,7 @@
 #include "window.hpp"
 
+#include <stdexcept>
+
 namespace xel::backend
 {
 namespace
@@ -316,6 +318,36 @@ VkExtent2D Window::get_extent() const
     int height = 0;
     glfwGetFramebufferSize(window_, &width, &height);
     return {static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
+}
+
+vulkan::FramebufferSize Window::framebuffer_size() const
+{
+    const VkExtent2D extent = get_extent();
+    return {extent.width, extent.height};
+}
+
+bool Window::take_resize_flag()
+{
+    if (!framebuffer_resized_) return false;
+    framebuffer_resized_ = false;
+    return true;
+}
+
+VkSurfaceKHR Window::create_vulkan_surface(VkInstance instance) const
+{
+    VkSurfaceKHR raw = VK_NULL_HANDLE;
+    if (glfwCreateWindowSurface(instance, window_, nullptr, &raw) != VK_SUCCESS) {
+        throw std::runtime_error("[Vulkan] failed to create window surface (GLFW VK_ERROR)");
+    }
+    return raw;
+}
+
+std::vector<const char*> window_instance_extensions()
+{
+    uint32_t count = 0;
+    const char** names = glfwGetRequiredInstanceExtensions(&count);
+    if (names == nullptr) return {};
+    return {names, names + count};
 }
 
 VkExtent2D Window::get_window_extent() const

@@ -3,28 +3,11 @@
 #include "platform/asset_path.hpp"
 
 #include <array>
-#include <fstream>
 #include <stdexcept>
 #include <vector>
 
 namespace xel::backend::vulkan
 {
-namespace
-{
-std::vector<char> read_file(const std::string& filename)
-{
-    std::ifstream file(filename, std::ios::ate | std::ios::binary);
-    if (!file.is_open()) {
-        throw std::runtime_error("[File] failed to open: " + filename +
-                                 "\nhint: ensure the shader was built into assets/shaders.");
-    }
-    std::vector<char> buffer(file.tellg());
-    file.seekg(0, std::ios::beg);
-    file.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
-    return buffer;
-}
-} // namespace
-
 PipelineCache::PipelineCache(VulkanContext& context) : context_{context} {}
 
 PipelineId PipelineCache::add(std::string_view key, const PipelineDesc& desc)
@@ -121,7 +104,7 @@ vk::raii::ShaderModule& PipelineCache::shader_module(const std::string& path)
 {
     if (const auto it = modules_.find(path); it != modules_.end()) return it->second;
 
-    const std::vector<char> code = read_file(require_asset(path).string());
+    const std::vector<char> code = require_asset_bytes(path);
     const vk::ShaderModuleCreateInfo info{
         .codeSize = code.size() * sizeof(char),
         .pCode = reinterpret_cast<const uint32_t*>(code.data())

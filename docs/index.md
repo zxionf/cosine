@@ -21,6 +21,7 @@ cosine 是 C++20 + Vulkan 的 2D GUI 与动画引擎，XEL 是配套脚本语言
 | `ui_theme_tokens.md` | 主题令牌 ↔ 样式角色对照表 |
 | `examples.md` | 示例用途、按键、环境变量 |
 | `ci.md` | 构建命令、sanitizer、冒烟、测试规矩 |
+| `platform_port.md` | 无窗口后端：CMake 开关、三个注入点、资源读取、安卓差距 |
 | `dependencies.md` | 第三方依赖、版本锁定、升级方式 |
 | `project_format.md` | `.cosine` 项目文件格式 |
 | `font_atlas.md` | 字体图集格式、FreeType 生成、动态字形、DPI |

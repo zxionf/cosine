@@ -56,10 +56,15 @@ std::unique_ptr<Application::WindowInstance> Application::create_instance(Option
     inst->window = std::make_unique<backend::Window>(options.width, options.height, options.title);
 
     if (!vulkan_context_) {
-        vulkan_context_ = std::make_unique<backend::vulkan::VulkanContext>();
+        // 实例扩展由平台注入（桌面走 GLFW）
+        vulkan_context_ = std::make_unique<backend::vulkan::VulkanContext>(
+            backend::window_instance_extensions());
     }
 
-    inst->surface = std::make_unique<backend::vulkan::Surface>(*vulkan_context_, *inst->window);
+    const VkSurfaceKHR raw_surface =
+        inst->window->create_vulkan_surface(*vulkan_context_->instance());
+    inst->surface = std::make_unique<backend::vulkan::Surface>(
+        *vulkan_context_, raw_surface, *inst->window);
 
     if (!vulkan_context_->device_ready()) {
         vulkan_context_->initialize_device(*inst->surface);

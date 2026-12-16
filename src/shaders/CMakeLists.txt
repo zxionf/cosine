@@ -16,7 +16,12 @@ if(NOT SLANGC_EXECUTABLE)
     message(FATAL_ERROR "slangc not found. Install Slang or pass -DSLANGC_EXECUTABLE=<path>")
 endif()
 
-if(NOT Vulkan_GLSLC_EXECUTABLE)
+# glslc 只在存在 .vert / .frag 时才需要（当前只有 .slang 安卓交叉构建没有 Vulkan SDK 也能配）
+file(GLOB NON_SLANG_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.vert"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.frag"
+)
+if(NON_SLANG_SOURCES AND NOT Vulkan_GLSLC_EXECUTABLE)
     message(FATAL_ERROR "glslc not found. Install the Vulkan SDK or pass -DVulkan_GLSLC_EXECUTABLE=<path>")
 endif()
 

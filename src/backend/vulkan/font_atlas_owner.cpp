@@ -48,18 +48,20 @@ void FontAtlasOwner::create_atlas()
     }
 
     if (!atlas_.valid()) {
-        const auto fallback = find_asset("fonts/default8.png");
-        if (!fallback.found) {
-            throw std::runtime_error(format_asset_error(fallback));
+        // 走资源字节读取接口（安卓从 APK 的 assets 读 桌面走文件系统）
+        std::vector<char> bytes;
+        if (!read_asset("fonts/default8.png", bytes)) {
+            throw std::runtime_error(format_asset_error(find_asset("fonts/default8.png")));
         }
 
         int tex_width = 0;
         int tex_height = 0;
         int tex_channels = 0;
-        stbi_uc* pixels = stbi_load(fallback.path.string().c_str(),
-                                    &tex_width, &tex_height, &tex_channels, STBI_rgb_alpha);
+        stbi_uc* pixels = stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(bytes.data()),
+                                                static_cast<int>(bytes.size()), &tex_width, &tex_height,
+                                                &tex_channels, STBI_rgb_alpha);
         if (!pixels) {
-            throw std::runtime_error("[Font] failed to decode fallback atlas: " + fallback.path.string());
+            throw std::runtime_error("[Font] failed to decode fallback atlas: fonts/default8.png");
         }
         atlas_.load(tex_width, tex_height, pixels);
         stbi_image_free(pixels);

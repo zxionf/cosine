@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -24,4 +25,16 @@ std::filesystem::path asset_path(const std::string& relative);
 std::filesystem::path require_asset(const std::string& relative);
 
 std::string format_asset_error(const AssetLocation& location);
+
+// 资源字节读取：默认走上面的文件系统搜索路径
+// 平台可以注入自己的实现（安卓用 AAssetManager 读 APK 里的 assets/）
+// 注入后不再查文件系统 relative 形如 "shaders/ui.slang.spv" / "fonts/default8.png"
+using AssetReader = std::function<bool(const std::string& relative, std::vector<char>& out)>;
+void set_asset_reader(AssetReader reader);
+
+// 读不到返回 false out 清空
+bool read_asset(const std::string& relative, std::vector<char>& out);
+
+// 读不到时抛 runtime_error
+std::vector<char> require_asset_bytes(const std::string& relative);
 } // namespace xel::backend

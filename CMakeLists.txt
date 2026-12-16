@@ -38,18 +38,43 @@ endif()
 message(STATUS "cosine: C++ module scan ${COSINE_CXX_MODULE_SCAN}")
 include(FetchContent)
 
-# find_package(glm CONFIG REQUIRED)
-find_package(Vulkan REQUIRED)
+# 分层开关：桌面壳（GLFW + Application）与其上的示例/编辑器/测试默认在非安卓上开启
+# 其它平台（安卓等）只引用无窗口的后端库：-DCOSINE_BUILD_DESKTOP=OFF
+if(ANDROID)
+    set(_cosine_desktop_default OFF)
+else()
+    set(_cosine_desktop_default ON)
+endif()
+option(COSINE_BUILD_DESKTOP "构建 GLFW 桌面壳（Application / 示例 / 编辑器 / 测试）" ${_cosine_desktop_default})
+option(COSINE_BUILD_EXAMPLES "构建 examples/" ${COSINE_BUILD_DESKTOP})
+option(COSINE_BUILD_TESTS "构建 test/ 与 CTest" ${COSINE_BUILD_DESKTOP})
+option(COSINE_BUILD_TOOLS "构建 tools/（开发期离线工具）" ${COSINE_BUILD_DESKTOP})
+option(COSINE_BUILD_INTERPRETER "构建 interpreter/" ${COSINE_BUILD_DESKTOP})
+set(COSINE_VULKAN_INCLUDE_DIR "" CACHE PATH "额外的 Vulkan 头目录（NDK 自带头缺 vulkan_raii.hpp 时指向 Vulkan-Headers）")
+if(COSINE_VULKAN_INCLUDE_DIR)
+    include_directories(SYSTEM ${COSINE_VULKAN_INCLUDE_DIR})
+endif()
 
-enable_testing()
+# find_package(glm CONFIG REQUIRED)
+find_package(Vulkan QUIET)
+if(NOT Vulkan_FOUND)
+    if(ANDROID)
+        # NDK 的 sysroot 自带 libvulkan 存根与 Vulkan 头 不需要 SDK
+        add_library(Vulkan::Vulkan INTERFACE IMPORTED)
+        target_link_libraries(Vulkan::Vulkan INTERFACE vulkan)
+    else()
+        message(FATAL_ERROR "Vulkan SDK not found. Install the Vulkan SDK or pass -DVulkan_INCLUDE_DIR=<dir> -DVulkan_LIBRARY=<lib>")
+    endif()
+endif()
+
+if(COSINE_BUILD_TESTS)
+    enable_testing()
+endif()
 
 set(COSINE_ASSET_BUILD_DIR "${CMAKE_BINARY_DIR}/src/assets" CACHE INTERNAL "Runtime asset directory")
 
 option(COSINE_GLFW_WAYLAND "Build GLFW with Wayland support" ON)
 option(COSINE_GLFW_X11 "Build GLFW with X11 support" OFF)
-if(NOT COSINE_GLFW_WAYLAND AND NOT COSINE_GLFW_X11)
-    message(FATAL_ERROR "At least one of COSINE_GLFW_WAYLAND / COSINE_GLFW_X11 must be ON")
-endif()
 
 # 可选 sanitizer（address/undefined/thread） 只作用于自有 target 不污染第三方依赖
 set(COSINE_SANITIZE "" CACHE STRING "Sanitizers for project targets: address;undefined;thread")
@@ -70,28 +95,31 @@ function(cosine_apply_sanitizers target)
 endfunction()
 
 # 配置 GLFW 编译选项（避免编译示例和测试）
-set(GLFW_BUILD_WAYLAND ${COSINE_GLFW_WAYLAND} CACHE BOOL "" FORCE)
-set(GLFW_BUILD_X11 ${COSINE_GLFW_X11} CACHE BOOL "" FORCE)
-set(GLFW_USE_EGL ${COSINE_GLFW_WAYLAND} CACHE BOOL "" FORCE)
-set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+if(COSINE_BUILD_DESKTOP)
+    if(NOT COSINE_GLFW_WAYLAND AND NOT COSINE_GLFW_X11)
+        message(FATAL_ERROR "At least one of COSINE_GLFW_WAYLAND / COSINE_GLFW_X11 must be ON")
+    endif()
+    set(GLFW_BUILD_WAYLAND ${COSINE_GLFW_WAYLAND} CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_X11 ${COSINE_GLFW_X11} CACHE BOOL "" FORCE)
+    set(GLFW_USE_EGL ${COSINE_GLFW_WAYLAND} CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
-# 声明 FetchContent
-FetchContent_Declare(
-    glfw
-    GIT_REPOSITORY https://github.com/glfw/glfw.git
-    GIT_TAG 3.4
-    GIT_SHALLOW TRUE
-)
-# set(GLFW_BUILD_WAYLAND ON CACHE BOOL "Enable Wayland support" FORCE)
-# set(GLFW_BUILD_X11 OFF CACHE BOOL "Disable X11 support" FORCE)
-# 获取 GLFW
-FetchContent_MakeAvailable(glfw)
+    # 声明 FetchContent
+    FetchContent_Declare(
+        glfw
+        GIT_REPOSITORY https://github.com/glfw/glfw.git
+        GIT_TAG 3.4
+        GIT_SHALLOW TRUE
+    )
+    # 获取 GLFW
+    FetchContent_MakeAvailable(glfw)
 
-# 项目只使用 Vulkan 不使用 OpenGL：让所有包含 GLFW 头的目标都阻止 glfw3.h 拉入
-# <GL/gl.h> 等客户端 API 头 否则缺少 GL 开发包的机器（如 CI）会编译失败
-target_compile_definitions(glfw INTERFACE GLFW_INCLUDE_NONE)
+    # 项目只使用 Vulkan 不使用 OpenGL：让所有包含 GLFW 头的目标都阻止 glfw3.h 拉入
+    # <GL/gl.h> 等客户端 API 头 否则缺少 GL 开发包的机器（如 CI）会编译失败
+    target_compile_definitions(glfw INTERFACE GLFW_INCLUDE_NONE)
+endif()
 
 set(FT_DISABLE_ZLIB       TRUE CACHE BOOL "" FORCE)
 set(FT_DISABLE_BZIP2      TRUE CACHE BOOL "" FORCE)
@@ -125,22 +153,32 @@ FetchContent_MakeAvailable(glm)
 
 # MTSDF 距离场生成（只取 core：不需要 freetype/libpng 扩展）
 # 用于 tools/mtsdf_gen 生成图标图集；运行时与测试都不依赖它
-set(MSDFGEN_CORE_ONLY ON CACHE BOOL "" FORCE)
-set(MSDFGEN_BUILD_STANDALONE OFF CACHE BOOL "" FORCE)
-set(MSDFGEN_USE_VCPKG OFF CACHE BOOL "" FORCE)
-set(MSDFGEN_USE_SKIA OFF CACHE BOOL "" FORCE)
-set(MSDFGEN_USE_CPP11 OFF CACHE BOOL "" FORCE)
-set(MSDFGEN_DYNAMIC_RUNTIME ON CACHE BOOL "" FORCE)
-FetchContent_Declare(
-    msdfgen
-    GIT_REPOSITORY https://github.com/Chlumsky/msdfgen.git
-    GIT_TAG v1.12
-    GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(msdfgen)
+if(COSINE_BUILD_TOOLS)
+    set(MSDFGEN_CORE_ONLY ON CACHE BOOL "" FORCE)
+    set(MSDFGEN_BUILD_STANDALONE OFF CACHE BOOL "" FORCE)
+    set(MSDFGEN_USE_VCPKG OFF CACHE BOOL "" FORCE)
+    set(MSDFGEN_USE_SKIA OFF CACHE BOOL "" FORCE)
+    set(MSDFGEN_USE_CPP11 OFF CACHE BOOL "" FORCE)
+    set(MSDFGEN_DYNAMIC_RUNTIME ON CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        msdfgen
+        GIT_REPOSITORY https://github.com/Chlumsky/msdfgen.git
+        GIT_TAG v1.12
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(msdfgen)
+endif()
 
 add_subdirectory(src)
-add_subdirectory(examples)
-add_subdirectory(test)
-add_subdirectory(interpreter)
-add_subdirectory(tools)
+if(COSINE_BUILD_EXAMPLES)
+    add_subdirectory(examples)
+endif()
+if(COSINE_BUILD_TESTS)
+    add_subdirectory(test)
+endif()
+if(COSINE_BUILD_INTERPRETER)
+    add_subdirectory(interpreter)
+endif()
+if(COSINE_BUILD_TOOLS)
+    add_subdirectory(tools)
+endif()

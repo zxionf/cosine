@@ -8,6 +8,7 @@
 
 #include "events/event_source.hpp"
 #include "core/display_scale.hpp"
+#include "backend/vulkan/window_state.hpp"
 
 #include <glm/glm.hpp>
 
@@ -20,7 +21,11 @@
 
 namespace xel::backend
 {
-class Window final : public event::EventSource
+// GLFW 要求的实例扩展（VK_KHR_surface + 平台 surface 扩展）
+// 注入给 VulkanContext 后端不自己调 GLFW
+std::vector<const char*> window_instance_extensions();
+
+class Window final : public event::EventSource, public vulkan::WindowState
 {
 public:
     Window(int width, int height, std::string name);
@@ -34,6 +39,14 @@ public:
     VkExtent2D get_extent() const;
     VkExtent2D get_window_extent() const;
     std::pair<float, float> framebuffer_scale() const;
+
+    // 用已经建好的实例创建窗口 surface 返回值交给 backend::vulkan::Surface 接管
+    VkSurfaceKHR create_vulkan_surface(VkInstance instance) const;
+
+    // WindowState（后端出帧只靠这三个）
+    vulkan::FramebufferSize framebuffer_size() const override;
+    bool take_resize_flag() override;
+
     bool was_window_resized() const { return framebuffer_resized_; }
     void reset_window_resized_flag() { framebuffer_resized_ = false; }
     GLFWwindow* get_glfw_window() { return window_; }

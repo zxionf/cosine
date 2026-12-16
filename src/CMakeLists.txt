@@ -116,10 +116,10 @@ else()
     target_compile_options(cosine_model PRIVATE -Wall -Wextra -Wshadow)
 endif()
 
+# 后端只依赖 Vulkan 与自己的代码 不认识任何窗口库（GLFW 在 cosine_platform_glfw 里）
 add_library(cosine_backend STATIC
     platform/asset_path.cpp
     platform/png_writer.cpp
-    platform/window.cpp
     backend/vulkan/vulkan_context.cpp
     backend/vulkan/surface.cpp
     backend/vulkan/swap_chain.cpp
@@ -141,9 +141,11 @@ target_include_directories(cosine_backend SYSTEM PUBLIC
 target_link_libraries(cosine_backend PUBLIC
     cosine_text
     cosine_events
-    glfw
     Vulkan::Vulkan
 )
+if(COSINE_VULKAN_INCLUDE_DIR)
+    target_include_directories(cosine_backend SYSTEM PUBLIC ${COSINE_VULKAN_INCLUDE_DIR})
+endif()
 target_compile_definitions(cosine_backend PRIVATE COSINE_ASSET_DIR="${COSINE_ASSET_BUILD_DIR}")
 
 if(MSVC)
@@ -157,20 +159,40 @@ if(COSINE_CXX_MODULE_SCAN)
     set_target_properties(cosine_backend PROPERTIES CXX_SCAN_FOR_MODULES ON)
 endif()
 
-# 应用层：窗口/Vulkan/UI 的装配与事件桥接 供 examples 复用
-add_library(cosine_app STATIC
-    xel_application.cpp
-)
-target_include_directories(cosine_app PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${COSINE_GENERATED_DIR}
-)
-target_link_libraries(cosine_app PUBLIC
-    cosine_ui
-    cosine_backend
-)
-if(COSINE_CXX_MODULE_SCAN)
-    set_target_properties(cosine_app PROPERTIES CXX_SCAN_FOR_MODULES ON)
+if(COSINE_BUILD_DESKTOP)
+    # GLFW 窗口：实现 WindowState 并提供 surface 创建（安卓端自己写一份）
+    add_library(cosine_platform_glfw STATIC
+        platform/window.cpp
+    )
+    target_include_directories(cosine_platform_glfw PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    target_link_libraries(cosine_platform_glfw PUBLIC
+        cosine_backend
+        glfw
+        Vulkan::Vulkan
+    )
+    if(MSVC)
+        target_compile_options(cosine_platform_glfw PRIVATE /W4)
+    else()
+        target_compile_options(cosine_platform_glfw PRIVATE -Wall -Wextra -Wshadow)
+    endif()
+
+    # 应用层：窗口/Vulkan/UI 的装配与事件桥接 供 examples 复用
+    add_library(cosine_app STATIC
+        xel_application.cpp
+    )
+    target_include_directories(cosine_app PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${COSINE_GENERATED_DIR}
+    )
+    target_link_libraries(cosine_app PUBLIC
+        cosine_ui
+        cosine_platform_glfw
+    )
+    if(COSINE_CXX_MODULE_SCAN)
+        set_target_properties(cosine_app PROPERTIES CXX_SCAN_FOR_MODULES ON)
+    endif()
 endif()
 
 add_custom_target(copy_assets ALL
@@ -183,10 +205,15 @@ add_custom_target(copy_assets ALL
 
 # find_package(OpenGl REQUIRED)
 # 最终产品（编辑器）默认构建；-DCOSINE_BUILD_EDITOR=OFF 可只构建库与测试
-option(COSINE_BUILD_EDITOR "Build the cosine editor executable" ON)
-add_subdirectory(cosine)
+option(COSINE_BUILD_EDITOR "Build the cosine editor executable" ${COSINE_BUILD_DESKTOP})
+if(COSINE_BUILD_EDITOR AND COSINE_BUILD_DESKTOP)
+    add_subdirectory(cosine)
+endif()
 
 cosine_apply_sanitizers(cosine_text)
 cosine_apply_sanitizers(cosine_ui)
 cosine_apply_sanitizers(cosine_backend)
-cosine_apply_sanitizers(cosine_app)
+if(COSINE_BUILD_DESKTOP)
+    cosine_apply_sanitizers(cosine_platform_glfw)
+    cosine_apply_sanitizers(cosine_app)
+endif()

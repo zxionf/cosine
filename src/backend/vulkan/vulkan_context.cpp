@@ -1,8 +1,10 @@
 #include "vulkan_context.hpp"
 #include "surface.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <iostream>
+#include <string>
 
 namespace xel::backend::vulkan
 {
@@ -26,7 +28,8 @@ static VKAPI_ATTR vk::Bool32 VKAPI_CALL debug_callback(
     return vk::False;
 }
 
-VulkanContext::VulkanContext()
+VulkanContext::VulkanContext(std::vector<const char*> instance_extensions)
+: instance_extensions_{std::move(instance_extensions)}
 {
     create_instance();
     setup_debug_messenger();
@@ -47,15 +50,26 @@ void VulkanContext::initialize_device(Surface& probe)
 
 void VulkanContext::create_instance()
 {
-    constexpr vk::ApplicationInfo app_info{
+    // 设备侧要 1.3 的特性（dynamic rendering / synchronization2）
+    // 但实例版本不能超过 loader 支持的 否则会 VK_ERROR_INCOMPATIBLE_DRIVER
+    // （安卓 loader 往往只到 1.2 / 1.3）
+    const uint32_t loader_version = context_.enumerateInstanceVersion();
+    const uint32_t desired_version = VK_API_VERSION_1_3;
+    const uint32_t api_version = loader_version < desired_version ? loader_version : desired_version;
+    if (api_version < desired_version) {
+        throw std::runtime_error("[Vulkan] loader supports " + std::to_string(api_version) +
+                                 " but the engine requires Vulkan 1.3");
+    }
+
+    const vk::ApplicationInfo app_info{
         .pApplicationName   = "Xel",
         .applicationVersion = VK_MAKE_VERSION( 1, 0, 0 ),
         .pEngineName        = "No Engine",
         .engineVersion      = VK_MAKE_VERSION( 1, 0, 0 ),
-        .apiVersion         = vk::ApiVersion14
+        .apiVersion         = api_version
     };
 
-    auto required_extensions = get_required_instnace_extensions();
+    auto required_extensions = required_instance_extensions();
 
     auto extension_properties = context_.enumerateInstanceExtensionProperties();
     auto unsupported_extension_it = std::ranges::find_if(required_extensions,
@@ -69,17 +83,18 @@ void VulkanContext::create_instance()
 
     std::vector<char const*> required_layers;
     if (enable_validation_layers) {
-        required_layers.assign(validation_layers.begin(), validation_layers.end());
+        // 校验层是可选的：安卓 debug 构建里通常没装 没有就裸跑并提示
+        auto layer_properties = context_.enumerateInstanceLayerProperties();
+        const auto layer_it = std::ranges::find_if(layer_properties, [this](auto const& layerProperty) {
+            return strcmp(layerProperty.layerName, validation_layers.front()) == 0;
+        });
+        if (layer_it != layer_properties.end()) {
+            required_layers.assign(validation_layers.begin(), validation_layers.end());
+        } else {
+            std::cerr << "[Vulkan] validation layer unavailable, continuing without it" << std::endl;
+        }
     }
-    auto layer_properties = context_.enumerateInstanceLayerProperties();
-    auto unsupported_layer_it = std::ranges::find_if(required_layers,
-                                                    [&layer_properties](auto const &required_layer) {
-                                                        return std::ranges::none_of(layer_properties,
-                                                            [required_layer](auto const &layerProperty) { return strcmp(layerProperty.layerName, required_layer) == 0; });
-                                                    });
-    if (unsupported_layer_it != required_layers.end()) {
-        throw std::runtime_error("[Vulkan] required instance layer not supported: " + std::string(*unsupported_layer_it));
-    }
+    validation_enabled_ = !required_layers.empty();
 
     vk::InstanceCreateInfo create_info{
         .pApplicationInfo       = &app_info,
@@ -94,7 +109,7 @@ void VulkanContext::create_instance()
 
 void VulkanContext::setup_debug_messenger()
 {
-    if (!enable_validation_layers) return;
+    if (!validation_enabled_) return;
     std::cout << "enabled validation layers." << std::endl;
     vk::DebugUtilsMessageSeverityFlagsEXT severityFlags(vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
                                                         vk::DebugUtilsMessageSeverityFlagBitsEXT::eError);
@@ -199,12 +214,10 @@ bool VulkanContext::is_device_suitable(vk::raii::PhysicalDevice const& device) {
     return support_vulkan1_3 && supports_graphics && supports_all_required_extensions && supports_required_features;
 }
 
-std::vector<const char*> VulkanContext::get_required_instnace_extensions()
+std::vector<const char*> VulkanContext::required_instance_extensions() const
 {
-    uint32_t glfw_extension_count = 0;
-    auto glfw_extensions = glfwGetRequiredInstanceExtensions(&glfw_extension_count);
-    std::vector extensions(glfw_extensions, glfw_extensions + glfw_extension_count);
-    if (enable_validation_layers) {
+    std::vector<const char*> extensions = instance_extensions_;
+    if (validation_enabled_) {
         extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     }
     return extensions;

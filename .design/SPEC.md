@@ -13,7 +13,8 @@
 
 - C++20；CMake（>= 4.0）；backend 收敛为静态库。
 - Vulkan（vulkan-hpp RAII），仅 Vulkan 后端，当前渲染 2D。
-- GLFW：Linux Wayland + Windows，X11 为可选项。
+- GLFW：Linux Wayland + Windows，X11 为可选项。只在桌面层（`cosine_platform_glfw` /`cosine_app`）。
+  `cosine_backend` 可无窗口使用（安卓移植见 `docs/platform_port.md`）。
 - GLM、STB（固定 commit）、FreeType。
 - Shader：Slang 为主，glslc 回退。
 - UI：自研控件树（`Node` 单类），不引入第三方 UI 库。
@@ -22,7 +23,8 @@
 ## 约束
 
 - Vulkan-only；2D UI 与 3D 两条管线并行，接口不写死 2D 假设。
-- Linux Wayland 与 Windows 一级目标；资源统一 `assets/`，按 `COSINE_ASSET_DIR` → 可执行文件旁 → 构建期注入定位。
+- Linux Wayland 与 Windows 一级目标；资源统一 `assets/`，按 `COSINE_ASSET_DIR` → 可执行文件旁 → 构建期注入定位；
+  可注入 `backend::set_asset_reader` 换成非文件系统来源（安卓 APK assets）。
 - 依赖保持最小集；新增依赖先记决策。
 - 视频导出走外部编码器（ffmpeg）管道。
 - Debug 构建必须过 Vulkan validation；资源/初始化失败给出明确错误。
@@ -30,10 +32,12 @@
 ## 分层与目录
 
 ```
-src/backend/    window（GLFW+EventSource）、vulkan_context、surface、swap_chain、frame_loop、
+src/backend/    vulkan_context、surface、swap_chain、frame_loop、
                 renderer、vulkan_resources、font_atlas_owner、render_backend、png_writer、vertex_layout
                 设备级：vulkan_context / vulkan_resources / font_atlas_owner；
                 每窗口：surface / swap_chain / frame_loop / renderer（支持多窗口）
+                不依赖 GLFW：实例扩展由平台注入，Surface 只收平台建的 handle + WindowState
+src/platform/   asset_path（资源定位 / 可注入 AssetReader）、png_writer、window（GLFW：EventSource + WindowState）
 src/graphics/   DrawList/DrawBatch/Vertex（零 GPU 依赖）、图元、FontAtlas、SdfAtlas、FrameStats、DisplayScale
 src/ui/         Node 控件树、布局、事件、焦点、控件、主题、UISystem、UiRuntime（不依赖 model/backend）
 src/model/      scene/property/timeline/easing/player、Command/CommandStack、serialize
@@ -182,7 +186,9 @@ return app.run([&](float dt) { editor.tick(dt); app.set_scene3d(scene); });
 - `graphics::DisplayScale`（`graphics/display_scale.hpp`）是 DPI 的**唯一事实**：`dpr`（framebuffer/window）+ `ui_scale`（COSINE_UI_SCALE），提供 `framebuffer_to_logical`（尺寸）与 `window_to_logical`（输入）两条换算；夹取口径（[0.25, 4]，非法值回退 1.0）只在这里定义一次（`test_display_scale` 锁住）。
 - `Application` 持有唯一一份 `DisplayScale`：初始化与视图变化时重取 dpr → `apply_display_scale()` 一次扇出到 `UiRuntime`（root 尺寸 + 渲染/字体）与 `backend::Window`（输入翻译）。
 - 输入是**事件源**模型：`backend::Window` 实现 `events::EventSource`（`poll / events / take_viewport / quit / key_down`）。GLFW 回调在 Window 内部翻译成 `InputEvent`，**坐标在翻译期就换成 UI 逻辑坐标**（窗口坐标 ×DR​P ÷ ui_scale，用注入的 `DisplayScale`，不再每个事件重算 framebuffer/window 尺寸），消费者只需 `for (e : src.events()) ui.dispatch(e)`。
-  - 主循环用 `Application::poll_events()` 替代平台轮询；GLFW 只出现在 `src/backend/`（`test_ui_architecture` 的 D7 断言）。
+  - 主循环用 `Application::poll_events()` 替代平台轮询；GLFW 只出现在 `src/platform/` 与 `src/backend/`（`test_ui_architecture` 的 D7 断言）。
+  - 出帧对窗口的全部要求是 `vulkan::WindowState`（`framebuffer_size` / `take_resize_flag` / `quit_requested`）；
+    `Window` 实现它。`VulkanContext` 的实例扩展由平台传给构造函数，`Surface` 接管平台建好的 handle。
   - 调试用按住查询走 `EventSource::key_down(KeyCode)`，不再让 demo 自己调平台 API。
 - 视图尺寸是**推模型**：`Window` 在 framebuffer 回调里登记，`Application::poll_events()` 转给 `UiRuntime::set_viewport(物理像素)`，tick 时统一落地为 root 逻辑尺寸（不在 dispatch 中途重排）。`ui` 不 include `backend/*`（D6 断言）。
 - 光标同理：`UISystem` 只持有 `UiHost::set_cursor` 回调（`ui/system/ui_host.hpp`），`CursorShape` 是 ui 自己的枚举，平台映射留在 app 层。

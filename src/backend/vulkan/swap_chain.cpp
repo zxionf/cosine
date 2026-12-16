@@ -16,10 +16,7 @@ SwapChain::SwapChain(VulkanContext& context, Surface& surface, VulkanResources& 
 
 bool SwapChain::take_resize_flag()
 {
-    Window& window = surface_.window();
-    if (!window.was_window_resized()) return false;
-    window.reset_window_resized_flag();
-    return true;
+    return surface_.window_state().take_resize_flag();
 }
 
 void SwapChain::cleanup()
@@ -34,7 +31,7 @@ bool SwapChain::recreate()
     // 最小化时尺寸为 0：建不了 swapchain 直接返回 false 让调用方跳过这一帧
     const vk::Extent2D extent = surface_.framebuffer_extent();
     if (extent.width == 0 || extent.height == 0) return false;
-    if (surface_.window().quit_requested()) return false;
+    if (surface_.window_state().quit_requested()) return false;
 
     context_.device().waitIdle();
 
@@ -68,8 +65,7 @@ void SwapChain::create_swap_chain()
         .imageUsage       = vk::ImageUsageFlagBits::eColorAttachment,
         .imageSharingMode = vk::SharingMode::eExclusive,
         .preTransform     = surface_capabilities.currentTransform,
-        .compositeAlpha   = vk::CompositeAlphaFlagBitsKHR::eOpaque,
-        // .compositeAlpha   = vk::CompositeAlphaFlagBitsKHR::ePreMultiplied,
+        .compositeAlpha   = choose_composite_alpha(surface_capabilities),
         .presentMode      = present_mode,
         .clipped          = true
     };
@@ -136,6 +132,19 @@ vk::SurfaceFormatKHR SwapChain::choose_swap_surface_format(const std::vector<vk:
         return format.format == vk::Format::eB8G8R8A8Srgb && format.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear;
     });
     return format_it != available_formats.end() ? *format_it : available_formats[0];
+}
+
+vk::CompositeAlphaFlagBitsKHR SwapChain::choose_composite_alpha(const vk::SurfaceCapabilitiesKHR& capabilities)
+{
+    // 安卓上常常只支持 eInherit 桌面首选 eOpaque
+    const vk::CompositeAlphaFlagsKHR supported = capabilities.supportedCompositeAlpha;
+    for (const auto candidate : {vk::CompositeAlphaFlagBitsKHR::eOpaque,
+                                 vk::CompositeAlphaFlagBitsKHR::eInherit,
+                                 vk::CompositeAlphaFlagBitsKHR::ePreMultiplied,
+                                 vk::CompositeAlphaFlagBitsKHR::ePostMultiplied}) {
+        if (supported & candidate) return candidate;
+    }
+    return vk::CompositeAlphaFlagBitsKHR::eOpaque;
 }
 
 vk::PresentModeKHR SwapChain::choose_swap_chain_present_mode(const std::vector<vk::PresentModeKHR>& available_present_modes) {

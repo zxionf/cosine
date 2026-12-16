@@ -16,10 +16,12 @@ namespace xel::backend::vulkan
 class Surface;
 
 // 设备级上下文：instance / physical_device / device / queue
+// 实例扩展由平台注入（桌面 = GLFW 的列表 / 安卓 = KHR_surface + KHR_android_surface）
+// 后端不认识任何窗口库
 class VulkanContext
 {
 public:
-    VulkanContext();
+    explicit VulkanContext(std::vector<const char*> instance_extensions = {});
     ~VulkanContext();
 
     VulkanContext(const VulkanContext&) = delete;
@@ -37,6 +39,8 @@ public:
     uint32_t queue_index() const { return queue_index_; }
     // wideLines 是可选特性：不支持时线宽被强制为 1.0
     bool wide_lines() const { return wide_lines_; }
+    // 校验层不可用时为 false（安卓 debug 构建很常见）
+    bool validation_enabled() const { return validation_enabled_; }
 
 private:
     void create_instance();
@@ -44,8 +48,10 @@ private:
     void pick_physical_device();
     void create_logical_device(vk::SurfaceKHR probe);
 
-    std::vector<const char*> get_required_instnace_extensions();
+    std::vector<const char*> required_instance_extensions() const;
     bool is_device_suitable(vk::raii::PhysicalDevice const& device);
+
+    std::vector<const char*> instance_extensions_;
 
     vk::raii::Context                context_;
     vk::raii::Instance               instance_          = nullptr;
@@ -55,6 +61,7 @@ private:
     vk::raii::Queue                  graphics_queue_    = nullptr;
     uint32_t queue_index_ = ~0u;
     bool     wide_lines_ = false;
+    bool     validation_enabled_ = false;
 
     const std::vector<const char*> validation_layers = {"VK_LAYER_KHRONOS_validation"};
     std::vector<const char*> required_device_extension = {vk::KHRSwapchainExtensionName};

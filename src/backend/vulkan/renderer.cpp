@@ -8,6 +8,17 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+namespace
+{
+// 着色器用到的秒级时间（进程启动为原点） 不依赖窗口库时钟
+float now_seconds()
+{
+    using clock = std::chrono::steady_clock;
+    static const clock::time_point start = clock::now();
+    return std::chrono::duration<float>(clock::now() - start).count();
+}
+} // namespace
+
 namespace xel::backend::vulkan
 {
 Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlasOwner& fonts,
@@ -381,7 +392,7 @@ void Renderer::update_push_constants(uint32_t frame_index, const RenderTarget& t
     frame_push_ = PushConstant{
         .scale      = glm::vec2(2.0f / logical_w, 2.0f / logical_h),
         .translate  = glm::vec2(-1.0f,                -1.0f),
-        .time = static_cast<float>(glfwGetTime()),
+        .time = static_cast<float>(now_seconds()),
         .inv_pixel_scale = 1.0f / pixel_scale_,
         // 纹理槽序号是每批的（record_batches 重推） 帧级常量用白色占位
         .texture_index = graphics::kWhiteSlot
@@ -780,7 +791,7 @@ std::vector<unsigned char> Renderer::render_offscreen_impl(const graphics::Drawa
     frame_push_ = PushConstant{
         .scale = glm::vec2(2.0f / logical_w, 2.0f / logical_h),
         .translate = glm::vec2(-1.0f, -1.0f),
-        .time = static_cast<float>(glfwGetTime()),
+        .time = static_cast<float>(now_seconds()),
         .inv_pixel_scale = 1.0f / pixel_scale,
         .texture_index = graphics::kWhiteSlot};
     command_buffer.pushConstants<PushConstant>(

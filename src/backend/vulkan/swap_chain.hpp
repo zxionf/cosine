@@ -28,8 +28,8 @@ public:
     bool recreate();
     void cleanup();
 
-    // 帧时序用的窗口状态转发
-    bool window_quit_requested() const { return surface_.window().quit_requested(); }
+    // 帧时序用的窗口状态转发（平台窗口实现 WindowState）
+    bool quit_requested() const { return surface_.window_state().quit_requested(); }
     // 取走 resize 标记 取后复位
     bool take_resize_flag();
 
@@ -39,6 +39,7 @@ private:
     void create_depth_resources();
 
     vk::SurfaceFormatKHR choose_swap_surface_format(const std::vector<vk::SurfaceFormatKHR>& available_formats);
+    vk::CompositeAlphaFlagBitsKHR choose_composite_alpha(const vk::SurfaceCapabilitiesKHR& capabilities);
     vk::PresentModeKHR choose_swap_chain_present_mode(const std::vector<vk::PresentModeKHR>& available_present_modes);
     vk::Extent2D choose_swap_chain_extent(const vk::SurfaceCapabilitiesKHR& capabilities);
     uint32_t choose_swap_min_image_count(const vk::SurfaceCapabilitiesKHR& capabilities);

@@ -1,6 +1,9 @@
 #include "asset_path.hpp"
 
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <utility>
 #include <stdexcept>
 
 #ifdef _WIN32
@@ -52,6 +55,15 @@ std::vector<std::filesystem::path> asset_bases()
 
 namespace xel::backend
 {
+namespace
+{
+AssetReader& asset_reader()
+{
+    static AssetReader reader;
+    return reader;
+}
+} // namespace
+
 AssetLocation find_asset(const std::string& relative)
 {
     AssetLocation location;
@@ -88,6 +100,33 @@ std::filesystem::path require_asset(const std::string& relative)
     const auto location = find_asset(relative);
     if (location.found) return location.path;
     throw std::runtime_error(format_asset_error(location));
+}
+
+void set_asset_reader(AssetReader reader)
+{
+    asset_reader() = std::move(reader);
+}
+
+bool read_asset(const std::string& relative, std::vector<char>& out)
+{
+    out.clear();
+    if (asset_reader()) return asset_reader()(relative, out);
+    const AssetLocation location = find_asset(relative);
+    if (!location.found) return false;
+    std::ifstream file(location.path, std::ios::binary);
+    if (!file) return false;
+    out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    return true;
+}
+
+std::vector<char> require_asset_bytes(const std::string& relative)
+{
+    std::vector<char> bytes;
+    if (read_asset(relative, bytes)) return bytes;
+    if (asset_reader()) {
+        throw std::runtime_error("[Asset] injected reader could not open: " + relative);
+    }
+    throw std::runtime_error(format_asset_error(find_asset(relative)));
 }
 
 std::string format_asset_error(const AssetLocation& location)

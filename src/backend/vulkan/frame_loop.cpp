@@ -32,7 +32,7 @@ void FrameLoop::recreate_render_finished_semaphores()
 
 bool FrameLoop::ensure_current()
 {
-    if (swap_chain_.window_quit_requested()) return false;
+    if (swap_chain_.quit_requested()) return false;
     if (!swap_chain_.take_resize_flag()) return true;
     if (!swap_chain_.recreate()) return false;
     recreate_render_finished_semaphores();
