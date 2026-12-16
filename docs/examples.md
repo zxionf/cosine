@@ -522,6 +522,37 @@ GPU 契约（6 种噪声互异 / 参数生效 / 平铺周期 / 5 种显示）由
 
 ---
 
+## normals — 法线实验室
+
+法线可视化：法线矩阵用逆转置（`ScenePush::shading.y=1` 退回 naive mat3 做对比），
+法线贴图走 `MeshDraw::normal_texture` + `Scene3D::normal_map_strength`。
+
+```text
+examples/normals/
+├── normal_map.hpp       CPU 可平铺程序化法线贴图（RGBA8 UNORM，解析求导）
+├── normal_geometry.hpp  硬边副本 / 法线线段 / 面法线线段 / +Z 贴图面板
+├── normals_scene.hpp/.cpp  Drawable：相机 / HUD / 4 种模式与配置
+└── main.cpp             场景摆放 + 右侧参数面板（Splitter + Panel）
+```
+
+模式：`1` 法线着色（世界法线 RGB，平滑 vs 硬边并排）/ `2` 法线向量（顶点法线线段，
+硬边球显示面法线）/ `3` 非均匀缩放（拉长网格对比逆转置与 naive mat3）/ `4` 法线贴图
+（程序化贴图 + 导数 TBN，不需要切线顶点属性）。
+
+按键：`1..4` 切模式 / `W` 线框 / `M` 法线贴图 / `X` 错误法线矩阵 / `H` HUD / `R` 重置 / `Esc` 退出。
+
+```bash
+./build/examples/normals
+COSINE_EXIT_AFTER=2 ./build/examples/normals                            # 冒烟
+COSINE_NORMALS_MODE=2 COSINE_EXPORT_PNG=/tmp/scale.png ./build/examples/normals
+COSINE_NORMALS_MODE=3 COSINE_NORMALS_NO_MAP=1 COSINE_EXPORT_PNG=/tmp/nomap.png ./build/examples/normals
+```
+
+GPU 契约（逆转置 vs naive mat3 亮度差 / 法线贴图开关与强度 / Normal 调试着色不扰动）
+由 `test_graphics_normals` 锁住；CPU 几何与贴图生成由 `test_example_normals` 锁住。
+
+---
+
 ## 构建与冒烟速查
 
 ```bash
@@ -529,7 +560,7 @@ GPU 契约（6 种噪声互异 / 参数生效 / 平铺周期 / 5 种显示）由
 cmake --build build -j
 
 # 逐个冒烟（正常退出 + 校验错误计数）
-for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor noise moss multi_window; do
+for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor noise normals moss multi_window; do
   (cd build/examples && COSINE_EXIT_AFTER=2 ./$ex 2>&1 \
      | grep -Ei 'VUID-|validation (error|warning)' && echo "$ex: 有校验问题" || echo "$ex: ok")
 done

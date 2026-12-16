@@ -1,5 +1,7 @@
 #include "renderer.hpp"
 
+#include "scene3d_pipeline.hpp"
+
 #include <chrono>
 #include <cstring>
 #include <cmath>
@@ -496,6 +498,8 @@ void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
     // 调试着色模式对所有实体面生效 线框始终 unlit
     const glm::vec4 debug{static_cast<float>(scene.shading), scene.debug_depth_near,
                           scene.debug_depth_far, 0.0f};
+    const glm::vec4 shading{scene.normal_map_strength, scene.naive_normal_matrix ? 1.0f : 0.0f,
+                            0.0f, 0.0f};
     for (const auto& item : scene.draws) {
         if (!has_mesh(item.mesh)) continue;
         draw_list_.set_mesh(item.mesh);
@@ -503,7 +507,9 @@ void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
             .model = item.model,
             .tint = item.tint,
             .debug = debug,
-            .texture = glm::uvec4(resolve_texture_index(item.texture), 0u, 0u, 0u),
+            .texture = glm::uvec4(resolve_texture_index(item.texture),
+                                  resolve_texture_index(item.normal_texture), 0u, 0u),
+            .shading = shading,
         });
     }
 

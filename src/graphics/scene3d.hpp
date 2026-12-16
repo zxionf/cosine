@@ -30,8 +30,10 @@ struct ScenePush
     glm::vec4 debug{0.0f, 0.0f, 100.0f, 0.0f};
     // 16：x = 纹理槽序号（不是句柄，后端解析后填入）
     glm::uvec4 texture{0u, 0u, 0u, 0u};
+    // 16：x = 法线贴图强度；y = 1 时用错误的 mat3(model) 变换法线（演示对比）
+    glm::vec4 shading{1.0f, 0.0f, 0.0f, 0.0f};
 };
-static_assert(sizeof(ScenePush) == 112, "ScenePush layout is part of the GPU contract");
+static_assert(sizeof(ScenePush) == 128, "ScenePush layout is part of the GPU contract");
 
 // 相机光照：必须与 scene3d.slang 的 CameraUniform 一致
 // 写入的是 Renderer 的 UBO 前 96 字节
@@ -53,6 +55,8 @@ struct MeshDraw
     glm::vec4 tint{1.0f};
     // 纹理句柄；kWhiteTexture 表示不上纹理（乘上 1 不变）
     TextureHandle texture = kWhiteTexture;
+    // 法线贴图句柄；kWhiteTexture 表示不扰动法线
+    TextureHandle normal_texture = kWhiteTexture;
 };
 
 // 程序化噪声：编号与 noise.slang 的分发一一对应
@@ -136,6 +140,10 @@ struct Scene3D
     float debug_depth_far = 100.0f;
     // 无纹理时的默认采样：白色（乘上去不变）
     TextureHandle default_texture = kWhiteTexture;
+    // 法线贴图强度（0 = 关闭）；对所有带 normal_texture 的实体面生效
+    float normal_map_strength = 1.0f;
+    // 演示对比：true 时用法线变换退回旧的 mat3(model)（错误做法）
+    bool naive_normal_matrix = false;
     // 顺序：网格（先画 写深度）→ 实体面 → 线框
     GridDraw grid{};
     // 程序化噪声（屏幕空间矩形 不测深度 画在 3D 之后）

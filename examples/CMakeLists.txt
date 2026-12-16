@@ -132,6 +132,22 @@ endif()
 add_dependencies(noise shaders copy_assets)
 cosine_apply_sanitizers(noise)
 
+# normals：法线实验室（法线着色 / 法线向量 / 非均匀缩放 / 法线贴图）
+add_executable(normals
+    normals/main.cpp
+    normals/normals_scene.cpp
+)
+target_link_libraries(normals PRIVATE cosine_app)
+target_include_directories(normals PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/normals
+    ${CMAKE_CURRENT_SOURCE_DIR}/scene3d
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(normals PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(normals shaders copy_assets)
+cosine_apply_sanitizers(normals)
+
 # shading：调试着色演示（法线 / 深度 / uv 可视化）
 add_executable(shading
     shading/main.cpp

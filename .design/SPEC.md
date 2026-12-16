@@ -238,7 +238,7 @@ return app.run([&](float dt) { editor.tick(dt); app.set_scene3d(scene); });
   拓扑由管线决定（`Mesh::valid()` 不校验索引个数），所以同一份 `Mesh` 可以是三角形或线段。
 - 线框：`Scene3D::lines` 单独一条管线（`scene3d_line_pipeline_desc`），
   line-list 拓扑 + 不剔面 + 深度测试开/深度写关 + 负深度偏移避免 z-fighting；
-  着色器与实体面共用，靠 `ScenePush::unlit` 关掉光照。
+  着色器与实体面共用，靠 `ScenePush::debug.x = Unlit` 关掉光照。
   线宽 >1 需要 `wideLines` 特性：`VulkanContext::wide_lines()` 探测不到时回落 1.0。
 - 相机：`graphics::Camera`（透视/正交，右手系，深度 [0,1]）。投影照 GLM 的 Y 向上 NDC，
   再翻 `proj[1][1]` 对齐 Vulkan 的视口；翻转会反转屏幕绕序，所以 3D 管线配
@@ -262,9 +262,17 @@ return app.run([&](float dt) { editor.tick(dt); app.set_scene3d(scene); });
   写进 `ScenePush::debug.x`，在 `scene3d.slang` 的片元里分支。线框永远 Unlit。
   Depth 用线性视线距离 `distance(worldPos, cameraPos)` 映射到
   `[debug_depth_near, debug_depth_far]` 窗口（不用原始 z 缓冲：透视下挤在 0.99 以上）。
+- 法线矩阵：顶点着色器对 3x3(model) 的列做叉积构造逆转置（Slang 没有 `inverse()`），
+  归一化后得到正确世界法线；`Scene3D::naive_normal_matrix` 写 `ScenePush::shading.y`，
+  退回 `mul(mat3(model), n)` 仅作对比演示。
+- 法线贴图：`MeshDraw::normal_texture` + `Scene3D::normal_map_strength`
+  （`ScenePush::texture.y` / `shading.x`）。片元 Lambert 分支用 `ddx/ddy(worldPos)` 与纹理 uv
+  的屏幕导数构造 TBN（不需要切线顶点属性），贴图解码 `*2-1` 后缩放 xy 归一化扰动法线；
+  Normal 等调试着色不扰动，强度 0 或槽位 0 等价关闭。`ScenePush` 现为 128 字节满额。
 - 回归：`test_graphics_mesh`（CPU 网格/棱拓扑、包围盒、绕序、3D 批不被 UI 批吃掉）、
   `test_graphics_scene3d`（投影与视口占位、+Y 朝向、正面剔除、四种调试着色的模式分发）。
   `test_graphics_noise`（6 种噪声互异、参数生效、平铺周期、5 种显示模式）。
+  `test_graphics_normals`（逆转置 vs naive mat3 亮度差、法线贴图开关/强度、Normal 调试不扰动）。
   注意离屏目标是 `eR8G8B8A8Srgb`：着色器的线性输出被硬件编码 断言要按 sRGB 算。
 
 ## 事件模型

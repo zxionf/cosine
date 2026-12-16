@@ -29,8 +29,10 @@ struct PushConstants
     float4 tint;
     // x = graphics::ShadeMode  y = 深度窗口近端  z = 深度窗口远端
     float4 debug;
-    // x = 纹理槽序号
+    // x = 纹理槽序号  y = 法线贴图槽序号
     uint4 texture;
+    // x = 法线贴图强度  y = 1 时用错误的 mat3(model) 变换法线（演示对比）
+    float4 shading;
 };
 [[vk::push_constant]]
 ConstantBuffer<PushConstants> pc;
@@ -45,8 +47,17 @@ VSOutput vertMain(VSInput input) {
     float4 world = mul(pc.model, float4(input.inPos, 1.0));
     output.pos = mul(camera.viewProj, world);
     output.worldPos = world.xyz;
-    // 模型矩阵只含刚体旋转/缩放时 直接用法线矩阵的左上 3x3 足够
-    output.worldNormal = normalize(mul((float3x3)pc.model, input.inNormal));
+    // 法线变换 = 逆转置矩阵：对 3x3(model) 的列用叉积（伴随矩阵的列） 归一化后行列式约掉
+    // shading.y != 0 退回错误的 mul(mat3(model), n) 仅作演示对比
+    float3x3 m = (float3x3)pc.model;
+    float3 c0 = mul(m, float3(1.0, 0.0, 0.0));
+    float3 c1 = mul(m, float3(0.0, 1.0, 0.0));
+    float3 c2 = mul(m, float3(0.0, 0.0, 1.0));
+    float3 nCorrect = cross(c1, c2) * input.inNormal.x
+                    + cross(c2, c0) * input.inNormal.y
+                    + cross(c0, c1) * input.inNormal.z;
+    float3 nRaw = pc.shading.y > 0.5 ? mul(m, input.inNormal) : nCorrect;
+    output.worldNormal = normalize(nRaw);
     output.fragColor = input.inColor * pc.tint;
     output.uv = input.inTexCoord;
     return output;
@@ -82,6 +93,25 @@ float3 uv_debug(float2 uv) {
     return lerp(color, float3(1.0, 0.35, 0.85), major);
 }
 
+// 法线贴图：用屏幕导数构造切线基（不需要顶点切线属性）
+// 与常见切线空间贴图一致：xy = 切向扰动 z = 1
+float3 normal_map_perturb(VSOutput vertIn, float3 N, float strength) {
+    float3 nSample = textures[pc.texture.y].Sample(vertIn.uv).xyz * 2.0 - 1.0;
+    float3 dp1 = ddx(vertIn.worldPos);
+    float3 dp2 = ddy(vertIn.worldPos);
+    float2 duv1 = ddx(vertIn.uv);
+    float2 duv2 = ddy(vertIn.uv);
+    float3 dp2perp = cross(dp2, N);
+    float3 dp1perp = cross(N, dp1);
+    float3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+    float3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+    float invmax = rsqrt(max(dot(T, T), dot(B, B)));
+    T *= invmax;
+    B *= invmax;
+    float3 mapped = normalize(float3(nSample.xy * strength, nSample.z));
+    return normalize(T * mapped.x + B * mapped.y + N * mapped.z);
+}
+
 [shader("fragment")]
 float4 fragMain(VSOutput vertIn) : SV_TARGET {
     uint mode = uint(pc.debug.x + 0.5);
@@ -104,6 +134,11 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
 
     // 0 = Lambert：乘上纹理（默认是 1×1 白 乘上去不变）
     float3 normal = normalize(vertIn.worldNormal);
+    // 有法线贴图且强度 > 0 时扰动法线
+    float strength = pc.shading.x;
+    if (pc.texture.y != 0u && strength > 0.0) {
+        normal = normal_map_perturb(vertIn, normal, strength);
+    }
     float3 toLight = normalize(camera.lightDir.xyz);
     float lambert = saturate(dot(normal, toLight));
 
