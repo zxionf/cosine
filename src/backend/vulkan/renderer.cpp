@@ -2,6 +2,7 @@
 
 #include "scene3d_pipeline.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <cmath>
@@ -34,10 +35,14 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
         "scene3d_lines", scene3d_line_pipeline_desc(context_.wide_lines() ? 2.0f : 1.0f));
     grid_pipeline_ = pipelines_.add("grid", grid_pipeline_desc());
     noise_pipeline_ = pipelines_.add("noise", noise_pipeline_desc());
+    raytrace_pipeline_ = pipelines_.add("raytrace", raytrace_pipeline_desc());
+    raytrace_composite_pipeline_ =
+        pipelines_.add("raytrace_composite", raytrace_composite_pipeline_desc());
     dynamic_sizes_ = fonts_.atlas().dynamic_sizes();
 
     create_command_pool();
     create_white_texture();
+    create_raytrace_accum_sampler();
     create_dynamic_buffers();
     create_uniform_buffers();
     create_descriptor_pool();
@@ -76,6 +81,186 @@ void Renderer::create_white_texture()
     resources_.transition_image_layout(cmd, white_image_, vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal);
     resources_.end_single_time_commands(std::move(cmd));
     white_image_view_ = resources_.create_image_view(*white_image_, vk::Format::eR8G8B8A8Unorm);
+}
+
+void Renderer::create_raytrace_accum_sampler()
+{
+    const vk::SamplerCreateInfo info{
+        .magFilter = vk::Filter::eNearest,
+        .minFilter = vk::Filter::eNearest,
+        .mipmapMode = vk::SamplerMipmapMode::eNearest,
+        .addressModeU = vk::SamplerAddressMode::eClampToEdge,
+        .addressModeV = vk::SamplerAddressMode::eClampToEdge,
+        .addressModeW = vk::SamplerAddressMode::eClampToEdge,
+        .mipLodBias = 0.0f,
+        .anisotropyEnable = vk::False,
+        .maxAnisotropy = 1.0f,
+        .compareEnable = vk::False,
+        .compareOp = vk::CompareOp::eAlways,
+        .minLod = 0.0f,
+        .maxLod = 0.0f,
+    };
+    raytrace_accum_sampler_ = vk::raii::Sampler{context_.device(), info};
+}
+
+void Renderer::update_raytrace_accum_descriptor()
+{
+    if (!*raytrace_accum_view_) return;
+    const vk::DescriptorImageInfo image_info{
+        .sampler = *raytrace_accum_sampler_,
+        .imageView = *raytrace_accum_view_,
+        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+    };
+    std::vector<vk::WriteDescriptorSet> writes;
+    writes.reserve(MAX_FRAMES_IN_FLIGHT);
+    for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+        writes.push_back({
+            .dstSet = descriptor_sets_[i],
+            .dstBinding = 2,
+            .dstArrayElement = 0,
+            .descriptorCount = 1,
+            .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+            .pImageInfo = &image_info
+        });
+    }
+    context_.device().updateDescriptorSets(writes, {});
+}
+
+bool Renderer::ensure_raytrace_accum(vk::Extent2D extent)
+{
+    if (extent.width == 0 || extent.height == 0) return false;
+    if (*raytrace_accum_view_ && extent == raytrace_accum_extent_) return true;
+
+    // 旧图可能还在上一帧的命令缓冲里采样 重建前等设备静止
+    context_.graphics_queue().waitIdle();
+    std::tie(raytrace_accum_image_, raytrace_accum_memory_) = resources_.create_image(
+        extent.width, extent.height, vk::Format::eR16G16B16A16Sfloat, vk::ImageTiling::eOptimal,
+        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled,
+        vk::MemoryPropertyFlagBits::eDeviceLocal);
+    raytrace_accum_view_ =
+        resources_.create_image_view(*raytrace_accum_image_, vk::Format::eR16G16B16A16Sfloat);
+    raytrace_accum_extent_ = extent;
+    raytrace_accum_alloc_reset_ = true;
+    raytrace_have_push_ = false;
+    raytrace_accum_frames_ = 0;
+    update_raytrace_accum_descriptor();
+    return true;
+}
+
+void Renderer::prepare_raytrace_accumulation(const RenderTarget& target)
+{
+    if (!raytrace_accum_requested_) {
+        raytrace_accum_active_ = false;
+        raytrace_have_push_ = false;
+        return;
+    }
+    if (!ensure_raytrace_accum(target.extent)) {
+        raytrace_accum_active_ = false;
+        return;
+    }
+
+    graphics::RaytracePush pending = raytrace_pending_push_;
+    graphics::RaytracePush stored = raytrace_stored_push_;
+    pending.viewport.z = 0.0f;
+    pending.viewport.w = 0.0f;
+    stored.viewport.z = 0.0f;
+    stored.viewport.w = 0.0f;
+    const bool same =
+        raytrace_have_push_ && std::memcmp(&pending, &stored, sizeof(pending)) == 0;
+    const bool reset = raytrace_accum_alloc_reset_ || !same;
+    raytrace_accum_alloc_reset_ = false;
+    raytrace_accum_reset_ = reset;
+    if (reset) raytrace_accum_frames_ = 0;
+    raytrace_accum_frames_ += 1;
+    raytrace_accum_weight_ = 1.0f / static_cast<float>(raytrace_accum_frames_);
+    raytrace_stored_push_ = raytrace_pending_push_;
+    raytrace_have_push_ = true;
+    raytrace_accum_active_ = true;
+}
+
+void Renderer::draw_raytrace_accum_prepass(vk::raii::CommandBuffer& command_buffer,
+                                           const RenderTarget& target, uint32_t frame_index)
+{
+    if (!raytrace_accum_active_ || raytrace_accum_extent_ != target.extent) return;
+
+    RenderTarget accum;
+    accum.image = *raytrace_accum_image_;
+    accum.view = *raytrace_accum_view_;
+    accum.extent = target.extent;
+    accum.format = vk::Format::eR16G16B16A16Sfloat;
+    accum.initial_layout = raytrace_accum_reset_ ? vk::ImageLayout::eUndefined
+                                                 : vk::ImageLayout::eShaderReadOnlyOptimal;
+    accum.final_layout = vk::ImageLayout::eShaderReadOnlyOptimal;
+    accum.is_swapchain = false;
+
+    const bool fresh = raytrace_accum_reset_;
+    transition_image_layout(
+        command_buffer, accum, accum.initial_layout, vk::ImageLayout::eColorAttachmentOptimal,
+        fresh ? vk::AccessFlags2{} : vk::AccessFlags2{vk::AccessFlagBits2::eShaderRead},
+        vk::AccessFlags2{vk::AccessFlagBits2::eColorAttachmentWrite},
+        fresh ? vk::PipelineStageFlags2{vk::PipelineStageFlagBits2::eTopOfPipe}
+              : vk::PipelineStageFlags2{vk::PipelineStageFlagBits2::eFragmentShader},
+        vk::PipelineStageFlags2{vk::PipelineStageFlagBits2::eColorAttachmentOutput});
+
+    vk::ClearValue clear_value = vk::ClearColorValue(0.0f, 0.0f, 0.0f, 0.0f);
+    vk::RenderingAttachmentInfo attachment_info{
+        .imageView = accum.view,
+        .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .loadOp = fresh ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad,
+        .storeOp = vk::AttachmentStoreOp::eStore,
+        .clearValue = clear_value,
+    };
+    vk::RenderingInfo rendering_info{
+        .renderArea = {.offset = {0, 0}, .extent = accum.extent},
+        .layerCount = 1,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &attachment_info,
+    };
+    command_buffer.beginRendering(rendering_info);
+    command_buffer.setViewport(0, vk::Viewport(0, 0, static_cast<float>(accum.extent.width),
+                                               static_cast<float>(accum.extent.height), 0.0f,
+                                               1.0f));
+    command_buffer.setScissor(
+        0, vk::Rect2D(vk::Offset2D(0, 0), accum.extent));
+
+    command_buffer.bindPipeline(
+        vk::PipelineBindPoint::eGraphics,
+        *pipelines_.pipeline(raytrace_pipeline_, accum.format, vk::Format::eUndefined));
+
+    bool descriptor_bound = false;
+    for (const auto& batch : draw_list_.batches()) {
+        if (batch.pipeline != raytrace_pipeline_) continue;
+        if (batch.mesh == graphics::kInvalidMesh) continue;
+        if (batch.push.size < sizeof(graphics::RaytracePush)) continue;
+        const auto mesh = meshes_.find(batch.mesh);
+        if (mesh == meshes_.end()) continue;
+
+        graphics::RaytracePush push{};
+        std::memcpy(&push, batch.push.bytes.data(), sizeof(push));
+        push.viewport.z = raytrace_accum_weight_;
+        push.viewport.w = static_cast<float>(raytrace_accum_frames_);
+        command_buffer.pushConstants<graphics::RaytracePush>(
+            *pipelines_.layout(raytrace_pipeline_),
+            vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, push);
+        if (!descriptor_bound) {
+            command_buffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
+                                              *pipelines_.layout(raytrace_pipeline_), 0,
+                                              *descriptor_sets_[frame_index], nullptr);
+            descriptor_bound = true;
+        }
+        command_buffer.bindVertexBuffers(0, *mesh->second.vertex_buffer, {0});
+        command_buffer.bindIndexBuffer(*mesh->second.index_buffer, 0, vk::IndexType::eUint32);
+        command_buffer.drawIndexed(mesh->second.index_count, 1, 0, 0, 0);
+    }
+    command_buffer.endRendering();
+
+    transition_image_layout(command_buffer, accum, vk::ImageLayout::eColorAttachmentOptimal,
+                            vk::ImageLayout::eShaderReadOnlyOptimal,
+                            vk::AccessFlags2{vk::AccessFlagBits2::eColorAttachmentWrite},
+                            vk::AccessFlags2{vk::AccessFlagBits2::eShaderRead},
+                            vk::PipelineStageFlags2{
+                                vk::PipelineStageFlagBits2::eColorAttachmentOutput},
+                            vk::PipelineStageFlags2{vk::PipelineStageFlagBits2::eFragmentShader});
 }
 
 graphics::TextureHandle Renderer::create_texture(uint32_t width, uint32_t height,
@@ -302,7 +487,7 @@ void Renderer::create_descriptor_pool()
             .descriptorCount = frames
         },{
             .type = vk::DescriptorType::eCombinedImageSampler,
-            .descriptorCount = frames * graphics::kMaxTextureSlots
+            .descriptorCount = frames * (graphics::kMaxTextureSlots + 1)
         }
     }};
     vk::DescriptorPoolCreateInfo pool_info{
@@ -349,13 +534,20 @@ void Renderer::create_descriptor_sets()
         };
     }
 
+    // binding 2 先指向占位棋盘 第一次光追累积时再换成真实历史纹理
+    const vk::DescriptorImageInfo accum_info{
+        .sampler = *raytrace_accum_sampler_,
+        .imageView = image_slots_.placeholder_view(),
+        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+    };
+
     for (uint32_t i = 0; i < frames; ++i) {
         const vk::DescriptorBufferInfo buffer_info{
             .buffer = uniform_buffers_[i],
             .offset = 0,
             .range = sizeof(UniformBufferObject),
         };
-        std::array<vk::WriteDescriptorSet, 2> descriptor_write{{
+        std::array<vk::WriteDescriptorSet, 3> descriptor_write{{
             {
                 .dstSet          = descriptor_sets_[i],
                 .dstBinding      = 0,
@@ -370,6 +562,13 @@ void Renderer::create_descriptor_sets()
                 .descriptorCount = graphics::kMaxTextureSlots,
                 .descriptorType  = vk::DescriptorType::eCombinedImageSampler,
                 .pImageInfo      = infos.data()
+            },{
+                .dstSet          = descriptor_sets_[i],
+                .dstBinding      = 2,
+                .dstArrayElement = 0,
+                .descriptorCount = 1,
+                .descriptorType  = vk::DescriptorType::eCombinedImageSampler,
+                .pImageInfo      = &accum_info
             }
         }};
         context_.device().updateDescriptorSets(descriptor_write, {});
@@ -467,6 +666,7 @@ void Renderer::begin_frame(const FrameContext& frame, glm::vec4 clear_color)
     draw_list_.clear();
     reset_scissor();
     scene_camera_valid_ = false;
+    raytrace_accum_requested_ = false;
 
     // 动态字号开关会影响字形采样器（放大基准字形用就近） 换档时重写字体槽描述符
     if (fonts_.atlas().dynamic_sizes() != dynamic_sizes_) {
@@ -478,7 +678,8 @@ void Renderer::begin_frame(const FrameContext& frame, glm::vec4 clear_color)
 void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
 {
     if (scene.draws.empty() && scene.lines.empty() &&
-        scene.grid.mesh == graphics::kInvalidMesh && scene.noises.empty()) {
+        scene.grid.mesh == graphics::kInvalidMesh && scene.noises.empty()
+        && scene.raytracers.empty()) {
         return;
     }
 
@@ -532,6 +733,21 @@ void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
         }
     }
 
+    // 光线追踪画面：屏幕空间 quad 不测深度 画在实体/线框之后 噪声之前
+    if (!scene.raytracers.empty()) {
+        // 单条光追批走时间累积 pre-pass；多条时保持直接绘制
+        raytrace_accum_requested_ = scene.raytracers.size() == 1 &&
+                                    has_mesh(scene.raytracers[0].mesh);
+        if (raytrace_accum_requested_) raytrace_pending_push_ = scene.raytracers[0].push;
+        draw_list_.set_pipeline(raytrace_pipeline_);
+        draw_list_.set_texture(graphics::TextureSlot::White);
+        for (const auto& item : scene.raytracers) {
+            if (!has_mesh(item.mesh)) continue;
+            draw_list_.set_mesh(item.mesh);
+            draw_list_.batch().push.set(item.push);
+        }
+    }
+
     // 噪声矩形：屏幕空间 不测深度 盖在 3D 上面
     if (!scene.noises.empty()) {
         draw_list_.set_pipeline(noise_pipeline_);
@@ -578,12 +794,18 @@ void Renderer::end_frame(const FrameContext& frame)
 
     fonts_.sync_texture();
     update_uniform_buffer(index, target.extent);
+    if (raytrace_accum_submitted_) {
+        context_.device().waitForFences(raytrace_accum_fence_, vk::True, UINT64_MAX);
+        raytrace_accum_submitted_ = false;
+    }
+    prepare_raytrace_accumulation(target);
 
     auto& command_buffer = command_buffers_[index];
     command_buffer.reset();
     command_buffer.begin({});
     update_push_constants(index, target);
     upload_vertex_data(command_buffer, index);
+    draw_raytrace_accum_prepass(command_buffer, target, index);
     begin_rendering(command_buffer, target, clear_color_);
     record_batches(command_buffer, target, index, pixel_scale_);
     end_rendering(command_buffer, target);
@@ -600,6 +822,10 @@ void Renderer::end_frame(const FrameContext& frame)
         .pSignalSemaphores    = &frame.render_finished
     };
     context_.graphics_queue().submit(submit_info, frame.in_flight_fence);
+    if (raytrace_accum_active_) {
+        raytrace_accum_submitted_ = true;
+        raytrace_accum_fence_ = frame.in_flight_fence;
+    }
 }
 void Renderer::end_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target)
 {
@@ -738,6 +964,7 @@ std::vector<unsigned char> Renderer::render_offscreen_impl(const graphics::Drawa
     if (!(pixel_scale > 0.0f)) pixel_scale = 1.0f;
 
     context_.graphics_queue().waitIdle();
+    raytrace_accum_submitted_ = false;
 
     // 只在导出时同步一次 且必须在 append_to 之后：
     // append_to 会按需加载新字号字形（revision 变化） 提前同步会用到旧纹理
@@ -798,9 +1025,12 @@ std::vector<unsigned char> Renderer::render_offscreen_impl(const graphics::Drawa
         image_size, vk::BufferUsageFlagBits::eTransferDst,
         vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
 
+    prepare_raytrace_accumulation(target);
+
     vk::raii::CommandBuffer command_buffer = resources_.begin_single_time_commands();
     // 离屏是单次命令缓冲 且前面已 waitIdle：固定用第 0 组缓冲
     upload_vertex_data(command_buffer, 0);
+    draw_raytrace_accum_prepass(command_buffer, target, 0);
     // 创建后只转一次：之后每帧由 beginRendering 直接清写 不再离开该布局
     resources_.transition_image_layout(command_buffer, depth_image, vk::ImageLayout::eUndefined,
                                       vk::ImageLayout::eDepthStencilAttachmentOptimal,
@@ -867,8 +1097,12 @@ void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const Ren
         const uint32_t scissor_h = static_cast<uint32_t>(std::max(0, y1 - y0));
         if (scissor_w == 0 || scissor_h == 0) continue;
 
-        const PipelineId pipeline_id =
+        PipelineId pipeline_id =
             batch.pipeline == graphics::kDefaultPipeline ? ui_pipeline_ : batch.pipeline;
+        // 累积模式下 主目标只画合成结果 真正的光追在 pre-pass 已写入历史纹理
+        if (raytrace_accum_active_ && pipeline_id == raytrace_pipeline_) {
+            pipeline_id = raytrace_composite_pipeline_;
+        }
         const bool switched = pipeline_id != bound_id;
         if (switched) {
             bound_id = pipeline_id;

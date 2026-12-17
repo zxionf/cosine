@@ -133,6 +133,12 @@ private:
     }
     void create_command_pool();
     void create_white_texture();
+    void create_raytrace_accum_sampler();
+    bool ensure_raytrace_accum(vk::Extent2D extent);
+    void update_raytrace_accum_descriptor();
+    void prepare_raytrace_accumulation(const RenderTarget& target);
+    void draw_raytrace_accum_prepass(vk::raii::CommandBuffer& command_buffer,
+                                     const RenderTarget& target, uint32_t frame_index);
     void create_texture_image();
     void create_texture_image_view();
     void create_texture_sampler();
@@ -199,6 +205,13 @@ private:
     vk::raii::DeviceMemory white_image_memory_ = nullptr;
     vk::raii::ImageView    white_image_view_   = nullptr;
 
+    // 光追时间累积：一帧一张历史颜色纹理 只在相机/场景/参数变化或尺寸变化时重置
+    vk::raii::Image        raytrace_accum_image_  = nullptr;
+    vk::raii::DeviceMemory raytrace_accum_memory_ = nullptr;
+    vk::raii::ImageView    raytrace_accum_view_   = nullptr;
+    vk::raii::Sampler      raytrace_accum_sampler_ = nullptr;
+    vk::Extent2D           raytrace_accum_extent_{0, 0};
+
     vk::raii::DescriptorPool descriptor_pool_ = nullptr;
     std::vector<vk::raii::DescriptorSet> descriptor_sets_;
 
@@ -248,6 +261,20 @@ private:
     PipelineId scene3d_line_pipeline_ = PipelineCache::kInvalid;
     PipelineId grid_pipeline_ = PipelineCache::kInvalid;
     PipelineId noise_pipeline_ = PipelineCache::kInvalid;
+    PipelineId raytrace_pipeline_ = PipelineCache::kInvalid;
+    PipelineId raytrace_composite_pipeline_ = PipelineCache::kInvalid;
+    bool raytrace_accum_requested_ = false;
+    bool raytrace_accum_active_ = false;
+    bool raytrace_accum_alloc_reset_ = true;
+    bool raytrace_accum_reset_ = true;
+    bool raytrace_have_push_ = false;
+    float raytrace_accum_weight_ = 1.0f;
+    uint32_t raytrace_accum_frames_ = 0;
+    graphics::RaytracePush raytrace_pending_push_{};
+    graphics::RaytracePush raytrace_stored_push_{};
+    // 累积跨帧串行依赖：下一帧记录前等上一帧提交完成
+    bool raytrace_accum_submitted_ = false;
+    vk::Fence raytrace_accum_fence_{};
     // 本帧的 3D 相机（draw_scene3d 设置 end_frame 写 UBO）
     // 存值而不是指针：调用方传的常是临时 Scene3D end_frame 时早已水解析
     graphics::Camera scene_camera_;

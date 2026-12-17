@@ -138,6 +138,27 @@ struct GridDraw
     GridPush push{};
 };
 
+// 光线追踪：屏幕空间 quad + raytrace.slang
+// 屏幕矩形 + 相机基向量 + 场景参数 全部打包进 128 字节 push
+struct RaytracePush
+{
+    glm::vec4 rect{0.0f, 0.0f, 1.0f, 1.0f};   // 逻辑矩形 x y w h
+    glm::vec4 viewport{1.0f, 1.0f, 0.0f, 0.0f}; // 逻辑视口宽高
+    glm::vec4 eye{0.0f, 0.0f, 0.0f, 1.0f};      // 相机位置
+    glm::vec4 forward{0.0f, 0.0f, -1.0f, 0.0f};
+    glm::vec4 right{1.0f, 0.0f, 0.0f, 0.0f};    // 已乘 tan(fov/2) * aspect
+    glm::vec4 up{0.0f, 1.0f, 0.0f, 0.0f};       // 已乘 tan(fov/2)
+    glm::vec4 params{0.0f, 0.0f, 3.0f, 2.0f};   // x=场景 y=显示模式 z=弹射次数 w=采样数
+    glm::vec4 light{0.35f, 0.06f, 1.0f, 0.9f};  // x=软阴影 y=环境光 z=曝光 w=光强
+};
+static_assert(sizeof(RaytracePush) == 128, "RaytracePush is part of the GPU contract");
+
+struct RaytraceDraw
+{
+    std::uint32_t mesh = kInvalidMesh;
+    RaytracePush push{};
+};
+
 // 一帧的 3D 内容；相机光照默认值从左上后方打过来
 struct Scene3D
 {
@@ -165,6 +186,8 @@ struct Scene3D
     GridDraw grid{};
     // 程序化噪声（屏幕空间矩形 不测深度 画在 3D 之后）
     std::vector<NoiseDraw> noises;
+    // 光线追踪画面（屏幕空间矩形 画在噪声之前）
+    std::vector<RaytraceDraw> raytracers;
     std::vector<MeshDraw> draws;
     // 线框：用 line-list 管线画 在 draws 之后（深度测试开、深度写关）
     std::vector<MeshDraw> lines;

@@ -118,6 +118,21 @@ endif()
 add_dependencies(node_editor shaders copy_assets)
 cosine_apply_sanitizers(node_editor)
 
+# digit_cnn：手写数字识别（画板 + CPU CNN 前向推理 + 特征图预览）
+add_executable(digit_cnn
+    digit_cnn/main.cpp
+    digit_cnn/digit_canvas.cpp
+    digit_cnn/cnn_model.cpp
+    digit_cnn/cnn_view.cpp
+)
+target_link_libraries(digit_cnn PRIVATE cosine_app)
+target_include_directories(digit_cnn PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/digit_cnn)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(digit_cnn PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(digit_cnn shaders copy_assets)
+cosine_apply_sanitizers(digit_cnn)
+
 # noise：程序化噪声展示台（GPU 噪声管线 + UI 参数面板）
 add_executable(noise
     noise/main.cpp
@@ -131,6 +146,19 @@ if(COSINE_CXX_MODULE_SCAN)
 endif()
 add_dependencies(noise shaders copy_assets)
 cosine_apply_sanitizers(noise)
+
+# raytrace：光线追踪实验室（GPU 片元着色器解析光追）
+add_executable(raytrace
+    raytrace/main.cpp
+    raytrace/raytrace_scene.cpp
+)
+target_link_libraries(raytrace PRIVATE cosine_app)
+target_include_directories(raytrace PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/raytrace)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(raytrace PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(raytrace shaders copy_assets)
+cosine_apply_sanitizers(raytrace)
 
 # lighting：光照实验室（单方向光 + 多光照模型对比）
 add_executable(lighting

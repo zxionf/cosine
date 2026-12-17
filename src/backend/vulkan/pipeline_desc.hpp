@@ -33,8 +33,8 @@ struct DescriptorBinding
     uint32_t count = 1;
 };
 
-// 相机 UBO（binding 0）+ 纹理槽数组（binding 1）
-// 2D UI / 3D 实体面 / 无限网格共用同一份布局 所以放在这里统一
+// 相机 UBO（binding 0）+ 纹理槽数组（binding 1）+ 光追时间累积纹理（binding 2）
+// 2D UI / 3D 实体面 / 无限网格 / 光追共用同一份布局 所以放在这里统一
 // 纹理是数组而不是「一槽一个 set」：槽位数量不再受描述符集数量限制，
 // 着色器用 push constant 里的槽序号动态索引
 inline std::vector<DescriptorBinding> camera_and_texture_bindings()
@@ -45,6 +45,8 @@ inline std::vector<DescriptorBinding> camera_and_texture_bindings()
         {.binding = 1, .type = vk::DescriptorType::eCombinedImageSampler,
          .stages = vk::ShaderStageFlagBits::eFragment,
          .count = graphics::kMaxTextureSlots},
+        {.binding = 2, .type = vk::DescriptorType::eCombinedImageSampler,
+         .stages = vk::ShaderStageFlagBits::eFragment},
     };
 }
 

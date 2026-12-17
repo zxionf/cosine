@@ -121,4 +121,66 @@ PipelineDesc noise_pipeline_desc()
     desc.depth_write = false;
     return desc;
 }
+
+PipelineDesc raytrace_pipeline_desc()
+{
+    PipelineDesc desc;
+    desc.shader = "shaders/raytrace.slang.spv";
+    desc.vertex_entry = "vertMain";
+    desc.fragment_entry = "fragMain";
+
+    desc.vertices.stride = sizeof(graphics::MeshVertex);
+    for (const auto& attribute : mesh_vertex_attribute_descriptions()) {
+        desc.vertices.attributes.push_back({
+            .location = attribute.location,
+            .offset = attribute.offset,
+            .format = attribute.format
+        });
+    }
+
+    // 读相机 UBO 的 lightDir（方向光源）；与 UI 共用描述符布局
+    desc.bindings = camera_and_texture_bindings();
+    desc.set_layout_key = "camera_texture";
+
+    desc.push_stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
+    desc.push_size = sizeof(graphics::RaytracePush);
+    desc.topology = vk::PrimitiveTopology::eTriangleList;
+    desc.blend = premultiplied_alpha_blend();
+
+    desc.cull_mode = vk::CullModeFlagBits::eNone;
+    desc.depth_test = false;
+    desc.depth_write = false;
+    return desc;
+}
+
+PipelineDesc raytrace_composite_pipeline_desc()
+{
+    PipelineDesc desc;
+    desc.shader = "shaders/raytrace_composite.slang.spv";
+    desc.vertex_entry = "vertMain";
+    desc.fragment_entry = "fragMain";
+
+    desc.vertices.stride = sizeof(graphics::MeshVertex);
+    for (const auto& attribute : mesh_vertex_attribute_descriptions()) {
+        desc.vertices.attributes.push_back({
+            .location = attribute.location,
+            .offset = attribute.offset,
+            .format = attribute.format
+        });
+    }
+
+    // 采样 binding 2 的累积纹理
+    desc.bindings = camera_and_texture_bindings();
+    desc.set_layout_key = "camera_texture";
+
+    desc.push_stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
+    desc.push_size = sizeof(graphics::RaytracePush);
+    desc.topology = vk::PrimitiveTopology::eTriangleList;
+    desc.blend = premultiplied_alpha_blend();
+
+    desc.cull_mode = vk::CullModeFlagBits::eNone;
+    desc.depth_test = false;
+    desc.depth_write = false;
+    return desc;
+}
 } // namespace xel::backend::vulkan

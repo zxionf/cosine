@@ -21,6 +21,7 @@ examples/*.exe
 /log.txt
 /build-msvc
 /build-nodekstop
+/build-debug
 
 # si4
 *.si4project/

@@ -22,4 +22,11 @@ PipelineDesc grid_pipeline_desc();
 // 程序化噪声：屏幕空间 quad + noise.slang
 // 不测深度也不写深度（2D 覆盖层 画在 3D 之后） 矩形位置由 NoisePush 给
 PipelineDesc noise_pipeline_desc();
+
+// 光线追踪：屏幕空间 quad + raytrace.slang
+// 不测深度也不写深度 矩形与相机基向量由 RaytracePush 给
+PipelineDesc raytrace_pipeline_desc();
+
+// 光追累积结果合成：采样 binding 2 的累积纹理 画到主目标
+PipelineDesc raytrace_composite_pipeline_desc();
 } // namespace xel::backend::vulkan
