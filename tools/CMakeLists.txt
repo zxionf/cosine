@@ -8,3 +8,7 @@ target_include_directories(mtsdf_gen PRIVATE ${STB_INCLUDE_DIR})
 
 # cnn_train：训练 digit_cnn demo 的 MNIST 权重（纯 C++ 开发期工具 不链接运行时）
 add_executable(cnn_train cnn_train/main.cpp)
+
+# stardew_import：解析 xnbcli 解包后的 xTile TBIN 地图并烘焙 demo 用世界纹理
+add_executable(stardew_import stardew_import/main.cpp)
+target_include_directories(stardew_import PRIVATE ${STB_INCLUDE_DIR})

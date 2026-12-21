@@ -159,6 +159,26 @@ struct RaytraceDraw
     RaytracePush push{};
 };
 
+// 2D 物理光照：屏幕空间 quad + light2d.slang
+struct Light2DPush
+{
+    glm::vec4 rect{0.0f, 0.0f, 1.0f, 1.0f};     // 逻辑矩形 x y w h
+    glm::vec4 viewport{1.0f, 1.0f, 0.0f, 0.0f}; // 逻辑宽高 时间 显示模式
+    glm::vec4 camera{0.0f, 0.0f, 1.0f, 1.0f};   // 世界中心 x y 缩放 曝光
+    glm::vec4 sun{0.0f, 1.0f, 1.0f, 0.25f};     // 光照方向 xy tan(高度角) 软阴影(<0 关闭阴影)
+    glm::vec4 sun_color{1.0f, 0.9f, 0.7f, 1.0f}; // 颜色 rgb 强度
+    glm::vec4 ambient{0.35f, 0.45f, 0.65f, 0.2f}; // 环境色 rgb 雾密度
+    glm::vec4 atmos{0.0f, 1.0f, 0.012f, 0.0f};  // 风 xy 雾尺度 夜间系数
+    glm::vec4 tex{0.0f, 0.0f, 1.0f, 1.0f};      // 打包: x=albedo|masks<<8 y=lights|count<<8 z=w|h<<11 w=i|sway<<8
+};
+static_assert(sizeof(Light2DPush) == 128, "Light2DPush layout is part of the GPU contract");
+
+struct Light2DDraw
+{
+    std::uint32_t mesh = kInvalidMesh;
+    Light2DPush push{};
+};
+
 // 一帧的 3D 内容；相机光照默认值从左上后方打过来
 struct Scene3D
 {
@@ -188,6 +208,8 @@ struct Scene3D
     std::vector<NoiseDraw> noises;
     // 光线追踪画面（屏幕空间矩形 画在噪声之前）
     std::vector<RaytraceDraw> raytracers;
+    // 2D 物理光照画面（屏幕空间矩形 也画在噪声之前）
+    std::vector<Light2DDraw> light2ds;
     std::vector<MeshDraw> draws;
     // 线框：用 line-list 管线画 在 draws 之后（深度测试开、深度写关）
     std::vector<MeshDraw> lines;

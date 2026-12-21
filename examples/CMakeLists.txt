@@ -133,6 +133,23 @@ endif()
 add_dependencies(digit_cnn shaders copy_assets)
 cosine_apply_sanitizers(digit_cnn)
 
+# pixel_light_studio：星露谷风格 2D 物理光照与像素编辑工作台（正式地图 + 元素测试场 复用 light2d 管线）
+add_executable(pixel_light_studio
+    pixel_light_studio/main.cpp
+    pixel_light_studio/map_scene.cpp
+    pixel_light_studio/studio_scene.cpp
+    pixel_light_studio/resource_map.cpp
+    pixel_light_studio/world_board.cpp
+    pixel_light_studio/shadow_baker.cpp
+)
+target_link_libraries(pixel_light_studio PRIVATE cosine_app)
+target_include_directories(pixel_light_studio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/pixel_light_studio)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(pixel_light_studio PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(pixel_light_studio shaders copy_assets)
+cosine_apply_sanitizers(pixel_light_studio)
+
 # noise：程序化噪声展示台（GPU 噪声管线 + UI 参数面板）
 add_executable(noise
     noise/main.cpp

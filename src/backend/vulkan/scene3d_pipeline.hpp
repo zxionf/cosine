@@ -29,4 +29,7 @@ PipelineDesc raytrace_pipeline_desc();
 
 // 光追累积结果合成：采样 binding 2 的累积纹理 画到主目标
 PipelineDesc raytrace_composite_pipeline_desc();
+
+// 2D 物理光照：屏幕空间 quad + light2d.slang
+PipelineDesc light2d_pipeline_desc();
 } // namespace xel::backend::vulkan

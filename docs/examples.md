@@ -584,6 +584,71 @@ GPU 契约（6 种模型互异 / 环境光与强度 / 高光强度与指数）�
 
 ---
 
+## pixel_light_studio — 星露谷风格 2D 物理光照与像素编辑工作台
+
+2.5D 高度场光照：太阳阴影、环境光遮蔽、水面高光、地面薄雾、体积光柱、
+局部灯火、草地摆动、夜间萤火。太阳阴影改为 CPU 烘焙：高度场挤影 + 竖直 sprite 投影拉伸 +
+确定性模糊，无逐像素随机噪点 运行时 shader 只采样世界空间阴影纹理。
+程序内已融合为单一可编辑世界场景：测试底板与正式地图共用同一套分层网格/资源/法线/阴影管线。
+`导入正式地图` 从 `pixel_light_map.txt` 载入正式地图六层格子；`测试底板` 回到 960×720 测试布局。
+`编辑模式` 支持选择/放置/删除地块 选中后可调高度/遮罩并应用或删除。
+选择工具下拖拽选中地块可移动到新格；`撤销 Z` `重做 Y`（最多 128 步 / 16 个大快照）；
+`保存世界` / `读取世界` 写入 `build/pixel_light_studio/stardew/pixel_light_edited_world.txt` 含图层/覆盖属性/灯火。
+放置/删除/移动/改属性只重烘受影响矩形区域的底板/法线/阴影投影列表 正式地图编辑不再整图重烘。
+
+素材不提交进仓库：先用 xnbcli 解包到 `build/pixel_light_studio/stardew/unpacked/` 再用工具烘焙。
+测试场还需要解包 `Buildings/houses` `TerrainFeatures/tree1_spring` `TerrainFeatures/grass`
+`TileSheets/Craftables` 到同一目录。
+
+```bash
+./build/tools/stardew_import build/pixel_light_studio/stardew/unpacked build/pixel_light_studio/stardew
+./build/examples/pixel_light_studio
+COSINE_PIXEL_LIGHT_PRESET=dusk COSINE_EXPORT_PNG=shot.png ./build/examples/pixel_light_studio
+COSINE_PIXEL_LIGHT_EXAMPLE=1 COSINE_EXPORT_PNG=shot.png ./build/examples/pixel_light_studio
+```
+
+烘焙产物在 `build/pixel_light_studio/stardew/`：
+- 正式地图：`pixel_light_world_albedo.png` / `pixel_light_world_masks.png`（R=高度 G=遮挡 B=水面 A=植被）/ `pixel_light_lights.txt`
+- 原始材质图：直接读取 `unpacked/<原始文件名>`（不切图 不重新打包）
+- 每张原始材质图的默认遮罩/法线：`pixel_light_sheets/<prefix>_masks.png` / `_normals.png`（与原始图尺寸和坐标完全一致）
+- 资源元数据：`pixel_light_resources.txt`（记录材质图列表与资源原始矩形；手动框选资源保存到 `pixel_light_custom_resources.txt`）
+- 正式地图可编辑网格：`pixel_light_map.txt`（图层/每格资源索引 供编辑器导入）
+- 正式地图法线：`pixel_light_world_normals.png`
+
+正式地图按键：`1..4` 昼夜预设 / `Tab` 下一个预设 / `D` 显示模式 / `F` 薄雾 / `S` 阴影 /
+`G` 切场景 / `H` HUD / `R` 重置 / 鼠标拖拽平移 滚轮缩放 / 方向键平移 / `Esc` 退出。
+两个场景面板都有 `锁帧 60` 开关。
+
+元素测试场（左侧面板 + 底部资源交互栏 + 可编辑底板）：
+
+- 放置默认使用资源逐像素遮罩；混合水岸 tile 的陆地像素不标水面；勾选 `覆盖默认遮罩`
+  后才用面板上的高度/遮挡/水面/植被覆盖
+- 水面像素 `masks.r` 存水深 阴影烘焙按负高度生成水池内阴影 岸线不向地面外侧投影
+- `元素默认属性` 可改选中资源的默认高度 遮挡 植被 法线强度 保存到 `pixel_light_resource_overrides.txt`
+  重跑导入工具不会覆盖该文件
+- `法线画笔` 启用后左键按角度/倾斜/半径画法线 右键重置为平面法线 太阳光与局部灯火都使用法线
+- 资源像素编辑：纹理参考画布直接显示选中的原始材质图区域；`保存图集` 写入
+  `pixel_light_sheets/<prefix>_masks_override.png` 与 `<prefix>_normals_override.png`（与原始材质图尺寸一致）
+  重跑导入工具后仍优先加载；`重置像素` 恢复对应材质图默认值
+- 水面的动态波纹叠加在基础法线之上
+
+- 资源交互栏改为原始材质图画布：顶部下拉选择材质图 左键拖动画矩形框选资源 中键平移 滚轮缩放
+- 支持 `吸附 16px 网格` 开关（默认开启） 关闭后按整数像素自由框选
+- 框选结果同步地图选中与资源像素编辑；地图点击地块会反向同步材质图和矩形框
+- 放置类型：资源 / 灯火 / 橡皮（灯火工具和橡皮不再占用资源栏）
+- 左键贴当前资源 右键擦除 中键拖动画布 滚轮缩放 方向键平移
+- 底板可选单色或棋盘网格 底色 R/G/B 棋盘色 R/G/B 格子大小均可调
+- 放置属性：高度 遮挡 水面 植被 可改 选资源时自动填入默认值
+- 灯火工具：点一下放一盏灯 可调半径 强度 色温
+- 预设按钮：`示例布局` `清空地块` `清空灯火` `重置视角`
+- 按键：`1..4` 昼夜 / `Tab` 预设 / `D` 显示 / `F` 薄雾 / `S` 阴影 / `G` 切场景 / `H` HUD / `R` 重置视角
+
+环境变量：`COSINE_STARDEW_DIR`（默认找 `build/pixel_light_studio/stardew`）、`COSINE_PIXEL_LIGHT_PRESET=dawn|noon|dusk|night`、`COSINE_PIXEL_LIGHT_DISPLAY=0..5`、`COSINE_PIXEL_LIGHT_TIME=秒`、`COSINE_PIXEL_LIGHT_EXAMPLE=1`、`COSINE_PIXEL_LIGHT_IMPORT_MAP=1`、`COSINE_EXPORT_PNG`、`COSINE_EXPORT_DELAY`、`COSINE_EXIT_AFTER`。
+
+显示模式：`0` 最终画面 `1` Albedo `2` 高度遮罩水面 `3` 太阳阴影 `4` 薄雾 `5` 局部灯火。
+
+---
+
 ## 构建与冒烟速查
 
 ```bash
@@ -591,7 +656,7 @@ GPU 契约（6 种模型互异 / 环境光与强度 / 高光强度与指数）�
 cmake --build build -j
 
 # 逐个冒烟（正常退出 + 校验错误计数）
-for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor noise normals lighting moss multi_window; do
+for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor noise normals lighting moss multi_window pixel_light_studio; do
   (cd build/examples && COSINE_EXIT_AFTER=2 ./$ex 2>&1 \
      | grep -Ei 'VUID-|validation (error|warning)' && echo "$ex: 有校验问题" || echo "$ex: ok")
 done

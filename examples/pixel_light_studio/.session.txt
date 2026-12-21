@@ -1,0 +1,282 @@
+user: 我想创建一个新的demo，用于实现像星露谷物语那种2d游戏，但是想让画面更贴合真实物理光照，也就是想创建2d的光线追踪做出最好的效果。清晨地面有薄雾黄昏很真实那种以及更多细节。游戏素材和地图直接使用星露谷的素材。帮我先出方案。素材我电脑上有在d:/zxionf/download/stardew_content文件夹中，xnb文件解包工具在d:/zxionf/download/xnbcli-windows-x64文件夹中
+
+assistant: 下面是方案设计。先说明已验证的资产事实：
+
+- `xnbcli.exe unpack <入目录> <出目录>` 可直接把 `stardew_content` 的 `.xnb` 解成 PNG 和 `.tbin`。
+- 已实测 `Maps/Farm.xnb -> Farm.tbin`，`Characters/Abigail.xnb -> 64x448 PNG`，`TileSheets/crops.xnb -> 256x1024 PNG`。
+- 地图是 xTile `tBIN10` 二进制，所以需要写一个 C++ 导入器解析，不能直接当图片用。
+
+---
+
+## 一、总体定位
+
+新 demo 暂定名：`examples/farm_light`
+
+定位不是种田玩法，而是：
+
+**星露谷风格 2D 地图 + 2.5D 高度场 + 片元着色器 2D 光追光照 + 昼夜/薄雾/黄昏大气效果展示台。**
+
+说明：
+
+- 实现形态仍是**片元着色器解析光追**，不走硬件 RT。
+- 算法上针对俯视角 2D 地图做 **2.5D 高度场光线追踪**：
+  - 地面是 2D 平面；
+  - 树、房屋、栅栏、水体等从 tile/layer/alpha 生成高度与遮挡图；
+  - 太阳投影到 2D 平面后做阴影光线步进；
+  - 局部灯光、AO、薄雾散射也在这个高度场上采样。
+- 保留像素画的锐利边缘，光照、雾、辉光用平滑高分辨率叠加。
+
+---
+
+## 二、素材与地图管线
+
+### 1. 不把星露谷原始素材提交进仓库
+
+建议：
+
+- 解包产物放本地 `build/stardew/` 或外部目录；
+- runtime 通过 `COSINE_STARDEW_DIR` 读取；
+- 仓库只提交 demo 代码、导入工具、配置，不提交星露谷 PNG/TBIN。
+
+### 2. 新增开发工具 `tools/stardew_import`
+
+纯 C++20，不依赖 Python/Node：
+
+- 输入：xnbcli 解包后的目录；
+- 解析 `tBIN10` 地图；
+- 支持提取：
+  - 地图尺寸和 tile 尺寸；
+  - 图层顺序：Back / Buildings / Paths / Front / AlwaysFront 等；
+  - 每层 tile 与 tilesheet；
+  - tile 属性：Water、Grass、Dirt、Buildable 等；
+  - warps 先忽略，玩法以后再加。
+- 输出到本地生成目录：
+  - 地图 `.fmap` 二进制；
+  - 预烘焙世界纹理：
+    - `albedo`：完整静态地图外观；
+    - `height/occluder`：物体遮挡高度，供 2D 光追使用；
+    - `terrain`：草地/水面/道路/阴影区 mask；
+    - `emissive`：窗户、灯火等发光区域；
+    - 可选 `vegetation`：树、草、作物层，用于风吹摆动。
+
+### 3. 第一批素材范围
+
+建议第一版只做：
+
+- `Maps/Farm` 农场地图；
+- `spring_outdoorsTileSheet`、`spring_town`、`spring_outdoorTileSheet_extra`、`paths`、阴影和植被相关 tilesheet；
+- `Characters/Farmer` 或少量 NPC、树、草、作物、水面；
+- 同时保留 `fall_*` tilesheet 以便黄昏和秋季氛围对比。
+
+后续再扩 `Town`、`Forest`、`Beach`。
+
+---
+
+## 三、渲染架构
+
+### 0. 对现有后端的最小扩展
+
+复用现有 raytrace 的模式，只增加一条屏幕空间管线：
+
+- 新增 `src/shaders/farm_light.slang`；
+- `Scene3D` 新增 `Light2DDraw` / `Light2DPush`；
+- `scene3d_pipeline` 新增 `light2d_pipeline_desc()`；
+- 继续复用 `camera_texture` 描述符布局和纹理数组 `binding 1`；
+- 不引入 compute pipeline；
+- 不改 UI / 模型 / 编辑器模块。
+
+Push 常量大约 128 字节，包含：
+
+- 逻辑矩形；
+- 相机位置/缩放；
+- 太阳方向、太阳颜色、强度；
+- 天空环境光、曝光；
+- 雾密度、雾高度、风方向和速度；
+- 时间、帧种子；
+- 若干 texture index（albedo / height / terrain / emissive 等）。
+
+### 1. 2D 世界渲染
+
+- 以 16px tile 为原始尺寸，显示时放大 3–4 倍；
+- 俯视角相机，支持平移和缩放；
+- 地图先用 CPU 在加载时烘焙为世界纹理，避免每帧重复拼图；
+- 像素画使用最近邻采样，光照和雾用平滑计算；
+- 右侧 330px 参数面板，沿用 raytrace demo 的布局习惯。
+
+### 2. 2D 光追光照 Pass
+
+`farm_light.slang` 每个屏幕像素反算世界坐标，然后做：
+
+#### 太阳直射光 + 软阴影
+
+- 每像素向太阳方向在 2D 遮挡高度场上步进；
+- 用抖动多光线样本得到软阴影和半影；
+- 黄昏太阳高度低时阴影自动拉长；
+- 阴影颜色受天空环境光影响，不是单纯压黑；
+- 可选时间累积收敛阴影噪声。
+
+#### 天空环境光 + 2D AO
+
+- 清晨偏冷蓝、正午中性、黄昏偏暖橙紫、夜晚冷月光；
+- 用高度遮挡场做 2D horizon-based ambient occlusion；
+- 加入漫反射反弹近似，让阴影内部有层次。
+
+#### 局部光源
+
+- 窗户、路灯、营火、灯笼；
+- 2D 点光源按距离衰减；
+- 受高度遮挡产生投影；
+- 暖色灯火与冷色环境形成对比；
+- 夜间/黄昏自动亮起；
+- 轻微闪烁和雾中光晕。
+
+#### 水面
+
+- 根据 terrain 的 Water mask 和高度生成水波法线；
+- 太阳高光、天空反射、Fresnel 变化；
+- 波纹扰动图案，让水面有真实反射和流动感。
+
+#### 薄雾与体积光
+
+- 程序化 fBm 噪声生成漂移雾；
+- 雾密度与高度、水体、阴影区域相关；
+- 清晨地面薄雾更浓，太阳穿透树/房屋形成光柱；
+- 黄昏加入暖色大气散射和更长的光路；
+- 夜晚加入萤火虫或微光粒子；
+- 粒子在雾中有柔和光晕。
+
+#### 动态细节
+
+- 树木/草/作物按 vegetation mask 做轻微风吹摆动；
+- 水面反光呼吸；
+- 雾随风向缓慢漂移；
+- 窗户灯光微弱闪烁；
+- 可选雨滴、水滴涟漪、烟囱烟雾等。
+
+#### 后处理
+
+- 发光体 bloom；
+- ACES 风格色调映射；
+- 昼夜自动曝光；
+- 轻微暗角和抖动，避免雾渐变出现色带；
+- 保留像素画清晰度，不把整个画面糊掉。
+
+---
+
+## 四、界面与预设
+
+右侧参数面板：
+
+- 时间预设：
+  - `清晨 / 薄雾`
+  - `正午`
+  - `黄昏`
+  - `夜晚`
+- 太阳方位角、太阳高度角；
+- 太阳强度、色温；
+- 环境光强度；
+- 雾密度、雾高度、雾漂移速度；
+- 风强度；
+- 局部灯光强度；
+- 曝光；
+- 显示模式：
+  - 最终画面
+  - albedo
+  - height/occluder
+  - 太阳阴影
+  - 雾
+  - 水面 mask
+  - bloom/emissive
+- 自动昼夜循环。
+
+快捷键建议：
+
+- `1..4` 切换时间预设；
+- `F` 开关雾；
+- `S` 开关阴影调试；
+- `H` HUD；
+- `R` 重置；
+- `Esc` 退出。
+
+环境变量：
+
+- `COSINE_STARDEW_DIR`
+- `COSINE_FARM_PRESET=dawn|noon|dusk|night`
+- `COSINE_EXPORT_PNG`
+- `COSINE_EXPORT_DELAY`
+- `COSINE_EXIT_AFTER`
+
+---
+
+## 五、文件规划
+
+```text
+examples/farm_light/
+├── main.cpp
+├── farm_map.hpp/.cpp        地图加载 烘焙纹理 相机
+├── farm_scene.hpp/.cpp      构建 Light2D 渲染参数
+├── lighting_config.hpp      昼夜预设 参数范围
+└── ui_panel.hpp/.cpp        参数面板
+
+tools/stardew_import/
+└── main.cpp                 tBIN 解析 素材导出 地图烘焙
+
+src/shaders/
+└── farm_light.slang         2.5D 光照/阴影/雾/水面/后处理
+```
+
+需要小幅修改：
+
+- `src/graphics/scene3d.hpp`：新增 `Light2DPush` / `Light2DDraw`；
+- `src/backend/vulkan/scene3d_pipeline.{hpp,cpp}`：新增管线规格；
+- `src/backend/vulkan/renderer.{hpp,cpp}`：注册并绘制新管线；
+- `src/CMakeLists.txt`：编译并嵌入新 shader；
+- `examples/CMakeLists.txt`：加入 `farm_light`；
+- `tools/CMakeLists.txt`：加入 `stardew_import`。
+
+---
+
+## 六、实施阶段
+
+1. **阶段 1：素材导入验证**
+   - 解析 `Farm.tbin`；
+   - 输出基础地图、tile 层、tilesheet PNG 列表；
+   - 用 CPU 合成一张 Farm 静态预览图验证地图解析正确。
+
+2. **阶段 2：基础 2D 地图显示**
+   - `farm_light` demo 能平移/缩放查看 Farm；
+   - 贴图正确、层顺序正确、像素清晰。
+
+3. **阶段 3：第一批光追效果**
+   - 太阳直射光 + 2D 阴影 + 天空环境光；
+   - 实现清晨薄雾和黄昏长阴影两个预设。
+
+4. **阶段 4：细节增强**
+   - 局部灯火、水面反射、体积光、bloom；
+   - 风吹草树、雾动态、夜间萤火；
+   - 调色和预设精修。
+
+5. **阶段 5：交互与验证**
+   - 参数面板、快捷键、调试显示；
+   - `COSINE_EXPORT_PNG` 导出清晨/正午/黄昏/夜晚；
+   - Debug build + validation + `COSINE_EXIT_AFTER` 冒烟。
+
+---
+
+## 七、需要你确认的点
+
+1. **素材存放方式**
+   建议解包产物放 `build/stardew/` 或外部 `COSINE_STARDEW_DIR`，不提交进仓库。你是否接受？
+
+2. **第一版地图范围**
+   建议先做 `Farm` 单张地图跑通全部光照效果，之后再扩 `Town` / `Forest` / `Beach`。可以吗？
+
+3. **玩法边界**
+   建议先做“可漫游的光照展示 demo”，不做完整种田/背包/交互；后续可选加一个可走动的玩家角色。是否符合预期？
+
+4. **像素风格与光照**
+   建议保留像素画锐利边缘，光照/雾/辉光用平滑高分辨率；不整体模糊化。是否采用这个方向？
+
+确认后我可以从 `Farm.tbin` 解析器和 Farm 静态预览图开始。
+
+user: 素材放 build/stardew/ 不提交进仓库。开始吧

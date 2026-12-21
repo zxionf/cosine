@@ -84,4 +84,11 @@ enum class TextureWrap : std::uint32_t
     Clamp = 0,
     Repeat = 1,
 };
+
+// 采样过滤：普通图片用 Linear 像素画/材质图用 Nearest
+enum class TextureFilter : std::uint32_t
+{
+    Linear = 0,
+    Nearest = 1,
+};
 } // namespace xel::graphics

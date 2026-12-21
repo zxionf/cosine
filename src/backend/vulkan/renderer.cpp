@@ -38,6 +38,7 @@ Renderer::Renderer(VulkanContext& context, VulkanResources& resources, FontAtlas
     raytrace_pipeline_ = pipelines_.add("raytrace", raytrace_pipeline_desc());
     raytrace_composite_pipeline_ =
         pipelines_.add("raytrace_composite", raytrace_composite_pipeline_desc());
+    light2d_pipeline_ = pipelines_.add("light2d", light2d_pipeline_desc());
     dynamic_sizes_ = fonts_.atlas().dynamic_sizes();
 
     create_command_pool();
@@ -266,10 +267,12 @@ void Renderer::draw_raytrace_accum_prepass(vk::raii::CommandBuffer& command_buff
 graphics::TextureHandle Renderer::create_texture(uint32_t width, uint32_t height,
                                                  const unsigned char* rgba,
                                                  graphics::TextureFormat format,
-                                                 graphics::TextureWrap wrap)
+                                                 graphics::TextureWrap wrap,
+                                                 graphics::TextureFilter filter)
 {
     context_.graphics_queue().waitIdle();
-    const graphics::TextureHandle handle = image_slots_.create(width, height, rgba, format, wrap);
+    const graphics::TextureHandle handle =
+        image_slots_.create(width, height, rgba, format, wrap, filter);
     if (handle == graphics::kNoTexture) return handle;
     update_texture_descriptor(graphics::texture_handle_slot(handle));
     return handle;
@@ -679,7 +682,7 @@ void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
 {
     if (scene.draws.empty() && scene.lines.empty() &&
         scene.grid.mesh == graphics::kInvalidMesh && scene.noises.empty()
-        && scene.raytracers.empty()) {
+        && scene.raytracers.empty() && scene.light2ds.empty()) {
         return;
     }
 
@@ -742,6 +745,17 @@ void Renderer::append_scene3d(const graphics::Scene3D& scene, glm::vec2 clip)
         draw_list_.set_pipeline(raytrace_pipeline_);
         draw_list_.set_texture(graphics::TextureSlot::White);
         for (const auto& item : scene.raytracers) {
+            if (!has_mesh(item.mesh)) continue;
+            draw_list_.set_mesh(item.mesh);
+            draw_list_.batch().push.set(item.push);
+        }
+    }
+
+    // 2D 物理光照：屏幕空间 quad 画在 raytrace 之后 噪声之前
+    if (!scene.light2ds.empty()) {
+        draw_list_.set_pipeline(light2d_pipeline_);
+        draw_list_.set_texture(graphics::TextureSlot::White);
+        for (const auto& item : scene.light2ds) {
             if (!has_mesh(item.mesh)) continue;
             draw_list_.set_mesh(item.mesh);
             draw_list_.batch().push.set(item.push);

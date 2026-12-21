@@ -55,6 +55,7 @@ public:
     PipelineId ui_pipeline_id() const { return ui_pipeline_; }
     PipelineId scene3d_pipeline_id() const { return scene3d_pipeline_; }
     PipelineId scene3d_line_pipeline_id() const { return scene3d_line_pipeline_; }
+    PipelineId light2d_pipeline_id() const { return light2d_pipeline_; }
     const graphics::FrameStats& stats() const override { return frame_stats_; }
     const graphics::FrameStats& frame_stats() const { return frame_stats_; }
 
@@ -86,7 +87,9 @@ public:
     graphics::TextureHandle create_texture(std::uint32_t width, std::uint32_t height,
                                           const unsigned char* rgba,
                                           graphics::TextureFormat format,
-                                          graphics::TextureWrap wrap) override;
+                                          graphics::TextureWrap wrap,
+                                          graphics::TextureFilter filter =
+                                              graphics::TextureFilter::Linear) override;
     bool destroy_texture(graphics::TextureHandle handle) override;
     void set_texture_name(graphics::TextureHandle handle, std::string name) override;
     std::uint32_t live_texture_count() const override { return image_slots_.live_count(); }
@@ -263,6 +266,7 @@ private:
     PipelineId noise_pipeline_ = PipelineCache::kInvalid;
     PipelineId raytrace_pipeline_ = PipelineCache::kInvalid;
     PipelineId raytrace_composite_pipeline_ = PipelineCache::kInvalid;
+    PipelineId light2d_pipeline_ = PipelineCache::kInvalid;
     bool raytrace_accum_requested_ = false;
     bool raytrace_accum_active_ = false;
     bool raytrace_accum_alloc_reset_ = true;

@@ -29,7 +29,9 @@ public:
     virtual graphics::TextureHandle create_texture(std::uint32_t width, std::uint32_t height,
                                                    const unsigned char* rgba,
                                                    graphics::TextureFormat format,
-                                                   graphics::TextureWrap wrap) = 0;
+                                                   graphics::TextureWrap wrap,
+                                                   graphics::TextureFilter filter =
+                                                       graphics::TextureFilter::Linear) = 0;
     // 返回是否真的释放了一个活着的句柄（重复销毁 / 无效句柄返回 false）
     virtual bool destroy_texture(graphics::TextureHandle handle) = 0;
     virtual void set_texture_name(graphics::TextureHandle handle, std::string name) = 0;

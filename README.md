@@ -39,13 +39,14 @@ ctest --test-dir build --output-on-failure
 ./build/examples/graphics_demo                     # 图形实验台
 ./build/examples/cube                              # 三维旋转立方体（GPU 3D，G 键对照 CPU 路径）
 ./build/examples/grid                              # 无限网格地面（程序化着色器 + 距离渐隐）
-./build/examples/city                             # 等距体素小城（正交投影，P 切透视）
+./build/examples/city                              # 等距体素小城（正交投影，P 切透视）
 ./build/examples/shading                           # 调试着色（法线 / 深度 / uv 可视化）
 ./build/examples/scene3d                           # 3D 管线展示（体素地形 + 图元 + 投影标签）
 ./build/examples/node_editor                       # 节点编辑器（Blender 风格连线求值）
 ./build/examples/noise                             # 程序化噪声展示台（GPU 噪声 + 参数面板）
 ./build/examples/normals                           # 法线实验室（着色 / 向量 / 非均匀缩放 / 法线贴图）
 ./build/examples/lighting                          # 光照实验室（单方向光 + 多种光照模型对比）
+./build/examples/pixel_light_studio                # 星露谷风格 2D 物理光照（地图 + 元素测试场）
 (cd build/examples && COSINE_EXIT_AFTER=3 ./ui_demo)  # 冒烟：无 VUID 即通过
 ```
 
@@ -63,7 +64,7 @@ src/
 ├── cosine/     编辑器产品层
 └── xel_application.*  窗口 + Vulkan + UI 装配
 interpreter/    XEL 解释器
-examples/       ui_demo / graphics_demo / font_lab / cube / grid / city / shading / scene3d / node_editor / noise / normals / lighting / moss / multi_window
+examples/       ui_demo / graphics_demo / font_lab / cube / grid / city / shading / scene3d / node_editor / noise / normals / lighting / moss / multi_window / pixel_light_studio
 test/           CTest 用例
 scripts/        CI、打包、冒烟
 assets/         shader、字体与图集

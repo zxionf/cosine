@@ -1,5 +1,11 @@
 // raytrace：光线追踪实验室（GPU 片元着色器解析光追）
 //
+// 类型说明：
+//   实现形态：片元着色器解析光追（屏幕 quad + fragment shader 解析球面/平面求交 不走 Vulkan RT 加速结构）
+//   算法模型：简化版蒙特卡洛路径追踪（混合 Whitted 镜面/玻璃递归）
+//   漫反射：cosine hemisphere 随机弹射 + 面光源 NEE + 软阴影圆盘采样 + 多采样抖动 + 时间累积
+//   非完整 Path Tracing：弹射深度固定较小 无俄罗斯轮盘/MIS/复杂 BRDF
+//
 // 左侧光线追踪画面 右侧参数面板 面板只改 RaytraceConfig
 // 快捷键：1..3 切场景 / D 切显示模式 / Tab 下一个预设 / H HUD / R 重置 / Esc 退出
 // 环境变量：COSINE_EXIT_AFTER=秒 冒烟；COSINE_EXPORT_PNG=路径 离屏导出

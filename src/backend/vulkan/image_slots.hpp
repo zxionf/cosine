@@ -26,7 +26,8 @@ public:
 
     // 分配一个空槽并上传：返回带世代的句柄 槽满 / 参数非法返回 kNoTexture
     graphics::TextureHandle create(uint32_t width, uint32_t height, const unsigned char* rgba,
-                                   graphics::TextureFormat format, graphics::TextureWrap wrap);
+                                   graphics::TextureFormat format, graphics::TextureWrap wrap,
+                                   graphics::TextureFilter filter);
     // 释放：销毁图像并把槽还回池子 世代号 +1 使旧句柄失效
     bool destroy(graphics::TextureHandle handle);
 
@@ -68,6 +69,7 @@ private:
         // 槽的世代号：每次释放 +1 句柄里的世代不一致就判为失效
         uint32_t generation = 0;
         graphics::TextureWrap wrap = graphics::TextureWrap::Clamp;
+        graphics::TextureFilter filter = graphics::TextureFilter::Linear;
         bool valid = false;
     };
 
@@ -78,6 +80,8 @@ private:
     vk::raii::ImageView placeholder_view_ = nullptr;
     vk::raii::Sampler clamp_sampler_ = nullptr;
     vk::raii::Sampler repeat_sampler_ = nullptr;
+    vk::raii::Sampler nearest_clamp_sampler_ = nullptr;
+    vk::raii::Sampler nearest_repeat_sampler_ = nullptr;
     std::vector<Slot> slots_;
     std::vector<uint32_t> free_slots_;
     uint32_t live_ = 0;

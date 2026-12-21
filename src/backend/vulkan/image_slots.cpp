@@ -75,12 +75,13 @@ void ImageSlots::create_placeholder()
 
 void ImageSlots::create_samplers()
 {
-    // 图片用线性过滤 + 三线性 mipmap；两种寻址各一份 由槽自己选
-    const auto make = [&](vk::SamplerAddressMode mode) {
+    // 图片槽支持线性（普通图片）与最近邻（像素画材质图）两种过滤
+    const auto make = [&](vk::SamplerAddressMode mode, vk::Filter filter, float max_lod) {
         vk::SamplerCreateInfo info{
-            .magFilter = vk::Filter::eLinear,
-            .minFilter = vk::Filter::eLinear,
-            .mipmapMode = vk::SamplerMipmapMode::eLinear,
+            .magFilter = filter,
+            .minFilter = filter,
+            .mipmapMode = filter == vk::Filter::eNearest ? vk::SamplerMipmapMode::eNearest
+                                                         : vk::SamplerMipmapMode::eLinear,
             .addressModeU = mode,
             .addressModeV = mode,
             .addressModeW = mode,
@@ -90,12 +91,16 @@ void ImageSlots::create_samplers()
             .compareEnable = vk::False,
             .compareOp = vk::CompareOp::eAlways,
             .minLod = 0.0f,
-            .maxLod = 16.0f,
+            .maxLod = max_lod,
         };
         return vk::raii::Sampler{context_.device(), info};
     };
-    clamp_sampler_ = make(vk::SamplerAddressMode::eClampToEdge);
-    repeat_sampler_ = make(vk::SamplerAddressMode::eRepeat);
+    clamp_sampler_ = make(vk::SamplerAddressMode::eClampToEdge, vk::Filter::eLinear, 16.0f);
+    repeat_sampler_ = make(vk::SamplerAddressMode::eRepeat, vk::Filter::eLinear, 16.0f);
+    nearest_clamp_sampler_ =
+        make(vk::SamplerAddressMode::eClampToEdge, vk::Filter::eNearest, 0.0f);
+    nearest_repeat_sampler_ =
+        make(vk::SamplerAddressMode::eRepeat, vk::Filter::eNearest, 0.0f);
 }
 
 // 入口前提：所有 level 已在 TransferDstOptimal level 0 已写入像素
@@ -170,7 +175,8 @@ void ImageSlots::generate_mipmaps(vk::raii::CommandBuffer& command_buffer,
 graphics::TextureHandle ImageSlots::create(uint32_t width, uint32_t height,
                                            const unsigned char* rgba,
                                            graphics::TextureFormat format,
-                                           graphics::TextureWrap wrap)
+                                           graphics::TextureWrap wrap,
+                                           graphics::TextureFilter filter)
 {
     if (width == 0 || height == 0 || rgba == nullptr || free_slots_.empty()) {
         return graphics::kNoTexture;
@@ -228,6 +234,7 @@ graphics::TextureHandle ImageSlots::create(uint32_t width, uint32_t height,
     slot.height = height;
     slot.mip_levels = mip_levels;
     slot.wrap = wrap;
+    slot.filter = filter;
     slot.valid = true;
     ++live_;
     return graphics::make_texture_handle(graphics::kFirstImageSlot + index, slot.generation);
@@ -252,6 +259,7 @@ bool ImageSlots::destroy(graphics::TextureHandle handle)
     slot.height = 0;
     slot.mip_levels = 0;
     slot.name.clear();
+    slot.filter = graphics::TextureFilter::Linear;
     // 世代 +1：旧句柄从此判为失效（渲染落到占位棋盘 而不是别的图）
     slot.generation = (slot.generation + 1) & graphics::kHandleMaxGeneration;
     free_slots_.push_back(index);
@@ -308,7 +316,13 @@ vk::ImageView ImageSlots::view(uint32_t index) const
 
 vk::Sampler ImageSlots::sampler(uint32_t index) const
 {
-    const bool repeat = inside(index) && slots_[index].wrap == graphics::TextureWrap::Repeat;
+    if (!inside(index)) return *clamp_sampler_;
+    const Slot& slot = slots_[index];
+    if (slot.filter == graphics::TextureFilter::Nearest) {
+        return *(slot.wrap == graphics::TextureWrap::Repeat ? nearest_repeat_sampler_
+                                                            : nearest_clamp_sampler_);
+    }
+    const bool repeat = slot.wrap == graphics::TextureWrap::Repeat;
     return *(repeat ? repeat_sampler_ : clamp_sampler_);
 }
 
