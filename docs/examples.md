@@ -649,6 +649,21 @@ COSINE_PIXEL_LIGHT_EXAMPLE=1 COSINE_EXPORT_PNG=shot.png ./build/examples/pixel_l
 
 ---
 
+## primitive_demo — 图元展示台
+
+左侧操作面板用滑块调 `ui_scale`（0.25~4.0 拖动预览 点“应用”提交）；主区域显示三种图元策略示例与网格吸附单格选框：
+- `Crisp`：物理像素整数对齐 线宽按 `floor(线宽*scale+0.5)` 量化（1x=1px 1.5x=1px 2x=2px）
+- `Smooth`：圆角矩形/环使用 SDF AA 连续缩放
+- `FixedPhysical`：网格线/辅助框固定 1 物理像素
+- 面板“示例模式”可切换单独查看某类图元；`R` 恢复 1.0
+
+```bash
+./build/examples/primitive_demo
+COSINE_UI_SCALE=2 COSINE_EXPORT_PNG=shot.png ./build/examples/primitive_demo
+```
+
+---
+
 ## 构建与冒烟速查
 
 ```bash
@@ -656,7 +671,7 @@ COSINE_PIXEL_LIGHT_EXAMPLE=1 COSINE_EXPORT_PNG=shot.png ./build/examples/pixel_l
 cmake --build build -j
 
 # 逐个冒烟（正常退出 + 校验错误计数）
-for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor noise normals lighting moss multi_window pixel_light_studio; do
+for ex in ui_demo graphics_demo font_lab cube grid city shading scene3d node_editor noise normals lighting moss multi_window pixel_light_studio primitive_demo; do
   (cd build/examples && COSINE_EXIT_AFTER=2 ./$ex 2>&1 \
      | grep -Ei 'VUID-|validation (error|warning)' && echo "$ex: 有校验问题" || echo "$ex: ok")
 done

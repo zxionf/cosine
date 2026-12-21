@@ -150,6 +150,18 @@ endif()
 add_dependencies(pixel_light_studio shaders copy_assets)
 cosine_apply_sanitizers(pixel_light_studio)
 
+# primitive_demo：图元展示台（ui_scale 操作面板 + 网格单格选框）
+add_executable(primitive_demo
+    primitive_demo/main.cpp
+)
+target_link_libraries(primitive_demo PRIVATE cosine_app)
+target_include_directories(primitive_demo PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/primitive_demo)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(primitive_demo PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(primitive_demo shaders copy_assets)
+cosine_apply_sanitizers(primitive_demo)
+
 # noise：程序化噪声展示台（GPU 噪声管线 + UI 参数面板）
 add_executable(noise
     noise/main.cpp

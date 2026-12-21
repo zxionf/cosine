@@ -393,6 +393,12 @@ target_link_libraries(test_font_atlas_metrics PRIVATE cosine_text)
 add_executable(test_graphics_opacity test_graphics_opacity.cpp)
 target_link_libraries(test_graphics_opacity PRIVATE cosine_text)
 
+add_executable(test_graphics_primitive_policy test_graphics_primitive_policy.cpp)
+target_link_libraries(test_graphics_primitive_policy PRIVATE cosine_text)
+
+add_executable(test_primitive_snapshot test_primitive_snapshot.cpp)
+target_link_libraries(test_primitive_snapshot PRIVATE cosine_app)
+
 # 3D 网格：纯 CPU 数据 无需 GPU
 add_executable(test_graphics_mesh test_graphics_mesh.cpp)
 target_link_libraries(test_graphics_mesh PRIVATE cosine_text)
@@ -469,6 +475,8 @@ set(COSINE_TEST_TARGETS
     test_ui_list_view
     test_font_atlas_metrics
     test_graphics_opacity
+    test_graphics_primitive_policy
+    test_primitive_snapshot
     test_graphics_mesh
     test_font_atlas_dpi
     test_ui_events
@@ -608,6 +616,8 @@ add_test(NAME ui_scroll_state COMMAND test_ui_scroll_state)
 add_test(NAME ui_list_view COMMAND test_ui_list_view)
 add_test(NAME font_atlas_metrics COMMAND test_font_atlas_metrics)
 add_test(NAME graphics_opacity COMMAND test_graphics_opacity)
+add_test(NAME graphics_primitive_policy COMMAND test_graphics_primitive_policy)
+add_test(NAME primitive_snapshot COMMAND test_primitive_snapshot)
 add_test(NAME graphics_mesh COMMAND test_graphics_mesh)
 add_test(NAME font_atlas_dpi COMMAND test_font_atlas_dpi)
 add_test(NAME ui_events COMMAND test_ui_events)
