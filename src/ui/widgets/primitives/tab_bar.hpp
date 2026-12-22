@@ -1,10 +1,11 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/box.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -109,9 +110,9 @@ public:
                                                       : hovered ? ControlState::Hovered
                                                                 : ControlState::Normal);
 
-                graphics::append_rounded_rect(list, {left, y, width, height}, radius, style.fill);
+                graphics::draw_rounded_rect(list, {left, y, width, height}, radius, style.fill);
                 if (active) {
-                    graphics::append_rounded_rect(list, {left, y, 2.0f, height}, radius, t.accent);
+                    graphics::draw_rounded_rect(list, {left, y, 2.0f, height}, radius, t.accent);
                 }
 
                 if (auto* atlas = font_atlas()) {
@@ -147,10 +148,10 @@ public:
                                                   : hovered ? ControlState::Hovered
                                                             : ControlState::Normal);
 
-            graphics::append_rounded_rect(list, {x, top, width, height}, radius, style.fill);
+            graphics::draw_rounded_rect(list, {x, top, width, height}, radius, style.fill);
 
             if (active) {
-                graphics::append_rounded_rect(list, {x, top + height - 2.0f, width, 2.0f}, radius, t.accent);
+                graphics::draw_rounded_rect(list, {x, top + height - 2.0f, width, 2.0f}, radius, t.accent);
             }
 
             if (auto* atlas = font_atlas()) {

@@ -1,4 +1,5 @@
 // 浮层页：Window Dialog Menu Dropdown Tooltip DebugWindow
+#include "graphics/shapes.hpp"
 #include "sections/sections.hpp"
 #include "sections/help.hpp"
 
@@ -47,16 +48,16 @@ public:
         const ui::BoxStyle style = t.style(ui::StyleRole::Surface, ui::ControlState::Normal);
         const float radius = corner_radius(style.radius);
         const glm::vec4 rect{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
-        graphics::append_rounded_rect(ctx.list, rect, radius, style.fill);
+        graphics::draw_rounded_rect(ctx.list, rect, radius, style.fill);
         if (style.border_width > 0.0f) {
-            graphics::append_rounded_ring(ctx.list, rect, radius, style.border_width, style.border);
+            graphics::draw_frame(ctx.list, rect, radius, style.border_width, style.border);
         }
 
         // 中线 + 两侧提示：让「左半 / 右半弹不同菜单」看得见
         const float mid = bounds_.pos.x + bounds_.size.x * 0.5f;
-        graphics::Line{mid, bounds_.pos.y + 8.0f, mid, bounds_.pos.y + bounds_.size.y - 8.0f,
-                       1.0f, t.panel_border}
-            .append_to(ctx.list);
+        graphics::draw_line(ctx.list, {mid, bounds_.pos.y + 8.0f},
+                                    {mid, bounds_.pos.y + bounds_.size.y - 8.0f},
+                                    t.panel_border, 1.0f);
 
         if (auto* atlas = font_atlas()) {
             const float size = t.small_text_size;

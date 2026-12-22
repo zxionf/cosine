@@ -1,7 +1,6 @@
+#include "graphics/shapes.hpp"
 #include "digit_canvas.hpp"
 
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/line.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/style/theme.hpp"
 
@@ -272,19 +271,19 @@ void DigitCanvas::paint_board(xel::ui::PaintContext& ctx, xel::ui::Rect board) c
 {
     xel::graphics::DrawList& list = ctx.list;
     const glm::vec4 rect{board.pos.x, board.pos.y, board.size.x, board.size.y};
-    xel::graphics::append_rounded_rect(list, rect, 10.0f, kBoardFill);
-    xel::graphics::append_rounded_ring(list, rect, 10.0f, 1.0f, kBoardBorder);
+    xel::graphics::draw_rounded_rect(list, rect, 10.0f, kBoardFill);
+    xel::graphics::draw_frame(list, rect, 10.0f, 1.0f, kBoardBorder);
 
     for (int i = 1; i < 4; ++i) {
         const float frac = static_cast<float>(i) * 0.25f;
         const float gx = board.pos.x + board.size.x * frac;
         const float gy = board.pos.y + board.size.y * frac;
-        xel::graphics::Line{gx, board.pos.y + 1.0f, gx, board.pos.y + board.size.y - 1.0f, 1.0f,
-                            glm::vec4{kGridColor.r, kGridColor.g, kGridColor.b, 0.55f}}
-            .append_to(list);
-        xel::graphics::Line{board.pos.x + 1.0f, gy, board.pos.x + board.size.x - 1.0f, gy, 1.0f,
-                            glm::vec4{kGridColor.r, kGridColor.g, kGridColor.b, 0.55f}}
-            .append_to(list);
+        xel::graphics::draw_line(list, {gx, board.pos.y + 1.0f},
+                                     {gx, board.pos.y + board.size.y - 1.0f},
+                                     glm::vec4{kGridColor.r, kGridColor.g, kGridColor.b, 0.55f}, 1.0f);
+        xel::graphics::draw_line(list, {board.pos.x + 1.0f, gy},
+                                     {board.pos.x + board.size.x - 1.0f, gy},
+                                     glm::vec4{kGridColor.r, kGridColor.g, kGridColor.b, 0.55f}, 1.0f);
     }
 
     if (has_external_) {
@@ -296,7 +295,7 @@ void DigitCanvas::paint_board(xel::ui::PaintContext& ctx, xel::ui::Rect board) c
                 const float v = preview_input_[static_cast<std::size_t>(y * 28 + x)];
                 if (v <= 0.01f) continue;
                 const glm::vec4 color = glm::mix(kBoardFill, kInkColor, v);
-                xel::graphics::append_sdf_rect(
+                xel::graphics::draw_rounded_rect(
                     list, {start_x + static_cast<float>(x) * cell,
                            start_y + static_cast<float>(y) * cell, cell + 0.2f, cell + 0.2f},
                     0.0f, color);
@@ -315,7 +314,7 @@ void DigitCanvas::paint_board(xel::ui::PaintContext& ctx, xel::ui::Rect board) c
         const float width = std::max(2.0f, stroke.radius * 2.0f * board.size.x);
         if (pts.size() == 1) {
             const float r = width * 0.5f;
-            xel::graphics::append_sdf_rect(list, {pts[0].x - r, pts[0].y - r, r * 2.0f, r * 2.0f},
+            xel::graphics::draw_rounded_rect(list, {pts[0].x - r, pts[0].y - r, r * 2.0f, r * 2.0f},
                                            r, kInkColor);
             return;
         }
@@ -323,7 +322,7 @@ void DigitCanvas::paint_board(xel::ui::PaintContext& ctx, xel::ui::Rect board) c
         append_ribbon(list, pts, width, kInkColor);
         for (const glm::vec2& p : {pts.front(), pts.back()}) {
             const float r = width * 0.5f;
-            xel::graphics::append_sdf_rect(list, {p.x - r, p.y - r, r * 2.0f, r * 2.0f}, r,
+            xel::graphics::draw_rounded_rect(list, {p.x - r, p.y - r, r * 2.0f, r * 2.0f}, r,
                                            kInkColor);
         }
     };
@@ -350,15 +349,15 @@ void DigitCanvas::paint_previews(xel::ui::PaintContext& ctx) const
 
     ctx.atlas->append_text(list, start_x, label_y, 12.0f, "输入 28x28", kMuted);
     const glm::vec4 input_rect{start_x, grid_y, side, side};
-    xel::graphics::append_rounded_rect(list, input_rect, 6.0f, kBoardFill);
-    xel::graphics::append_rounded_ring(list, input_rect, 6.0f, 1.0f, kBoardBorder);
+    xel::graphics::draw_rounded_rect(list, input_rect, 6.0f, kBoardFill);
+    xel::graphics::draw_frame(list, input_rect, 6.0f, 1.0f, kBoardBorder);
     const float cell = side / 28.0f;
     for (int y = 0; y < 28; ++y) {
         for (int x = 0; x < 28; ++x) {
             const float v = preview_input_[static_cast<std::size_t>(y * 28 + x)];
             if (v <= 0.01f) continue;
             const glm::vec4 color = glm::mix(kBoardFill, kInkColor, v);
-            xel::graphics::append_sdf_rect(
+            xel::graphics::draw_rounded_rect(
                 list, {start_x + static_cast<float>(x) * cell, grid_y + static_cast<float>(y) * cell,
                        cell + 0.1f, cell + 0.1f},
                 0.0f, color);
@@ -380,13 +379,13 @@ void DigitCanvas::paint_previews(xel::ui::PaintContext& ctx) const
             const float tile_x = pool1_x + static_cast<float>(col) * (tile + gap);
             const float tile_y = grid_y + static_cast<float>(row) * (tile + gap);
             const glm::vec4 tile_rect{tile_x, tile_y, tile, tile};
-            xel::graphics::append_rounded_rect(list, tile_rect, 3.0f, kBoardFill);
+            xel::graphics::draw_rounded_rect(list, tile_rect, 3.0f, kBoardFill);
             const float pcell = tile / static_cast<float>(kPool1Size);
             for (int py = 0; py < kPool1Size; ++py) {
                 for (int px = 0; px < kPool1Size; ++px) {
                     const float value =
                         output_->pool1[static_cast<std::size_t>(co) * 196 + py * 14 + px];
-                    xel::graphics::append_sdf_rect(
+                    xel::graphics::draw_rounded_rect(
                         list, {tile_x + static_cast<float>(px) * pcell,
                                tile_y + static_cast<float>(py) * pcell, pcell + 0.1f, pcell + 0.1f},
                         0.0f, heat_color(value / max_value));
@@ -399,8 +398,8 @@ void DigitCanvas::paint_previews(xel::ui::PaintContext& ctx) const
             const int row = co / 4;
             const glm::vec4 tile_rect{pool1_x + static_cast<float>(col) * (tile + gap),
                                       grid_y + static_cast<float>(row) * (tile + gap), tile, tile};
-            xel::graphics::append_rounded_rect(list, tile_rect, 3.0f, kBoardFill);
-            xel::graphics::append_rounded_ring(list, tile_rect, 3.0f, 1.0f, kBoardBorder);
+            xel::graphics::draw_rounded_rect(list, tile_rect, 3.0f, kBoardFill);
+            xel::graphics::draw_frame(list, tile_rect, 3.0f, 1.0f, kBoardBorder);
         }
     }
 
@@ -418,13 +417,13 @@ void DigitCanvas::paint_previews(xel::ui::PaintContext& ctx) const
             const float tile_x = pool2_x + static_cast<float>(col) * (tile + gap);
             const float tile_y = grid_y + static_cast<float>(row) * (tile + gap);
             const glm::vec4 tile_rect{tile_x, tile_y, tile, tile};
-            xel::graphics::append_rounded_rect(list, tile_rect, 3.0f, kBoardFill);
+            xel::graphics::draw_rounded_rect(list, tile_rect, 3.0f, kBoardFill);
             const float pcell = tile / static_cast<float>(kPool2Size);
             for (int py = 0; py < kPool2Size; ++py) {
                 for (int px = 0; px < kPool2Size; ++px) {
                     const float value =
                         output_->pool2[static_cast<std::size_t>(co) * 49 + py * 7 + px];
-                    xel::graphics::append_sdf_rect(
+                    xel::graphics::draw_rounded_rect(
                         list, {tile_x + static_cast<float>(px) * pcell,
                                tile_y + static_cast<float>(py) * pcell, pcell + 0.1f, pcell + 0.1f},
                         0.0f, heat_color(value / max_value));
@@ -437,8 +436,8 @@ void DigitCanvas::paint_previews(xel::ui::PaintContext& ctx) const
             const int row = co / 4;
             const glm::vec4 tile_rect{pool2_x + static_cast<float>(col) * (tile + gap),
                                       grid_y + static_cast<float>(row) * (tile + gap), tile, tile};
-            xel::graphics::append_rounded_rect(list, tile_rect, 3.0f, kBoardFill);
-            xel::graphics::append_rounded_ring(list, tile_rect, 3.0f, 1.0f, kBoardBorder);
+            xel::graphics::draw_rounded_rect(list, tile_rect, 3.0f, kBoardFill);
+            xel::graphics::draw_frame(list, tile_rect, 3.0f, 1.0f, kBoardBorder);
         }
     }
 }

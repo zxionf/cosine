@@ -1,10 +1,11 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
 #include "ui/node.hpp"
-#include "graphics/shapes/box.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -64,19 +65,19 @@ public:
             const float band_w = std::max(24.0f, bounds.z * 0.3f);
             const float x = bounds.x + (bounds.z + band_w) * phase_ - band_w;
             list.push_clip(bounds);
-            graphics::append_rounded_rect(list, {x, bounds.y, band_w, bounds.w}, radius, fill_style.fill);
+            graphics::draw_rounded_rect(list, {x, bounds.y, band_w, bounds.w}, radius, fill_style.fill);
             list.pop_clip();
         } else {
             const float fill_w = bounds.z * value_;
             if (fill_w > 0.0f) {
-                graphics::append_rounded_rect(list, {bounds.x, bounds.y, fill_w, bounds.w},
+                graphics::draw_rounded_rect(list, {bounds.x, bounds.y, fill_w, bounds.w},
                                               radius, fill_style.fill);
             }
         }
 
         // 外描边用的是主题的 panel_border（不是角色的 border） 所以单独画一层
         if (t.border > 0.0f) {
-            graphics::append_rounded_ring(list, bounds, radius, t.border, t.panel_border);
+            graphics::draw_frame(list, bounds, radius, t.border, t.panel_border);
         }
     }
 

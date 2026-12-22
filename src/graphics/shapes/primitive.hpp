@@ -1,44 +1,44 @@
-// 图元像素对齐与缩放策略：Crisp / Smooth / FixedPhysical
 #pragma once
 
 #include "graphics/drawable.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <utility>
 #include <vector>
 
 namespace xel::graphics
 {
+// 旧低层线段/边框 API 的宽度策略 仅内部几何辅助保留
 enum class LineWidthMode
 {
-    Crisp,
-    Smooth,
-    FixedPhysical,
+    Crisp,          // 物理像素量化宽度
+    Smooth,         // 连续逻辑宽度 不低于最小物理宽度
+    FixedPhysical,  // 固定物理像素宽度
 };
 
+// 描边相对几何轮廓的对齐方式
 enum class StrokeAlign
 {
-    Inside,
-    Center,
-    Outside,
+    Inside,   // 描边完全在轮廓内
+    Center,   // 以轮廓为中线向两侧各扩展一半
+    Outside,  // 描边完全在轮廓外
 };
 
+// 开放线段端点样式
 enum class LineCap
 {
-    Butt,
-    Square,
-    Round,
+    Butt,    // 平头 端点不额外延伸
+    Square,  // 方头 沿线段方向延伸半个线宽
+    Round,   // 圆头 端点补半圆
 };
 
+// 折线拐角连接样式
 enum class LineJoin
 {
-    Miter,
-    Bevel,
-    Round,
+    Miter,  // 尖角连接 超过 miter_limit 时退化
+    Bevel,  // 倒角连接 截平尖角
+    Round,  // 圆角连接
 };
 
 struct PrimitivePolicy
@@ -152,25 +152,90 @@ inline void append_fixed_frame(DrawList& list, glm::vec4 rect, glm::vec4 color,
     append_pixel_rect(list, {outer.x + w - t, outer.y + t, t, h - t * 2.0f}, color);
 }
 
-// Smooth 图元：关闭 snap 保留浮点几何与 SDF AA
+// 内部圆角盒/环 quad 发射：不吸附 由调用方决定几何策略
+inline void emit_rounded_box(DrawList& list, glm::vec4 rect, float radius, float thickness,
+                             glm::vec4 color, uint32_t kind)
+{
+    if (rect.z <= 0.0f || rect.w <= 0.0f || color.a <= 0.0f) return;
+    const glm::vec2 half{rect.z * 0.5f, rect.w * 0.5f};
+    const float t = std::clamp(thickness, 0.0f, std::min(half.x, half.y));
+    if (kind == static_cast<uint32_t>(VertexKind::Ring) || ((kind & kVertexKindCrispBit) != 0u && thickness > 0.0f)) {
+        if (t <= 0.0f) return;
+    }
+    list.set_texture(TextureSlot::White);
+    const glm::vec4 premultiplied = premultiply_color(color);
+    const glm::vec2 center{rect.x + half.x, rect.y + half.y};
+    const float r = std::clamp(radius, 0.0f, std::min(half.x, half.y));
+    auto& batch = list.batch();
+    const auto base = static_cast<uint32_t>(batch.vertices.size());
+    const glm::vec2 corners[4] = {{-half.x, -half.y}, {half.x, -half.y}, {half.x, half.y}, {-half.x, half.y}};
+    for (const glm::vec2& corner : corners) {
+        batch.add_vertex(center + corner, premultiplied, corner, half, {r, t}, kind);
+    }
+    batch.indices.insert(batch.indices.end(), {base, base + 1, base + 2, base + 2, base + 3, base});
+}
+
+inline void emit_sdf_rect(DrawList& list, glm::vec4 rect, float radius, glm::vec4 color)
+{
+    emit_rounded_box(list, rect, radius, 0.0f, color, static_cast<uint32_t>(VertexKind::Rect));
+}
+
+inline void emit_sdf_ring(DrawList& list, glm::vec4 rect, float radius, float thickness,
+                          glm::vec4 color)
+{
+    if (rect.z <= 0.0f || rect.w <= 0.0f || color.a <= 0.0f) return;
+    const glm::vec2 half{rect.z * 0.5f, rect.w * 0.5f};
+    const float t = std::clamp(thickness, 0.0f, std::min(half.x, half.y));
+    if (t <= 0.0f) return;
+    emit_rounded_box(list, rect, radius, t, color, static_cast<uint32_t>(VertexKind::Ring));
+}
+
+inline void append_crisp_rounded_rect(DrawList& list, glm::vec4 rect, float radius,
+                                      glm::vec4 color)
+{
+    emit_rounded_box(list, rect, radius, 0.0f, color, crisp_kind(VertexKind::Rect));
+}
+
+inline void append_crisp_rounded_ring(DrawList& list, glm::vec4 rect, float radius,
+                                      float thickness, glm::vec4 color)
+{
+    if (rect.z <= 0.0f || rect.w <= 0.0f || color.a <= 0.0f) return;
+    const glm::vec2 half{rect.z * 0.5f, rect.w * 0.5f};
+    const float t = std::clamp(thickness, 0.0f, std::min(half.x, half.y));
+    if (t <= 0.0f) return;
+    emit_rounded_box(list, rect, radius, t, color, crisp_kind(VertexKind::Ring));
+}
+
+inline void emit_icon(DrawList& list, TextureHandle texture, glm::vec4 uv, glm::vec4 rect,
+                      glm::vec4 color, float px_range, float outline_px)
+{
+    if (!is_valid_texture_handle(texture) || rect.z <= 0.0f || rect.w <= 0.0f || color.a <= 0.0f) return;
+    list.set_texture(texture);
+    const glm::vec4 premultiplied = premultiply_color(color);
+    auto& batch = list.batch();
+    const auto base = static_cast<uint32_t>(batch.vertices.size());
+    const auto kind = static_cast<uint32_t>(VertexKind::Atlas);
+    const glm::vec2 half{rect.z * 0.5f, rect.w * 0.5f};
+    const glm::vec2 extra{px_range, std::max(outline_px, 0.0f)};
+    batch.add_vertex({rect.x, rect.y}, premultiplied, {uv.x, uv.y}, half, extra, kind);
+    batch.add_vertex({rect.x + rect.z, rect.y}, premultiplied, {uv.z, uv.y}, half, extra, kind);
+    batch.add_vertex({rect.x + rect.z, rect.y + rect.w}, premultiplied, {uv.z, uv.w}, half, extra, kind);
+    batch.add_vertex({rect.x, rect.y + rect.w}, premultiplied, {uv.x, uv.w}, half, extra, kind);
+    batch.indices.insert(batch.indices.end(), {base, base + 1, base + 2, base + 2, base + 3, base});
+}
+
+// Smooth 图元：保留浮点几何与 SDF AA
 inline void append_smooth_rounded_rect(DrawList& list, glm::vec4 rect, float radius,
                                        glm::vec4 color)
 {
-    const bool old = list.snap_enabled();
-    list.set_snap(false);
-    append_sdf_rect(list, rect, radius, color);
-    list.set_snap(old);
+    emit_sdf_rect(list, rect, radius, color);
 }
 
 inline void append_smooth_ring(DrawList& list, glm::vec4 rect, float radius,
                                float thickness, glm::vec4 color, float min_physical_px = 0.75f)
 {
     const float min_thickness = std::max(0.0f, min_physical_px) / list.pixel_scale();
-    thickness = std::max(thickness, min_thickness);
-    const bool old = list.snap_enabled();
-    list.set_snap(false);
-    append_sdf_ring(list, rect, radius, thickness, color);
-    list.set_snap(old);
+    emit_sdf_ring(list, rect, radius, std::max(thickness, min_thickness), color);
 }
 
 inline float primitive_line_width(const DrawList& list, float thickness_logical,
@@ -185,61 +250,7 @@ inline int crisp_line_px(const DrawList& list, float thickness_logical,
                            list.pixel_scale())));
 }
 
-inline void rasterize_crisp_segment(std::vector<std::pair<int, int>>& cells, int width_px,
-                                    int x0, int y0, int x1, int y1)
-{
-    const int start = -(width_px / 2);
-    const int end = start + width_px;
-    const int dx = std::abs(x1 - x0);
-    const int sx = x0 < x1 ? 1 : -1;
-    const int dy = -std::abs(y1 - y0);
-    const int sy = y0 < y1 ? 1 : -1;
-    int err = dx + dy;
-    for (;;) {
-        for (int oy = start; oy < end; ++oy) {
-            for (int ox = start; ox < end; ++ox) cells.emplace_back(x0 + ox, y0 + oy);
-        }
-        if (x0 == x1 && y0 == y1) break;
-        const int e2 = 2 * err;
-        if (e2 >= dy) {
-            err += dy;
-            x0 += sx;
-        }
-        if (e2 <= dx) {
-            err += dx;
-            y0 += sy;
-        }
-    }
-}
-
-inline void emit_crisp_cells(DrawList& list, std::vector<std::pair<int, int>>& cells,
-                             glm::vec4 color)
-{
-    if (cells.empty()) return;
-    std::sort(cells.begin(), cells.end(), [](const std::pair<int, int>& a,
-                                               const std::pair<int, int>& b) {
-        return a.second != b.second ? a.second < b.second : a.first < b.first;
-    });
-    cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
-    const float s = list.pixel_scale();
-    std::size_t i = 0;
-    while (i < cells.size()) {
-        const int y = cells[i].second;
-        int x0 = cells[i].first;
-        int x1 = x0;
-        std::size_t j = i + 1;
-        while (j < cells.size() && cells[j].second == y && cells[j].first == x1 + 1) {
-            x1 = cells[j].first;
-            ++j;
-        }
-        append_pixel_rect(list, {static_cast<float>(x0) / s, static_cast<float>(y) / s,
-                                 static_cast<float>(x1 - x0 + 1) / s, 1.0f / s},
-                          color);
-        i = j;
-    }
-}
-
-// Crisp 任意角度线段：像素级栅格化 合并为不重叠水平像素带
+// Crisp 线段：CPU 只吸附端点与量化宽度 GPU 二值覆盖一个四边形
 inline void append_crisp_line(DrawList& list, glm::vec2 a, glm::vec2 b,
                               float thickness_logical, glm::vec4 color,
                               const PrimitivePolicy& policy = {})
@@ -247,150 +258,109 @@ inline void append_crisp_line(DrawList& list, glm::vec2 a, glm::vec2 b,
     if (color.a <= 0.0f) return;
     const float s = list.pixel_scale();
     const int width_px = crisp_line_px(list, thickness_logical, policy);
-    std::vector<std::pair<int, int>> cells;
-    rasterize_crisp_segment(cells, width_px, static_cast<int>(std::lround(a.x * s)),
-                            static_cast<int>(std::lround(a.y * s)),
-                            static_cast<int>(std::lround(b.x * s)),
-                            static_cast<int>(std::lround(b.y * s)));
-    emit_crisp_cells(list, cells, color);
+    const float w = static_cast<float>(width_px) / s;
+    const float parity = (width_px & 1) ? 0.5f : 0.0f;
+    const glm::vec2 sa{(std::round(a.x * s) + parity) / s,
+                       (std::round(a.y * s) + parity) / s};
+    const glm::vec2 sb{(std::round(b.x * s) + parity) / s,
+                       (std::round(b.y * s) + parity) / s};
+    const glm::vec2 delta = sb - sa;
+    const float len = std::sqrt(delta.x * delta.x + delta.y * delta.y);
+    const glm::vec2 dir = len > 1.0e-6f ? delta / len : glm::vec2{1.0f, 0.0f};
+    const glm::vec2 perp{-dir.y, dir.x};
+    const float half_w = w * 0.5f;
+    const float ext = len * 0.5f + half_w;
+    const glm::vec2 mid = (sa + sb) * 0.5f;
+    // 提交四边形是轴对齐物理像素包围盒 顶点全部吸附；局部坐标由逆变换插值得到
+    const float min_x = mid.x - (std::fabs(dir.x) * ext + std::fabs(perp.x) * half_w);
+    const float max_x = mid.x + (std::fabs(dir.x) * ext + std::fabs(perp.x) * half_w);
+    const float min_y = mid.y - (std::fabs(dir.y) * ext + std::fabs(perp.y) * half_w);
+    const float max_y = mid.y + (std::fabs(dir.y) * ext + std::fabs(perp.y) * half_w);
+    const float sx0 = std::floor(min_x * s) / s;
+    const float sy0 = std::floor(min_y * s) / s;
+    const float sx1 = std::ceil(max_x * s) / s;
+    const float sy1 = std::ceil(max_y * s) / s;
+    const glm::vec2 worlds[4] = {{sx0, sy0}, {sx1, sy0}, {sx1, sy1}, {sx0, sy1}};
+    list.set_texture(TextureSlot::White);
+    auto& batch = list.batch();
+    const glm::vec4 premultiplied = premultiply_color(color);
+    const auto base = static_cast<uint32_t>(batch.vertices.size());
+    const uint32_t kind = crisp_kind(VertexKind::Rect);
+    for (const glm::vec2& world : worlds) {
+        const glm::vec2 delta_local = world - mid;
+        const glm::vec2 local{glm::dot(delta_local, dir), glm::dot(delta_local, perp)};
+        batch.add_vertex(world, premultiplied, local, {ext, half_w}, {0.0f, 0.0f}, kind);
+    }
+    batch.indices.insert(batch.indices.end(), {base, base + 1, base + 2, base + 2, base + 3, base});
 }
 
-// 扫描圆/圆弧物理像素中心 收集像素单元
-inline void rasterize_crisp_circle_cells(std::vector<std::pair<int, int>>& cells, double cx,
-                                         double cy, double r_px, int width_px, bool arc,
-                                         double start_rad, double end_rad)
-{
-    if (r_px <= 0.0) {
-        cells.emplace_back(static_cast<int>(std::floor(cx)),
-                           static_cast<int>(std::floor(cy)));
-        return;
-    }
-    const double half = std::max(0.75, width_px * 0.5);
-    const double outer = r_px + half + 1.0;
-    const int x0 = static_cast<int>(std::floor(cx - outer));
-    const int y0 = static_cast<int>(std::floor(cy - outer));
-    const int x1 = static_cast<int>(std::ceil(cx + outer));
-    const int y1 = static_cast<int>(std::ceil(cy + outer));
-    double a0 = start_rad;
-    double a1 = end_rad;
-    if (arc) {
-        while (a0 < 0.0) a0 += 6.283185307179586;
-        while (a0 >= 6.283185307179586) a0 -= 6.283185307179586;
-        while (a1 < a0) a1 += 6.283185307179586;
-        if (a1 - a0 >= 6.283185307179586) arc = false;
-    }
-    for (int y = y0; y <= y1; ++y) {
-        for (int x = x0; x <= x1; ++x) {
-            const double dx = (static_cast<double>(x) + 0.5) - cx;
-            const double dy = (static_cast<double>(y) + 0.5) - cy;
-            const double d = std::sqrt(dx * dx + dy * dy);
-            if (std::fabs(d - r_px) > half) continue;
-            if (arc) {
-                double a = std::atan2(dy, dx);
-                if (a < 0.0) a += 6.283185307179586;
-                if (a < a0) a += 6.283185307179586;
-                if (a > a1 + 1.0e-6) continue;
-            }
-            cells.emplace_back(x, y);
-        }
-    }
-    if (cells.empty()) {
-        cells.emplace_back(static_cast<int>(std::floor(cx)),
-                           static_cast<int>(std::floor(cy)));
-    }
-}
-
-// Crisp 实心圆盘
+// Crisp 实心圆盘：一个 quad GPU 二值覆盖
 inline void append_crisp_disk(DrawList& list, glm::vec2 center, float radius_logical,
                               glm::vec4 color)
 {
     if (color.a <= 0.0f || radius_logical <= 0.0f) return;
-    const float s = list.pixel_scale();
-    const double cx = static_cast<double>(center.x) * s;
-    const double cy = static_cast<double>(center.y) * s;
-    const double r_px = static_cast<double>(radius_logical) * s;
-    std::vector<std::pair<int, int>> cells;
-    const double outer = std::max(r_px, 0.5) + 1.0;
-    const int x0 = static_cast<int>(std::floor(cx - outer));
-    const int y0 = static_cast<int>(std::floor(cy - outer));
-    const int x1 = static_cast<int>(std::ceil(cx + outer));
-    const int y1 = static_cast<int>(std::ceil(cy + outer));
-    if (r_px <= 0.5) {
-        cells.emplace_back(static_cast<int>(std::floor(cx)),
-                           static_cast<int>(std::floor(cy)));
-    } else {
-        for (int y = y0; y <= y1; ++y) {
-            for (int x = x0; x <= x1; ++x) {
-                const double dx = (static_cast<double>(x) + 0.5) - cx;
-                const double dy = (static_cast<double>(y) + 0.5) - cy;
-                if (dx * dx + dy * dy <= r_px * r_px) cells.emplace_back(x, y);
-            }
-        }
-        if (cells.empty()) {
-            cells.emplace_back(static_cast<int>(std::floor(cx)),
-                               static_cast<int>(std::floor(cy)));
-        }
-    }
-    emit_crisp_cells(list, cells, color);
+    const glm::vec4 rect = snap_pixel_rect(
+        list, {center.x - radius_logical, center.y - radius_logical,
+               radius_logical * 2.0f, radius_logical * 2.0f});
+    append_crisp_rounded_rect(list, rect, rect.z * 0.5f, color);
 }
 
-// Crisp 圆环
+// Crisp 圆环：一个 quad GPU 二值覆盖
 inline void append_crisp_circle(DrawList& list, glm::vec2 center, float radius_logical,
                                 float thickness_logical, glm::vec4 color,
                                 const PrimitivePolicy& policy = {})
 {
     if (color.a <= 0.0f || radius_logical <= 0.0f) return;
     const float s = list.pixel_scale();
-    std::vector<std::pair<int, int>> cells;
-    rasterize_crisp_circle_cells(cells, static_cast<double>(center.x) * s,
-                                 static_cast<double>(center.y) * s,
-                                 static_cast<double>(radius_logical) * s,
-                                 crisp_line_px(list, thickness_logical, policy), false, 0.0,
-                                 6.283185307179586);
-    emit_crisp_cells(list, cells, color);
+    const float width = static_cast<float>(crisp_line_px(list, thickness_logical, policy)) / s;
+    const float outer = radius_logical + width * 0.5f;
+    const glm::vec4 rect = snap_pixel_rect(
+        list, {center.x - outer, center.y - outer, outer * 2.0f, outer * 2.0f});
+    append_crisp_rounded_ring(list, rect, rect.z * 0.5f, width, color);
 }
 
-// Crisp 圆弧（角度为弧度 逆时针 从 start 到 end）
+// Crisp 圆弧：一个 quad GPU 二值覆盖
 inline void append_crisp_arc(DrawList& list, glm::vec2 center, float radius_logical,
                              float thickness_logical, float start_rad, float end_rad,
                              glm::vec4 color, const PrimitivePolicy& policy = {})
 {
     if (color.a <= 0.0f || radius_logical <= 0.0f) return;
     const float s = list.pixel_scale();
-    std::vector<std::pair<int, int>> cells;
-    rasterize_crisp_circle_cells(cells, static_cast<double>(center.x) * s,
-                                 static_cast<double>(center.y) * s,
-                                 static_cast<double>(radius_logical) * s,
-                                 crisp_line_px(list, thickness_logical, policy), true,
-                                 start_rad, end_rad);
-    emit_crisp_cells(list, cells, color);
+    const float width = static_cast<float>(crisp_line_px(list, thickness_logical, policy)) / s;
+    float a1 = end_rad;
+    while (a1 < start_rad) a1 += 6.283185307179586f;
+    if (a1 - start_rad > 6.283185307179586f) a1 = start_rad + 6.283185307179586f;
+    const float ext = radius_logical + width * 0.5f + 1.0f / s;
+    list.set_texture(TextureSlot::White);
+    auto& batch = list.batch();
+    const glm::vec4 premultiplied = premultiply_color(color);
+    const auto base = static_cast<uint32_t>(batch.vertices.size());
+    const uint32_t kind = crisp_kind(VertexKind::Arc);
+    const float sx0 = std::floor((center.x - ext) * s) / s;
+    const float sy0 = std::floor((center.y - ext) * s) / s;
+    const float sx1 = std::ceil((center.x + ext) * s) / s;
+    const float sy1 = std::ceil((center.y + ext) * s) / s;
+    const glm::vec2 worlds[4] = {{sx0, sy0}, {sx1, sy0}, {sx1, sy1}, {sx0, sy1}};
+    for (const glm::vec2& world : worlds) {
+        batch.add_vertex(world, premultiplied, world - center, {radius_logical, width},
+                         {start_rad, a1}, kind);
+    }
+    batch.indices.insert(batch.indices.end(), {base, base + 1, base + 2, base + 2, base + 3, base});
 }
 
-// Crisp 折线：所有段合并去重 连接处不会重复覆盖半透明色
+// Crisp 折线：每段一个 quad O(控制点数) 不再 CPU 合并像素
 inline void append_crisp_polyline(DrawList& list, const glm::vec2* points, std::size_t count,
                                   float thickness_logical, glm::vec4 color,
                                   const PrimitivePolicy& policy = {})
 {
     if (points == nullptr || count == 0 || color.a <= 0.0f) return;
-    const float s = list.pixel_scale();
-    const int width_px = crisp_line_px(list, thickness_logical, policy);
-    std::vector<std::pair<int, int>> cells;
     if (count == 1) {
-        rasterize_crisp_segment(cells, width_px,
-                                static_cast<int>(std::lround(points[0].x * s)),
-                                static_cast<int>(std::lround(points[0].y * s)),
-                                static_cast<int>(std::lround(points[0].x * s)),
-                                static_cast<int>(std::lround(points[0].y * s)));
-    } else {
-        for (std::size_t i = 0; i + 1 < count; ++i) {
-            rasterize_crisp_segment(cells, width_px,
-                                    static_cast<int>(std::lround(points[i].x * s)),
-                                    static_cast<int>(std::lround(points[i].y * s)),
-                                    static_cast<int>(std::lround(points[i + 1].x * s)),
-                                    static_cast<int>(std::lround(points[i + 1].y * s)));
-        }
+        append_crisp_line(list, points[0], points[0], thickness_logical, color, policy);
+        return;
     }
-    emit_crisp_cells(list, cells, color);
+    for (std::size_t i = 0; i + 1 < count; ++i) {
+        append_crisp_line(list, points[i], points[i + 1], thickness_logical, color, policy);
+    }
 }
 
 // 物理像素对齐的裁剪框（与 Crisp 矩形共享同一尺寸吸附规则）
@@ -615,6 +585,46 @@ inline void append_smooth_triangle(DrawList& list, glm::vec2 a, glm::vec2 b, glm
                                                base + 3});
 }
 
+inline void emit_ellipse_quad(DrawList& list, glm::vec2 center, float rx, float ry,
+                              float thickness, glm::vec4 color, uint32_t kind)
+{
+    if (rx <= 0.0f || ry <= 0.0f || color.a <= 0.0f) return;
+    const float t = std::min({std::max(thickness, 0.0f), rx, ry});
+    list.set_texture(TextureSlot::White);
+    auto& batch = list.batch();
+    const glm::vec4 premultiplied = premultiply_color(color);
+    const auto base = static_cast<uint32_t>(batch.vertices.size());
+    const glm::vec2 locals[4] = {{-rx, -ry}, {rx, -ry}, {rx, ry}, {-rx, ry}};
+    for (const glm::vec2& p : locals) {
+        batch.add_vertex(center + p, premultiplied, p, {rx, ry}, {0.0f, t}, kind);
+    }
+    batch.indices.insert(batch.indices.end(), {base, base + 1, base + 2, base + 2, base + 3, base});
+}
+
+inline void emit_triangle_quad(DrawList& list, glm::vec2 a, glm::vec2 b, glm::vec2 c,
+                               glm::vec4 color, uint32_t kind)
+{
+    if (color.a <= 0.0f) return;
+    const float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    if (std::fabs(area) < 1.0e-5f) return;
+    const float min_x = std::min({a.x, b.x, c.x});
+    const float min_y = std::min({a.y, b.y, c.y});
+    const float max_x = std::max({a.x, b.x, c.x});
+    const float max_y = std::max({a.y, b.y, c.y});
+    if (max_x - min_x <= 0.0f || max_y - min_y <= 0.0f) return;
+    list.set_texture(TextureSlot::White);
+    auto& batch = list.batch();
+    const glm::vec4 premultiplied = premultiply_color(color);
+    const auto base = static_cast<uint32_t>(batch.vertices.size());
+    const glm::vec2 corners[4] = {{min_x, min_y}, {max_x, min_y}, {max_x, max_y}, {min_x, max_y}};
+    const glm::vec2 rel_b = b - a;
+    const glm::vec2 rel_c = c - a;
+    for (const glm::vec2& corner : corners) {
+        batch.add_vertex(corner, premultiplied, corner - a, rel_b, rel_c, kind);
+    }
+    batch.indices.insert(batch.indices.end(), {base, base + 1, base + 2, base + 2, base + 3, base});
+}
+
 inline float smooth_polyline_cross(glm::vec2 a, glm::vec2 b)
 {
     return a.x * b.y - a.y * b.x;
@@ -774,40 +784,43 @@ inline void push_smooth_clip(DrawList& list, glm::vec4 rect, float padding_px = 
     list.push_clip({rect.x - p, rect.y - p, rect.z + p * 2.0f, rect.w + p * 2.0f});
 }
 // ── 统一 Primitive 描述与策略 API ─────────────────────────────────────
+// 光栅方式 Crisp 硬边物理像素覆盖 Smooth SDF 抗锯齿覆盖
 enum class RasterMode
 {
-    Crisp,
-    Smooth,
+    Crisp,   // GPU 二值覆盖 无 AA 覆盖率只有 0/1
+    Smooth,  // SDF 抗锯齿 支持亚像素和任意缩放
 };
 
-enum class WidthScaleMode
+// 逻辑线宽换算为物理像素宽度的策略
+enum class WidthMode
 {
-    Quantized,
-    Continuous,
-    FixedPhysical,
+    Quantized,      // 量化到整数物理像素
+    Continuous,     // 连续缩放 受 min_physical_px 约束
+    FixedPhysical,  // 始终固定 physical_px 宽度
 };
 
+// 内部统一调度使用的几何形状类型
 enum class PrimitiveShape
 {
-    Rect,
-    RoundedRect,
-    Segment,
-    Polyline,
-    Circle,
-    Ring,
-    Ellipse,
-    EllipseRing,
-    Arc,
-    Triangle,
+    Rect,          // 轴对齐矩形
+    RoundedRect,   // 圆角矩形
+    Segment,       // 单线段
+    Polyline,      // 多点折线
+    Circle,        // 实心圆
+    Ring,          // 圆环
+    Ellipse,       // 实心椭圆
+    EllipseRing,   // 椭圆环
+    Arc,           // 圆弧
+    Triangle,      // 三角形
 };
 
-struct PrimitiveStyle
+struct ShapeStyle
 {
     glm::vec4 fill{0.0f, 0.0f, 0.0f, 0.0f};
     glm::vec4 stroke{1.0f, 1.0f, 1.0f, 1.0f};
     float stroke_width = 1.0f;
     RasterMode raster = RasterMode::Crisp;
-    WidthScaleMode width_mode = WidthScaleMode::Quantized;
+    WidthMode width_mode = WidthMode::Quantized;
     bool snap_physical = true;
     float min_physical_px = 1.0f;
     float fixed_physical_px = 1.0f;
@@ -831,19 +844,19 @@ struct Primitive
     float start_rad = 0.0f;
     float end_rad = 6.283185307179586f;
     std::vector<glm::vec2> points;
-    PrimitiveStyle style{};
+    ShapeStyle style{};
 };
 
 inline float primitive_style_width(const DrawList& list, float thickness_logical,
-                                   const PrimitiveStyle& style)
+                                   const ShapeStyle& style)
 {
     const float s = list.pixel_scale();
     switch (style.width_mode) {
-        case WidthScaleMode::Continuous:
+        case WidthMode::Continuous:
             return std::max(thickness_logical, std::max(0.0f, style.min_physical_px) / s);
-        case WidthScaleMode::FixedPhysical:
+        case WidthMode::FixedPhysical:
             return std::max(1.0f, style.fixed_physical_px) / s;
-        case WidthScaleMode::Quantized:
+        case WidthMode::Quantized:
         default: {
             const float px = std::floor(thickness_logical * s + 0.5f - 1.0e-4f);
             return std::max({1.0f, style.min_physical_px, px}) / s;
@@ -851,7 +864,7 @@ inline float primitive_style_width(const DrawList& list, float thickness_logical
     }
 }
 
-inline glm::vec4 snap_style_rect(const DrawList& list, glm::vec4 rect, const PrimitiveStyle& style)
+inline glm::vec4 snap_style_rect(const DrawList& list, glm::vec4 rect, const ShapeStyle& style)
 {
     return style.snap_physical ? snap_pixel_rect(list, rect) : rect;
 }
@@ -886,29 +899,25 @@ inline AlignedOuter aligned_outer_rect(glm::vec4 rect, float radius, float width
     return out;
 }
 
-template <typename F>
-inline void append_crisp_shape_cells(DrawList& list, glm::vec4 bbox, F&& inside,
-                                     glm::vec4 color, glm::vec2 fallback_point)
+inline void draw_polyline_style(DrawList& list, const glm::vec2* points, std::size_t count,
+                                const ShapeStyle& style)
 {
-    if (color.a <= 0.0f || bbox.z <= 0.0f || bbox.w <= 0.0f) return;
-    const float s = list.pixel_scale();
-    const int x0 = static_cast<int>(std::floor(bbox.x * s));
-    const int y0 = static_cast<int>(std::floor(bbox.y * s));
-    const int x1 = static_cast<int>(std::ceil((bbox.x + bbox.z) * s)) - 1;
-    const int y1 = static_cast<int>(std::ceil((bbox.y + bbox.w) * s)) - 1;
-    std::vector<std::pair<int, int>> cells;
-    for (int y = y0; y <= y1; ++y) {
-        for (int x = x0; x <= x1; ++x) {
-            const glm::vec2 p{(static_cast<float>(x) + 0.5f) / s,
-                              (static_cast<float>(y) + 0.5f) / s};
-            if (inside(p)) cells.emplace_back(x, y);
-        }
+    if (points == nullptr || count == 0) return;
+    const float width = primitive_style_width(list, style.stroke_width, style);
+    if (style.raster == RasterMode::Crisp) {
+        PrimitivePolicy p;
+        p.line_mode = LineWidthMode::Crisp;
+        p.min_physical_px = std::max(1.0f, style.min_physical_px);
+        append_crisp_polyline(list, points, count, width, style.stroke, p);
+    } else if (style.snap_physical) {
+        std::vector<glm::vec2> snapped(points, points + count);
+        for (auto& p : snapped) p = list.snap(p);
+        append_smooth_polyline(list, snapped.data(), snapped.size(), width, style.stroke,
+                               style.cap, style.join, 0.0f, style.miter_limit);
+    } else {
+        append_smooth_polyline(list, points, count, width, style.stroke, style.cap, style.join,
+                               0.0f, style.miter_limit);
     }
-    if (cells.empty()) {
-        cells.emplace_back(static_cast<int>(std::floor(fallback_point.x * s)),
-                           static_cast<int>(std::floor(fallback_point.y * s)));
-    }
-    emit_crisp_cells(list, cells, color);
 }
 
 inline bool inside_rounded_rect(glm::vec2 p, glm::vec4 rect, float radius)
@@ -949,7 +958,7 @@ inline bool inside_triangle(glm::vec2 p, glm::vec2 a, glm::vec2 b, glm::vec2 c)
 
 inline void draw_primitive(DrawList& list, const Primitive& prim)
 {
-    const PrimitiveStyle& style = prim.style;
+    const ShapeStyle& style = prim.style;
     const float width = primitive_style_width(list, style.stroke_width, style);
     const bool has_fill = style.fill.a > 0.0f;
     const bool has_stroke = style.stroke.a > 0.0f && style.stroke_width > 0.0f;
@@ -958,15 +967,17 @@ inline void draw_primitive(DrawList& list, const Primitive& prim)
         case PrimitiveShape::Rect:
         case PrimitiveShape::RoundedRect: {
             const float radius = prim.shape == PrimitiveShape::RoundedRect ? prim.radius : 0.0f;
+            if (prim.rect.z <= 0.0f || prim.rect.w <= 0.0f) return;
             const glm::vec4 rect = snap_style_rect(list, prim.rect, style);
             if (rect.z <= 0.0f || rect.w <= 0.0f) return;
             const float r = std::clamp(radius, 0.0f, std::min(rect.z, rect.w) * 0.5f);
             if (has_fill) {
                 if (style.raster == RasterMode::Crisp) {
-                    append_crisp_shape_cells(
-                        list, rect,
-                        [&](glm::vec2 p) { return inside_rounded_rect(p, rect, r); }, style.fill,
-                        {rect.x + rect.z * 0.5f, rect.y + rect.w * 0.5f});
+                    if (r <= 0.0f) {
+                        append_pixel_rect(list, rect, style.fill);
+                    } else {
+                        append_crisp_rounded_rect(list, rect, r, style.fill);
+                    }
                 } else {
                     append_smooth_rounded_rect(list, rect, r, style.fill);
                 }
@@ -974,13 +985,12 @@ inline void draw_primitive(DrawList& list, const Primitive& prim)
             if (has_stroke) {
                 const AlignedOuter outer = aligned_outer_rect(rect, r, width, style.stroke_align);
                 if (style.raster == RasterMode::Crisp) {
-                    append_crisp_shape_cells(
-                        list, outer.rect,
-                        [&](glm::vec2 p) {
-                            return inside_rounded_ring(p, outer.rect, outer.radius, width);
-                        },
-                        style.stroke,
-                        {outer.rect.x + outer.rect.z * 0.5f, outer.rect.y + outer.rect.w * 0.5f});
+                    if (outer.radius <= 0.0f) {
+                        append_crisp_frame(list, outer.rect, width, style.stroke);
+                    } else {
+                        append_crisp_rounded_ring(list, outer.rect, outer.radius, width,
+                                                  style.stroke);
+                    }
                 } else {
                     append_smooth_ring(list, outer.rect, outer.radius, width, style.stroke, 0.0f);
                 }
@@ -1001,20 +1011,7 @@ inline void draw_primitive(DrawList& list, const Primitive& prim)
             break;
         }
         case PrimitiveShape::Polyline: {
-            if (prim.points.empty()) return;
-            std::vector<glm::vec2> pts = prim.points;
-            if (style.snap_physical) {
-                for (auto& p : pts) p = list.snap(p);
-            }
-            if (style.raster == RasterMode::Crisp) {
-                PrimitivePolicy p;
-                p.line_mode = LineWidthMode::Crisp;
-                p.min_physical_px = std::max(1.0f, style.min_physical_px);
-                append_crisp_polyline(list, pts.data(), pts.size(), width, style.stroke, p);
-            } else {
-                append_smooth_polyline(list, pts.data(), pts.size(), width, style.stroke,
-                                       style.cap, style.join, 0.0f, style.miter_limit);
-            }
+            draw_polyline_style(list, prim.points.data(), prim.points.size(), style);
             break;
         }
         case PrimitiveShape::Circle:
@@ -1030,37 +1027,13 @@ inline void draw_primitive(DrawList& list, const Primitive& prim)
             }
             if (has_stroke || prim.shape == PrimitiveShape::Ring) {
                 if (style.raster == RasterMode::Crisp) {
-                    const float s = list.pixel_scale();
                     const float outer_r =
                         radius + (style.stroke_align == StrokeAlign::Inside
                                       ? 0.0f
                                       : (style.stroke_align == StrokeAlign::Center ? width * 0.5f
                                                                                            : width));
-                    const float inner_r = std::max(0.0f, outer_r - width);
-                    const int x0 =
-                        static_cast<int>(std::floor((prim.center.x - outer_r) * s));
-                    const int y0 =
-                        static_cast<int>(std::floor((prim.center.y - outer_r) * s));
-                    const int x1 =
-                        static_cast<int>(std::ceil((prim.center.x + outer_r) * s));
-                    const int y1 =
-                        static_cast<int>(std::ceil((prim.center.y + outer_r) * s));
-                    std::vector<std::pair<int, int>> cells;
-                    for (int y = y0; y <= y1; ++y) {
-                        for (int x = x0; x <= x1; ++x) {
-                            const glm::vec2 p{(x + 0.5f) / s, (y + 0.5f) / s};
-                            const float dx = p.x - prim.center.x;
-                            const float dy = p.y - prim.center.y;
-                            const float d = std::sqrt(dx * dx + dy * dy);
-                            if (d <= outer_r && d >= inner_r) cells.emplace_back(x, y);
-                        }
-                    }
-                    if (!cells.empty()) {
-                        emit_crisp_cells(list, cells, style.stroke);
-                    } else {
-                        append_crisp_disk(list, prim.center, std::max(0.5f, width * 0.5f),
-                                          style.stroke);
-                    }
+                    append_crisp_circle(list, prim.center, std::max(0.0f, outer_r - width * 0.5f),
+                                        width, style.stroke);
                 } else {
                     const float outer_r =
                         radius + (style.stroke_align == StrokeAlign::Inside
@@ -1075,20 +1048,24 @@ inline void draw_primitive(DrawList& list, const Primitive& prim)
         }
         case PrimitiveShape::Ellipse:
         case PrimitiveShape::EllipseRing: {
-            const float rx = prim.rx;
-            const float ry = prim.ry;
+            float rx = prim.rx;
+            float ry = prim.ry;
             if (rx <= 0.0f || ry <= 0.0f) return;
+            glm::vec2 center = prim.center;
+            if (style.raster == RasterMode::Crisp && style.snap_physical) {
+                const glm::vec4 rect = snap_pixel_rect(
+                    list, {center.x - rx, center.y - ry, rx * 2.0f, ry * 2.0f});
+                center = {rect.x + rect.z * 0.5f, rect.y + rect.w * 0.5f};
+                rx = rect.z * 0.5f;
+                ry = rect.w * 0.5f;
+            }
             const bool only_ring = prim.shape == PrimitiveShape::EllipseRing;
             if (!only_ring && has_fill) {
                 if (style.raster == RasterMode::Crisp) {
-                    const glm::vec4 bbox{prim.center.x - rx, prim.center.y - ry, rx * 2.0f,
-                                         ry * 2.0f};
-                    append_crisp_shape_cells(
-                        list, bbox,
-                        [&](glm::vec2 p) { return inside_ellipse(p, prim.center, rx, ry); },
-                        style.fill, prim.center);
+                    emit_ellipse_quad(list, center, rx, ry, 0.0f, style.fill,
+                                      crisp_kind(VertexKind::Ellipse));
                 } else {
-                    append_smooth_ellipse(list, prim.center, rx, ry, style.fill);
+                    append_smooth_ellipse(list, prim.center, prim.rx, prim.ry, style.fill);
                 }
             }
             if (has_stroke || only_ring) {
@@ -1099,20 +1076,11 @@ inline void draw_primitive(DrawList& list, const Primitive& prim)
                 const float outer_rx = rx + expand;
                 const float outer_ry = ry + expand;
                 if (style.raster == RasterMode::Crisp) {
-                    const float inner_rx = std::max(0.0f, outer_rx - width);
-                    const float inner_ry = std::max(0.0f, outer_ry - width);
-                    const glm::vec4 bbox{prim.center.x - outer_rx, prim.center.y - outer_ry,
-                                         outer_rx * 2.0f, outer_ry * 2.0f};
-                    append_crisp_shape_cells(
-                        list, bbox,
-                        [&](glm::vec2 p) {
-                            return inside_ellipse(p, prim.center, outer_rx, outer_ry) &&
-                                   !inside_ellipse(p, prim.center, inner_rx, inner_ry);
-                        },
-                        style.stroke, prim.center);
+                    emit_ellipse_quad(list, center, outer_rx, outer_ry, width, style.stroke,
+                                      crisp_kind(VertexKind::Ellipse));
                 } else {
-                    append_smooth_ellipse_ring(list, prim.center, outer_rx, outer_ry, width,
-                                               style.stroke, 0.0f);
+                    append_smooth_ellipse_ring(list, prim.center, prim.rx + expand,
+                                               prim.ry + expand, width, style.stroke, 0.0f);
                 }
             }
             break;
@@ -1134,17 +1102,16 @@ inline void draw_primitive(DrawList& list, const Primitive& prim)
         case PrimitiveShape::Triangle: {
             if (!has_fill) break;
             if (style.raster == RasterMode::Crisp) {
-                const float min_x = std::min({prim.a.x, prim.b.x, prim.c.x});
-                const float min_y = std::min({prim.a.y, prim.b.y, prim.c.y});
-                const float max_x = std::max({prim.a.x, prim.b.x, prim.c.x});
-                const float max_y = std::max({prim.a.y, prim.b.y, prim.c.y});
-                const glm::vec4 bbox{min_x, min_y, max_x - min_x, max_y - min_y};
-                const glm::vec2 mid{(prim.a.x + prim.b.x + prim.c.x) / 3.0f,
-                                    (prim.a.y + prim.b.y + prim.c.y) / 3.0f};
-                append_crisp_shape_cells(
-                    list, bbox,
-                    [&](glm::vec2 p) { return inside_triangle(p, prim.a, prim.b, prim.c); },
-                    style.fill, mid);
+                glm::vec2 a = prim.a;
+                glm::vec2 b = prim.b;
+                glm::vec2 c = prim.c;
+                if (style.snap_physical) {
+                    a = list.snap(a);
+                    b = list.snap(b);
+                    c = list.snap(c);
+                }
+                emit_triangle_quad(list, a, b, c, style.fill,
+                                   crisp_kind(VertexKind::Triangle));
             } else {
                 append_smooth_triangle(list, prim.a, prim.b, prim.c, style.fill);
             }

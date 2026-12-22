@@ -1,7 +1,7 @@
 #pragma once
 
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/sdf.hpp"
+#include "graphics/shapes.hpp"
+
 #include "graphics/text/sdf_atlas.hpp"
 #include "ui/node.hpp"
 
@@ -103,12 +103,20 @@ public:
         //   双色（给了 outline_color）→ 先画外扩后的描边色 再画本体；
         //   单色（没给）→ 本体直接向外扩 等于加粗
         const bool two_tone = outline_px_ > 0.0f && outline_color_.a > 0.0f;
+        graphics::IconPrimitive icon;
+        icon.texture = texture_;
+        icon.rect = rect;
+        icon.uv = uv;
+        icon.px_range = atlas_->px_range();
         if (two_tone) {
-            graphics::append_sdf_icon(list, texture_, uv, rect, outline_color_, atlas_->px_range(),
-                                      outline_px_);
+            icon.outline_px = outline_px_;
+            icon.color = outline_color_;
+            graphics::draw_icon(list, icon);
         }
         const float body_outline = outline_px_ > 0.0f && !two_tone ? outline_px_ : 0.0f;
-        graphics::append_sdf_icon(list, texture_, uv, rect, color_, atlas_->px_range(), body_outline);
+        icon.color = color_;
+        icon.outline_px = body_outline;
+        graphics::draw_icon(list, icon);
     }
 
     // 图标是装饰性叶子 本身不参与点击/焦点命中（交给宿主按钮）
@@ -117,11 +125,11 @@ public:
 private:
     void append_placeholder(graphics::DrawList& list, glm::vec4 rect) const
     {
-        graphics::append_rounded_ring(list, rect, rect.z * 0.22f, 1.0f,
-                                      {color_.r, color_.g, color_.b, color_.a * 0.6f});
+        graphics::draw_frame(list, rect, rect.z * 0.22f, 1.0f,
+                              {color_.r, color_.g, color_.b, color_.a * 0.6f});
         // 对角交叉线 明确表示「这里本该有个图标」
         const float inset = rect.z * 0.28f;
-        graphics::append_rounded_rect(list, {rect.x + inset, rect.y + rect.w * 0.5f - 0.5f,
+        graphics::draw_rounded_rect(list, {rect.x + inset, rect.y + rect.w * 0.5f - 0.5f,
                                              rect.z - inset * 2.0f, 1.0f},
                                       0.0f, {color_.r, color_.g, color_.b, color_.a * 0.4f});
     }

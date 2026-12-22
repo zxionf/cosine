@@ -1,10 +1,10 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
 #include "noise_params.hpp"
 
 #include "ui/node.hpp"
 #include "ui/paint/paint_context.hpp"
-#include "graphics/shapes/box.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -86,7 +86,7 @@ public:
         if (area.z < 2.0f || area.w < 2.0f) return;
 
         // 画布描边：标出可交互区域
-        xel::graphics::append_rounded_ring(ctx.list, area, 0.0f, 1.0f, t.panel_border);
+        xel::graphics::draw_frame(ctx.list, area, 0.0f, 1.0f, t.panel_border);
         if (ctx.atlas == nullptr || !ctx.atlas->valid()) return;
         const float size = 13.0f;
         char buffer[128];

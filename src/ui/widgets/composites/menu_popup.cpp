@@ -1,13 +1,11 @@
 // 菜单浮层的实现 MenuScrim / MenuPopup 是独立可测的浮层控件
 // 与菜单层级状态机（MenuStack）不是一类东西 所以分开文件
 #include "ui/widgets/composites/menu_popup.hpp"
+#include "graphics/shapes.hpp"
 
 #include "ui/widgets/composites/menu_stack.hpp"
 #include "ui/style/style.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/rectangle.hpp"
-#include "graphics/shapes/triangle.hpp"
 
 #include <algorithm>
 
@@ -19,9 +17,8 @@ namespace detail
 void MenuScrim::paint(PaintContext& ctx) const
 {
     graphics::DrawList& list = ctx.list;
-    graphics::Rectangle backdrop{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y,
-                                 glm::vec4{0.0f, 0.0f, 0.0f, 0.05f}};
-    backdrop.append_to(list);
+    graphics::draw_rect(list, {bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y},
+                        glm::vec4{0.0f, 0.0f, 0.0f, 0.05f});
 }
 
 bool MenuScrim::on_mouse_down(glm::vec2, int button)
@@ -176,9 +173,9 @@ void MenuPopup::paint(PaintContext& ctx) const
     const BoxStyle surface = t.style(StyleRole::Surface, ControlState::Normal);
     const float radius = corner_radius(t.radius_medium);
 
-    graphics::append_rounded_rect(list, bounds, radius, surface.fill);
+    graphics::draw_rounded_rect(list, bounds, radius, surface.fill);
     if (surface.border_width > 0.0f) {
-        graphics::append_rounded_ring(list, bounds, radius, surface.border_width, surface.border);
+        graphics::draw_frame(list, bounds, radius, surface.border_width, surface.border);
     }
 
     auto* atlas = font_atlas();
@@ -196,9 +193,8 @@ void MenuPopup::paint(PaintContext& ctx) const
         }
 
         if (item.separator) {
-            graphics::Rectangle line{bounds_.pos.x + t.padding, y + row * 0.5f,
-                                     bounds_.size.x - t.padding * 2.0f, 1.0f, t.panel_border};
-            line.append_to(list);
+            graphics::draw_rect(list, {bounds_.pos.x + t.padding, y + row * 0.5f,
+                                bounds_.size.x - t.padding * 2.0f, 1.0f}, t.panel_border);
             y += row;
             continue;
         }
@@ -206,7 +202,7 @@ void MenuPopup::paint(PaintContext& ctx) const
         const bool active = static_cast<int>(i) == highlighted_index && item.enabled;
         if (active) {
             const BoxStyle style = t.style(StyleRole::MenuItem, ControlState::Hovered);
-            graphics::append_rounded_rect(list, {bounds_.pos.x + 2.0f, y, bounds_.size.x - 4.0f, row},
+            graphics::draw_rounded_rect(list, {bounds_.pos.x + 2.0f, y, bounds_.size.x - 4.0f, row},
                                           corner_radius(style.radius), style.fill);
         }
 
@@ -234,9 +230,8 @@ void MenuPopup::paint(PaintContext& ctx) const
         if (item.has_submenu()) {
             const float ax = bounds_.pos.x + bounds_.size.x - t.padding - 4.0f;
             const float ay = y + row * 0.5f;
-            graphics::Triangle arrow{ax, ay - 4.0f, ax, ay + 4.0f, ax + 4.0f, ay,
-                                     item.enabled ? t.text_muted : t.text_disabled};
-            arrow.append_to(list);
+            graphics::draw_triangle(list, {ax, ay - 4.0f}, {ax, ay + 4.0f}, {ax + 4.0f, ay},
+                                  item.enabled ? t.text_muted : t.text_disabled);
         }
         y += row;
     }

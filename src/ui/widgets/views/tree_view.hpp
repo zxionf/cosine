@@ -1,12 +1,11 @@
 #pragma once
+#include "graphics/shapes.hpp"
 
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/widgets/views/list_view.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/box.hpp"
 #include "ui/paint/glyphs.hpp"
-#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -205,7 +204,7 @@ public:
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
         const BoxStyle surface = t.style(StyleRole::Surface, ControlState::Normal);
         const float panel_radius = corner_radius(surface.radius);
-        graphics::append_rounded_rect(list, bounds, panel_radius, surface.fill);
+        graphics::draw_rounded_rect(list, bounds, panel_radius, surface.fill);
 
         list.push_clip({std::round(bounds_.pos.x), std::round(bounds_.pos.y),
                         std::round(bounds_.size.x), std::round(bounds_.size.y)});
@@ -461,14 +460,14 @@ private:
         if (selected) {
             // 选中行走 RowSelected 角色（与 Table 一致）
             const BoxStyle sel = t.style(StyleRole::RowSelected, ControlState::Normal);
-            graphics::append_rounded_rect(list, {row_rect.pos.x + 2.0f, row_rect.pos.y, row_rect.size.x - 4.0f, row_rect.size.y},
+            graphics::draw_rounded_rect(list, {row_rect.pos.x + 2.0f, row_rect.pos.y, row_rect.size.x - 4.0f, row_rect.size.y},
                                           row_radius, sel.fill);
         } else if (is_hovered) {
             const BoxStyle row_style = t.style(StyleRole::Row, ControlState::Hovered);
-            graphics::append_rounded_rect(list, {row_rect.pos.x + 2.0f, row_rect.pos.y, row_rect.size.x - 4.0f, row_rect.size.y},
+            graphics::draw_rounded_rect(list, {row_rect.pos.x + 2.0f, row_rect.pos.y, row_rect.size.x - 4.0f, row_rect.size.y},
                                           row_radius, row_style.fill);
         } else if (striped_ && (index % 2) == 1) {
-            graphics::append_rounded_rect(list, {row_rect.pos.x + 2.0f, row_rect.pos.y, row_rect.size.x - 4.0f, row_rect.size.y},
+            graphics::draw_rounded_rect(list, {row_rect.pos.x + 2.0f, row_rect.pos.y, row_rect.size.x - 4.0f, row_rect.size.y},
                                           row_radius, t.row_stripe);
         }
 

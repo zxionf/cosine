@@ -1,4 +1,5 @@
 #pragma once
+#include "graphics/shapes.hpp"
 
 #include "ui/widgets/containers/vbox.hpp"
 #include "ui/system/root.hpp"
@@ -6,11 +7,8 @@
 #include "graphics/text/text_debug.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/node.hpp"
-#include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/line.hpp"
 #include "ui/paint/glyphs.hpp"
-#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -368,14 +366,14 @@ public:
         const bool active = mode_ != Mode::None;
 
         // 窗口底：比面板更亮的一档 否则窗口会与父面板融成一片
-        graphics::append_rounded_rect(list, bounds, radius, t.elevated);
+        graphics::draw_rounded_rect(list, bounds, radius, t.elevated);
         // 边框统一走圆角 ring：classic 下 radius = 0 时自动退化为直边
         // 不再额外画直角矩形 避免圆角模式下露出尖角
         // 边框与标题栏底色走 Chrome 角色（用 Checked 表示「强调/活跃」）
         const bool emphasized = is_focused() || active;
         const BoxStyle frame = visual_style(StyleRole::Chrome,
                                             emphasized ? ControlState::Checked : ControlState::Normal);
-        graphics::append_rounded_ring(list, bounds, radius, emphasized ? 2.0f : 1.0f, frame.border);
+        graphics::draw_frame(list, bounds, radius, emphasized ? 2.0f : 1.0f, frame.border);
 
         // 标题栏（无标题栏窗口跳过）
         const float title = title_height();
@@ -383,7 +381,7 @@ public:
         auto* atlas = font_atlas();
         if (title > 0.0f) {
             const glm::vec4 bar{bounds.x, bounds.y, bounds.z, title};
-            graphics::append_rounded_rect(list, bar, radius, frame.fill);
+            graphics::draw_rounded_rect(list, bar, radius, frame.fill);
 
             if (atlas != nullptr) {
                 // 用字体行高而不是字号：行框通常比字号高 按字号算文字会整体偏下
@@ -407,8 +405,12 @@ public:
                 const float cx = box.pos.x + box.size.x * 0.5f;
                 const float cy = box.pos.y + box.size.y * 0.5f;
                 const float s = std::min(box.size.x, box.size.y) * 0.2f;
-                graphics::Line{cx - s, cy - s, cx + s, cy + s, 1.5f, glyph_color}.append_to(list);
-                graphics::Line{cx + s, cy - s, cx - s, cy + s, 1.5f, glyph_color}.append_to(list);
+                graphics::ShapeStyle line_style = graphics::smooth_style();
+                line_style.stroke = glyph_color;
+                line_style.stroke_width = 1.5f;
+                line_style.cap = graphics::LineCap::Butt;
+                graphics::draw_line(list, {cx - s, cy - s}, {cx + s, cy + s}, line_style);
+                graphics::draw_line(list, {cx + s, cy - s}, {cx - s, cy + s}, line_style);
             }
         }
 
@@ -422,12 +424,10 @@ public:
                 const Rect& box = body_->bounds();
                 const glm::vec4 dbg_color = debug_.color;
                 const float th = debug_.thickness;
-                graphics::Rectangle{box.pos.x, box.pos.y, box.size.x, th, dbg_color}.append_to(list);
-                graphics::Rectangle{box.pos.x, box.pos.y + box.size.y - th, box.size.x, th, dbg_color}
-                    .append_to(list);
-                graphics::Rectangle{box.pos.x, box.pos.y, th, box.size.y, dbg_color}.append_to(list);
-                graphics::Rectangle{box.pos.x + box.size.x - th, box.pos.y, th, box.size.y, dbg_color}
-                    .append_to(list);
+                graphics::draw_rect(list, {box.pos.x, box.pos.y, box.size.x, th}, dbg_color);
+                graphics::draw_rect(list, {box.pos.x, box.pos.y + box.size.y - th, box.size.x, th}, dbg_color);
+                graphics::draw_rect(list, {box.pos.x, box.pos.y, th, box.size.y}, dbg_color);
+                graphics::draw_rect(list, {box.pos.x + box.size.x - th, box.pos.y, th, box.size.y}, dbg_color);
             }
             list.pop_clip();
         }

@@ -122,7 +122,7 @@ public:
     }
     glm::vec2 snap(glm::vec2 v) const { return {snap(v.x), snap(v.y)}; }
 
-    glm::vec4 snap_rect(glm::vec4 rect) const
+    glm::vec4 snap_clip(glm::vec4 rect) const
     {
         const float x0 = snap(rect.x);
         const float y0 = snap(rect.y);
@@ -133,7 +133,7 @@ public:
 
     void set_clip(glm::vec4 clip)
     {
-        clip = snap_rect(clip);
+        clip = snap_clip(clip);
         if (clips_.empty()) clips_.push_back(ClipEntry{clip, clip, 0.0f});
         else clips_.back() = ClipEntry{clip, clip, 0.0f};
         needs_new_batch_ = true;
@@ -141,7 +141,7 @@ public:
 
     void push_clip(glm::vec4 clip)
     {
-        const glm::vec4 next = intersect(current_clip(), snap_rect(clip));
+        const glm::vec4 next = intersect(current_clip(), snap_clip(clip));
         clips_.push_back(ClipEntry{next, next, 0.0f});
         needs_new_batch_ = true;
     }
@@ -152,7 +152,7 @@ public:
             push_clip(rect);
             return;
         }
-        const glm::vec4 scissor = snap_rect(intersect(current_clip(), rect));
+        const glm::vec4 scissor = snap_clip(intersect(current_clip(), rect));
         clips_.push_back(ClipEntry{scissor, rect, radius});
         needs_new_batch_ = true;
     }

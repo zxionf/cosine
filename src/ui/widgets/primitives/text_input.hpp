@@ -1,5 +1,7 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
@@ -7,8 +9,6 @@
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "core/utf8.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -355,10 +355,8 @@ private:
             const std::size_t hi = std::max(cursor_, anchor_);
             const float x0 = text_width(0, lo, font_size);
             const float x1 = text_width(0, hi, font_size);
-            graphics::Rectangle selection{
-                bounds_.pos.x + pad + x0 - scroll, text_y,
-                std::max(1.0f, x1 - x0), line_h, t.text_input_selection};
-            selection.append_to(list);
+            graphics::draw_rect(list, {bounds_.pos.x + pad + x0 - scroll, text_y,
+                                std::max(1.0f, x1 - x0), line_h}, t.text_input_selection);
         }
 
         if (atlas) {
@@ -371,9 +369,8 @@ private:
         if (is_focused()) {
             // 光标与选区都以行盒为基准 视觉上与文字居中对齐
             const float cursor_y = text_y + (line_h - font_size) * 0.5f;
-            graphics::Rectangle cursor_bar{
-                bounds_.pos.x + pad + cursor_px - scroll, cursor_y, 1.0f, font_size, t.text_input_cursor};
-            cursor_bar.append_to(list);
+            graphics::draw_rect(list, {bounds_.pos.x + pad + cursor_px - scroll, cursor_y, 1.0f, font_size},
+                                t.text_input_cursor);
         }
         (void)line;
     }
@@ -412,10 +409,8 @@ private:
                 if (lo < hi) {
                     const float x0 = text_width(begin, lo, font_size);
                     const float x1 = text_width(begin, hi, font_size);
-                    graphics::Rectangle selection{
-                        bounds_.pos.x + pad + x0 - row_scroll, y,
-                        std::max(1.0f, x1 - x0), line, t.text_input_selection};
-                    selection.append_to(list);
+                    graphics::draw_rect(list, {bounds_.pos.x + pad + x0 - row_scroll, y,
+                                        std::max(1.0f, x1 - x0), line}, t.text_input_selection);
                 }
             }
 
@@ -428,9 +423,8 @@ private:
             }
 
             if (is_focused() && row == cursor_line) {
-                graphics::Rectangle cursor_bar{
-                    bounds_.pos.x + pad + cursor_x - row_scroll, y, 1.0f, line, t.text_input_cursor};
-                cursor_bar.append_to(list);
+                graphics::draw_rect(list, {bounds_.pos.x + pad + cursor_x - row_scroll, y, 1.0f, line},
+                                    t.text_input_cursor);
             }
         }
     }

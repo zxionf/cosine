@@ -1,5 +1,7 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/label.hpp"
@@ -9,7 +11,6 @@
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/widgets/containers/vbox.hpp"
-#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <functional>

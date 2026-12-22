@@ -3,12 +3,7 @@
 //
 // 环境变量：COSINE_EXIT_AFTER=秒；COSINE_EXPORT_PNG=路径；COSINE_EXPORT_DELAY=秒
 
-#include "backend/render_backend.hpp"
-#include "graphics/mesh.hpp"
 #include "graphics/scene3d.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/primitive.hpp"
-#include "graphics/shapes/rectangle.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/node.hpp"
 #include "ui/paint/paint_context.hpp"
@@ -56,7 +51,7 @@ struct DemoParams
     int show_mode = 3; // 0 Crisp 1 Smooth 2 Crisp+Fixed 3 全部对比
     float line_width = 1.0f;
     float min_physical_px = 1.0f;
-    gfx::WidthScaleMode width_mode = gfx::WidthScaleMode::Quantized;
+    gfx::WidthMode width_mode = gfx::WidthMode::Quantized;
     bool snap_physical = true;
 };
 
@@ -95,15 +90,15 @@ glm::vec4 column_accent(ColumnKind kind)
     return {1.0f, 1.0f, 1.0f, 1.0f};
 }
 
-gfx::PrimitiveStyle make_style(ColumnKind kind, const DemoParams& params, glm::vec4 fill,
+gfx::ShapeStyle make_style(ColumnKind kind, const DemoParams& params, glm::vec4 fill,
                                glm::vec4 stroke)
 {
-    gfx::PrimitiveStyle style;
+    gfx::ShapeStyle style;
     style.fill = fill;
     style.stroke = stroke;
     style.stroke_width = params.line_width;
     style.raster = kind == ColumnKind::Smooth ? gfx::RasterMode::Smooth : gfx::RasterMode::Crisp;
-    style.width_mode = kind == ColumnKind::Fixed ? gfx::WidthScaleMode::FixedPhysical
+    style.width_mode = kind == ColumnKind::Fixed ? gfx::WidthMode::FixedPhysical
                                                  : params.width_mode;
     style.fixed_physical_px = 1.0f;
     style.min_physical_px = std::max(0.0f, params.min_physical_px);
@@ -418,9 +413,9 @@ private:
         }
 
         const std::string subtitle =
-            params_.width_mode == gfx::WidthScaleMode::Quantized
+            params_.width_mode == gfx::WidthMode::Quantized
                 ? "宽度=量化  网格=FixedPhysical 1px  选框=Crisp"
-                : params_.width_mode == gfx::WidthScaleMode::Continuous
+                : params_.width_mode == gfx::WidthMode::Continuous
                       ? "宽度=连续  网格=FixedPhysical 1px  选框=Crisp"
                       : "宽度=固定物理  网格=FixedPhysical 1px  选框=Crisp";
         draw_text(ctx, list, bounds_.pos.x + margin, bounds_.pos.y + margin + sh + 38.0f,
@@ -657,7 +652,7 @@ private:
         sel.style.stroke = {0.45f, 0.90f, 1.0f, 1.0f};
         sel.style.stroke_width = 1.0f;
         sel.style.raster = gfx::RasterMode::Crisp;
-        sel.style.width_mode = gfx::WidthScaleMode::Quantized;
+        sel.style.width_mode = gfx::WidthMode::Quantized;
         sel.style.snap_physical = true;
         gfx::draw_primitive(list, sel);
     }
@@ -844,7 +839,7 @@ int main()
         width_dd = widget.get();
         widget->set_fill(true, false);
         widget->set_on_change([&](int index) {
-            params.width_mode = static_cast<gfx::WidthScaleMode>(index);
+            params.width_mode = static_cast<gfx::WidthMode>(index);
             sync_params();
         });
         panel->add(std::move(widget));

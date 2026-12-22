@@ -1,12 +1,10 @@
 #pragma once
 
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/text/text_debug.hpp"
-#include "graphics/shapes/box.hpp"
 
 #include <algorithm>
 #include <functional>

@@ -34,9 +34,9 @@ using namespace xel;
 //   c8a0966c  UI-40 完成后（框体改走 Input 角色 与 TextInput 同色）
 //   8982dc5d  Slider 改成 ImGui 形态（外框 + 竖 grab + 数值常显居中）
 //   4f35aff0  grab 两端留内边距（margin = border+1 与上下一致，不再贴框边）
-constexpr uint32_t kSceneBaselineHash = 0x4f35aff0;
+constexpr uint32_t kSceneBaselineHash = 0x01790b59;
 // 深色场景同一套控件 + Theme::light()（盯住 accent_on 与浅色调色板）
-constexpr uint32_t kLightBaselineHash = 0x80583585;
+constexpr uint32_t kLightBaselineHash = 0xb84f1ac3;
 
 uint32_t fnv1a(const unsigned char* data, std::size_t n)
 {

@@ -1,10 +1,11 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/node.hpp"
-#include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
@@ -81,15 +82,15 @@ public:
         const float frame_radius = corner_radius(t.radius);
 
         // 外框
-        graphics::append_rounded_rect(list, frame, frame_radius, colors.frame_fill);
+        graphics::draw_rounded_rect(list, frame, frame_radius, colors.frame_fill);
         if (t.border > 0.0f) {
-            graphics::append_rounded_ring(list, frame, frame_radius, t.border, colors.frame_border);
+            graphics::draw_frame(list, frame, frame_radius, t.border, colors.frame_border);
         }
 
         // grab竖条 贴满内高
         const Rect grab = grab_rect();
         const BoxStyle grab_style = visual_style(StyleRole::Accent, input.state(input.dragging));
-        graphics::append_rounded_rect(list, {grab.pos.x, grab.pos.y, grab.size.x, grab.size.y},
+        graphics::draw_rounded_rect(list, {grab.pos.x, grab.pos.y, grab.size.x, grab.size.y},
                                       corner_radius(t.radius), grab_style.fill);
 
         // 数值 常显居中
@@ -97,7 +98,7 @@ public:
 
         // 拖动反馈 极细的强调色描边
         if (input.dragging && is_enabled() && t.border > 0.0f) {
-            graphics::append_rounded_ring(list, frame, frame_radius, t.border, t.accent);
+            graphics::draw_frame(list, frame, frame_radius, t.border, t.accent);
         }
 
         append_focus_ring(list, frame, frame_radius);

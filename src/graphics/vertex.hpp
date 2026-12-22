@@ -25,6 +25,13 @@ enum class VertexKind : std::uint32_t
     Triangle = 7,
 };
 
+// 高位标记：同一几何类型走 Crisp 二值覆盖而非 Smooth SDF AA
+inline constexpr std::uint32_t kVertexKindCrispBit = 0x100u;
+inline constexpr std::uint32_t crisp_kind(VertexKind base)
+{
+    return static_cast<std::uint32_t>(base) | kVertexKindCrispBit;
+}
+
 struct Vertex
 {
     glm::vec2 pos;

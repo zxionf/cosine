@@ -1,11 +1,12 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/node.hpp"
 #include "events/event.hpp"
-#include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
@@ -75,9 +76,9 @@ public:
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
         const BoxStyle style = visual_style(StyleRole::Input, state);
         const float radius = corner_radius(style.radius);
-        graphics::append_rounded_rect(list, bounds, radius, style.fill);
+        graphics::draw_rounded_rect(list, bounds, radius, style.fill);
         if (style.border_width > 0.0f) {
-            graphics::append_rounded_ring(list, bounds, radius, style.border_width, style.border);
+            graphics::draw_frame(list, bounds, radius, style.border_width, style.border);
         }
 
         auto* atlas = font_atlas();

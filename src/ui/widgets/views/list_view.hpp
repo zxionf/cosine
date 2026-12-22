@@ -1,7 +1,8 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "events/event.hpp"
-#include "graphics/shapes/box.hpp"
 #include "ui/layout/scroll_state.hpp"
 #include "ui/scroll/scroll_bar.hpp"
 #include "ui/scroll/scroll_bar_style.hpp"
@@ -299,7 +300,7 @@ protected:
         const BoxStyle track_style = t.style(
             StyleRole::Track,
             scrollbar_hovered_ ? ControlState::Hovered : ControlState::Normal);
-        graphics::append_rounded_rect(list, {geometry.track.pos.x, geometry.track.pos.y,
+        graphics::draw_rounded_rect(list, {geometry.track.pos.x, geometry.track.pos.y,
                                              geometry.track.size.x, geometry.track.size.y},
                                       bar_radius, track_style.fill);
 
@@ -307,7 +308,7 @@ protected:
             StyleRole::Thumb,
             drag_.active() ? ControlState::Pressed
                            : (scrollbar_hovered_ ? ControlState::Hovered : ControlState::Normal));
-        graphics::append_rounded_rect(list, {geometry.thumb.pos.x, geometry.thumb.pos.y,
+        graphics::draw_rounded_rect(list, {geometry.thumb.pos.x, geometry.thumb.pos.y,
                                              geometry.thumb.size.x, geometry.thumb.size.y},
                                       bar_radius, thumb_style.fill);
     }

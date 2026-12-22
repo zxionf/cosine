@@ -1,10 +1,11 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/system/uicontext.hpp"
 #include "ui/widgets/containers/vbox.hpp"
-#include "graphics/shapes/box.hpp"
 
 #include <string>
 
@@ -65,13 +66,13 @@ public:
             border = t.panel_border;
         }
 
-        graphics::append_rounded_rect(list, bounds, radius, fill);
+        graphics::draw_rounded_rect(list, bounds, radius, fill);
         if (style.border_width > 0.0f) {
-            graphics::append_rounded_ring(list, bounds, radius, style.border_width, border);
+            graphics::draw_frame(list, bounds, radius, style.border_width, border);
         }
 
         // 先仅用内阴影
-        //graphics::append_inset_shadow(list, bounds, radius, t.inset_shadow_size, t.inset_shadow);
+        //graphics::draw_inset_shadow(list, bounds, radius, t.inset_shadow_size, t.inset_shadow);
 
         list.push_clip(bounds);
         Vbox::paint(ctx);

@@ -1,6 +1,6 @@
+#include "graphics/shapes.hpp"
 #include "scene.hpp"
 
-#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -187,11 +187,9 @@ void SceneView::draw_labels(gfx::DrawList& list) const
 
         // 圆点钉在物体顶部 + 一行引线延伸到文字底部
         const float line_height = atlas_->line_height(kLabelSize);
-        gfx::Rectangle{top_screen.x - 1.5f, top_screen.y - 1.5f, 3.0f, 3.0f, dot_color}.append_to(
-            list);
-        gfx::Rectangle{top_screen.x - 0.5f, text_pos.y + line_height, 1.0f,
-                       top_screen.y - text_pos.y - line_height, dot_color}
-            .append_to(list);
+        gfx::draw_rect(list, {top_screen.x - 1.5f, top_screen.y - 1.5f, 3.0f, 3.0f}, dot_color);
+        gfx::draw_rect(list, {top_screen.x - 0.5f, text_pos.y + line_height, 1.0f,
+                       top_screen.y - text_pos.y - line_height}, dot_color);
         atlas_->append_text(list, text_pos.x, text_pos.y, kLabelSize, anchor_data.label,
                             text_color);
     }

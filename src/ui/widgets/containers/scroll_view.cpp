@@ -1,9 +1,8 @@
 #include "ui/widgets/containers/scroll_view.hpp"
+#include "graphics/shapes.hpp"
 
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/style.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -290,13 +289,13 @@ void ScrollView::paint(PaintContext& ctx) const
         const BoxStyle track_style = t.style(
             StyleRole::Track,
             scrollbar_hovered_ ? ControlState::Hovered : ControlState::Normal);
-        graphics::append_rounded_rect(list, {track.pos.x, track.pos.y, track.size.x, track.size.y},
+        graphics::draw_rounded_rect(list, {track.pos.x, track.pos.y, track.size.x, track.size.y},
                                       bar_radius, track_style.fill);
         const BoxStyle thumb_style = visual_style(
             StyleRole::Thumb,
             drag_.active() ? ControlState::Pressed
                            : (scrollbar_hovered_ ? ControlState::Hovered : ControlState::Normal));
-        graphics::append_rounded_rect(list, {thumb.pos.x, thumb.pos.y, thumb.size.x, thumb.size.y},
+        graphics::draw_rounded_rect(list, {thumb.pos.x, thumb.pos.y, thumb.size.x, thumb.size.y},
                                       bar_radius, thumb_style.fill);
         list.pop_clip();
     }

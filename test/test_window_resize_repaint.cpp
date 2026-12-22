@@ -10,7 +10,7 @@
 //      只要事件泵被驱动（WM_PAINT）就会重画一帧 → frame_count 递增
 #include "graphics/mesh.hpp"
 #include "graphics/scene3d.hpp"
-#include "graphics/shapes/rectangle.hpp"
+#include "graphics/shapes.hpp"
 #include "xel_application.hpp"
 
 #include <GLFW/glfw3.h>
@@ -36,7 +36,7 @@ struct Overlay final : graphics::Drawable
 {
     void append_to(graphics::DrawList& list) const override
     {
-        graphics::Rectangle{4.0f, 4.0f, 40.0f, 40.0f, {0.2f, 0.9f, 0.4f, 1.0f}}.append_to(list);
+        graphics::draw_rect(list, {4.0f, 4.0f, 40.0f, 40.0f}, {0.2f, 0.9f, 0.4f, 1.0f});
     }
 };
 

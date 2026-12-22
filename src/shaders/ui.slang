@@ -104,15 +104,23 @@ float4 premultiply_coverage(float4 color, float coverage) {
 
 float cross2(float2 a, float2 b) { return a.x * b.y - a.y * b.x; }
 
+float coverage_for(float d, bool crisp) {
+    if (crisp) return d <= 0.0 ? 1.0 : 0.0;
+    const float width = max(fwidth(d), 0.5 * pc.inv_pixel_scale);
+    return saturate(0.5 - d / width);
+}
+
 [shader("fragment")]
 float4 fragMain(VSOutput vertIn) : SV_TARGET {
-    if (vertIn.fragKind == 0u) {
+    const uint shapeKind = vertIn.fragKind & 0xFFu;
+    const bool crisp = (vertIn.fragKind & 0x100u) != 0u;
+    if (shapeKind == 0u) {
         float4 color = vertIn.fragColor * sample_texture(pc.textureIndex, vertIn.fragTexCoord);
         return apply_clip(color, vertIn);
     }
 
     // MTSDF 图集：RGB 是 MSDF（保尖角） A 是真 SDF（像素单位 用于描边/发光）
-    if (vertIn.fragKind == 3u) {
+    if (shapeKind == 3u) {
         float4 tex = sample_texture(pc.textureIndex, vertIn.fragTexCoord);
 
         // 填充：三通道取中位数重建距离 0.5 = 边界
@@ -136,15 +144,14 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
 
     // 解析形状：uv 是局部坐标（像素） half/radius/thickness 来自顶点
     float2 p = vertIn.fragTexCoord;
-    if (vertIn.fragKind == 4u) {
+    if (shapeKind == 4u) {
         // 胶囊/圆帽线段：fragHalf.x = 线段半长 fragExtra.x = 半径
         const float2 q = abs(p) - float2(vertIn.fragHalf.x, 0.0);
         const float d = length(max(q, 0.0)) - vertIn.fragExtra.x;
-        const float width = max(fwidth(d), 0.5 * pc.inv_pixel_scale);
-        const float coverage = saturate(0.5 - d / width);
+        const float coverage = coverage_for(d, crisp);
         return apply_clip(premultiply_coverage(vertIn.fragColor, coverage), vertIn);
     }
-        if (vertIn.fragKind == 5u) {
+    if (shapeKind == 5u) {
         // 椭圆/椭圆环：fragHalf=(rx,ry) fragExtra.y=环厚度(0=实心)
         const float2 p = vertIn.fragTexCoord;
         const float2 r = max(vertIn.fragHalf, float2(0.001, 0.001));
@@ -165,11 +172,10 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
             const float di = ik0 * (ik0 - 1.0) / max(ik1, 1.0e-6);
             d = max(d, -di);
         }
-        const float width = max(fwidth(d), 0.5 * pc.inv_pixel_scale);
-        const float coverage = saturate(0.5 - d / width);
+        const float coverage = coverage_for(d, crisp);
         return apply_clip(premultiply_coverage(vertIn.fragColor, coverage), vertIn);
     }
-    if (vertIn.fragKind == 6u) {
+    if (shapeKind == 6u) {
         // 圆弧：fragHalf=(半径,厚度) fragExtra=(起始角,终止角)
         const float2 p = vertIn.fragTexCoord;
         const float radius = max(vertIn.fragHalf.x, 0.001);
@@ -189,12 +195,11 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
                                       : -min(dangle - span, two_pi - dangle) * len;
             d = max(d, -angular);
         }
-        const float width = max(fwidth(d), 0.5 * pc.inv_pixel_scale);
-        const float coverage = saturate(0.5 - d / width);
+        const float coverage = coverage_for(d, crisp);
         return apply_clip(premultiply_coverage(vertIn.fragColor, coverage), vertIn);
     }
 
-        if (vertIn.fragKind == 7u) {
+        if (shapeKind == 7u) {
         // 三角形 SDF：uv 是相对顶点 A 的局部坐标 half=B-A extra=C-A
         const float2 p = vertIn.fragTexCoord;
         const float2 b = vertIn.fragHalf;
@@ -211,13 +216,12 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
             e2 = -e2;
         }
         const float d = -min(e0, min(e1, e2));
-        const float width = max(fwidth(d), 0.5 * pc.inv_pixel_scale);
-        const float coverage = saturate(0.5 - d / width);
+        const float coverage = coverage_for(d, crisp);
         return apply_clip(premultiply_coverage(vertIn.fragColor, coverage), vertIn);
     }
 
     float d = sd_rounded_box(p, vertIn.fragHalf, vertIn.fragExtra.x);
-    if (vertIn.fragKind == 2u) {
+    if (shapeKind == 2u) {
         float thickness = max(vertIn.fragExtra.y, 0.0);
         float2 inner_half = vertIn.fragHalf - thickness;
         float inner_radius = max(vertIn.fragExtra.x - thickness, 0.0);
@@ -225,7 +229,6 @@ float4 fragMain(VSOutput vertIn) : SV_TARGET {
         d = max(d, -inner);
     }
 
-    float width = max(fwidth(d), 0.5 * pc.inv_pixel_scale);
-    float coverage = saturate(0.5 - d / width);
+    float coverage = coverage_for(d, crisp);
     return apply_clip(premultiply_coverage(vertIn.fragColor, coverage), vertIn);
 }

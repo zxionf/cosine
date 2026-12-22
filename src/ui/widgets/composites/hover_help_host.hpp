@@ -77,9 +77,9 @@ public:
         const BoxStyle style = ui_theme().style(StyleRole::Tooltip, ControlState::Normal);
         const float radius = corner_radius(style.radius);
 
-        graphics::append_rounded_rect(list, rect, radius, style.fill);
+        graphics::draw_rounded_rect(list, rect, radius, style.fill);
         if (style.border_width > 0.0f) {
-            graphics::append_rounded_ring(list, rect, radius, style.border_width, style.border);
+            graphics::draw_frame(list, rect, radius, style.border_width, style.border);
         }
 
         list.push_clip(rect);

@@ -2,8 +2,7 @@
 
 #include "font_atlas.hpp"
 #include "core/utf8.hpp"
-#include "graphics/shapes/rectangle.hpp"
-#include "graphics/shapes/line.hpp"
+#include "graphics/shapes.hpp"
 
 #include <algorithm>
 #include <string_view>
@@ -30,16 +29,21 @@ namespace detail
 inline void append_outline(DrawList& list, float x, float y, float w, float h,
                            glm::vec4 color, float t)
 {
-    Rectangle top{x, y, w, t, color};
-    Rectangle bottom{x, y + std::max(0.0f, h - t), w, t, color};
-    Rectangle left{x, y, t, h, color};
-    Rectangle right{x + std::max(0.0f, w - t), y, t, h, color};
-    top.append_to(list);
-    bottom.append_to(list);
-    left.append_to(list);
-    right.append_to(list);
+    draw_rect(list, {x, y, w, t}, color);
+    draw_rect(list, {x, y + std::max(0.0f, h - t), w, t}, color);
+    draw_rect(list, {x, y, t, h}, color);
+    draw_rect(list, {x + std::max(0.0f, w - t), y, t, h}, color);
 }
 } // namespace detail
+
+inline void append_debug_line(DrawList& list, glm::vec2 a, glm::vec2 b, glm::vec4 color, float thickness)
+{
+    ShapeStyle style = smooth_style();
+    style.stroke = color;
+    style.stroke_width = thickness;
+    style.cap = LineCap::Butt;
+    draw_line(list, a, b, style);
+}
 
 inline void append_text_debug(DrawList& list, FontAtlas& atlas,
                               float x, float y, float size,
@@ -66,9 +70,8 @@ inline void append_text_debug(DrawList& list, FontAtlas& atlas,
                                    atlas.line_height(size), options.color, t);
         }
         if (options.baseline) {
-            Line line{line_begin_x, pen_y + ascent, std::max(line_extent_x, pen_x),
-                      pen_y + ascent, t, options.color};
-            line.append_to(list);
+            append_debug_line(list, {line_begin_x, pen_y + ascent},
+                                {std::max(line_extent_x, pen_x), pen_y + ascent}, options.color, t);
         }
     };
 
@@ -114,9 +117,8 @@ inline void append_text_debug(DrawList& list, FontAtlas& atlas,
 
         if (options.advance) {
             const float baseline_y = pen_y + ascent;
-            Line tick{pen_x, baseline_y - size * 0.15f, pen_x, baseline_y + size * 0.85f,
-                      t, options.color};
-            tick.append_to(list);
+            append_debug_line(list, {pen_x, baseline_y - size * 0.15f},
+                                    {pen_x, baseline_y + size * 0.85f}, options.color, t);
         }
 
         pen_x += advance;
@@ -125,9 +127,8 @@ inline void append_text_debug(DrawList& list, FontAtlas& atlas,
 
     flush_line();
     if (options.advance) {
-        Line tick{pen_x, pen_y + ascent - size * 0.15f, pen_x, pen_y + ascent + size * 0.85f,
-                  t, options.color};
-        tick.append_to(list);
+        append_debug_line(list, {pen_x, pen_y + ascent - size * 0.15f},
+                              {pen_x, pen_y + ascent + size * 0.85f}, options.color, t);
     }
 }
 } // namespace xel::graphics

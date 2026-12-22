@@ -1,7 +1,7 @@
 #include "studio_scene.hpp"
+#include "graphics/shapes.hpp"
 
 #include "graphics/color.hpp"
-#include "graphics/shapes/line.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -207,27 +207,21 @@ void StudioScene::append_to(xel::graphics::DrawList& list) const
         const glm::vec2 a = world_to_screen(selection_pos_);
         const glm::vec2 b = world_to_screen(selection_pos_ + selection_size_);
         const glm::vec4 color{1.0f, 0.82f, 0.25f, 1.0f};
-        const xel::graphics::Line top{a.x, a.y, b.x, a.y, 2.0f, color};
-        const xel::graphics::Line bottom{a.x, b.y, b.x, b.y, 2.0f, color};
-        const xel::graphics::Line left{a.x, a.y, a.x, b.y, 2.0f, color};
-        const xel::graphics::Line right{b.x, a.y, b.x, b.y, 2.0f, color};
-        top.append_to(list);
-        bottom.append_to(list);
-        left.append_to(list);
-        right.append_to(list);
+xel::graphics::ShapeStyle style = xel::graphics::pixel_style();
+        style.stroke = color;
+        style.stroke_width = 2.0f;
+        style.stroke_align = xel::graphics::StrokeAlign::Center;
+        xel::graphics::draw_frame(list, {a.x, a.y, b.x - a.x, b.y - a.y}, 0.0f, style);
     }
     if (brush_visible_) {
         const glm::vec2 a = world_to_screen(brush_pos_);
         const glm::vec2 b = world_to_screen(brush_pos_ + brush_size_);
         const glm::vec4 color{0.5f, 0.9f, 1.0f, 0.9f};
-        const xel::graphics::Line top{a.x, a.y, b.x, a.y, 1.5f, color};
-        const xel::graphics::Line bottom{a.x, b.y, b.x, b.y, 1.5f, color};
-        const xel::graphics::Line left{a.x, a.y, a.x, b.y, 1.5f, color};
-        const xel::graphics::Line right{b.x, a.y, b.x, b.y, 1.5f, color};
-        top.append_to(list);
-        bottom.append_to(list);
-        left.append_to(list);
-        right.append_to(list);
+xel::graphics::ShapeStyle style = xel::graphics::pixel_style();
+        style.stroke = color;
+        style.stroke_width = 1.5f;
+        style.stroke_align = xel::graphics::StrokeAlign::Center;
+        xel::graphics::draw_frame(list, {a.x, a.y, b.x - a.x, b.y - a.y}, 0.0f, style);
     }
     if (!config_.hud) return;
     draw_hud(list);

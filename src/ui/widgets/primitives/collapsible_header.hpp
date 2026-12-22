@@ -1,8 +1,9 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/geom/layout_metrics.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/rectangle.hpp"
 #include "ui/paint/glyphs.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/node.hpp"
@@ -73,8 +74,7 @@ public:
         graphics::DrawList& list = ctx.list;
         const auto& t = ui_theme();
         const float hh = height();
-        graphics::Rectangle{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, hh, t.panel_bg}
-            .append_to(list);
+        graphics::draw_rect(list, {bounds_.pos.x, bounds_.pos.y, bounds_.size.x, hh}, t.panel_bg);
 
         // 展开朝下 收起朝右 与 Window / TreeView 共用同一 45° 绘制
         const float cy = bounds_.pos.y + hh * 0.5f;

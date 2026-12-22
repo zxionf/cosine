@@ -1,9 +1,10 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/node.hpp"
 #include "ui/style/style.hpp"
 
-#include "graphics/shapes/box.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -37,7 +38,7 @@ public:
         const BoxStyle style = ctx.theme.tone_style(*tone_, ToneEmphasis::Solid,
                                                     ControlState::Normal);
         const float radius = size_ * 0.5f;
-        graphics::append_rounded_rect(ctx.list,
+        graphics::draw_rounded_rect(ctx.list,
                                       {bounds_.pos.x, bounds_.pos.y, size_, size_},
                                       radius, style.fill);
     }

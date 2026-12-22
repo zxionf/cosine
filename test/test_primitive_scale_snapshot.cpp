@@ -4,8 +4,7 @@
 #include "platform/png_writer.hpp"
 #include "graphics/mesh.hpp"
 #include "graphics/scene3d.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/primitive.hpp"
+#include "graphics/shapes.hpp"
 #include "xel_application.hpp"
 
 #include <cstdint>
@@ -20,7 +19,7 @@ namespace gfx = xel::graphics;
 constexpr uint32_t kTargetWidth = 640;
 constexpr uint32_t kTargetHeight = 360;
 constexpr float kScales[] = {0.75f, 1.0f, 1.5f, 2.0f, 4.0f};
-constexpr uint32_t kBaselines[] = {0xa7a30e84, 0xb4036404, 0xd3a651f4, 0xc7eb7e19, 0xa536176b};
+constexpr uint32_t kBaselines[] = {0x43a42489, 0x2bef2c40, 0xd919ff2c, 0xaba304a1, 0x6708948f};
 
 uint32_t fnv1a(const unsigned char* data, std::size_t n)
 {
@@ -88,7 +87,7 @@ public:
         crisp_card.style.stroke = accent_crisp;
         crisp_card.style.stroke_width = 1.25f;
         crisp_card.style.raster = gfx::RasterMode::Crisp;
-        crisp_card.style.width_mode = gfx::WidthScaleMode::Quantized;
+        crisp_card.style.width_mode = gfx::WidthMode::Quantized;
         crisp_card.style.snap_physical = true;
         gfx::draw_primitive(list, crisp_card);
         gfx::Primitive crisp_line;
@@ -112,7 +111,7 @@ public:
         smooth_card.style.stroke = accent_smooth;
         smooth_card.style.stroke_width = 1.25f;
         smooth_card.style.raster = gfx::RasterMode::Smooth;
-        smooth_card.style.width_mode = gfx::WidthScaleMode::Continuous;
+        smooth_card.style.width_mode = gfx::WidthMode::Continuous;
         smooth_card.style.min_physical_px = 0.75f;
         smooth_card.style.snap_physical = false;
         gfx::draw_primitive(list, smooth_card);
@@ -145,7 +144,7 @@ public:
         fixed_card.style.stroke = accent_fixed;
         fixed_card.style.stroke_width = 1.25f;
         fixed_card.style.raster = gfx::RasterMode::Crisp;
-        fixed_card.style.width_mode = gfx::WidthScaleMode::FixedPhysical;
+        fixed_card.style.width_mode = gfx::WidthMode::FixedPhysical;
         fixed_card.style.fixed_physical_px = 1.0f;
         fixed_card.style.snap_physical = true;
         gfx::draw_primitive(list, fixed_card);

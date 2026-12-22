@@ -1,12 +1,12 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/triangle.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -81,10 +81,8 @@ public:
             // 过渡按角色分槽 因此可以再请求 Accent（不会污染 label 的 Control 过渡）
             const BoxStyle accent = visual_style(StyleRole::Accent, input.state());
             const glm::vec4 marker = accent.fill;
-            graphics::Triangle upper{cx, cy - r, cx + r, cy, cx, cy + r, marker};
-            graphics::Triangle lower{cx, cy - r, cx - r, cy, cx, cy + r, marker};
-            upper.append_to(list);
-            lower.append_to(list);
+            graphics::draw_triangle(list, {cx, cy - r}, {cx + r, cy}, {cx, cy + r}, marker);
+            graphics::draw_triangle(list, {cx, cy - r}, {cx - r, cy}, {cx, cy + r}, marker);
         }
 
         if (auto* atlas = font_atlas()) {

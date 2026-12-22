@@ -1,7 +1,6 @@
 #pragma once
 
-#include "graphics/drawable.hpp"
-#include "graphics/shapes/line.hpp"
+#include "graphics/shapes.hpp"
 #include "ui/geom/rect.hpp"
 
 #include <algorithm>
@@ -19,12 +18,17 @@ inline void chevron(graphics::DrawList& list, Rect box, bool expanded, float thi
     const float arm = std::min(box.size.x, box.size.y) * 0.25f;
     const float half = arm * 0.5f;
 
+    graphics::ShapeStyle style = graphics::smooth_style();
+    style.stroke = color;
+    style.stroke_width = thickness;
+    style.cap = graphics::LineCap::Butt;
+    style.join = graphics::LineJoin::Miter;
     if (expanded) {
-        graphics::Line{cx - arm, cy - half, cx, cy + half, thickness, color}.append_to(list);
-        graphics::Line{cx, cy + half, cx + arm, cy - half, thickness, color}.append_to(list);
+        const glm::vec2 points[3] = {{cx - arm, cy - half}, {cx, cy + half}, {cx + arm, cy - half}};
+        graphics::draw_polyline(list, points, 3, style);
     } else {
-        graphics::Line{cx - half, cy - arm, cx + half, cy, thickness, color}.append_to(list);
-        graphics::Line{cx + half, cy, cx - half, cy + arm, thickness, color}.append_to(list);
+        const glm::vec2 points[3] = {{cx - half, cy - arm}, {cx + half, cy}, {cx - half, cy + arm}};
+        graphics::draw_polyline(list, points, 3, style);
     }
 }
 } // namespace xel::ui::paint

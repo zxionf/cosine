@@ -1,7 +1,6 @@
+#include "graphics/shapes.hpp"
 #include "cube.hpp"
 
-#include "graphics/shapes/line.hpp"
-#include "graphics/shapes/triangle.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -274,7 +273,11 @@ void CubeScene::draw_wireframe(graphics::DrawList& list,
         for (int k = 0; k < 4; ++k) {
             const glm::vec2& a = face.point[static_cast<std::size_t>(k)];
             const glm::vec2& b = face.point[static_cast<std::size_t>((k + 1) % 4)];
-            graphics::Line{a.x, a.y, b.x, b.y, 1.5f, {1.0f, 1.0f, 1.0f, 0.45f}}.append_to(list);
+            graphics::ShapeStyle edge_style = graphics::smooth_style();
+            edge_style.stroke = {1.0f, 1.0f, 1.0f, 0.45f};
+            edge_style.stroke_width = 1.5f;
+            edge_style.cap = graphics::LineCap::Butt;
+            graphics::draw_line(list, {a.x, a.y}, {b.x, b.y}, edge_style);
         }
     }
 }
@@ -321,8 +324,12 @@ void CubeScene::append_to(graphics::DrawList& list) const
             const glm::vec2& c = face.point[2];
             const glm::vec2& d = face.point[3];
             // 一个面拆两个三角形 顶点色相同所以不会看到接缝
-            graphics::Triangle{a.x, a.y, b.x, b.y, c.x, c.y, face.color}.append_to(list);
-            graphics::Triangle{a.x, a.y, c.x, c.y, d.x, d.y, face.color}.append_to(list);
+            graphics::ShapeStyle face_style = graphics::smooth_style();
+            face_style.fill = face.color;
+            face_style.stroke = {0.0f, 0.0f, 0.0f, 0.0f};
+            face_style.stroke_width = 0.0f;
+            graphics::draw_triangle(list, {a.x, a.y}, {b.x, b.y}, {c.x, c.y}, face_style);
+            graphics::draw_triangle(list, {a.x, a.y}, {c.x, c.y}, {d.x, d.y}, face_style);
         }
     }
 

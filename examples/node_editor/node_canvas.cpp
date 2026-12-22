@@ -1,7 +1,6 @@
+#include "graphics/shapes.hpp"
 #include "node_canvas.hpp"
 
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/line.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/uicontext.hpp"
@@ -100,7 +99,7 @@ void append_link_curve(graphics::DrawList& list, glm::vec2 from, glm::vec2 to, f
 void append_rect(graphics::DrawList& list, glm::vec2 pos, glm::vec2 size, glm::vec4 color)
 {
     if (size.x <= 0.0f || size.y <= 0.0f) return;
-    graphics::append_rounded_rect(list, {pos.x, pos.y, size.x, size.y}, 0.0f, color);
+    graphics::draw_rounded_rect(list, {pos.x, pos.y, size.x, size.y}, 0.0f, color);
 }
 } // namespace
 
@@ -391,17 +390,15 @@ void NodeCanvas::draw_grid(xel::graphics::DrawList& list, const xel::ui::Theme& 
         const float view_x = to_view({world_x, 0.0f}).x;
         // 每 5 格一根粗线 提供尺度感
         const bool coarse = std::fmod(std::fabs(world_x / step), 5.0f) < 0.5f;
-        graphics::Line{view_x, bounds_.pos.y, view_x, bounds_.pos.y + bounds_.size.y, 1.0f,
-                       coarse ? kGridCoarse : kGridFine}
-            .append_to(list);
+        graphics::draw_line(list, {view_x, bounds_.pos.y}, {view_x, bounds_.pos.y + bounds_.size.y},
+                               coarse ? kGridCoarse : kGridFine, 1.0f);
     }
     for (int i = 0; i < rows; ++i) {
         const float world_y = y0 + static_cast<float>(i) * step;
         const float view_y = to_view({0.0f, world_y}).y;
         const bool coarse = std::fmod(std::fabs(world_y / step), 5.0f) < 0.5f;
-        graphics::Line{bounds_.pos.x, view_y, bounds_.pos.x + bounds_.size.x, view_y, 1.0f,
-                       coarse ? kGridCoarse : kGridFine}
-            .append_to(list);
+        graphics::draw_line(list, {bounds_.pos.x, view_y}, {bounds_.pos.x + bounds_.size.x, view_y},
+                               coarse ? kGridCoarse : kGridFine, 1.0f);
     }
 }
 
@@ -424,16 +421,16 @@ void NodeCanvas::draw_node(xel::ui::PaintContext& ctx, const xnode::Node& node) 
     const float header = layout.header * scale_;
 
     // 主体
-    graphics::append_rounded_rect(list, {origin.x, origin.y, size.x, size.y}, radius,
+    graphics::draw_rounded_rect(list, {origin.x, origin.y, size.x, size.y}, radius,
                                   selected ? kNodeBodySelected : kNodeBody);
     // 标题条：先画「高 = header + radius」的圆角矩形 再用底色盖掉下面 radius 那一条
     // 这样上圆角跟主体一致 下边是平的
-    graphics::append_rounded_rect(list, {origin.x, origin.y, size.x, header + radius}, radius,
+    graphics::draw_rounded_rect(list, {origin.x, origin.y, size.x, header + radius}, radius,
                                   def.accent);
     append_rect(list, {origin.x, origin.y + header}, {size.x, radius},
                 selected ? kNodeBodySelected : kNodeBody);
     // 边框
-    graphics::append_rounded_ring(list, {origin.x, origin.y, size.x, size.y}, radius,
+    graphics::draw_frame(list, {origin.x, origin.y, size.x, size.y}, radius,
                                   std::max(1.0f, 1.2f * scale_),
                                   selected ? kNodeBorderSelected : kNodeBorder);
 
@@ -454,7 +451,7 @@ void NodeCanvas::draw_node(xel::ui::PaintContext& ctx, const xnode::Node& node) 
     for (std::size_t i = 0; i < layout.inputs.size(); ++i) {
         const glm::vec2 p{origin.x, first_row + static_cast<float>(i) * row_height};
         const SocketType type = def.inputs[i].type;
-        graphics::append_rounded_rect(list, {p.x - socket_radius, p.y - socket_radius,
+        graphics::draw_rounded_rect(list, {p.x - socket_radius, p.y - socket_radius,
                                              socket_radius * 2.0f, socket_radius * 2.0f},
                                       socket_radius, socket_color(type));
         if (ctx.atlas != nullptr && ctx.atlas->valid()) {
@@ -466,7 +463,7 @@ void NodeCanvas::draw_node(xel::ui::PaintContext& ctx, const xnode::Node& node) 
     for (std::size_t i = 0; i < layout.outputs.size(); ++i) {
         const glm::vec2 p{origin.x + size.x, first_row + static_cast<float>(i) * row_height};
         const SocketType type = def.outputs[i].type;
-        graphics::append_rounded_rect(list, {p.x - socket_radius, p.y - socket_radius,
+        graphics::draw_rounded_rect(list, {p.x - socket_radius, p.y - socket_radius,
                                              socket_radius * 2.0f, socket_radius * 2.0f},
                                       socket_radius, socket_color(type));
         if (ctx.atlas != nullptr && ctx.atlas->valid()) {
@@ -484,7 +481,7 @@ void NodeCanvas::draw_node(xel::ui::PaintContext& ctx, const xnode::Node& node) 
 
     if (node.kind == NodeKind::Rgb) {
         const glm::vec4 color = node.color;
-        graphics::append_rounded_rect(list, {origin.x + pad, extra_top, size.x - pad * 2.0f,
+        graphics::draw_rounded_rect(list, {origin.x + pad, extra_top, size.x - pad * 2.0f,
                                              std::max(6.0f, 18.0f * scale_)},
                                       3.0f * scale_, color);
     } else if (node.kind == NodeKind::Value) {
@@ -519,7 +516,7 @@ void NodeCanvas::draw_node(xel::ui::PaintContext& ctx, const xnode::Node& node) 
                             {cell + 0.5f, cell + 0.5f}, color);
             }
         }
-        graphics::append_rounded_ring(list,
+        graphics::draw_frame(list,
                                       {grid_origin.x, grid_origin.y, grid_size, grid_size}, 0.0f,
                                       1.0f, kNodeBorder);
     }
@@ -598,7 +595,7 @@ void NodeCanvas::paint(xel::ui::PaintContext& ctx) const
         const glm::vec2 min = glm::min(drag_start_view_, cursor_view_);
         const glm::vec2 max = glm::max(drag_start_view_, cursor_view_);
         append_rect(list, min, max - min, kBoxFill);
-        graphics::append_rounded_ring(list, {min.x, min.y, max.x - min.x, max.y - min.y}, 0.0f,
+        graphics::draw_frame(list, {min.x, min.y, max.x - min.x, max.y - min.y}, 0.0f,
                                       1.0f, kBoxBorder);
     }
 

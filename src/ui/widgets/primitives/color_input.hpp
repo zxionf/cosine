@@ -1,11 +1,12 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/node.hpp"
 #include "events/event.hpp"
-#include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
@@ -73,9 +74,9 @@ public:
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
         const BoxStyle style = visual_style(StyleRole::Input, state);
         const float radius = corner_radius(style.radius);
-        graphics::append_rounded_rect(list, bounds, radius, style.fill);
+        graphics::draw_rounded_rect(list, bounds, radius, style.fill);
         if (style.border_width > 0.0f) {
-            graphics::append_rounded_ring(list, bounds, radius, style.border_width, style.border);
+            graphics::draw_frame(list, bounds, radius, style.border_width, style.border);
         }
 
         const float pad = std::max(4.0f, t.padding * 0.5f);
@@ -93,9 +94,9 @@ public:
         for (std::size_t i = 0; i < palette_.size(); ++i) {
             const glm::vec4 rect = swatch_rect(i);
             const float swatch_radius = std::min(radius, rect.z * 0.5f);
-            graphics::append_rounded_rect(list, rect, swatch_radius, palette_[i]);
+            graphics::draw_rounded_rect(list, rect, swatch_radius, palette_[i]);
             if (same_color(palette_[i], color_)) {
-                graphics::append_rounded_ring(list, rect, swatch_radius, 2.0f,
+                graphics::draw_frame(list, rect, swatch_radius, 2.0f,
                                               input.enabled ? t.accent : t.text_disabled);
             }
         }

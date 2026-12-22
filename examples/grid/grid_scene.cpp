@@ -1,6 +1,6 @@
+#include "graphics/shapes.hpp"
 #include "grid_scene.hpp"
 
-#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>

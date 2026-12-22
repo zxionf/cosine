@@ -158,7 +158,7 @@ void test_unified_primitive_dispatch()
     rect.style.stroke = {1.0f, 1.0f, 1.0f, 1.0f};
     rect.style.stroke_width = 1.0f;
     rect.style.raster = graphics::RasterMode::Crisp;
-    rect.style.width_mode = graphics::WidthScaleMode::Quantized;
+    rect.style.width_mode = graphics::WidthMode::Quantized;
     rect.style.stroke_align = graphics::StrokeAlign::Outside;
     graphics::draw_primitive(crisp, rect);
     assert(!crisp.batches().empty());
@@ -173,7 +173,7 @@ void test_unified_primitive_dispatch()
     seg.a = {10.0f, 10.0f};
     seg.b = {60.0f, 30.0f};
     seg.style.raster = graphics::RasterMode::Smooth;
-    seg.style.width_mode = graphics::WidthScaleMode::Continuous;
+    seg.style.width_mode = graphics::WidthMode::Continuous;
     seg.style.min_physical_px = 0.75f;
     seg.style.stroke = {1.0f, 1.0f, 1.0f, 1.0f};
     seg.style.stroke_width = 2.0f;
@@ -203,7 +203,7 @@ void test_unified_primitive_dispatch()
     ellipse.rx = 16.0f;
     ellipse.ry = 8.0f;
     ellipse.style.raster = graphics::RasterMode::Smooth;
-    ellipse.style.width_mode = graphics::WidthScaleMode::Continuous;
+    ellipse.style.width_mode = graphics::WidthMode::Continuous;
     ellipse.style.snap_physical = false;
     ellipse.style.fill = {0.7f, 0.6f, 0.9f, 1.0f};
     ellipse.style.stroke = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -238,12 +238,12 @@ void test_unified_primitive_dispatch()
 
     // 宽度策略
     const auto l = make_list(1.5f);
-    graphics::PrimitiveStyle st;
-    st.width_mode = graphics::WidthScaleMode::Quantized;
+    graphics::ShapeStyle st;
+    st.width_mode = graphics::WidthMode::Quantized;
     assert(near(graphics::primitive_style_width(l, 1.0f, st) * 1.5f, 1.0f, 1e-3f));
-    st.width_mode = graphics::WidthScaleMode::FixedPhysical;
+    st.width_mode = graphics::WidthMode::FixedPhysical;
     assert(near(graphics::primitive_style_width(l, 4.0f, st) * 1.5f, 1.0f, 1e-3f));
-    st.width_mode = graphics::WidthScaleMode::Continuous;
+    st.width_mode = graphics::WidthMode::Continuous;
     st.min_physical_px = 0.75f;
     assert(near(graphics::primitive_style_width(l, 2.0f, st) * 1.5f, 3.0f, 1e-3f));
 }
@@ -265,27 +265,11 @@ void test_crisp_line_horizontal_and_polyline()
     graphics::append_crisp_polyline(plist, pts, 3, 1.0f, {1.0f, 1.0f, 1.0f, 0.5f});
     assert(!plist.batches().empty());
     const auto& pb = plist.batches().front();
-    assert(pb.vertices.size() >= 8);
-    for (std::size_t i = 0; i < pb.vertices.size(); ++i) {
-        const auto& v = pb.vertices[i];
-        assert(near(v.pos.x - std::round(v.pos.x), 0.0f, 1e-3f));
-        assert(near(v.pos.y - std::round(v.pos.y), 0.0f, 1e-3f));
+    // 每段一个 quad：2 段 = 8 顶点 与像素长度无关
+    assert(pb.vertices.size() == 8);
+    for (const auto& v : pb.vertices) {
+        assert(v.kind == graphics::crisp_kind(graphics::VertexKind::Rect));
         assert(near(v.color.a, 0.5f, 1e-3f));
-    }
-    std::vector<glm::vec4> rects;
-    for (std::size_t i = 0; i < pb.vertices.size(); i += 4) {
-        const glm::vec2 p0 = pb.vertices[i].pos;
-        const glm::vec2 p2 = pb.vertices[i + 2].pos;
-        rects.push_back({p0.x, p0.y, p2.x - p0.x, p2.y - p0.y});
-    }
-    for (std::size_t i = 0; i < rects.size(); ++i) {
-        for (std::size_t j = i + 1; j < rects.size(); ++j) {
-            const float ox = std::min(rects[i].x + rects[i].z, rects[j].x + rects[j].z) -
-                             std::max(rects[i].x, rects[j].x);
-            const float oy = std::min(rects[i].y + rects[i].w, rects[j].y + rects[j].w) -
-                             std::max(rects[i].y, rects[j].y);
-            assert(!(ox > 1e-3f && oy > 1e-3f));
-        }
     }
 }
 
@@ -295,19 +279,14 @@ void test_crisp_line_scaled_width()
     graphics::append_crisp_line(list15, {2.0f, 2.0f}, {6.0f, 2.0f}, 1.0f,
                                 {1.0f, 1.0f, 1.0f, 1.0f});
     const auto& b15 = list15.batches().front();
-    for (std::size_t i = 0; i < b15.vertices.size(); i += 4) {
-        const float h_px = (b15.vertices[i + 2].pos.y - b15.vertices[i].pos.y) * 1.5f;
-        assert(near(h_px, 1.0f, 1e-3f));
-    }
+    assert(b15.vertices.size() == 4);
+    assert(near(b15.vertices[0].half.y * 2.0f * 1.5f, 1.0f, 1e-3f));
     auto list2 = make_list(2.0f);
     graphics::append_crisp_line(list2, {2.0f, 2.0f}, {6.0f, 2.0f}, 1.0f,
                                 {1.0f, 1.0f, 1.0f, 1.0f});
     const auto& b2 = list2.batches().front();
-    assert(b2.vertices.size() / 4 == 2);
-    for (std::size_t i = 0; i < b2.vertices.size(); i += 4) {
-        const float h_px = (b2.vertices[i + 2].pos.y - b2.vertices[i].pos.y) * 2.0f;
-        assert(near(h_px, 1.0f, 1e-3f));
-    }
+    assert(b2.vertices.size() == 4);
+    assert(near(b2.vertices[0].half.y * 2.0f * 2.0f, 2.0f, 1e-3f));
 }
 
 void test_crisp_circle_and_arc()
@@ -660,51 +639,42 @@ void test_shared_boundaries_and_corners()
     }
 }
 
-void test_crisp_rasterization_cells()
+void test_crisp_gpu_submission_vertex_budget()
 {
-    std::vector<std::pair<int, int>> cells;
-    graphics::rasterize_crisp_segment(cells, 2, 0, 0, 3, 0);
-    assert(!cells.empty());
-    int row_min = 9999;
-    int row_max = -9999;
-    int count_minus = 0;
-    int count_zero = 0;
-    for (const auto& [x, y] : cells) {
-        (void)x;
-        row_min = std::min(row_min, y);
-        row_max = std::max(row_max, y);
-        if (y == -1) ++count_minus;
-        if (y == 0) ++count_zero;
+    // 高竖线仍然是 1 个 quad 4 顶点 顶点数与长度/像素数无关
+    auto vertical = make_list(1.0f);
+    graphics::append_crisp_line(vertical, {10.0f, 0.0f}, {10.0f, 2000.0f}, 1.0f,
+                                {1.0f, 1.0f, 1.0f, 1.0f});
+    assert(vertical.batches().front().vertices.size() == 4);
+    assert(vertical.batches().front().indices.size() == 6);
+    assert(vertical.batches().front().vertices[0].kind ==
+           graphics::crisp_kind(graphics::VertexKind::Rect));
+
+    // Crisp 大圆角矩形填充 + 边框：2 个 quad 共 8 顶点 不按面积扫描
+    auto rounded = make_list(2.0f);
+    graphics::Primitive rr;
+    rr.shape = graphics::PrimitiveShape::RoundedRect;
+    rr.rect = {0.0f, 0.0f, 1600.0f, 900.0f};
+    rr.radius = 64.0f;
+    rr.style.raster = graphics::RasterMode::Crisp;
+    rr.style.fill = {1.0f, 1.0f, 1.0f, 1.0f};
+    rr.style.stroke = {1.0f, 1.0f, 1.0f, 1.0f};
+    rr.style.stroke_width = 2.0f;
+    rr.style.snap_physical = false;
+    graphics::draw_primitive(rounded, rr);
+    std::size_t rv = 0;
+    for (const auto& batch : rounded.batches()) rv += batch.vertices.size();
+    assert(rv == 8);
+    for (const auto& batch : rounded.batches()) {
+        for (const auto& v : batch.vertices) {
+            assert((v.kind & graphics::kVertexKindCrispBit) != 0u);
+        }
     }
-    assert(row_max - row_min == 1);
-    assert(count_minus == count_zero && count_minus > 0);
 
-    auto list = make_list(1.0f);
-    std::vector<std::pair<int, int>> dup{{0, 0}, {0, 0}, {1, 0}, {0, 1}, {0, 1}, {1, 1}};
-    graphics::emit_crisp_cells(list, dup, {1.0f, 1.0f, 1.0f, 0.5f});
-    const auto& b = list.batches().front();
-    // 去重后每行一条水平带 共 2 条
-    assert(b.vertices.size() == 8);
-    assert(near(b.vertices[0].pos.x, 0.0f) && near(b.vertices[2].pos.x, 2.0f));
-    assert(near(b.vertices[2].pos.y - b.vertices[0].pos.y, 1.0f));
-    assert(near(b.vertices[4].pos.y, 1.0f));
-
+    // 圆盘同样一个 quad
     auto disk = make_list(1.0f);
     graphics::append_crisp_disk(disk, {20.0f, 20.0f}, 5.0f, {1.0f, 1.0f, 1.0f, 1.0f});
-    const auto& db = disk.batches().front();
-    assert(!db.vertices.empty() && db.vertices.size() % 4 == 0);
-    int last_y = -100000;
-    for (std::size_t i = 0; i < db.vertices.size(); i += 4) {
-        const auto& v0 = db.vertices[i];
-        const auto& v2 = db.vertices[i + 2];
-        assert(near(v0.pos.y, db.vertices[i + 1].pos.y));
-        assert(near(v2.pos.y, db.vertices[i + 3].pos.y));
-        assert(near(v2.pos.y - v0.pos.y, 1.0f));
-        assert(v2.pos.x > v0.pos.x);
-        assert(static_cast<int>(std::lround(v0.pos.y)) > last_y);
-        last_y = static_cast<int>(std::lround(v0.pos.y));
-        assert(near(v0.pos.x * 1.0f - std::round(v0.pos.x), 0.0f, 1e-3f));
-    }
+    assert(disk.batches().front().vertices.size() == 4);
 }
 
 void test_sdf_clamp_and_corner_math()
@@ -781,7 +751,7 @@ int main()
     test_rounded_clip_stack();
     test_texture_usage_and_image_primitive();
     test_shared_boundaries_and_corners();
-    test_crisp_rasterization_cells();
+    test_crisp_gpu_submission_vertex_budget();
     test_sdf_clamp_and_corner_math();
     test_pixel_clip_matches_rect();
     std::printf("graphics primitive policy tests passed\n");

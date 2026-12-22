@@ -1,9 +1,7 @@
 #include "scene_view.hpp"
 
 #include "graphics/drawable.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/rectangle.hpp"
-#include "graphics/shapes/sprite.hpp"
+#include "graphics/shapes.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/paint/paint_context.hpp"
 #include "ui/style/theme.hpp"
@@ -298,11 +296,10 @@ void SceneView::draw_node(graphics::DrawList& list, scene::NodeId id, const Worl
             const glm::vec2 size = node->size * world.scale * scale;
             if (node->ellipse) {
                 // 椭圆暂不参与旋转（M6.2 只保证矩形）
-                graphics::append_rounded_rect(list, {screen.x, screen.y, size.x, size.y},
+                graphics::draw_rounded_rect(list, {screen.x, screen.y, size.x, size.y},
                                               std::min(size.x, size.y) * 0.5f, node->color);
             } else if (std::fabs(world.rotation) < 1.0e-4f) {
-                graphics::Rectangle{screen.x, screen.y, size.x, size.y, node->color}
-                    .append_to(list);
+                graphics::draw_rect(list, {screen.x, screen.y, size.x, size.y}, node->color);
             } else {
                 append_rotated_rect(list, screen, size, world.rotation, node->color);
             }
@@ -324,8 +321,7 @@ void SceneView::draw_node(graphics::DrawList& list, scene::NodeId id, const Worl
                 if (rotated) {
                     append_rotated_rect(list, screen, size, world.rotation, node->color);
                 } else {
-                    graphics::Rectangle{screen.x, screen.y, size.x, size.y, node->color}
-                        .append_to(list);
+                    graphics::draw_rect(list, {screen.x, screen.y, size.x, size.y}, node->color);
                 }
                 break;
             }
@@ -336,8 +332,8 @@ void SceneView::draw_node(graphics::DrawList& list, scene::NodeId id, const Worl
             if (rotated) {
                 append_rotated_quad(list, screen, size, world.rotation, node->color, texture, uv);
             } else {
-                graphics::Sprite{screen.x, screen.y, size.x, size.y, texture, node->color, uv}
-                    .append_to(list);
+                graphics::draw_sprite(list, texture, {screen.x, screen.y, size.x, size.y}, node->color, uv,
+                                 graphics::TextureUsage::Picture);
             }
             break;
         }
@@ -360,13 +356,11 @@ void SceneView::paint(PaintContext& ctx) const
 
     // letterbox 与画布
     const glm::vec4 letterbox = letterbox_.a > 0.0f ? letterbox_ : theme.window_bg;
-    graphics::Rectangle{view.pos.x, view.pos.y, view.size.x, view.size.y, letterbox}
-        .append_to(list);
+    graphics::draw_rect(list, {view.pos.x, view.pos.y, view.size.x, view.size.y}, letterbox);
 
     const Rect canvas = canvas_rect();
     if (background_.a > 0.0f) {
-        graphics::Rectangle{canvas.pos.x, canvas.pos.y, canvas.size.x, canvas.size.y, background_}
-            .append_to(list);
+        graphics::draw_rect(list, {canvas.pos.x, canvas.pos.y, canvas.size.x, canvas.size.y}, background_);
     }
 
     const float scale = zoom();
@@ -376,10 +370,10 @@ void SceneView::paint(PaintContext& ctx) const
         const glm::vec4 color{theme.panel_border.r, theme.panel_border.g, theme.panel_border.b, 0.35f};
         list.push_clip({canvas.pos.x, canvas.pos.y, canvas.size.x, canvas.size.y});
         for (float x = canvas.pos.x; x <= canvas.pos.x + canvas.size.x + 0.5f; x += step) {
-            graphics::Rectangle{x, canvas.pos.y, 1.0f, canvas.size.y, color}.append_to(list);
+            graphics::draw_rect(list, {x, canvas.pos.y, 1.0f, canvas.size.y}, color);
         }
         for (float y = canvas.pos.y; y <= canvas.pos.y + canvas.size.y + 0.5f; y += step) {
-            graphics::Rectangle{canvas.pos.x, y, canvas.size.x, 1.0f, color}.append_to(list);
+            graphics::draw_rect(list, {canvas.pos.x, y, canvas.size.x, 1.0f}, color);
         }
         list.pop_clip();
     }
@@ -394,24 +388,18 @@ void SceneView::paint(PaintContext& ctx) const
         const glm::vec4 color{theme.accent.r, theme.accent.g, theme.accent.b, 0.5f};
         const Rect safe{{canvas.pos.x + mx, canvas.pos.y + my},
                         {canvas.size.x - mx * 2.0f, canvas.size.y - my * 2.0f}};
-        graphics::Rectangle{safe.pos.x, safe.pos.y, safe.size.x, 1.0f, color}.append_to(list);
-        graphics::Rectangle{safe.pos.x, safe.pos.y + safe.size.y - 1.0f, safe.size.x, 1.0f, color}
-            .append_to(list);
-        graphics::Rectangle{safe.pos.x, safe.pos.y, 1.0f, safe.size.y, color}.append_to(list);
-        graphics::Rectangle{safe.pos.x + safe.size.x - 1.0f, safe.pos.y, 1.0f, safe.size.y, color}
-            .append_to(list);
+        graphics::draw_rect(list, {safe.pos.x, safe.pos.y, safe.size.x, 1.0f}, color);
+        graphics::draw_rect(list, {safe.pos.x, safe.pos.y + safe.size.y - 1.0f, safe.size.x, 1.0f}, color);
+        graphics::draw_rect(list, {safe.pos.x, safe.pos.y, 1.0f, safe.size.y}, color);
+        graphics::draw_rect(list, {safe.pos.x + safe.size.x - 1.0f, safe.pos.y, 1.0f, safe.size.y}, color);
     }
 
     // 画布边框
     const glm::vec4 border{theme.panel_border.r, theme.panel_border.g, theme.panel_border.b, 0.8f};
-    graphics::Rectangle{canvas.pos.x, canvas.pos.y, canvas.size.x, 1.0f, border}.append_to(list);
-    graphics::Rectangle{canvas.pos.x, canvas.pos.y + canvas.size.y - 1.0f, canvas.size.x, 1.0f,
-                        border}
-        .append_to(list);
-    graphics::Rectangle{canvas.pos.x, canvas.pos.y, 1.0f, canvas.size.y, border}.append_to(list);
-    graphics::Rectangle{canvas.pos.x + canvas.size.x - 1.0f, canvas.pos.y, 1.0f, canvas.size.y,
-                        border}
-        .append_to(list);
+    graphics::draw_rect(list, {canvas.pos.x, canvas.pos.y, canvas.size.x, 1.0f}, border);
+    graphics::draw_rect(list, {canvas.pos.x, canvas.pos.y + canvas.size.y - 1.0f, canvas.size.x, 1.0f}, border);
+    graphics::draw_rect(list, {canvas.pos.x, canvas.pos.y, 1.0f, canvas.size.y}, border);
+    graphics::draw_rect(list, {canvas.pos.x + canvas.size.x - 1.0f, canvas.pos.y, 1.0f, canvas.size.y}, border);
 
     // 选区轮廓
     if (selection_ != scene::kInvalidNode) {
@@ -420,13 +408,10 @@ void SceneView::paint(PaintContext& ctx) const
             const glm::vec2 top_left = scene_to_view(world.pos);
             const glm::vec2 size = world.size * scale;
             const glm::vec4 color = theme.accent;
-            graphics::Rectangle{top_left.x - 1.0f, top_left.y - 1.0f, size.x + 2.0f, 1.0f, color}
-                .append_to(list);
-            graphics::Rectangle{top_left.x - 1.0f, top_left.y + size.y, size.x + 2.0f, 1.0f, color}
-                .append_to(list);
-            graphics::Rectangle{top_left.x - 1.0f, top_left.y, 1.0f, size.y, color}.append_to(list);
-            graphics::Rectangle{top_left.x + size.x, top_left.y, 1.0f, size.y, color}
-                .append_to(list);
+            graphics::draw_rect(list, {top_left.x - 1.0f, top_left.y - 1.0f, size.x + 2.0f, 1.0f}, color);
+            graphics::draw_rect(list, {top_left.x - 1.0f, top_left.y + size.y, size.x + 2.0f, 1.0f}, color);
+            graphics::draw_rect(list, {top_left.x - 1.0f, top_left.y, 1.0f, size.y}, color);
+            graphics::draw_rect(list, {top_left.x + size.x, top_left.y, 1.0f, size.y}, color);
         }
     }
 

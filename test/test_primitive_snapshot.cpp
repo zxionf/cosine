@@ -1,8 +1,7 @@
 // primitive_demo 图元像素对齐渲染快照安全网
 // 固定 640x360 离屏渲染 Crisp / Smooth / FixedPhysical 图元 输出 FNV-1a 哈希
 // 基线环境敏感（同 GPU/驱动/字体）；无 Vulkan 时 skip
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/primitive.hpp"
+#include "graphics/shapes.hpp"
 #include "ui/node.hpp"
 #include "ui/paint/paint_context.hpp"
 #include "xel_application.hpp"
@@ -16,7 +15,7 @@ namespace
 using namespace xel;
 namespace gfx = xel::graphics;
 
-constexpr uint32_t kBaselineHash = 0xffbe0b52; // 首次运行记录
+constexpr uint32_t kBaselineHash = 0x01534afe; // 首次运行记录
 
 uint32_t fnv1a(const unsigned char* data, std::size_t n)
 {
@@ -37,7 +36,7 @@ public:
     void paint(ui::PaintContext& ctx) const override
     {
         gfx::DrawList& list = ctx.list;
-        gfx::append_rounded_rect(list, {0, 0, bounds_.size.x, bounds_.size.y}, 0.0f,
+        gfx::draw_rounded_rect(list, {0, 0, bounds_.size.x, bounds_.size.y}, 0.0f,
                                  {0.065f, 0.075f, 0.10f, 1.0f});
         gfx::push_pixel_clip(list, {0.0f, 0.0f, bounds_.size.x, bounds_.size.y});
 
@@ -93,6 +92,47 @@ public:
         list.pop_clip();
 
         list.pop_clip();
+
+        // Crisp GPU 二值覆盖路径：斜线 圆 环 圆角矩形 三角形 顶点数恒定
+        gfx::ShapeStyle crisp_style = gfx::pixel_style();
+        crisp_style.snap_physical = false;
+        crisp_style.stroke = {0.45f, 0.90f, 1.0f, 1.0f};
+        crisp_style.stroke_width = 2.0f;
+        gfx::Primitive crisp_line;
+        crisp_line.shape = gfx::PrimitiveShape::Segment;
+        crisp_line.a = {380.0f, 220.0f};
+        crisp_line.b = {590.0f, 310.0f};
+        crisp_line.style = crisp_style;
+        gfx::draw_primitive(list, crisp_line);
+
+        gfx::Primitive crisp_circle;
+        crisp_circle.shape = gfx::PrimitiveShape::Circle;
+        crisp_circle.center = {420.0f, 290.0f};
+        crisp_circle.radius = 26.0f;
+        crisp_circle.style = crisp_style;
+        crisp_circle.style.fill = {1.0f, 0.55f, 0.35f, 0.9f};
+        crisp_circle.style.stroke = {0, 0, 0, 0};
+        crisp_circle.style.stroke_width = 0.0f;
+        gfx::draw_primitive(list, crisp_circle);
+
+        gfx::Primitive crisp_rr;
+        crisp_rr.shape = gfx::PrimitiveShape::RoundedRect;
+        crisp_rr.rect = {470.0f, 235.0f, 90.0f, 60.0f};
+        crisp_rr.radius = 14.0f;
+        crisp_rr.style = crisp_style;
+        crisp_rr.style.fill = {0.25f, 0.45f, 0.35f, 0.85f};
+        gfx::draw_primitive(list, crisp_rr);
+
+        gfx::Primitive crisp_tri;
+        crisp_tri.shape = gfx::PrimitiveShape::Triangle;
+        crisp_tri.a = {540.0f, 320.0f};
+        crisp_tri.b = {610.0f, 320.0f};
+        crisp_tri.c = {575.0f, 270.0f};
+        crisp_tri.style = crisp_style;
+        crisp_tri.style.fill = {0.85f, 0.80f, 0.35f, 0.9f};
+        crisp_tri.style.stroke = {0, 0, 0, 0};
+        crisp_tri.style.stroke_width = 0.0f;
+        gfx::draw_primitive(list, crisp_tri);
     }
 };
 } // namespace

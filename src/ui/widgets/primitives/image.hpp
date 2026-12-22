@@ -1,11 +1,10 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/style/theme.hpp"
 #include "ui/node.hpp"
-#include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/line.hpp"
-#include "graphics/shapes/sprite.hpp"
 
 #include <algorithm>
 
@@ -141,16 +140,10 @@ private:
         const glm::vec4 bounds{rect.pos.x, rect.pos.y, rect.size.x, rect.size.y};
         const float w = t.border;
         const glm::vec4 border = t.panel_border;
-        graphics::Line top{bounds.x, bounds.y, bounds.x + bounds.z, bounds.y, w, border};
-        graphics::Line bottom{bounds.x, bounds.y + bounds.w, bounds.x + bounds.z,
-                              bounds.y + bounds.w, w, border};
-        graphics::Line left{bounds.x, bounds.y, bounds.x, bounds.y + bounds.w, w, border};
-        graphics::Line right{bounds.x + bounds.z, bounds.y, bounds.x + bounds.z,
-                             bounds.y + bounds.w, w, border};
-        top.append_to(list);
-        bottom.append_to(list);
-        left.append_to(list);
-        right.append_to(list);
+        graphics::draw_line(list, {bounds.x, bounds.y}, {bounds.x + bounds.z, bounds.y}, border, w);
+        graphics::draw_line(list, {bounds.x, bounds.y + bounds.w}, {bounds.x + bounds.z, bounds.y + bounds.w}, border, w);
+        graphics::draw_line(list, {bounds.x, bounds.y}, {bounds.x, bounds.y + bounds.w}, border, w);
+        graphics::draw_line(list, {bounds.x + bounds.z, bounds.y}, {bounds.x + bounds.z, bounds.y + bounds.w}, border, w);
     }
 
     void append_placeholder(graphics::DrawList& list, Rect rect) const
@@ -161,16 +154,14 @@ private:
 
         glm::vec4 bg = tint_ * t.accent;
         bg.a = 0.10f;
-        graphics::append_rounded_rect(list, bounds, radius, bg);
+        graphics::draw_rounded_rect(list, bounds, radius, bg);
         append_border(list, rect);
 
         const float w = t.border;
         glm::vec4 cross = t.panel_border;
         cross.a *= 0.6f;
-        graphics::Line diag_a{bounds.x, bounds.y, bounds.x + bounds.z, bounds.y + bounds.w, w, cross};
-        graphics::Line diag_b{bounds.x + bounds.z, bounds.y, bounds.x, bounds.y + bounds.w, w, cross};
-        diag_a.append_to(list);
-        diag_b.append_to(list);
+        graphics::draw_line(list, {bounds.x, bounds.y}, {bounds.x + bounds.z, bounds.y + bounds.w}, cross, w);
+        graphics::draw_line(list, {bounds.x + bounds.z, bounds.y}, {bounds.x, bounds.y + bounds.w}, cross, w);
 
         auto* atlas = font_atlas();
         if (atlas == nullptr) return;
@@ -195,7 +186,7 @@ private:
     {
         const glm::vec4 bounds{rect.pos.x, rect.pos.y, rect.size.x, rect.size.y};
         if (background_visible_) {
-            graphics::append_rounded_rect(list, bounds, 0.0f, background_);
+            graphics::draw_rounded_rect(list, bounds, 0.0f, background_);
         }
 
         // texture_id_ 就是纹理句柄（世代 + 槽号）；槽被回收后旧句柄由后端落到占位槽
@@ -204,9 +195,10 @@ private:
 
         // Cover 会超出 rect 统一用裁剪保证不溢出；Contain 的留白不绘制
         list.push_clip(bounds);
-        graphics::Sprite{placement.dst.pos.x, placement.dst.pos.y, placement.dst.size.x,
-                         placement.dst.size.y, texture_id_, tint_, placement.uv}
-            .append_to(list);
+        graphics::draw_sprite(list, texture_id_,
+                              {placement.dst.pos.x, placement.dst.pos.y, placement.dst.size.x,
+                               placement.dst.size.y},
+                              tint_, placement.uv, graphics::TextureUsage::Picture);
         list.pop_clip();
 
         if (border_visible_) append_border(list, rect);

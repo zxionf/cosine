@@ -1,11 +1,11 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/node.hpp"
-#include "graphics/shapes/box.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -85,9 +85,9 @@ public:
         const auto& t = ui_theme();
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
         const BoxStyle track = t.style(StyleRole::Track, ControlState::Normal);
-        graphics::append_rounded_rect(list, bounds, corner_radius(track.radius), track.fill);
+        graphics::draw_rounded_rect(list, bounds, corner_radius(track.radius), track.fill);
         if (track.border_width > 0.0f) {
-            graphics::append_rounded_ring(list, bounds, corner_radius(track.radius),
+            graphics::draw_frame(list, bounds, corner_radius(track.radius),
                                           track.border_width, track.border);
         }
 
@@ -103,9 +103,8 @@ public:
         const float step = tick_step();
         for (float seconds = 0.0f; seconds <= duration_ + 1.0e-4f; seconds += step) {
             const float x = x_at_time(seconds);
-            graphics::Rectangle{x, bounds_.pos.y + bounds_.size.y - kTickHeight, 1.0f, kTickHeight,
-                                track.border}
-                .append_to(list);
+            graphics::draw_rect(list, {x, bounds_.pos.y + bounds_.size.y - kTickHeight, 1.0f, kTickHeight},
+                            track.border);
 
             // 与右侧时间文本重叠的刻度文字不画（刻度线照旧） 否则叠成一团
             if (atlas == nullptr || x + 4.0f + label_w > label_left - 8.0f) continue;
@@ -114,15 +113,14 @@ public:
         }
 
         const float head = x_at_time(time_);
-        graphics::Rectangle{head - 1.0f, bounds_.pos.y, 2.0f, bounds_.size.y, t.accent}
-            .append_to(list);
+        graphics::draw_rect(list, {head - 1.0f, bounds_.pos.y, 2.0f, bounds_.size.y}, t.accent);
 
         // 当前时间 / 总时长：右侧带底色的标签 遵住下方刻度线不被文字穿插
         if (atlas != nullptr) {
             const glm::vec4 pill{label_left - 8.0f, bounds_.pos.y + 1.0f, label_w + 14.0f,
                                  bounds_.size.y - 2.0f};
             const BoxStyle surface = t.style(StyleRole::Surface, ControlState::Normal);
-            graphics::append_rounded_rect(list, pill, corner_radius(surface.radius), surface.fill);
+            graphics::draw_rounded_rect(list, pill, corner_radius(surface.radius), surface.fill);
             atlas->append_text(list, label_left, bounds_.pos.y + 3.0f, small, label, t.text);
         }
 

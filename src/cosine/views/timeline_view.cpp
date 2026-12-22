@@ -1,7 +1,7 @@
 #include "timeline_view.hpp"
 
 #include "graphics/drawable.hpp"
-#include "graphics/shapes/line.hpp"
+#include "graphics/shapes.hpp"
 #include "ui/paint/paint_context.hpp"
 
 namespace xel::ui
@@ -202,9 +202,9 @@ void TimelineView::paint(PaintContext& ctx) const
 
     const BoxStyle surface = t.style(StyleRole::Surface, ControlState::Normal);
     const float small_size = t.style(StyleRole::Tooltip, ControlState::Normal).text_size;
-    graphics::append_rounded_rect(list, bounds, corner_radius(surface.radius), surface.fill);
+    graphics::draw_rounded_rect(list, bounds, corner_radius(surface.radius), surface.fill);
     if (surface.border_width > 0.0f) {
-        graphics::append_rounded_ring(list, bounds, corner_radius(surface.radius),
+        graphics::draw_frame(list, bounds, corner_radius(surface.radius),
                                       surface.border_width, surface.border);
     }
 
@@ -217,7 +217,7 @@ void TimelineView::paint(PaintContext& ctx) const
     const float duration = timeline_ != nullptr ? timeline_->duration() : 5.0f;
     const BoxStyle track_style = t.style(StyleRole::Track, ControlState::Normal);
 
-    graphics::append_rounded_rect(list, {left, bounds_.pos.y, area, ruler}, 3.0f,
+    graphics::draw_rounded_rect(list, {left, bounds_.pos.y, area, ruler}, 3.0f,
                                   track_style.fill);
 
     // 刻度：只画可见时间窗 且不超出时长
@@ -228,9 +228,7 @@ void TimelineView::paint(PaintContext& ctx) const
         const float x = x_at_time(time);
         if (x < left - 0.5f || x > left + area + 0.5f) continue;
 
-        graphics::Rectangle{x, bounds_.pos.y + ruler, 1.0f, bounds_.size.y - ruler,
-                            track_style.border}
-            .append_to(list);
+        graphics::draw_rect(list, {x, bounds_.pos.y + ruler, 1.0f, bounds_.size.y - ruler}, track_style.border);
 
         if (atlas != nullptr) {
             const std::string text =
@@ -251,19 +249,23 @@ void TimelineView::paint(PaintContext& ctx) const
             const glm::vec4 bg = active
                 ? glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.12f}
                 : t.button_disabled;
-            graphics::Rectangle{bounds_.pos.x, row.y, bounds_.size.x, row.height, bg}
-                .append_to(list);
+            graphics::draw_rect(list, {bounds_.pos.x, row.y, bounds_.size.x, row.height}, bg);
 
             // 折叠三角：展开朝下 收起朝右
             const float cx = bounds_.pos.x + 14.0f;
             const float cy = row.y + row.height * 0.5f;
             const glm::vec4 glyph = t.text_muted;
+            graphics::ShapeStyle glyph_style = graphics::smooth_style();
+            glyph_style.stroke = glyph;
+            glyph_style.stroke_width = 1.5f;
+            glyph_style.cap = graphics::LineCap::Butt;
+            glyph_style.join = graphics::LineJoin::Miter;
             if (is_collapsed(row.node)) {
-                graphics::Line{cx - 3.0f, cy - 4.0f, cx + 3.0f, cy, 1.5f, glyph}.append_to(list);
-                graphics::Line{cx + 3.0f, cy, cx - 3.0f, cy + 4.0f, 1.5f, glyph}.append_to(list);
+                const glm::vec2 pts[3] = {{cx - 3.0f, cy - 4.0f}, {cx + 3.0f, cy}, {cx - 3.0f, cy + 4.0f}};
+                graphics::draw_polyline(list, pts, 3, glyph_style);
             } else {
-                graphics::Line{cx - 4.0f, cy - 3.0f, cx, cy + 3.0f, 1.5f, glyph}.append_to(list);
-                graphics::Line{cx, cy + 3.0f, cx + 4.0f, cy - 3.0f, 1.5f, glyph}.append_to(list);
+                const glm::vec2 pts[3] = {{cx - 4.0f, cy - 3.0f}, {cx, cy + 3.0f}, {cx + 4.0f, cy - 3.0f}};
+                graphics::draw_polyline(list, pts, 3, glyph_style);
             }
 
             if (atlas != nullptr) {
@@ -274,9 +276,8 @@ void TimelineView::paint(PaintContext& ctx) const
             const bool row_active =
                 row.track == selected_track_ || row.node == selected_node_;
             if (row_active) {
-                graphics::Rectangle{bounds_.pos.x, row.y, bounds_.size.x, row.height,
-                                    glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.08f}}
-                    .append_to(list);
+                graphics::draw_rect(list, {bounds_.pos.x, row.y, bounds_.size.x, row.height},
+                                    glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.08f});
             }
 
             if (atlas != nullptr && timeline_ != nullptr) {
@@ -304,14 +305,11 @@ void TimelineView::paint(PaintContext& ctx) const
         }
 
         // 行分隔线与标签列分隔线
-        graphics::Rectangle{left, row.y + row.height - 1.0f, area, 1.0f,
-                            glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.4f}}
-            .append_to(list);
+        graphics::draw_rect(list, {left, row.y + row.height - 1.0f, area, 1.0f},
+                            glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.4f});
     }
 
-    graphics::Rectangle{left, bounds_.pos.y + ruler, 1.0f, bounds_.size.y - ruler,
-                        t.panel_border}
-        .append_to(list);
+    graphics::draw_rect(list, {left, bounds_.pos.y + ruler, 1.0f, bounds_.size.y - ruler}, t.panel_border);
 
     if (!has_tracks && atlas != nullptr) {
         atlas->append_text(list, bounds_.pos.x + 12.0f, bounds_.pos.y + ruler + 8.0f, small_size,
@@ -321,9 +319,8 @@ void TimelineView::paint(PaintContext& ctx) const
     // 播放头
     const float head = x_at_time(playhead_);
     if (head >= left - 1.0f && head <= left + area + 1.0f) {
-        graphics::Rectangle{head - 1.0f, bounds_.pos.y + ruler * 0.5f, 2.0f,
-                            bounds_.size.y - ruler * 0.5f, t.accent}
-            .append_to(list);
+        graphics::draw_rect(list, {head - 1.0f, bounds_.pos.y + ruler * 0.5f, 2.0f,
+                            bounds_.size.y - ruler * 0.5f}, t.accent);
     }
 
     if (box_selecting_) {
@@ -332,13 +329,12 @@ void TimelineView::paint(PaintContext& ctx) const
         const float y0 = std::min(box_start_.y, box_end_.y);
         const float y1 = std::max(box_start_.y, box_end_.y);
 
-        graphics::Rectangle{x0, y0, x1 - x0, y1 - y0,
-                            glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.15f}}
-            .append_to(list);
-        graphics::Rectangle{x0, y0, x1 - x0, 1.0f, t.accent}.append_to(list);
-        graphics::Rectangle{x0, y1 - 1.0f, x1 - x0, 1.0f, t.accent}.append_to(list);
-        graphics::Rectangle{x0, y0, 1.0f, y1 - y0, t.accent}.append_to(list);
-        graphics::Rectangle{x1 - 1.0f, y0, 1.0f, y1 - y0, t.accent}.append_to(list);
+        graphics::draw_rect(list, {x0, y0, x1 - x0, y1 - y0},
+                            glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.15f});
+        graphics::draw_rect(list, {x0, y0, x1 - x0, 1.0f}, t.accent);
+        graphics::draw_rect(list, {x0, y1 - 1.0f, x1 - x0, 1.0f}, t.accent);
+        graphics::draw_rect(list, {x0, y0, 1.0f, y1 - y0}, t.accent);
+        graphics::draw_rect(list, {x1 - 1.0f, y0, 1.0f, y1 - y0}, t.accent);
     }
 
     list.pop_clip();

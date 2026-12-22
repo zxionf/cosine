@@ -1,7 +1,6 @@
+#include "graphics/shapes.hpp"
 #include "cnn_view.hpp"
 
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/line.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/style/theme.hpp"
 
@@ -24,8 +23,8 @@ const glm::vec4 kCardBorder = srgb_hex(0x3D4654);
 void draw_card(xel::ui::PaintContext& ctx, xel::ui::Rect bounds)
 {
     const glm::vec4 rect{bounds.pos.x, bounds.pos.y, bounds.size.x, bounds.size.y};
-    xel::graphics::append_rounded_rect(ctx.list, rect, 8.0f, kCardFill);
-    xel::graphics::append_rounded_ring(ctx.list, rect, 8.0f, 1.0f, kCardBorder);
+    xel::graphics::draw_rounded_rect(ctx.list, rect, 8.0f, kCardFill);
+    xel::graphics::draw_frame(ctx.list, rect, 8.0f, 1.0f, kCardBorder);
 }
 } // namespace
 
@@ -59,9 +58,8 @@ void PredictionView::paint(xel::ui::PaintContext& ctx) const
                            big_color);
 
     const float divider_x = x + left_w;
-    xel::graphics::Line{divider_x, top + 14.0f, divider_x, top + bounds.size.y - 14.0f, 1.0f,
-                        kCardBorder}
-        .append_to(list);
+    xel::graphics::draw_line(list, {divider_x, top + 14.0f},
+                                   {divider_x, top + bounds.size.y - 14.0f}, kCardBorder, 1.0f);
 
     const float rx = divider_x + 16.0f;
     if (!valid) {
@@ -117,14 +115,14 @@ void ProbabilityView::paint(xel::ui::PaintContext& ctx) const
         const float glyph_h = ctx.atlas->measure("0", 13.0f).y;
         ctx.atlas->append_text(list, bounds_.pos.x + 2.0f, row_y + (row_h - glyph_h) * 0.5f,
                                13.0f, std::to_string(d), digit_color);
-        xel::graphics::append_rounded_rect(list, {track_x, bar_y, track_w, bar_h},
+        xel::graphics::draw_rounded_rect(list, {track_x, bar_y, track_w, bar_h},
                                            bar_h * 0.5f, kTrack);
         const float p = output_ != nullptr && output_->valid
                             ? output_->probabilities[static_cast<std::size_t>(d)]
                             : 0.0f;
         if (p > 0.001f) {
             const float fill_w = std::max(bar_h, track_w * std::clamp(p, 0.0f, 1.0f));
-            xel::graphics::append_rounded_rect(
+            xel::graphics::draw_rounded_rect(
                 list, {track_x, bar_y, std::min(fill_w, track_w), bar_h}, bar_h * 0.5f,
                 active ? t.accent : glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.48f});
         }

@@ -1,7 +1,8 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/node.hpp"
-#include "graphics/shapes/rectangle.hpp"
 
 namespace xel::ui
 {
@@ -30,8 +31,7 @@ public:
     void paint(PaintContext& ctx) const override
     {
         graphics::DrawList& list = ctx.list;
-        graphics::Rectangle rectangle(x(), y(), width(), height(), color_);
-        rectangle.append_to(list);
+        graphics::draw_rect(list, {x(), y(), width(), height()}, color_);
     }
 
 private:

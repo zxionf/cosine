@@ -4,7 +4,7 @@
 // 布局写错时 GPU 不会报错 只会画出乱七八糟的几何 所以必须用测试兜住
 
 #include "graphics/drawable.hpp"
-#include "graphics/shapes/box.hpp"
+#include "graphics/shapes.hpp"
 #include "graphics/vertex.hpp"
 #include "backend/vulkan/vertex_layout.hpp"
 
@@ -137,7 +137,7 @@ void test_sdf_rect_submission()
     DrawList list;
     list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
     const glm::vec4 rect{10.0f, 20.0f, 120.0f, 60.0f};
-    xel::graphics::append_rounded_rect(list, rect, 8.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+    xel::graphics::draw_rounded_rect(list, rect, 8.0f, {1.0f, 1.0f, 1.0f, 1.0f});
 
     std::size_t vertices = 0;
     std::size_t indices = 0;
@@ -163,15 +163,15 @@ void test_sdf_rect_submission()
     // 半径 clamp 到短边一半
     DrawList clamped;
     clamped.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-    xel::graphics::append_rounded_rect(clamped, rect, 1000.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+    xel::graphics::draw_rounded_rect(clamped, rect, 1000.0f, {1.0f, 1.0f, 1.0f, 1.0f});
     assert(clamped.batches()[0].vertices[0].extra.x == 30.0f);
 
     // 零尺寸/全透明不产出顶点
     DrawList empty;
     empty.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-    xel::graphics::append_rounded_rect(empty, {0.0f, 0.0f, 0.0f, 10.0f}, 4.0f,
+    xel::graphics::draw_rounded_rect(empty, {0.0f, 0.0f, 0.0f, 10.0f}, 4.0f,
                                        {1.0f, 1.0f, 1.0f, 1.0f});
-    xel::graphics::append_rounded_rect(empty, rect, 4.0f, {1.0f, 1.0f, 1.0f, 0.0f});
+    xel::graphics::draw_rounded_rect(empty, rect, 4.0f, {1.0f, 1.0f, 1.0f, 0.0f});
     assert(empty.batches().empty());
 }
 
@@ -180,7 +180,7 @@ void test_sdf_ring_submission()
 {
     DrawList list;
     list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-    xel::graphics::append_rounded_ring(list, {0.0f, 0.0f, 100.0f, 40.0f}, 6.0f, 2.0f,
+    xel::graphics::draw_frame(list, {0.0f, 0.0f, 100.0f, 40.0f}, 6.0f, 2.0f,
                                        {1.0f, 1.0f, 1.0f, 1.0f});
     const auto& batch = list.batches()[0];
     assert(batch.vertices.size() == 4);
@@ -193,7 +193,7 @@ void test_sdf_ring_submission()
     // 厚度 0 / 透明不产出几何
     DrawList empty;
     empty.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-    xel::graphics::append_rounded_ring(empty, {0.0f, 0.0f, 100.0f, 40.0f}, 6.0f, 0.0f,
+    xel::graphics::draw_frame(empty, {0.0f, 0.0f, 100.0f, 40.0f}, 6.0f, 0.0f,
                                        {1.0f, 1.0f, 1.0f, 1.0f});
     assert(empty.batches().empty());
 }
@@ -206,7 +206,7 @@ void test_sdf_vertex_count_is_scale_independent()
     for (const float radius : radii) {
         DrawList list;
         list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-        xel::graphics::append_rounded_rect(list, rect, radius, {1.0f, 1.0f, 1.0f, 1.0f});
+        xel::graphics::draw_rounded_rect(list, rect, radius, {1.0f, 1.0f, 1.0f, 1.0f});
         std::size_t vertices = 0;
         for (const auto& batch : list.batches()) vertices += batch.vertices.size();
         assert(vertices == 4);
@@ -218,7 +218,7 @@ void test_inset_shadow_uses_sdf()
 {
     DrawList list;
     list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-    xel::graphics::append_inset_shadow(list, {0.0f, 0.0f, 200.0f, 40.0f}, 8.0f, 12.0f,
+    xel::graphics::draw_inset_shadow(list, {0.0f, 0.0f, 200.0f, 40.0f}, 8.0f, 12.0f,
                                        {0.0f, 0.0f, 0.0f, 0.3f});
     std::size_t vertices = 0;
     for (const auto& batch : list.batches()) {

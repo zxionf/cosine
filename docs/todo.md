@@ -108,9 +108,39 @@
 - [x] GPU 快照：Crisp/Smooth 对比场景与 ui_scale 组合基线（0.75/1/1.5/2/4）
 - [x] 保持 `test_ui_pixel_grid` 旧契约不变
 
-### 旧实现迁移（后置）
+## 旧图元体系更迭方案（无兼容层）
 
-- [ ] 新 API 与旧 API 并行
-- [ ] 迁移 `pixel_light_studio` 选框/网格
-- [ ] 迁移 `ui/paint/painters.hpp`
-- [ ] 逐控件替换并重录 UI 快照基线
+目标：公共名称回归直觉几何词汇，内部全部走新光栅/策略引擎；不保留旧实现、旧别名、旧 `snap_rect` 契约。
+
+- 公共层：`graphics/shapes.hpp` 提供 `ShapeStyle`、`RasterMode`、`WidthMode`、`draw_rect` / `draw_rounded_rect` / `draw_line` / `draw_polyline` / `draw_triangle` / `draw_circle` / `draw_ring` / `draw_arc` / `draw_sprite` / `draw_icon` / `draw_inset_shadow`
+- 实现层：`primitive.hpp` 的 `Primitive` / `PrimitiveShape` / `draw_primitive` 降为内部调度；吸收旧 `sdf.hpp` / `box.hpp` 能力
+- 删除目标：旧 `rectangle.hpp` / `line.hpp` / `triangle.hpp` / `sprite.hpp` / `box.hpp` / `sdf.hpp` 与 `DrawList::snap_rect`（删除文件前先问用户）
+- 测试：重写 `test_ui_pixel_grid` 为 `snap_pixel_rect` 新契约；重写 SDF/icon 测试；重录 UI 与图元快照
+
+### 迁移批次
+
+- [x] 批次 1：新引擎自洽（吸收 SDF、新增 icon、Image/Sprite、shadow、公共 API）
+- [x] 批次 2：`ui/paint/painters.hpp` / `glyphs.hpp` / `Node` 统一改走公共 API
+- [x] 批次 3：`src/ui/widgets` 全量迁移
+- [x] 批次 4：`src/cosine` 与 `pixel_light_studio` 迁移
+- [x] 批次 5：其余示例迁移
+- [x] 批次 6：重写测试并删除旧头文件、重录基线
+
+### 验收
+
+- [x] 全量构建（`-j4`）与相关 ctest 通过
+- [x] grep 无旧图元 API 残留（旧名仅作迁移说明除外）
+- [x] 所有示例冒烟无 Vulkan 校验错误
+- [x] 重录 `ui_style_snapshot` / `ui_render_snapshot` / `primitive_snapshot` / `primitive_scale_snapshot`
+
+## Graphics 层性能与契约修正（Crisp 去 CPU 像素栅格）
+
+目标契约：CPU 只做布局/物理像素吸附/线宽量化/顶点提交；GPU 负责 Crisp 二值覆盖与 Smooth AA；运行时禁止逐像素扫描/排序/像素带提交。
+
+- [x] 批次 1：冻结契约与顶点数回归测试（竖线/斜线/圆/大圆角/大网格）
+- [x] 批次 2：轴对齐 Rect/Frame/水平竖线直达 4 顶点或 4 条带
+- [x] 批次 3：GPU Crisp 图元（线段/折线/圆/环/椭圆/圆弧/三角形/圆角矩形，crisp_kind 高位置位）
+- [x] 批次 4：移除运行时 CPU pixel raster（cell 收集/排序/emit_crisp_cells）
+- [x] 批次 5：Polyline 去拷贝/去临时分配、顶点直写（draw_polyline_style 直通）
+- [ ] 批次 6：Smooth polyline overdraw/重叠问题评估（仍需单独处理半透明重叠）
+- [x] 批次 7：更新测试/快照基线/示例冒烟（全屏帧率由用户实机确认）

@@ -1,8 +1,8 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "events/event.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/rectangle.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "model/property.hpp"
 #include "model/scene.hpp"

@@ -1,11 +1,12 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/box.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -72,7 +73,7 @@ public:
             // 过渡按角色分槽 因此可以再请求 Accent（不会污染 label 的 Control 过渡）
             // 勾选块因此也有了颜色过渡
             const BoxStyle accent = visual_style(StyleRole::Accent, input.state());
-            graphics::append_rounded_rect(list,
+            graphics::draw_rounded_rect(list,
                                           {bx + inset, by + inset, marker, marker},
                                           radius * 0.5f,
                                           accent.fill);

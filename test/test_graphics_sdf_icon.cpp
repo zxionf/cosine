@@ -5,7 +5,7 @@
 //
 // 断言的是「与分辨率无关」：同一图标画 32px 与 128px 边缘覆盖率曲线形状一致
 
-#include "graphics/shapes/sdf.hpp"
+#include "graphics/shapes.hpp"
 #include "graphics/text/sdf_atlas.hpp"
 #include "xel_application.hpp"
 
@@ -45,8 +45,14 @@ public:
 
     void append_to(xel::graphics::DrawList& list) const override
     {
-        xel::graphics::append_sdf_icon(list, slot_, uv_, rect_, {1.0f, 1.0f, 1.0f, 1.0f},
-                                       px_range_, outline_px_);
+        xel::graphics::IconPrimitive icon;
+        icon.texture = slot_;
+        icon.rect = rect_;
+        icon.uv = uv_;
+        icon.color = {1.0f, 1.0f, 1.0f, 1.0f};
+        icon.px_range = px_range_;
+        icon.outline_px = outline_px_;
+        xel::graphics::draw_icon(list, icon);
     }
 
     xel::graphics::TextureHandle texture() const override

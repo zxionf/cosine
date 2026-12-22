@@ -1,6 +1,7 @@
 #pragma once
 
-#include "graphics/shapes/rectangle.hpp"
+#include "graphics/shapes.hpp"
+
 #include "ui/node.hpp"
 
 #include <functional>
@@ -10,9 +11,8 @@ namespace xel::ui
 // 遮罩绘制只有这一份实现：Scrim 与 Dialog 共用
 inline void append_scrim(graphics::DrawList& list, Rect bounds, float alpha)
 {
-    graphics::Rectangle{bounds.pos.x, bounds.pos.y, bounds.size.x, bounds.size.y,
-                        {0.0f, 0.0f, 0.0f, alpha}}
-        .append_to(list);
+    graphics::draw_rect(list, {bounds.pos.x, bounds.pos.y, bounds.size.x, bounds.size.y},
+                        {0.0f, 0.0f, 0.0f, alpha});
 }
 
 // 模态遮罩：全屏半透明层 吃掉所有指针与滚轮事件 不参与 Tab 焦点

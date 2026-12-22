@@ -16,9 +16,7 @@
 
 #include "backend/render_backend.hpp"
 #include "graphics/mesh.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/rectangle.hpp"
-#include "graphics/shapes/sprite.hpp"
+#include "graphics/shapes.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/node.hpp"
 #include "ui/paint/paint_context.hpp"
@@ -258,7 +256,7 @@ public:
     void paint(ui::PaintContext& ctx) const override
     {
         gfx::DrawList& list = ctx.list;
-        gfx::append_rounded_rect(
+        gfx::draw_rounded_rect(
             list, {bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y}, 4.0f,
             {0.07f, 0.08f, 0.10f, 1.0f});
         if (resources_ == nullptr || sheet_ < 0 ||
@@ -273,17 +271,17 @@ public:
         const float img_w = sheet.atlas_w * zoom_;
         const float img_h = sheet.atlas_h * zoom_;
         // 透明区域棋盘格底色
-        gfx::append_rounded_rect(list, {origin.x, origin.y, img_w, img_h}, 0.0f,
+        gfx::draw_rounded_rect(list, {origin.x, origin.y, img_w, img_h}, 0.0f,
                                  {0.12f, 0.13f, 0.16f, 1.0f});
         gfx::TextureHandle tex = gfx::kNoTexture;
         if (sheet_textures_ != nullptr && sheet_ < static_cast<int>(sheet_textures_->size())) {
             tex = (*sheet_textures_)[static_cast<std::size_t>(sheet_)];
         }
         if (gfx::is_valid_texture_handle(tex)) {
-            gfx::Sprite sprite{origin.x, origin.y, img_w, img_h, tex,
-                               glm::vec4{1.0f, 1.0f, 1.0f, 1.0f},
-                               glm::vec4{0.0f, 0.0f, 1.0f, 1.0f}};
-            sprite.append_to(list);
+            gfx::draw_sprite(list, tex, {origin.x, origin.y, img_w, img_h},
+                             glm::vec4{1.0f, 1.0f, 1.0f, 1.0f},
+                             glm::vec4{0.0f, 0.0f, 1.0f, 1.0f},
+                             gfx::TextureUsage::PixelArt);
         }
         // 16px 网格
         if (snap16_ && zoom_ * 16.0f >= 8.0f) {
@@ -299,11 +297,11 @@ public:
             const glm::vec4 grid_color{1.0f, 1.0f, 1.0f, 0.10f};
             for (int x = x0; x <= x1; x += 16) {
                 const float sx = origin.x + x * zoom_;
-                gfx::Rectangle{sx, origin.y, 1.0f, img_h, grid_color}.append_to(list);
+                gfx::draw_rect(list, {sx, origin.y, 1.0f, img_h}, grid_color);
             }
             for (int y = y0; y <= y1; y += 16) {
                 const float sy = origin.y + y * zoom_;
-                gfx::Rectangle{origin.x, sy, img_w, 1.0f, grid_color}.append_to(list);
+                gfx::draw_rect(list, {origin.x, sy, img_w, 1.0f}, grid_color);
             }
         }
         // 当前选中或正在拖拽的框选矩形
@@ -344,14 +342,14 @@ public:
             const float y0 = origin.y + ry * zoom_;
             const float x1 = origin.x + (rx + rw) * zoom_;
             const float y1 = origin.y + (ry + rh) * zoom_;
-            gfx::Rectangle{x0, y0, x1 - x0, y1 - y0,
-                           {0.3f, 0.8f, 1.0f, 0.16f}}.append_to(list);
+            gfx::draw_rect(list, {x0, y0, x1 - x0, y1 - y0},
+                           {0.3f, 0.8f, 1.0f, 0.16f});
             const glm::vec4 edge{0.45f, 0.9f, 1.0f, 0.98f};
             const float thick = 1.6f;
-            gfx::Rectangle{x0, y0, x1 - x0, thick, edge}.append_to(list);
-            gfx::Rectangle{x0, y1 - thick, x1 - x0, thick, edge}.append_to(list);
-            gfx::Rectangle{x0, y0, thick, y1 - y0, edge}.append_to(list);
-            gfx::Rectangle{x1 - thick, y0, thick, y1 - y0, edge}.append_to(list);
+            gfx::draw_rect(list, {x0, y0, x1 - x0, thick}, edge);
+            gfx::draw_rect(list, {x0, y1 - thick, x1 - x0, thick}, edge);
+            gfx::draw_rect(list, {x0, y0, thick, y1 - y0}, edge);
+            gfx::draw_rect(list, {x1 - thick, y0, thick, y1 - y0}, edge);
         }
         list.pop_clip();
         if (ctx.atlas != nullptr) {
@@ -523,7 +521,7 @@ public:
     {
         gfx::DrawList& list = ctx.list;
         const glm::vec4 bg{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
-        gfx::append_rounded_rect(list, bg, 4.0f, ctx.theme.text_input_bg);
+        gfx::draw_rounded_rect(list, bg, 4.0f, ctx.theme.text_input_bg);
         if (resources_ == nullptr || selected_ < 0 ||
             selected_ >= static_cast<int>(resources_->items.size())) {
             return;
@@ -535,7 +533,7 @@ public:
         list.push_clip({bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y});
         for (int pane = 0; pane < 2; ++pane) {
             const PaneGeometry g = pane_geometry(item, pane);
-            gfx::append_rounded_rect(list, g.rect, 3.0f, {0.07f, 0.08f, 0.10f, 1.0f});
+            gfx::draw_rounded_rect(list, g.rect, 3.0f, {0.07f, 0.08f, 0.10f, 1.0f});
             list.push_clip(g.rect);
             for (int py = 0; py < item.h; ++py) {
                 for (int px = 0; px < item.w; ++px) {
@@ -571,9 +569,8 @@ public:
                                  sheet.atlas[i + 1] / 255.0f,
                                  sheet.atlas[i + 2] / 255.0f, 1.0f};
                     }
-                    gfx::Rectangle rect{g.ox + px * g.scale, g.oy + py * g.scale,
-                                        g.scale + 0.35f, g.scale + 0.35f, color};
-                    rect.append_to(list);
+                    gfx::draw_rect(list, {g.ox + px * g.scale, g.oy + py * g.scale,
+                                g.scale + 0.35f, g.scale + 0.35f}, color);
                 }
             }
             if (hover_valid_) {
@@ -591,10 +588,10 @@ public:
                     const float y0 = g.oy + by0 * g.scale;
                     const float x1 = g.ox + bx1 * g.scale;
                     const float y1 = g.oy + by1 * g.scale;
-                    gfx::Rectangle{x0, y0, x1 - x0, 1.2f, color}.append_to(list);
-                    gfx::Rectangle{x0, y1 - 1.2f, x1 - x0, 1.2f, color}.append_to(list);
-                    gfx::Rectangle{x0, y0, 1.2f, y1 - y0, color}.append_to(list);
-                    gfx::Rectangle{x1 - 1.2f, y0, 1.2f, y1 - y0, color}.append_to(list);
+                    gfx::draw_rect(list, {x0, y0, x1 - x0, 1.2f}, color);
+                    gfx::draw_rect(list, {x0, y1 - 1.2f, x1 - x0, 1.2f}, color);
+                    gfx::draw_rect(list, {x0, y0, 1.2f, y1 - y0}, color);
+                    gfx::draw_rect(list, {x1 - 1.2f, y0, 1.2f, y1 - y0}, color);
                 }
             }
             if (ctx.atlas != nullptr) {

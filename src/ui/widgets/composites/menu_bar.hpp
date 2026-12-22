@@ -1,5 +1,7 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/widgets/composites/menu_item.hpp"
 #include "ui/widgets/composites/menu_popup.hpp"
 #include "ui/widgets/composites/menu_stack.hpp"
@@ -8,7 +10,6 @@
 #include "ui/style/style.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/box.hpp"
 
 #include <algorithm>
 #include <string>
@@ -123,7 +124,7 @@ public:
             if (active || hovered) {
                 const BoxStyle style = t.style(StyleRole::MenuItem,
                                                active ? ControlState::Pressed : ControlState::Hovered);
-                graphics::append_rounded_rect(list, {x, bounds_.pos.y, width, bounds_.size.y},
+                graphics::draw_rounded_rect(list, {x, bounds_.pos.y, width, bounds_.size.y},
                                               corner_radius(style.radius), style.fill);
             }
 

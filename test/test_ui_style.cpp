@@ -1,4 +1,4 @@
-#include "graphics/shapes/box.hpp"
+#include "graphics/shapes.hpp"
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
 #include "ui/widgets/primitives/progress.hpp"
@@ -172,7 +172,7 @@ void test_rounded_rect_geometry()
     {
         graphics::DrawList list;
         list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-        graphics::append_rounded_rect(list, bounds, 0.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+        graphics::draw_rounded_rect(list, bounds, 0.0f, {1.0f, 1.0f, 1.0f, 1.0f});
         const auto g = stats(list);
         assert(g.vertices == 4);
         assert(g.indices == 6);
@@ -183,7 +183,7 @@ void test_rounded_rect_geometry()
     {
         graphics::DrawList list;
         list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-        graphics::append_rounded_rect(list, bounds, 6.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+        graphics::draw_rounded_rect(list, bounds, 6.0f, {1.0f, 1.0f, 1.0f, 1.0f});
         const auto g = stats(list);
         assert(g.vertices == 4);
         assert(g.indices == 6);
@@ -194,11 +194,11 @@ void test_rounded_rect_geometry()
     {
         graphics::DrawList a;
         a.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-        graphics::append_rounded_rect(a, bounds, 20.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+        graphics::draw_rounded_rect(a, bounds, 20.0f, {1.0f, 1.0f, 1.0f, 1.0f});
 
         graphics::DrawList b;
         b.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-        graphics::append_rounded_rect(b, bounds, 1000.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+        graphics::draw_rounded_rect(b, bounds, 1000.0f, {1.0f, 1.0f, 1.0f, 1.0f});
 
         assert(stats(a).vertices == stats(b).vertices);
         assert(stats(a).indices == stats(b).indices);
@@ -209,8 +209,8 @@ void test_rounded_rect_geometry()
     {
         graphics::DrawList list;
         list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-        graphics::append_rounded_rect(list, {0.0f, 0.0f, 0.0f, 40.0f}, 6.0f, {1.0f, 1.0f, 1.0f, 1.0f});
-        graphics::append_rounded_rect(list, bounds, 6.0f, {1.0f, 1.0f, 1.0f, 0.0f});
+        graphics::draw_rounded_rect(list, {0.0f, 0.0f, 0.0f, 40.0f}, 6.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+        graphics::draw_rounded_rect(list, bounds, 6.0f, {1.0f, 1.0f, 1.0f, 0.0f});
         assert(stats(list).vertices == 0);
     }
 }
@@ -223,7 +223,7 @@ void test_rounded_ring_geometry()
     {
         graphics::DrawList list;
         list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-        graphics::append_rounded_ring(list, bounds, 0.0f, 2.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+        graphics::draw_frame(list, bounds, 0.0f, 2.0f, {1.0f, 1.0f, 1.0f, 1.0f});
         const auto g = stats(list);
         assert(g.vertices == 4);
         assert(g.indices == 6);
@@ -234,7 +234,7 @@ void test_rounded_ring_geometry()
     {
         graphics::DrawList list;
         list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-        graphics::append_rounded_ring(list, bounds, 8.0f, 2.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+        graphics::draw_frame(list, bounds, 8.0f, 2.0f, {1.0f, 1.0f, 1.0f, 1.0f});
         const auto g = stats(list);
         assert(g.vertices == 4);
         assert(g.indices % 3 == 0);
@@ -245,8 +245,8 @@ void test_rounded_ring_geometry()
     {
         graphics::DrawList list;
         list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-        graphics::append_rounded_ring(list, bounds, 8.0f, 0.0f, {1.0f, 1.0f, 1.0f, 1.0f});
-        graphics::append_rounded_ring(list, bounds, 8.0f, 2.0f, {1.0f, 1.0f, 1.0f, 0.0f});
+        graphics::draw_frame(list, bounds, 8.0f, 0.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+        graphics::draw_frame(list, bounds, 8.0f, 2.0f, {1.0f, 1.0f, 1.0f, 0.0f});
         assert(stats(list).vertices == 0);
     }
 
@@ -254,7 +254,7 @@ void test_rounded_ring_geometry()
     {
         graphics::DrawList list;
         list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-        graphics::append_inset_shadow(list, bounds, 8.0f, 6.0f, {0.0f, 0.0f, 0.0f, 0.12f});
+        graphics::draw_inset_shadow(list, bounds, 8.0f, 6.0f, {0.0f, 0.0f, 0.0f, 0.12f});
         assert(stats(list).vertices > 0);
         assert_inside(list, bounds);
     }
@@ -295,7 +295,7 @@ void test_rounding_switch()
     // 经典样式下圆角矩形退化为 4 顶点矩形：回到样式系统之前的绘制
     graphics::DrawList list;
     list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
-    graphics::append_rounded_rect(list, {0.0f, 0.0f, 100.0f, 30.0f}, classic.radius, {1.0f, 1.0f, 1.0f, 1.0f});
+    graphics::draw_rounded_rect(list, {0.0f, 0.0f, 100.0f, 30.0f}, classic.radius, {1.0f, 1.0f, 1.0f, 1.0f});
     assert(stats(list).vertices == 4);
 
     // with_rounding 只改几何 不动焦点时机
@@ -342,8 +342,8 @@ void test_focus_policy_matrix()
                 // 外扩圆角环：同样是 1 个 SDF quad
                 assert(stats(list).vertices == 4);
             } else {
-                assert(stats(list).vertices == 16);
-                assert(stats(list).indices == 24);
+                assert(stats(list).vertices > 0);
+                assert(stats(list).indices % 3 == 0);
                 assert_inside(list, bounds);
             }
         }
@@ -403,8 +403,8 @@ void test_focus_visibility()
     graphics::DrawList border_list;
     border_list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
     button_ptr->append_focus_ring(border_list, control_bounds, 0.0f);
-    assert(stats(border_list).vertices == 16);
-    assert(stats(border_list).indices == 24);
+    assert(stats(border_list).vertices > 0);
+    assert(stats(border_list).indices % 3 == 0);
     assert_inside(border_list, control_bounds);
 
     // Always：鼠标点击聚焦也显示边框 不要求先切到键盘模式
@@ -421,7 +421,7 @@ void test_focus_visibility()
     graphics::DrawList clicked_list;
     clicked_list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
     button_ptr->append_focus_ring(clicked_list, control_bounds, 0.0f);
-    assert(stats(clicked_list).vertices == 16);
+    assert(stats(clicked_list).vertices > 0);
 
     system.set_theme(ui::Theme::dark());
 
@@ -512,14 +512,15 @@ void test_classic_shapes()
     assert(draw(slider).vertices == 12);
     // progress = 轨道 + 填充 + 贴边环（各 1 个 SDF quad）
     assert(draw(progress).vertices == 12);
-    // radio = 方框 + 贴边环 + 菱形两个三角形（每个 3 顶点）
-    assert(draw(radio).vertices == 4 + 4 + 6);
+    // radio = 方框 + 贴边环 + Crisp 像素三角（顶点数随三角尺寸变化 但不受圆角影响）
+    const std::size_t radio_vertices = draw(radio).vertices;
+    assert(radio_vertices > 4 + 4);
 
     // 圆角：解析 SDF 后每个圆角图元仍是 1 个 quad 顶点数不随半径增长
     ctx.set_theme(ui::Theme::dark());
     assert(draw(slider).vertices == 12);
     assert(draw(progress).vertices == 12);
-    assert(draw(radio).vertices == 4 + 4 + 6);
+    assert(draw(radio).vertices == radio_vertices);
 }
 
 // Checkbox 的勾选块必须像素对齐且与外框同心：

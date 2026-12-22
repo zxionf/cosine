@@ -1,6 +1,7 @@
 #pragma once
 
-#include "graphics/shapes/sdf.hpp"
+#include "graphics/shapes.hpp"
+
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/text/sdf_atlas.hpp"
 #include "ui/node.hpp"
@@ -56,7 +57,7 @@ public:
 
         if (state != ui::ControlState::Normal) {
             const ui::BoxStyle style = visual_style(ui::StyleRole::Control, state);
-            graphics::append_rounded_rect(
+            graphics::draw_rounded_rect(
                 list, {bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y},
                 corner_radius(t.radius_small), style.fill);
         }
@@ -66,10 +67,13 @@ public:
         if (has_icon()) {
             glm::vec4 uv{0.0f};
             if (atlas_ != nullptr && atlas_->icon_uv(index_, uv)) {
-                graphics::append_sdf_icon(list, slot_, uv,
-                                          {x, bounds_.pos.y + (h - kIconSize) * 0.5f, kIconSize,
-                                           kIconSize},
-                                          t.text, atlas_->px_range());
+                graphics::IconPrimitive icon;
+                icon.texture = slot_;
+                icon.rect = {x, bounds_.pos.y + (h - kIconSize) * 0.5f, kIconSize, kIconSize};
+                icon.uv = uv;
+                icon.color = t.text;
+                icon.px_range = atlas_->px_range();
+                graphics::draw_icon(list, icon);
             }
             x += kIconSize + t.spacing;
         }

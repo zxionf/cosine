@@ -1,12 +1,12 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/node.hpp"
 #include "ui/widgets/views/list_view.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/rectangle.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -89,14 +89,14 @@ public:
         if (selected) {
             // 选中行走 RowSelected 角色
             const BoxStyle sel = t.style(StyleRole::RowSelected, ControlState::Normal);
-            graphics::append_rounded_rect(list, {row.pos.x + 2.0f, row.pos.y, row.size.x - 4.0f, row.size.y},
+            graphics::draw_rounded_rect(list, {row.pos.x + 2.0f, row.pos.y, row.size.x - 4.0f, row.size.y},
                                           row_radius, sel.fill);
         } else if (is_hovered) {
             const BoxStyle row_style = t.style(StyleRole::Row, ControlState::Hovered);
-            graphics::append_rounded_rect(list, {row.pos.x + 2.0f, row.pos.y, row.size.x - 4.0f, row.size.y},
+            graphics::draw_rounded_rect(list, {row.pos.x + 2.0f, row.pos.y, row.size.x - 4.0f, row.size.y},
                                           row_radius, row_style.fill);
         } else if (striped_ && (index % 2) == 1) {
-            graphics::append_rounded_rect(list, {row.pos.x + 2.0f, row.pos.y, row.size.x - 4.0f, row.size.y},
+            graphics::draw_rounded_rect(list, {row.pos.x + 2.0f, row.pos.y, row.size.x - 4.0f, row.size.y},
                                           row_radius, t.row_stripe);
         }
 
@@ -164,7 +164,7 @@ public:
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
         const BoxStyle surface = t.style(StyleRole::Surface, ControlState::Normal);
         const float panel_radius = corner_radius(surface.radius);
-        graphics::append_rounded_rect(list, bounds, panel_radius, surface.fill);
+        graphics::draw_rounded_rect(list, bounds, panel_radius, surface.fill);
 
         list.push_clip({std::round(bounds_.pos.x), std::round(bounds_.pos.y),
                         std::round(bounds_.size.x), std::round(bounds_.size.y)});
@@ -177,9 +177,8 @@ public:
 
         if (header_h > 0.0f) {
             const BoxStyle header_style = t.style(StyleRole::Control, ControlState::Pressed);
-            graphics::Rectangle header{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, header_h,
-                                       header_style.fill};
-            header.append_to(list);
+            graphics::draw_rect(list, {bounds_.pos.x, bounds_.pos.y, bounds_.size.x, header_h},
+                                header_style.fill);
 
             float x = bounds_.pos.x;
             for (std::size_t i = 0; i < columns_.size() && i < widths_.size(); ++i) {
@@ -189,9 +188,8 @@ public:
                           bounds_.pos.x + body_w_probe);
                 x += widths_[i];
             }
-            graphics::Rectangle line{bounds_.pos.x, bounds_.pos.y + header_h - 1.0f,
-                                     bounds_.size.x, 1.0f, t.panel_border};
-            line.append_to(list);
+            graphics::draw_rect(list, {bounds_.pos.x, bounds_.pos.y + header_h - 1.0f,
+                                bounds_.size.x, 1.0f}, t.panel_border);
         }
 
         const float body_top = bounds_.pos.y + header_h;

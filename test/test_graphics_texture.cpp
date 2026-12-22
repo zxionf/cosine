@@ -7,7 +7,7 @@
 //   4. 分配器能撑满 253 个槽 而不是 14 个；槽满返回 kNoTexture
 // 需要 Vulkan 环境；无设备时 skip。
 #include "graphics/drawable.hpp"
-#include "graphics/shapes/sprite.hpp"
+#include "graphics/shapes.hpp"
 #include "graphics/texture.hpp"
 #include "xel_application.hpp"
 
@@ -46,8 +46,7 @@ struct Quad final : graphics::Drawable
     graphics::TextureHandle handle = graphics::kWhiteTexture;
     void append_to(graphics::DrawList& list) const override
     {
-        graphics::Sprite{0.0f, 0.0f, 64.0f, 64.0f, handle}
-            .append_to(list);
+        graphics::draw_sprite(list, handle, {0.0f, 0.0f, 64.0f, 64.0f});
     }
     graphics::TextureHandle texture() const override { return handle; }
 };

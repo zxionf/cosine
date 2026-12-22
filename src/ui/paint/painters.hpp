@@ -1,11 +1,9 @@
 #pragma once
 
-#include "graphics/shapes/box.hpp"
+#include "graphics/shapes.hpp"
 #include "graphics/drawable.hpp"
-#include "graphics/shapes/line.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/geom/rect.hpp"
-#include "ui/style/style_types.hpp"
 #include "ui/style/theme.hpp"
 
 #include <string_view>
@@ -15,12 +13,13 @@ namespace xel::ui::paint
 inline void box(graphics::DrawList& list, Rect bounds, const BoxStyle& style, float radius)
 {
     const glm::vec4 rect{bounds.pos.x, bounds.pos.y, bounds.size.x, bounds.size.y};
-    if (style.fill.a > 0.0f) {
-        graphics::append_rounded_rect(list, rect, radius, style.fill);
-    }
-    if (style.border_width > 0.0f) {
-        graphics::append_rounded_ring(list, rect, radius, style.border_width, style.border);
-    }
+    graphics::ShapeStyle shape = graphics::smooth_style();
+    shape.snap_physical = true;
+    shape.fill = style.fill;
+    shape.stroke = style.border;
+    shape.stroke_width = style.border_width;
+    shape.stroke_align = graphics::StrokeAlign::Inside;
+    graphics::draw_rounded_rect(list, rect, radius, shape);
 }
 
 // 焦点环 ring / border 两种风格由主题的 focus_style 决定
@@ -32,19 +31,23 @@ inline void focus_ring(graphics::DrawList& list, Rect bounds, float radius, cons
     const float thickness = theme.focus_thickness;
     const glm::vec4 rect{bounds.pos.x, bounds.pos.y, bounds.size.x, bounds.size.y};
     if (theme.focus_style == FocusStyle::Border) {
-        graphics::append_rounded_rect(list, {rect.x, rect.y, rect.z, thickness}, 0.0f, theme.accent);
-        graphics::append_rounded_rect(list, {rect.x, rect.y + rect.w - thickness, rect.z, thickness},
-                                      0.0f, theme.accent);
-        graphics::append_rounded_rect(list, {rect.x, rect.y, thickness, rect.w}, 0.0f, theme.accent);
-        graphics::append_rounded_rect(list, {rect.x + rect.z - thickness, rect.y, thickness, rect.w},
-                                      0.0f, theme.accent);
+        graphics::ShapeStyle style = graphics::pixel_style();
+        style.stroke = theme.accent;
+        style.stroke_width = thickness;
+        style.stroke_align = graphics::StrokeAlign::Inside;
+        graphics::draw_frame(list, rect, 0.0f, style);
         return;
     }
     const float offset = theme.focus_offset;
-    graphics::append_rounded_ring(
-        list,
-        {rect.x - offset, rect.y - offset, rect.z + offset * 2.0f, rect.w + offset * 2.0f},
-        radius + offset, thickness, theme.accent);
+    graphics::ShapeStyle style = graphics::smooth_style();
+    style.snap_physical = true;
+    style.stroke = theme.accent;
+    style.stroke_width = thickness;
+    style.stroke_align = graphics::StrokeAlign::Inside;
+    graphics::draw_frame(list,
+                         {rect.x - offset, rect.y - offset, rect.z + offset * 2.0f,
+                          rect.w + offset * 2.0f},
+                         radius + offset, style);
 }
 
 // 「框 + 边框 + 焦点环」这一套（Button / Checkbox 框体 / Radio / Dropdown 框都用它）
@@ -78,13 +81,12 @@ inline glm::vec2 centered_text(graphics::DrawList& list, Rect bounds, std::strin
 inline void debug_box(graphics::DrawList& list, Rect bounds, bool marked)
 {
     const glm::vec4 color = marked ? glm::vec4{1, 0, 1, 1} : glm::vec4{0, 1, 0, 1};
-    const float x = bounds.pos.x;
-    const float y = bounds.pos.y;
-    const float w = bounds.size.x;
-    const float h = bounds.size.y;
-    graphics::Line{ x, y, x + w, y, 1.0f, color }.append_to(list);
-    graphics::Line{ x + w, y, x + w, y + h, 1.0f, color }.append_to(list);
-    graphics::Line{ x, y + h, x + w, y + h, 1.0f, color }.append_to(list);
-    graphics::Line{ x, y, x, y + h, 1.0f, color }.append_to(list);
+    graphics::ShapeStyle style = graphics::fixed_style(1.0f);
+    style.stroke = color;
+    style.stroke_width = 1.0f;
+    style.stroke_align = graphics::StrokeAlign::Inside;
+    graphics::draw_frame(list,
+                         {bounds.pos.x, bounds.pos.y, bounds.size.x, bounds.size.y},
+                         0.0f, style);
 }
 } // namespace xel::ui::paint

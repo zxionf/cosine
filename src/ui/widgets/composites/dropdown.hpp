@@ -1,5 +1,7 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
+
 #include "ui/layout/scroll_state.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
@@ -9,9 +11,6 @@
 #include "ui/widgets/primitives/scrim.hpp"
 #include "ui/widgets/composites/popup_placement.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "graphics/shapes/box.hpp"
-#include "graphics/shapes/rectangle.hpp"
-#include "graphics/shapes/triangle.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -187,7 +186,7 @@ public:
         frame_input.hovered = is_hovered() && !emphasized;
         const BoxStyle frame = visual_style(StyleRole::Input, frame_input.state(emphasized));
         if (t.border > 0.0f) {
-            graphics::append_rounded_ring(list, bounds, radius, t.border, frame.border);
+            graphics::draw_frame(list, bounds, radius, t.border, frame.border);
         }
         paint::focus_ring(list, Rect{{bounds.x, bounds.y}, {bounds.z, bounds.w}}, radius, t,
                           focus_visible());
@@ -203,8 +202,8 @@ public:
         const float arrow_w = 10.0f;
         const float ax = bounds_.pos.x + bounds_.size.x - t.padding - arrow_w;
         const float ay = bounds_.pos.y + bounds_.size.y * 0.5f;
-        graphics::Triangle arrow{ax, ay - 2.0f, ax + 10.0f, ay - 2.0f, ax + 5.0f, ay + 3.0f, style.text};
-        arrow.append_to(list);
+        graphics::draw_triangle(list, {ax, ay - 2.0f}, {ax + 10.0f, ay - 2.0f},
+                                {ax + 5.0f, ay + 3.0f}, style.text);
     }
 
     bool focusable() const override { return true; }
@@ -409,9 +408,9 @@ inline void DropdownList::paint(PaintContext& ctx) const
     const float radius = corner_radius(t.radius_medium);
     const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, width, bounds_.size.y};
 
-    graphics::append_rounded_rect(list, bounds, radius, surface.fill);
+    graphics::draw_rounded_rect(list, bounds, radius, surface.fill);
     if (surface.border_width > 0.0f) {
-        graphics::append_rounded_ring(list, bounds, radius, surface.border_width, surface.border);
+        graphics::draw_frame(list, bounds, radius, surface.border_width, surface.border);
     }
 
     list.push_clip(bounds);
@@ -427,7 +426,7 @@ inline void DropdownList::paint(PaintContext& ctx) const
         if (highlighted || current) {
             const BoxStyle item = t.style(StyleRole::MenuItem,
                                           highlighted ? ControlState::Hovered : ControlState::Pressed);
-            graphics::append_rounded_rect(list, {bounds_.pos.x + 2.0f, y, width - 4.0f, row},
+            graphics::draw_rounded_rect(list, {bounds_.pos.x + 2.0f, y, width - 4.0f, row},
                                           corner_radius(item.radius), item.fill);
         }
 
