@@ -651,11 +651,11 @@ COSINE_PIXEL_LIGHT_EXAMPLE=1 COSINE_EXPORT_PNG=shot.png ./build/examples/pixel_l
 
 ## primitive_demo — 图元展示台
 
-左侧操作面板用滑块调 `ui_scale`（0.25~4.0 拖动预览 点“应用”提交）；主区域显示三种图元策略示例与网格吸附单格选框：
-- `Crisp`：物理像素整数对齐 线宽按 `floor(线宽*scale+0.5)` 量化（1x=1px 1.5x=1px 2x=2px）
-- `Smooth`：圆角矩形/环使用 SDF AA 连续缩放
-- `FixedPhysical`：网格线/辅助框固定 1 物理像素
-- 面板“示例模式”可切换单独查看某类图元；`R` 恢复 1.0
+左侧操作面板可调 `ui_scale`（0.25~4.0 拖动预览 点“应用”提交）、线宽、最小物理宽度、缩放策略（量化/连续/固定物理）与“吸附物理像素”；主区域显示物理像素整数网格、网格吸附单格选框与两种页面：
+- `总览`：对比三种图元策略
+- `图元`：矩形、边框、圆角矩形、正交线、斜线、折线、圆/环、Cap/Join
+- 示例模式：`Crisp` / `Smooth` / `Crisp+Fixed` / `全部对比`
+- `R` 恢复 `ui_scale=1.0`
 
 ```bash
 ./build/examples/primitive_demo

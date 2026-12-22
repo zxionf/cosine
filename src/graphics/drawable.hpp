@@ -54,6 +54,9 @@ struct DrawBatch
     // 纹理句柄（不是槽号）：换纹理就是换批
     TextureHandle texture = kWhiteTexture;
     glm::vec4 scissor{0.0f, 0.0f, 0.0f, 0.0f};
+    uint32_t clip_count = 0;
+    std::array<glm::vec4, 4> clip_rects{};
+    std::array<float, 4> clip_radii{};
     float opacity = 1.0f;
     uint32_t pipeline = kDefaultPipeline;
     PushConstantData push;
@@ -78,7 +81,7 @@ public:
     {
         batches_.clear();
         clips_.clear();
-        clips_.push_back(full_clip_);
+        clips_.push_back(ClipEntry{full_clip_, full_clip_, 0.0f});
         texture_ = kWhiteTexture;
         pipeline_ = kDefaultPipeline;
         mesh_ = ~0u;
@@ -86,6 +89,13 @@ public:
         opacity_stack_.clear();
         needs_new_batch_ = true;
     }
+
+    struct ClipEntry
+    {
+        glm::vec4 scissor{0.0f, 0.0f, 0.0f, 0.0f};
+        glm::vec4 shape_rect{0.0f, 0.0f, 0.0f, 0.0f};
+        float radius = 0.0f;
+    };
 
     void set_full_clip(glm::vec4 clip)
     {
@@ -96,7 +106,7 @@ public:
     void reset_clip()
     {
         clips_.clear();
-        clips_.push_back(full_clip_);
+        clips_.push_back(ClipEntry{full_clip_, full_clip_, 0.0f});
         needs_new_batch_ = true;
     }
 
@@ -124,14 +134,26 @@ public:
     void set_clip(glm::vec4 clip)
     {
         clip = snap_rect(clip);
-        if (clips_.empty()) clips_.push_back(clip);
-        else clips_.back() = clip;
+        if (clips_.empty()) clips_.push_back(ClipEntry{clip, clip, 0.0f});
+        else clips_.back() = ClipEntry{clip, clip, 0.0f};
         needs_new_batch_ = true;
     }
 
     void push_clip(glm::vec4 clip)
     {
-        clips_.push_back(intersect(current_clip(), snap_rect(clip)));
+        const glm::vec4 next = intersect(current_clip(), snap_rect(clip));
+        clips_.push_back(ClipEntry{next, next, 0.0f});
+        needs_new_batch_ = true;
+    }
+
+    void push_rounded_clip(glm::vec4 rect, float radius)
+    {
+        if (radius <= 0.0f) {
+            push_clip(rect);
+            return;
+        }
+        const glm::vec4 scissor = snap_rect(intersect(current_clip(), rect));
+        clips_.push_back(ClipEntry{scissor, rect, radius});
         needs_new_batch_ = true;
     }
 
@@ -158,7 +180,7 @@ public:
 
     glm::vec4 current_clip() const
     {
-        return clips_.empty() ? full_clip_ : clips_.back();
+        return clips_.empty() ? full_clip_ : clips_.back().scissor;
     }
 
     void set_texture(TextureSlot slot) { set_texture(static_cast<TextureHandle>(slot)); }
@@ -203,19 +225,25 @@ public:
             // 漏了这一条的话 后面的 UI 批会把前面的 3D 批的 pipeline/mesh 覆盖掉
             const bool reusable = !batches_.empty() && batches_.back().vertices.empty() &&
                                   batches_.back().push.size == 0;
+            const auto fill_batch = [&](DrawBatch& b) {
+                b.texture = texture_;
+                b.scissor = current_clip();
+                b.opacity = opacity_;
+                b.pipeline = pipeline_;
+                b.mesh = mesh_;
+                b.clip_count = 0;
+                for (const ClipEntry& c : clips_) {
+                    if (c.radius <= 0.0f || b.clip_count >= 4) continue;
+                    b.clip_rects[b.clip_count] = c.shape_rect;
+                    b.clip_radii[b.clip_count] = c.radius;
+                    ++b.clip_count;
+                }
+            };
             if (reusable) {
-                batches_.back().texture = texture_;
-                batches_.back().scissor = current_clip();
-                batches_.back().opacity = opacity_;
-                batches_.back().pipeline = pipeline_;
-                batches_.back().mesh = mesh_;
+                fill_batch(batches_.back());
             } else {
                 DrawBatch batch;
-                batch.texture = texture_;
-                batch.scissor = current_clip();
-                batch.opacity = opacity_;
-                batch.pipeline = pipeline_;
-                batch.mesh = mesh_;
+                fill_batch(batch);
                 batches_.push_back(std::move(batch));
             }
             needs_new_batch_ = false;
@@ -237,7 +265,7 @@ private:
     }
 
     std::vector<DrawBatch> batches_;
-    std::vector<glm::vec4> clips_;
+    std::vector<ClipEntry> clips_;
     glm::vec4 full_clip_{0.0f, 0.0f, 0.0f, 0.0f};
     TextureHandle texture_ = kWhiteTexture;
     uint32_t pipeline_ = kDefaultPipeline;

@@ -40,7 +40,8 @@ graphics::TextureHandle TextureCache::load(const std::string& path, bool pinned)
 
     const graphics::TextureHandle handle = backend_.create_texture(
         static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), pixels,
-        graphics::TextureFormat::Srgb, graphics::TextureWrap::Clamp);
+        graphics::TextureFormat::Srgb, graphics::TextureWrap::Clamp,
+        graphics::texture_filter_for(graphics::TextureUsage::Picture));
     stbi_image_free(pixels);
     if (handle == graphics::kNoTexture) return handle;
 

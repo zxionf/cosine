@@ -218,6 +218,33 @@ void test_label_alignment_and_snap()
     assert(std::fabs(raw_x - snapped_x) > 0.2f);
 }
 
+void test_explicit_text_snap_modes()
+{
+    FontAtlas atlas = make_atlas();
+    const float size = 10.0f;
+    const float bearing = 1.0f;
+
+    DrawList physical;
+    physical.set_pixel_scale(2.0f);
+    atlas.append_text(physical, 10.3f, 20.7f, size, "A", {1.0f, 1.0f, 1.0f, 1.0f}, {},
+                      0.0f, xel::graphics::TextSnapMode::Physical);
+    assert(std::fabs(glyph_x(physical) - (10.5f + bearing)) < kEps);
+    assert(physical.snap_enabled());
+
+    DrawList raw;
+    raw.set_pixel_scale(2.0f);
+    atlas.append_text(raw, 10.3f, 20.7f, size, "A", {1.0f, 1.0f, 1.0f, 1.0f}, {},
+                      0.0f, xel::graphics::TextSnapMode::None);
+    assert(std::fabs(glyph_x(raw) - (10.3f + bearing)) < kEps);
+    assert(raw.snap_enabled());
+
+    DrawList follow_off;
+    follow_off.set_pixel_scale(2.0f);
+    follow_off.set_snap(false);
+    atlas.append_text(follow_off, 10.3f, 20.7f, size, "A", {1.0f, 1.0f, 1.0f, 1.0f});
+    assert(std::fabs(glyph_x(follow_off) - (10.3f + bearing)) < kEps);
+}
+
 void test_text_role_sizes()
 {
     xel::ui::Theme theme;
@@ -249,6 +276,7 @@ int main()
     test_debug_wrap_matches_measured_lines();
     test_line_spacing_measure();
     test_label_alignment_and_snap();
+    test_explicit_text_snap_modes();
     test_text_role_sizes();
 
     std::cout << "text display tests passed\n";

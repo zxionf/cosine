@@ -1,4 +1,5 @@
 #include "graphics/drawable.hpp"
+#include "graphics/shapes/primitive.hpp"
 #include "graphics/shapes/rectangle.hpp"
 
 #include <cmath>
@@ -94,6 +95,37 @@ void test_clamped_to_unit_range()
     if (!near(v[0].color.r, 0.5f)) std::fprintf(stderr, "opacity > 1 brightened color\n");
     std::printf("clamp ok\n");
 }
+// 透明度属于批次状态 几何/颜色策略不携带 opacity
+void test_primitive_opacity_is_batch_state()
+{
+    graphics::Primitive rect;
+    rect.shape = graphics::PrimitiveShape::Rect;
+    rect.rect = {10.0f, 10.0f, 20.0f, 10.0f};
+    rect.style.fill = {1.0f, 0.5f, 0.25f, 0.8f};
+    rect.style.stroke = {0.0f, 0.0f, 0.0f, 0.0f};
+
+    graphics::DrawList opaque;
+    opaque.set_full_clip({0.0f, 0.0f, 640.0f, 480.0f});
+    graphics::draw_primitive(opaque, rect);
+
+    graphics::DrawList faded;
+    faded.set_full_clip({0.0f, 0.0f, 640.0f, 480.0f});
+    faded.push_opacity(0.5f);
+    graphics::draw_primitive(faded, rect);
+
+    const auto& ov = opaque.batches().front().vertices;
+    const auto& fv = faded.batches().front().vertices;
+    if (ov.size() != fv.size()) std::fprintf(stderr, "opacity changed geometry count\n");
+    for (std::size_t i = 0; i < ov.size(); ++i) {
+        if (!near(ov[i].pos.x, fv[i].pos.x) || !near(ov[i].pos.y, fv[i].pos.y))
+            std::fprintf(stderr, "opacity changed geometry positions\n");
+    }
+    // 预乘颜色再乘批次透明度 只乘一次
+    if (!near(fv[0].color.r, 0.4f) || !near(fv[0].color.a, 0.4f))
+        std::fprintf(stderr, "primitive opacity premultiply mismatch\n");
+    if (!near(faded.batches().front().opacity, 0.5f))
+        std::fprintf(stderr, "batch opacity not recorded\n");
+}
 } // namespace
 
 int main()
@@ -104,6 +136,7 @@ int main()
     test_pop_restores_previous();
     test_clear_resets_stack();
     test_clamped_to_unit_range();
+    test_primitive_opacity_is_batch_state();
     std::printf("graphics opacity tests passed\n");
     return 0;
 }

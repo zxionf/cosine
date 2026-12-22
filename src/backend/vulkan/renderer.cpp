@@ -600,7 +600,10 @@ void Renderer::update_push_constants(uint32_t frame_index, const RenderTarget& t
         .time = static_cast<float>(now_seconds()),
         .inv_pixel_scale = 1.0f / pixel_scale_,
         // 纹理槽序号是每批的（record_batches 重推） 帧级常量用白色占位
-        .texture_index = graphics::kWhiteSlot
+        .texture_index = graphics::kWhiteSlot,
+        .clip_count = 0,
+        .clip_rects = {},
+        .clip_radii = {}
     };
     command_buffers_[frame_index].pushConstants<PushConstant>(*pipeline_layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, frame_push_);
 }
@@ -1057,7 +1060,11 @@ std::vector<unsigned char> Renderer::render_offscreen_impl(const graphics::Drawa
         .translate = glm::vec2(-1.0f, -1.0f),
         .time = static_cast<float>(now_seconds()),
         .inv_pixel_scale = 1.0f / pixel_scale,
-        .texture_index = graphics::kWhiteSlot};
+        .texture_index = graphics::kWhiteSlot,
+        .clip_count = 0,
+        .clip_rects = {},
+        .clip_radii = {}
+    };
     command_buffer.pushConstants<PushConstant>(
         *pipeline_layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
         frame_push_);
@@ -1130,6 +1137,11 @@ void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const Ren
             // 纹理槽序号是每批的：先拷贝帧级常量再改纹理槽
             PushConstant push = frame_push_;
             push.texture_index = resolve_texture_index(batch.texture);
+            push.clip_count = batch.clip_count;
+            for (uint32_t ci = 0; ci < 4; ++ci) {
+                push.clip_rects[ci] = batch.clip_rects[ci];
+                push.clip_radii[ci] = batch.clip_radii[ci];
+            }
             command_buffer.pushConstants<PushConstant>(
                 *pipelines_.layout(ui_pipeline_),
                 vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, push);

@@ -19,6 +19,10 @@ enum class VertexKind : std::uint32_t
     Rect = 1,
     Ring = 2,
     Atlas = 3,
+    Capsule = 4,
+    Ellipse = 5,
+    Arc = 6,
+    Triangle = 7,
 };
 
 struct Vertex

@@ -91,4 +91,17 @@ enum class TextureFilter : std::uint32_t
     Linear = 0,
     Nearest = 1,
 };
+
+// 纹理用途归属：像素图用 Nearest 普通图片用 Linear
+// 过滤在纹理上传到槽时确定 由槽持有 不参与图元几何策略
+enum class TextureUsage : std::uint32_t
+{
+    PixelArt = 0,
+    Picture = 1,
+};
+
+constexpr TextureFilter texture_filter_for(TextureUsage usage)
+{
+    return usage == TextureUsage::PixelArt ? TextureFilter::Nearest : TextureFilter::Linear;
+}
 } // namespace xel::graphics

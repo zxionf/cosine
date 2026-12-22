@@ -16,7 +16,7 @@ namespace
 using namespace xel;
 namespace gfx = xel::graphics;
 
-constexpr uint32_t kBaselineHash = 0x9a0fde1c; // 首次运行记录
+constexpr uint32_t kBaselineHash = 0xffbe0b52; // 首次运行记录
 
 uint32_t fnv1a(const unsigned char* data, std::size_t n)
 {
@@ -83,7 +83,9 @@ public:
                                 {1.0f, 1.0f, 1.0f, 0.8f});
 
         // Smooth 裁剪带 1px 余量
-        gfx::push_smooth_clip(list, {40.0f, 190.0f, 260.0f, 110.0f}, 1.0f);
+        gfx::push_smooth_rounded_clip(list, {40.0f, 190.0f, 260.0f, 110.0f}, 24.0f, 1.0f);
+        gfx::append_pixel_rect(list, {40.0f, 190.0f, 14.0f, 14.0f}, {1.0f, 0.4f, 0.4f, 0.9f});
+        gfx::append_smooth_circle(list, {50.0f, 202.0f}, 10.0f, {1.0f, 0.9f, 0.3f, 0.8f});
         gfx::append_smooth_rounded_rect(list, {50.0f, 200.0f, 240.0f, 90.0f}, 20.0f,
                                         {0.35f, 0.28f, 0.55f, 0.8f});
         gfx::append_smooth_ring(list, {50.0f, 200.0f, 240.0f, 90.0f}, 20.0f, 2.0f,

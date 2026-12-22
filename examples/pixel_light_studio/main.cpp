@@ -977,7 +977,8 @@ int main()
         sheet_textures[si] = renderer.create_texture(
             static_cast<std::uint32_t>(sheet.atlas_w),
             static_cast<std::uint32_t>(sheet.atlas_h), sheet.atlas.data(),
-            gfx::TextureFormat::Srgb, gfx::TextureWrap::Clamp, gfx::TextureFilter::Nearest);
+            gfx::TextureFormat::Srgb, gfx::TextureWrap::Clamp,
+            gfx::texture_filter_for(gfx::TextureUsage::PixelArt));
         if (sheet_textures[si] == gfx::kNoTexture) {
             icons_ok = false;
             break;

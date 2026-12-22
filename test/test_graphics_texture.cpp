@@ -69,6 +69,15 @@ Rgb sample(const std::vector<unsigned char>& pixels, std::uint32_t size)
     return {pixels[i], pixels[i + 1], pixels[i + 2]};
 }
 
+Rgb sample_at(const std::vector<unsigned char>& pixels, std::uint32_t size,
+              std::uint32_t x, std::uint32_t y)
+{
+    if (x >= size || y >= size) return {};
+    const std::size_t i = (static_cast<std::size_t>(y) * size + x) * 4;
+    if (i + 2 >= pixels.size()) return {};
+    return {pixels[i], pixels[i + 1], pixels[i + 2]};
+}
+
 void test_handle_encoding()
 {
     using namespace graphics;
@@ -212,6 +221,45 @@ void test_mipmaps_do_not_fail(xel::backend::vulkan::Renderer& renderer, std::uin
         renderer.destroy_texture(handle);
     }
 }
+// 过滤方式按纹理槽归属：像素图 Nearest 普通图片 Linear 在同一绘制路径下结果不同
+void test_slot_filter_ownership(xel::backend::vulkan::Renderer& renderer, std::uint32_t size)
+{
+    std::vector<unsigned char> pixels(2 * 1 * 4);
+    pixels[0] = 255;
+    pixels[1] = 0;
+    pixels[2] = 0;
+    pixels[3] = 255;
+    pixels[4] = 0;
+    pixels[5] = 0;
+    pixels[6] = 255;
+    pixels[7] = 255;
+
+    const float old_scale = renderer.scale();
+    renderer.set_scale(1.0f);
+    const auto nearest = renderer.create_texture(
+        2, 1, pixels.data(), graphics::TextureFormat::Srgb, graphics::TextureWrap::Clamp,
+        graphics::texture_filter_for(graphics::TextureUsage::PixelArt));
+    const auto linear = renderer.create_texture(
+        2, 1, pixels.data(), graphics::TextureFormat::Srgb, graphics::TextureWrap::Clamp,
+        graphics::texture_filter_for(graphics::TextureUsage::Picture));
+    Quad q;
+    q.handle = nearest;
+    const auto near_img = renderer.capture(q, size, size);
+    q.handle = linear;
+    const auto lin_img = renderer.capture(q, size, size);
+    renderer.set_scale(old_scale);
+
+    // 逻辑 x=24/64 → uv.x≈0.38：Nearest 纯红 Linear 混入约 25% 蓝
+    const std::uint32_t sx = size * 3 / 16;
+    const std::uint32_t sy = size / 4;
+    const Rgb np = sample_at(near_img, size, sx, sy);
+    const Rgb lp = sample_at(lin_img, size, sx, sy);
+    check(np.r > 180 && np.b < 30, "nearest pixel texture picks one texel");
+    check(lp.r > 120 && lp.b > 30, "linear picture texture blends texels");
+
+    renderer.destroy_texture(nearest);
+    renderer.destroy_texture(linear);
+}
 } // namespace
 
 int main()
@@ -224,6 +272,7 @@ int main()
         test_slot_budget(renderer);
         test_destroy_is_idempotent(renderer);
         test_mipmaps_do_not_fail(renderer, 128);
+        test_slot_filter_ownership(renderer, 128);
     } catch (const std::exception& error) {
         std::printf("skip (no vulkan?): %s\n", error.what());
         return g_failures == 0 ? 0 : 1;

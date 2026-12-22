@@ -21,6 +21,14 @@ struct TextClip
     float bottom = 1.0e9f;
 };
 
+// 文字原点对齐策略：Physical 强制物理像素 None 保留亚像素 FollowList 沿用 DrawList 开关
+enum class TextSnapMode
+{
+    FollowList,
+    Physical,
+    None,
+};
+
 class FontAtlas
 {
 public:
@@ -121,12 +129,14 @@ public:
 
     void append_text(DrawList& list, float x, float y, float size,
                      std::string_view text, glm::vec4 color,
-                     const TextClip& clip = {}, float line_spacing = 0.0f);
+                     const TextClip& clip = {}, float line_spacing = 0.0f,
+                     TextSnapMode snap = TextSnapMode::FollowList);
 
     void append_text_wrapped(DrawList& list, float x, float y, float size,
                              std::string_view text, glm::vec4 color,
                              float max_width, int max_lines = 0, bool ellipsis = false,
-                             const TextClip& clip = {}, float line_spacing = 0.0f);
+                             const TextClip& clip = {}, float line_spacing = 0.0f,
+                             TextSnapMode snap = TextSnapMode::FollowList);
 
 private:
     const Glyph* glyph_or_fallback(char32_t codepoint, int pixel_size) const;

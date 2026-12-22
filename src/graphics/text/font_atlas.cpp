@@ -7,6 +7,21 @@
 
 namespace xel::graphics
 {
+namespace
+{
+struct TextSnapGuard
+{
+    DrawList& list;
+    bool previous;
+    TextSnapGuard(DrawList& target, TextSnapMode mode)
+    : list{target}, previous{target.snap_enabled()}
+    {
+        if (mode == TextSnapMode::Physical) list.set_snap(true);
+        else if (mode == TextSnapMode::None) list.set_snap(false);
+    }
+    ~TextSnapGuard() { list.set_snap(previous); }
+};
+} // namespace
 FontAtlas::Metrics FontAtlas::normalize_metrics(Metrics metrics)
 {
     const float glyph_extent = metrics.ascent_ratio - metrics.descent_ratio;
@@ -387,9 +402,10 @@ void FontAtlas::append_glyph(DrawBatch& batch, float& pen_x, float& pen_y, float
 
 void FontAtlas::append_text(DrawList& list, float x, float y, float size,
                             std::string_view text, glm::vec4 color,
-                            const TextClip& clip, float line_spacing)
+                            const TextClip& clip, float line_spacing, TextSnapMode snap)
 {
     if (!valid()) return;
+    const TextSnapGuard snap_guard(list, snap);
 
     list.set_texture(TextureSlot::Texture);
     auto& batch = list.batch();
@@ -417,9 +433,10 @@ void FontAtlas::append_text(DrawList& list, float x, float y, float size,
 void FontAtlas::append_text_wrapped(DrawList& list, float x, float y, float size,
                                     std::string_view text, glm::vec4 color,
                                     float max_width, int max_lines, bool ellipsis,
-                                    const TextClip& clip, float line_spacing)
+                                    const TextClip& clip, float line_spacing, TextSnapMode snap)
 {
     if (!valid() || max_width <= 0.0f) return;
+    const TextSnapGuard snap_guard(list, snap);
 
     list.set_texture(TextureSlot::Texture);
     auto& batch = list.batch();
