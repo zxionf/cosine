@@ -5,22 +5,41 @@
 
 namespace xel::ui::input
 {
+namespace
+{
+void update_focus_within(Node* node, bool focused)
+{
+    if (node == nullptr) return;
+    for (Node* parent = node->parent(); parent != nullptr; parent = parent->parent()) {
+        parent->set_focus_within(focused);
+    }
+}
+} // namespace
+
 void FocusManager::set(Node* node)
 {
     if (focused_.node == node) return;
-    if (focused_.valid()) focused_->on_focus_lost();
+    if (focused_.valid()) {
+        update_focus_within(focused_.node, false);
+        focused_->on_focus_lost();
+    }
     focused_ = node;
-    if (focused_.valid()) focused_->on_focus_gained();
+    if (focused_.valid()) {
+        focused_->on_focus_gained();
+        update_focus_within(focused_.node, true);
+    }
 }
 
 void FocusManager::prune(const std::function<bool(const Node*)>& in_tree)
 {
     if (!focused_.node) return;
     if (!focused_.valid()) {
+        update_focus_within(focused_.node, false);
         focused_.clear();
         return;
     }
     if (!in_tree(focused_.node)) {
+        update_focus_within(focused_.node, false);
         focused_->on_focus_lost();
         focused_.clear();
     }

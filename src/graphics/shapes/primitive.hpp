@@ -625,6 +625,40 @@ inline void emit_triangle_quad(DrawList& list, glm::vec2 a, glm::vec2 b, glm::ve
     batch.indices.insert(batch.indices.end(), {base, base + 1, base + 2, base + 2, base + 3, base});
 }
 
+// Smooth/Crisp 菱形：轴对齐包围 quad + 旋转 45 度的 Rect SDF 局部坐标
+inline void emit_diamond_quad(DrawList& list, glm::vec2 center, float radius, glm::vec4 color,
+                              uint32_t kind, bool snap_bbox)
+{
+    if (radius <= 0.0f || color.a <= 0.0f) return;
+    const float s = list.pixel_scale();
+    const float margin = 1.0f / s;
+    const float extent = radius + margin;
+    float x0 = center.x - extent;
+    float y0 = center.y - extent;
+    float x1 = center.x + extent;
+    float y1 = center.y + extent;
+    if (snap_bbox) {
+        x0 = std::floor(x0 * s) / s;
+        y0 = std::floor(y0 * s) / s;
+        x1 = std::ceil(x1 * s) / s;
+        y1 = std::ceil(y1 * s) / s;
+    }
+    const float inv_sqrt2 = 0.7071067811865475f;
+    const float half_side = radius * inv_sqrt2;
+    list.set_texture(TextureSlot::White);
+    auto& batch = list.batch();
+    const glm::vec4 premultiplied = premultiply_color(color);
+    const auto base = static_cast<uint32_t>(batch.vertices.size());
+    const glm::vec2 worlds[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    for (const glm::vec2& world : worlds) {
+        const glm::vec2 rel = world - center;
+        const glm::vec2 local{(rel.x + rel.y) * inv_sqrt2, (-rel.x + rel.y) * inv_sqrt2};
+        batch.add_vertex(world, premultiplied, local, {half_side, half_side}, {0.0f, 0.0f},
+                         kind);
+    }
+    batch.indices.insert(batch.indices.end(), {base, base + 1, base + 2, base + 2, base + 3, base});
+}
+
 inline float smooth_polyline_cross(glm::vec2 a, glm::vec2 b)
 {
     return a.x * b.y - a.y * b.x;

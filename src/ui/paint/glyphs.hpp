@@ -9,6 +9,27 @@ namespace xel::ui::paint
 {
 // 展开/收起箭头 两臂 45 度 Window / CollapsibleHeader / TreeView 共用
 // expanded=true 朝下 否则朝右
+inline graphics::ShapeStyle glyph_style(glm::vec4 color)
+{
+    graphics::ShapeStyle style = graphics::smooth_style();
+    style.fill = color;
+    style.stroke = {0.0f, 0.0f, 0.0f, 0.0f};
+    style.stroke_width = 0.0f;
+    style.snap_physical = false;
+    return style;
+}
+
+inline void triangle(graphics::DrawList& list, glm::vec2 a, glm::vec2 b, glm::vec2 c,
+                     glm::vec4 color)
+{
+    graphics::draw_triangle(list, a, b, c, glyph_style(color));
+}
+
+inline void diamond(graphics::DrawList& list, glm::vec2 center, float radius, glm::vec4 color)
+{
+    graphics::draw_diamond(list, center, radius, glyph_style(color));
+}
+
 inline void chevron(graphics::DrawList& list, Rect box, bool expanded, float thickness,
                     glm::vec4 color)
 {

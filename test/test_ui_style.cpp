@@ -512,7 +512,7 @@ void test_classic_shapes()
     assert(draw(slider).vertices == 12);
     // progress = 轨道 + 填充 + 贴边环（各 1 个 SDF quad）
     assert(draw(progress).vertices == 12);
-    // radio = 方框 + 贴边环 + Crisp 像素三角（顶点数随三角尺寸变化 但不受圆角影响）
+    // radio = 方框 + 贴边环 + Smooth 菱形（单个 quad 不受圆角/缩放影响）
     const std::size_t radio_vertices = draw(radio).vertices;
     assert(radio_vertices > 4 + 4);
 

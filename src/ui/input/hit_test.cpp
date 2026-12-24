@@ -15,6 +15,7 @@ bool collect(Node* widget, glm::vec2 pos, std::vector<Node*>& path)
     if (widget->clips_children() && !widget->bounds().contains(pos)) return false;
 
     path.push_back(widget);
+    if (widget->hit_test_priority(pos)) return true;
 
     // layer 降序 → z 降序：大的先命中
     const std::vector<Node*> order = widget->layer_paint_order();

@@ -5,6 +5,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
+#include "ui/paint/glyphs.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 
@@ -81,8 +82,7 @@ public:
             // 过渡按角色分槽 因此可以再请求 Accent（不会污染 label 的 Control 过渡）
             const BoxStyle accent = visual_style(StyleRole::Accent, input.state());
             const glm::vec4 marker = accent.fill;
-            graphics::draw_triangle(list, {cx, cy - r}, {cx + r, cy}, {cx, cy + r}, marker);
-            graphics::draw_triangle(list, {cx, cy - r}, {cx - r, cy}, {cx, cy + r}, marker);
+            paint::diamond(list, {cx, cy}, r, marker);
         }
 
         if (auto* atlas = font_atlas()) {

@@ -245,6 +245,36 @@ void contract_scroll_panel_no_unbounded_leak()
           std::to_string(bounded.x) + "/" + std::to_string(unbounded.x));
 }
 
+void contract_scroll_panel_preferred_viewport()
+{
+    auto panel = std::make_unique<ui::ScrollPanel>(5.0f, 6.0f, 120.0f, 90.0f);
+    panel->set_padding(0.0f);
+    ui::ScrollView* scroll = panel->scroll_view();
+    panel->add(std::make_unique<ui::ColorRect>(0.0f, 0.0f, 80.0f, 300.0f, glm::vec4{1.0f}));
+    const glm::vec2 measured = panel->measure({400.0f, 300.0f});
+    check(near(measured.x, 120.0f) && near(measured.y, 90.0f),
+          "scroll panel constructor size becomes viewport preference",
+          std::to_string(measured.x) + "x" + std::to_string(measured.y));
+    panel->arrange({{5.0f, 6.0f}, measured});
+    check(near(scroll->width(), 120.0f) && near(scroll->height(), 90.0f),
+          "scroll view gets panel viewport rect",
+          std::to_string(scroll->width()) + "x" + std::to_string(scroll->height()));
+    check(scroll->scrollbar_visible(true), "tall content shows vertical scrollbar");
+
+    panel->clear_children();
+    check(panel->content() != nullptr && panel->content()->child_count() == 0,
+          "scroll panel clear_children clears user content");
+    check(panel->scroll_view() == scroll, "scroll panel internal scroll view survives clear_children");
+    panel->add(std::make_unique<ui::ColorRect>(0.0f, 0.0f, 10.0f, 10.0f, glm::vec4{1.0f}));
+    check(panel->content()->child_count() == 1, "scroll panel remains usable after clear");
+
+    auto replacement = std::make_unique<ui::Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
+    ui::Vbox* replacement_ptr = replacement.get();
+    scroll->set_content(std::move(replacement));
+    check(panel->content() == replacement_ptr,
+          "external set_content keeps ScrollPanel content alias in sync");
+}
+
 // 12) 无界判定本身：1e8 / 1e9 / -1 都算无界
 void contract_is_bounded_semantics()
 {
@@ -537,6 +567,7 @@ int main()
     contract_section_content_unbounded_height();
     contract_wrap_unbounded_single_row();
     contract_scroll_panel_no_unbounded_leak();
+    contract_scroll_panel_preferred_viewport();
     contract_is_bounded_semantics();
     contract_container_bounds_follows_slot();
     contract_layout_reuses_last_slot();

@@ -241,6 +241,25 @@ inline void draw_triangle(DrawList& list, glm::vec2 a, glm::vec2 b, glm::vec2 c,
     draw_triangle(list, a, b, c, style);
 }
 
+inline void draw_diamond(DrawList& list, glm::vec2 center, float radius,
+                         const ShapeStyle& style)
+{
+    if (style.fill.a <= 0.0f) return;
+    const bool crisp = style.raster == RasterMode::Crisp;
+    const uint32_t kind = crisp ? crisp_kind(VertexKind::Rect)
+                                : static_cast<uint32_t>(VertexKind::Rect);
+    emit_diamond_quad(list, center, radius, style.fill, kind, crisp && style.snap_physical);
+}
+
+inline void draw_diamond(DrawList& list, glm::vec2 center, float radius, glm::vec4 fill)
+{
+    ShapeStyle style = smooth_style();
+    style.fill = fill;
+    style.stroke = {0.0f, 0.0f, 0.0f, 0.0f};
+    style.stroke_width = 0.0f;
+    draw_diamond(list, center, radius, style);
+}
+
 // 图片：像素图（PixelArt，Nearest + 物理吸附）/ 普通图片（Picture，Linear + 保留浮点）
 inline void draw_sprite(DrawList& list, TextureHandle texture, glm::vec4 rect,
                         glm::vec4 tint = {1.0f, 1.0f, 1.0f, 1.0f},

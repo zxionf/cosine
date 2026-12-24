@@ -682,3 +682,22 @@ COSINE_UI_SCALE=2 COSINE_EXIT_AFTER=3 ./build/examples/font_lab
 # 离屏导出（不需要窗口内容正确也能看出布局问题）
 COSINE_EXPORT_PNG=/tmp/shot.png ./build/examples/font_lab
 ```
+
+---
+
+## native_window — 原生 Win32 窗口 + 亚克力自定义标题栏
+
+仅 Windows 构建 不引用或修改 `src` 任何代码 直接调用 Win32 / DWM / GDI 原生 API：
+
+- 无系统标题栏窗口 自定义标题栏高度 44px 并按 DPI 缩放
+- 标题栏按钮由 GDI 自绘并响应鼠标：菜单 最小化 最大化/还原 关闭
+- `WM_NCHITTEST` 返回 `HTCAPTION` 拖动 双击最大化 边缘缩放
+- 标题栏区域不绘制背景 透出 DWM 系统 backdrop
+- Win11 使用 `DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_TRANSIENTWINDOW`
+- Win10 回退到 `SetWindowCompositionAttribute` 的 `ACCENT_ENABLE_ACRYLICBLURBEHIND`
+- 主体内容区域由 GDI 绘制并显示当前 Acrylic 是否启用
+- `COSINE_EXIT_AFTER=秒` 可用于自动退出的冒烟
+
+```bash
+./build/examples/native_window
+```

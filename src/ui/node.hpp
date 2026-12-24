@@ -195,6 +195,8 @@ public:
     // 是否允许命中继续深入子孙：false 时整棵子树穿透
     // 与 hit_testable() 的区别：后者只否定自己 子项仍可单独命中
     virtual bool hit_test_subtree() const { return true; }
+    // 边缘热区等优先命中：命中时不再深入子控件
+    virtual bool hit_test_priority(glm::vec2 pos) const { (void)pos; return false; }
     virtual bool focusable() const { return false; }
     // 打开模态/对话框时建议的初始焦点：默认无偏好
     virtual Node* preferred_focus() { return nullptr; }
@@ -219,6 +221,9 @@ public:
     void set_hovered(bool hovered) { input.hovered = hovered; }
     bool is_focused() const { return input.focused; }
     void set_focused(bool focused) { input.focused = focused; }
+    // 焦点在自身或后代子树内（滚动条聚焦显示等祖先态判断用）
+    bool has_focus_within() const { return input.focused || focus_within_; }
+    void set_focus_within(bool value) { focus_within_ = value; }
     // 指针在此处时的光标形状：默认不改（Arrow）
     // UISystem 沿命中链由深到浅取第一个非 Arrow 的结果 所以它不需要认识任何具体控件
     virtual CursorShape cursor_at(glm::vec2 pos) const
@@ -454,6 +459,7 @@ protected:
     std::shared_ptr<const bool> alive_token_ = std::make_shared<const bool>(true);
     Display display_ = Display::Flow;
     bool visible_ = true;
+    bool focus_within_ = false;
     int z_index_ = 0;
     bool debug_ = false;
 

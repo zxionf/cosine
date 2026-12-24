@@ -929,6 +929,16 @@ int main()
     Application app{options};
     auto& renderer = app.renderer();
 
+    // 主题覆盖
+    xel::ui::Theme base_theme = xel::ui::Theme::dark();
+    base_theme = base_theme.with_rounding(false)
+        .with_radius_scale(0.0f)
+        .with_focus_policy(xel::ui::FocusPolicy::Keyboard)
+        .with_transition_ms(60.0f);
+    base_theme.scroll_mode = xel::ui::ScrollMode::Smooth;
+    app.ui().root().set_theme(base_theme);
+    app.set_ui_scale(2.0f);
+
     int albedo_w = 0, albedo_h = 0, masks_w = 0, masks_h = 0, normals_w = 0,
         normals_h = 0;
     std::vector<unsigned char> albedo_pixels;

@@ -6,19 +6,35 @@
 
 namespace xel::ui
 {
+enum class ScrollbarVisibility
+{
+    Auto,
+    OnFocus,
+    Always,
+    Never,
+};
+
+enum class ScrollbarPlacement
+{
+    Overlay,
+    Reserve,
+};
+
 // 滚动条几何：纯值 不含状态、不认识树与主题
 // 主题参数由调用方显式传入 所以它可以在 UI 之外被单测
 struct ScrollBarStyle
 {
     float width = 8.0f;       // 轨道粗细
     float min_thumb = 20.0f;  // 滑块最小长度
-    float margin = 2.0f;      // 与容器边缘的间距
+    float margin = 0.0f;      // 与容器边缘的间距 默认 0 紧贴边缘
+    float hit_width = 12.0f;  // 鼠标命中区域宽度 可大于视觉宽度
 };
 
 struct ScrollBarGeometry
 {
     Rect track{};
     Rect thumb{};
+    Rect hit_track{};
 
     // bounds     容器矩形（滚动条贴在它的右/下边）
     // viewport   可视区尺寸；content 内容尺寸（都按轴取值）

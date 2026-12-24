@@ -1,5 +1,6 @@
 #include "graphics/drawable.hpp"
 #include "graphics/shapes/primitive.hpp"
+#include "graphics/shapes.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -639,6 +640,25 @@ void test_shared_boundaries_and_corners()
     }
 }
 
+void test_smooth_diamond_quad()
+{
+    auto list = make_list(2.0f);
+    graphics::ShapeStyle style = graphics::smooth_style();
+    style.fill = {1.0f, 1.0f, 1.0f, 1.0f};
+    style.stroke = {0.0f, 0.0f, 0.0f, 0.0f};
+    style.stroke_width = 0.0f;
+    graphics::draw_diamond(list, {10.0f, 20.0f}, 6.0f, style);
+    const auto& batch = list.batches().front();
+    assert(batch.vertices.size() == 4);
+    assert(batch.indices.size() == 6);
+    for (const auto& v : batch.vertices) {
+        assert(v.kind == static_cast<std::uint32_t>(graphics::VertexKind::Rect));
+        assert(near(v.half.x, 6.0f / std::sqrt(2.0f), 1e-3f));
+        assert(near(v.half.y, v.half.x, 1e-3f));
+        assert(near(v.extra.x, 0.0f) && near(v.extra.y, 0.0f));
+    }
+}
+
 void test_crisp_gpu_submission_vertex_budget()
 {
     // 高竖线仍然是 1 个 quad 4 顶点 顶点数与长度/像素数无关
@@ -751,6 +771,7 @@ int main()
     test_rounded_clip_stack();
     test_texture_usage_and_image_primitive();
     test_shared_boundaries_and_corners();
+    test_smooth_diamond_quad();
     test_crisp_gpu_submission_vertex_budget();
     test_sdf_clamp_and_corner_math();
     test_pixel_clip_matches_rect();

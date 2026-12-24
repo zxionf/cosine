@@ -5,6 +5,7 @@
 
 #include "ui/widgets/composites/menu_stack.hpp"
 #include "ui/style/style.hpp"
+#include "ui/paint/glyphs.hpp"
 #include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
@@ -230,8 +231,8 @@ void MenuPopup::paint(PaintContext& ctx) const
         if (item.has_submenu()) {
             const float ax = bounds_.pos.x + bounds_.size.x - t.padding - 4.0f;
             const float ay = y + row * 0.5f;
-            graphics::draw_triangle(list, {ax, ay - 4.0f}, {ax, ay + 4.0f}, {ax + 4.0f, ay},
-                                  item.enabled ? t.text_muted : t.text_disabled);
+            paint::triangle(list, {ax, ay - 4.0f}, {ax, ay + 4.0f}, {ax + 4.0f, ay},
+                      item.enabled ? t.text_muted : t.text_disabled);
         }
         y += row;
     }

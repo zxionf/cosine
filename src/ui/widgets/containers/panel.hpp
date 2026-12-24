@@ -3,11 +3,8 @@
 #include "graphics/shapes.hpp"
 
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
 #include "ui/system/uicontext.hpp"
 #include "ui/widgets/containers/vbox.hpp"
-
-#include <string>
 
 namespace xel::ui
 {
@@ -17,7 +14,7 @@ public:
     Panel(float x, float y, float width, float height)
         : Vbox(x, y, width, height)
     {
-        apply_theme_padding(ui_theme().padding);
+        apply_theme_padding(ui_theme().panel_padding);
         apply_theme_spacing(ui_theme().spacing);
     }
 
@@ -70,9 +67,6 @@ public:
         if (style.border_width > 0.0f) {
             graphics::draw_frame(list, bounds, radius, style.border_width, border);
         }
-
-        // 先仅用内阴影
-        //graphics::draw_inset_shadow(list, bounds, radius, t.inset_shadow_size, t.inset_shadow);
 
         list.push_clip(bounds);
         Vbox::paint(ctx);

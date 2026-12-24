@@ -278,3 +278,12 @@ if(COSINE_CXX_MODULE_SCAN)
     set_target_properties(multi_window PROPERTIES CXX_SCAN_FOR_MODULES ON)
 endif()
 add_dependencies(multi_window shaders copy_assets)
+
+# native_window：原生 Win32 窗口 + 自定义标题栏按钮 + DWM 亚克力标题栏
+# 独立示例 不包含也不修改 src 代码 只调用 Win32 / DWM / GDI 原生 API
+if(WIN32)
+    add_executable(native_window WIN32
+        native_window/main.cpp
+    )
+    target_link_libraries(native_window PRIVATE dwmapi user32 gdi32)
+endif()

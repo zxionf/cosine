@@ -21,20 +21,28 @@ ScrollBarGeometry ScrollBarGeometry::resolve(Rect bounds, float viewport, float 
                                              bool has_other, const ScrollBarStyle& style)
 {
     const float width = style.width;
-    const float margin = style.margin;
-    // 另一轴的滚动条要占一条边 否则两条会交叉
-    const float reserved = has_other ? width + margin : 0.0f;
+    const float margin = 0.0f; // 滚动条紧贴边缘 margin 不再参与位置
+    const float hit_width = std::max(width, style.hit_width);
+    const float reserved = has_other ? width : 0.0f;
 
     ScrollBarGeometry out;
     if (vertical) {
         out.track = {
-            {bounds.pos.x + bounds.size.x - width - margin, bounds.pos.y + margin},
-            {width, std::max(0.0f, bounds.size.y - margin * 2.0f - reserved)}
+            {bounds.pos.x + bounds.size.x - width, bounds.pos.y},
+            {width, std::max(0.0f, bounds.size.y - reserved)}
+        };
+        out.hit_track = {
+            {bounds.pos.x + bounds.size.x - hit_width, bounds.pos.y},
+            {hit_width, std::max(0.0f, bounds.size.y - reserved)}
         };
     } else {
         out.track = {
-            {bounds.pos.x + margin, bounds.pos.y + bounds.size.y - width - margin},
-            {std::max(0.0f, bounds.size.x - margin * 2.0f - reserved), width}
+            {bounds.pos.x, bounds.pos.y + bounds.size.y - width},
+            {std::max(0.0f, bounds.size.x - reserved), width}
+        };
+        out.hit_track = {
+            {bounds.pos.x, bounds.pos.y + bounds.size.y - hit_width},
+            {std::max(0.0f, bounds.size.x - reserved), hit_width}
         };
     }
 
@@ -49,6 +57,7 @@ ScrollBarGeometry ScrollBarGeometry::resolve(Rect bounds, float viewport, float 
         out.thumb = {out.track.pos + glm::vec2{(out.track.size.x - length) * t, 0.0f},
                      {length, out.track.size.y}};
     }
+    (void)margin;
     return out;
 }
 

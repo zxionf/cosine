@@ -10,6 +10,7 @@ inline ScrollBarStyle make_scrollbar_style(const Theme& theme)
 {
     return ScrollBarStyle{.width = theme.scrollbar_width,
                           .min_thumb = theme.scrollbar_min_thumb,
-                          .margin = theme.scrollbar_margin};
+                          .margin = theme.scrollbar_margin,
+                          .hit_width = theme.scrollbar_hit_width};
 }
 } // namespace xel::ui

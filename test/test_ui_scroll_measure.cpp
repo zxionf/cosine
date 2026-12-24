@@ -73,9 +73,15 @@ void test_scrollbar_keeps_widget_width()
 
     // 控件自身仍是父给的可用宽度（不被滚动条挤窄）
     assert(near(f.scroll->bounds().size.x, kOuterW));
-    // 内容可视区只扣一次滚动条宽度
+    // 默认 Overlay：滚动条不扣 viewport 宽度
+    assert(near(f.scroll->viewport_size().x, kOuterW));
+    std::printf("scrollbar: overlay keeps full viewport width ok\n");
+
+    // Reserve 模式：内容视口只扣一次滚动条宽度
+    f.scroll->set_scrollbar_placement(ui::ScrollbarPlacement::Reserve);
+    f.tick();
     assert(near(f.scroll->viewport_size().x, kOuterW - bar));
-    std::printf("scrollbar: widget width kept, viewport deducted once ok\n");
+    std::printf("scrollbar: reserve mode deducts viewport once ok\n");
 }
 
 void test_width_stable_across_scrollbar_toggle()

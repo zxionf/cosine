@@ -8,6 +8,7 @@
 #include "ui/style/style_types.hpp"
 
 #include "ui/layout/scroll_mode.hpp"
+#include "ui/scroll/scroll_bar.hpp"
 
 namespace xel::ui
 {
@@ -132,6 +133,7 @@ struct Theme
     float small_text_size = 12.0f;
     float heading_text_size = 22.0f;
     float padding = 8.0f;
+    float panel_padding = 2.0f;
     float spacing = 6.0f;
     float page_gutter = 12.0f;
     float section_gap = 10.0f;
@@ -145,7 +147,12 @@ struct Theme
     float slider_height = 6.0f;
     float scrollbar_width = 8.0f;
     float scrollbar_min_thumb = 20.0f;
-    float scrollbar_margin = 2.0f;
+    float scrollbar_margin = 0.0f;
+    float scrollbar_hit_width = 12.0f;
+    float scrollbar_fade_delay = 0.5f;
+    float scrollbar_fade_duration = 0.2f;
+    ScrollbarVisibility scrollbar_visibility = ScrollbarVisibility::Auto;
+    ScrollbarPlacement scrollbar_placement = ScrollbarPlacement::Overlay;
     // 窗口 resize 命中带（像素）：边缘该范围内的鼠标命中 resize 而非内容
     float resize_margin = 4.0f;
     // 布局字面量（收口在此）：否则散在各控件里就是魔法数字

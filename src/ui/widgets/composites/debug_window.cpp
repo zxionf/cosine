@@ -123,6 +123,7 @@ std::unique_ptr<DragFloat> make_drag(float min_value, float max_value, float val
     drag->set_range(min_value, max_value);
     drag->set_precision(precision);
     drag->set_value(value);
+    drag->set_step(1.0f);
     return drag;
 }
 

@@ -6,6 +6,7 @@
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
+#include "ui/paint/glyphs.hpp"
 #include "ui/node.hpp"
 #include "ui/system/root.hpp"
 #include "ui/widgets/primitives/scrim.hpp"
@@ -202,8 +203,8 @@ public:
         const float arrow_w = 10.0f;
         const float ax = bounds_.pos.x + bounds_.size.x - t.padding - arrow_w;
         const float ay = bounds_.pos.y + bounds_.size.y * 0.5f;
-        graphics::draw_triangle(list, {ax, ay - 2.0f}, {ax + 10.0f, ay - 2.0f},
-                                {ax + 5.0f, ay + 3.0f}, style.text);
+        paint::triangle(list, {ax, ay - 2.0f}, {ax + 10.0f, ay - 2.0f},
+                      {ax + 5.0f, ay + 3.0f}, style.text);
     }
 
     bool focusable() const override { return true; }
