@@ -286,4 +286,72 @@ if(WIN32)
         native_window/main.cpp
     )
     target_link_libraries(native_window PRIVATE dwmapi user32 gdi32)
+
+    # inject_lab：DLL 注入实验 注入器 + 记事本透明覆盖层 payload
+    add_library(inject_payload SHARED
+        inject_lab/payload.cpp
+    )
+    target_include_directories(inject_payload PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inject_lab)
+    target_link_libraries(inject_payload PRIVATE user32 gdi32 dwmapi winmm)
+    target_compile_definitions(inject_payload PRIVATE UNICODE _UNICODE)
+    set_target_properties(inject_payload PROPERTIES
+        PREFIX ""
+        OUTPUT_NAME "inject_payload"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    )
+    if(MINGW)
+        target_link_options(inject_payload PRIVATE -static -static-libgcc -static-libstdc++)
+    endif()
+
+    add_executable(inject_lab
+        inject_lab/inject_lab.cpp
+    )
+    target_include_directories(inject_lab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inject_lab)
+    target_link_libraries(inject_lab PRIVATE user32 shell32)
+    target_compile_definitions(inject_lab PRIVATE UNICODE _UNICODE)
+    set_target_properties(inject_lab PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    )
+    add_dependencies(inject_lab inject_payload)
+
+    # window_control：外部窗口置顶与 DWM 描边颜色控制
+    add_executable(window_control WIN32
+        window_control/main.cpp
+    )
+    target_compile_definitions(window_control PRIVATE UNICODE _UNICODE)
+    target_link_libraries(window_control PRIVATE user32 gdi32 dwmapi comdlg32)
+    set_target_properties(window_control PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    )
+
+    # inject_arcade：注入 DLL 把记事本变成文字游戏机
+    add_library(inject_arcade_payload SHARED
+        inject_arcade/payload.cpp
+    )
+    target_include_directories(inject_arcade_payload PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inject_arcade)
+    target_link_libraries(inject_arcade_payload PRIVATE user32 gdi32 winmm)
+    target_compile_definitions(inject_arcade_payload PRIVATE UNICODE _UNICODE)
+    set_target_properties(inject_arcade_payload PROPERTIES
+        PREFIX ""
+        OUTPUT_NAME "inject_arcade_payload"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    )
+    if(MINGW)
+        target_link_options(inject_arcade_payload PRIVATE -static -static-libgcc -static-libstdc++)
+    endif()
+
+    add_executable(inject_arcade
+        inject_arcade/inject_arcade.cpp
+    )
+    target_include_directories(inject_arcade PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inject_arcade)
+    target_link_libraries(inject_arcade PRIVATE user32 shell32)
+    target_compile_definitions(inject_arcade PRIVATE UNICODE _UNICODE)
+    set_target_properties(inject_arcade PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    )
+    add_dependencies(inject_arcade inject_arcade_payload)
 endif()

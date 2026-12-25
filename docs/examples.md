@@ -701,3 +701,101 @@ COSINE_EXPORT_PNG=/tmp/shot.png ./build/examples/font_lab
 ```bash
 ./build/examples/native_window
 ```
+
+---
+
+## window_control — 外部窗口置顶与描边颜色控制
+
+仅 Windows 构建 不引用也不修改 `src` 不注入目标进程：
+
+- 点击“选择窗口”后左键点选任意顶层窗口 低层鼠标钩子只用于选择并吞掉该次点击
+- “始终置顶”通过 `SetWindowPos` 设置 `HWND_TOPMOST` 并定时监控 被重置时自动恢复
+- “启用描边颜色”通过 Win11 DWM `DWMWA_BORDER_COLOR` 修改边框颜色
+- “描边颜色”按钮打开系统颜色选择对话框
+- 目标切到前台时重新应用置顶与描边 避免被其他窗口覆盖或重置
+- 切换目标、清除、恢复或退出时恢复目标窗口原始置顶状态与边框颜色（未知原始边框色时恢复 DWM 默认值）
+- 支持 560x350 逻辑尺寸布局按 DPI 缩放
+- `COSINE_EXIT_AFTER=秒` 可用于自动退出的冒烟
+
+```bash
+./build/examples/window_control
+COSINE_EXIT_AFTER=3 ./build/examples/window_control
+```
+
+描边颜色需要 Windows 11 的 DWM 属性；对忽略 DWM 框架颜色的自绘标题栏窗口可能无效。
+
+---
+
+## inject_arcade — 注入 DLL 把记事本变成文字游戏机
+
+仅 Windows 构建 独立示例 不引用也不修改 `src`：
+
+- `inject_arcade.exe`：启动或附加记事本进程 通过 `CreateRemoteThread + LoadLibraryW` 注入同目录 `inject_arcade_payload.dll`
+- `inject_arcade_payload.dll`：在记事本进程内找到 `RichEditD2DPT` 子窗口 用 `WM_GETTEXT` / `WM_SETTEXT` 读写文档内容 用 `WH_KEYBOARD_LL` 接管游戏按键
+- 不画透明覆盖层 直接把文档内容替换成 ASCII 游戏画面
+- 进入游戏前保存原始文本和原 RichEdit 字符格式 用 `EM_SETCHARFORMAT` 动态切换为 `Consolas` 等宽字体 退出或卸载时恢复原文和原字体
+- 默认启动新的空白记事本 支持 `--pid` 附加已有记事本
+
+模式（游戏内按键 `Arrow/WASD` 移动 `P` 暂停 `R` 重开 `Esc` 退出并恢复原文）：
+
+| 热键 | 功能 |
+|---|---|
+| `Ctrl+Alt+1` | 贪吃蛇 |
+| `Ctrl+Alt+2` | 2048 |
+| `Ctrl+Alt+P` | 暂停 / 继续 |
+| `Ctrl+Alt+R` | 重新开始（若热键被占用会回退 Ctrl+Alt+Shift+R） |
+| `Ctrl+Alt+0` | 停止游戏并恢复原文档与字体 |
+| `Ctrl+Alt+Q` | 恢复并卸载 payload DLL |
+
+```bash
+./build/examples/inject_arcade --game snake
+./build/examples/inject_arcade --game 2048
+./build/examples/inject_arcade --pid 12345 --game snake
+./build/examples/inject_arcade --inspect
+./build/examples/inject_arcade --eject
+COSINE_EXIT_AFTER=4 ./build/examples/inject_arcade --game snake
+```
+
+`--inspect` 打印记事本窗口和内部子窗口；`--eject` 通知 payload 恢复文本和字体后卸载。`COSINE_EXIT_AFTER=秒` 用于冒烟：到时恢复文档退出并关闭注入器启动的记事本。
+
+游戏只对前台记事本接管按键 不记录按键内容 不联网；Ctrl/Alt/Win 组合键会放行 以免影响全局热键和系统快捷键。
+
+---
+
+## inject_lab — DLL 注入记事本实验
+
+仅 Windows 构建 独立示例 不引用也不修改 `src`：
+
+- `inject_lab.exe`：启动或附加记事本进程 通过 `CreateRemoteThread + LoadLibraryW` 注入同目录 `inject_payload.dll`
+- `inject_payload.dll`：在记事本进程内直接操作目标窗口 只依赖 Win32 / DWM / GDI
+- 默认启动一个新的 `notepad.exe`，也支持 `--pid` 附加已有记事本
+- Win11 打包版记事本路径会显示为 `WindowsApps\Microsoft.WindowsNotepad...\Notepad\Notepad.exe`
+- 不使用整窗透明覆盖层 直接操作记事本 HWND 性能开销小
+
+窗口整蛊模式（热键 `Ctrl+Alt+1..4` 切换 `Ctrl+Alt+0` 恢复关闭，`Ctrl+Alt+Q` 卸载 DLL）：
+
+| 模式 | 内容 |
+|---|---|
+| `dodge` / `1` | 鼠标靠近标题栏时窗口向远离鼠标方向躲避 安全后缓慢回到原位 |
+| `quake` / `2` | 进入模式、回车或 `Ctrl+S` 时窗口短暂震动 |
+| `jelly` / `3` | 用 `SetWindowRgn` 生成波浪形窗口边界 约 20fps 变化 |
+| `rainbow` / `4` | 用 DWM 属性循环标题栏 边框和文字颜色 约 20fps |
+| `off` / `0` | 停止效果并恢复窗口位置 区域和 DWM 颜色 |
+
+`dodge`、`quake` 只移动非最大化/非最小化窗口并在关闭或卸载时恢复位置；`jelly` 会先保存原始窗口区域并在关闭或卸载时恢复；`rainbow` 在关闭或卸载时把 DWM 颜色恢复默认值。
+
+```bash
+./build/examples/inject_lab --mode dodge
+./build/examples/inject_lab --pid 12345 --mode quake
+./build/examples/inject_lab --mode jelly
+./build/examples/inject_lab --mode rainbow
+./build/examples/inject_lab --inspect
+./build/examples/inject_lab --eject
+COSINE_EXIT_AFTER=4 ./build/examples/inject_lab --mode dodge
+```
+
+`--eject` 会通过命名共享内存通知 payload 恢复窗口并调用 `FreeLibraryAndExitThread` 卸载。`--inspect` 只枚举记事本进程和窗口不注入。注入目标默认限制为记事本进程，`--allow-any` 可关闭该限制。`COSINE_EXIT_AFTER=秒` 用于冒烟：到时卸载 payload 并关闭由注入器启动的记事本。
+
+`dodge` 和 `quake` 的移动帧率默认 60 可用 `COSINE_INJECT_FPS=15..144` 调整；`jelly` 和 `rainbow` 的窗口属性更新固定在约 20fps 以降低重绘开销。
+
+仅用于本机实验：不要注入安全进程、游戏反作弊或他人的进程。
