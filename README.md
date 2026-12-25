@@ -47,8 +47,8 @@ ctest --test-dir build --output-on-failure
 ./build/examples/normals                           # 法线实验室（着色 / 向量 / 非均匀缩放 / 法线贴图）
 ./build/examples/lighting                          # 光照实验室（单方向光 + 多种光照模型对比）
 ./build/examples/pixel_light_studio                # 星露谷风格 2D 物理光照（地图 + 元素测试场）
-./build/examples/primitive_demo                         # 图元展示台（ui_scale + 网格选框）
-./build/examples/native_window                        # 原生 Win32 窗口 + 亚克力自定义标题栏（Windows）
+./build/examples/primitive_demo                    # 图元展示台（ui_scale + 网格选框）
+./build/examples/native_window                     # 原生 Win32 窗口 + 亚克力自定义标题栏（Windows）
 (cd build/examples && COSINE_EXIT_AFTER=3 ./ui_demo)  # 冒烟：无 VUID 即通过
 ```
 

@@ -1,16 +1,5 @@
 # TODO
 
-## 欠账（R / D 编号）
-
-| 编号 | 内容 | 归属 |
-|---|---|---|
-| R15 | 文本 shaping：BiDi / 复杂字形 / 字体回退 / IME | ui |
-| R17 | 序列化：二进制格式已定，资源引用待 CO-2 | cosine |
-| D01 | 圆角抗锯齿：解析 SDF 已覆盖圆角/胶囊/边框/内阴影；图标走 MTSDF 图集。| ui |
-| D03 | SceneView 椭圆/文字不随 rotation 旋转 | model/ui |
-| D07 | 无自动保存 / 崩溃恢复 | cosine |
-| D08 | 属性面板不显示动画求值结果 | cosine |
-
 ## 暂停池
 
 | 项 | 挂起原因 | 重启条件 |
@@ -21,117 +10,6 @@
 | IME preedit | 无中文输入实测 | 真实输入法场景 |
 | 缓动曲线可配置 | 四档够用 | 动画需求复杂 |
 | SceneView rotation 单测 | 靠截图人工验收 | 旋转逻辑再改时 |
-
-## 图形 / 字体
-
-| 编号 | 内容 | 归属 | 成本 |
-|---|---|---|---|
-| G1 | 圆角**裁剪**（`push_clip` 仍是矩形 scissor） | ui | 中 |
-| G2 | 字体 MSDF（方案见 `docs/todo-fntmsdf.md`，P0–P3） | graphics | 大 |
-| G3 | 图标清单扩充 / SVG 输入（现在 8 个内置几何） | graphics | 中 |
-
-**G1**：SDF 只解决「画出来的边缘」。圆角面板里滚动的子项、图片、下拉阴影仍会被
-矩形 scissor 切出直角，溢出到圆角之外。需要先出方案（stencil / 逐图元裁剪 / 负空间），
-大概率要动 `DrawList::set_clip` 的语义。
-
-**G2**：P0 的前置之一是字体纹理从 `eR8G8B8A8Srgb` 改 `UNORM`（距离是数据），
-这会影响 `test_ui_style_snapshot` / `test_ui_render_snapshot` 两个基线（需重录）。
-
-**G3**：产品真实需要的图标（保存 / 打开 / 撤销 / 重做 / 网格 / 相机 …）尚未烘焙。
-形状复杂到几何难写时接 SVG（`msdfgen-ext` 有解析，需 tinyxml2；或引 nanosvg 单头）。
-
-## UI 视觉 / 滚动后续
-
-- [ ] 间距 token 收敛：`page_gutter` / `section_gap` / `card_padding` / `control_gap`
-- [ ] `ui_demo` 两列布局支持窄窗口自动单列
-- [x] `Table` / `TreeView` / `FileBrowser` 补 stable scrollbar gutter
-- [x] 统一滚轮速度与 Shift + 滚轮横向滚动
-- [ ] 评估滚动条宽度、命中区域和 hover cursor
-- [x] 数据视图减少多层嵌套滚动条
-
-## 新图元体系完善路线
-
-原则：旧 UI 与 `pixel_light_studio` 暂不迁移；先把新体系自身补完整。
-
-- 光栅化模式：`Crisp` / `Smooth`
-- 线宽缩放策略：`Quantized` / `Continuous` / `FixedPhysical`
-
-### 阶段 A：Crisp 图元
-
-- [x] 任意角度 Crisp 线段像素化
-- [x] Crisp 折线（连接处去重、半透明不叠色）
-- [x] Crisp 圆/圆弧像素化（`append_crisp_disk` / `append_crisp_circle` / `append_crisp_arc`）
-- [x] Crisp 填充与边框共享物理像素坐标
-- [x] Crisp 最小尺寸退化与低缩放验证
-
-### 阶段 B：Smooth 图元
-
-- [x] SDF 线段/胶囊，支持 Butt / Square / Round cap
-- [x] SDF 折线，支持 Miter / Bevel / Round join（内部 Butt 段 + Triangle SDF join + miter limit 退化）
-- [ ] SDF 折线半透明连接处单次覆盖（当前段与 join 为独立图元 重叠会二次混合）
-- [x] SDF 圆/椭圆/圆弧（圆角矩形圆 + Ellipse/Arc shader kind）
-- [x] Stroke 对齐：Inside / Center / Outside
-- [ ] 线宽连续缩放与最小可见物理宽度
-- [x] 小尺寸圆角/极短线退化
-
-### 阶段 C：统一图元描述与策略 API
-
-- [x] `Primitive` 描述：shape + fill + stroke + radius + raster + policy（`PrimitiveStyle`）
-- [x] `draw_primitive(list, primitive)` 统一入口
-- [x] `PrimitiveStyle` 完整启用 snap / width_mode / min_width（Crisp 光栅与 Smooth SDF 统一策略）
-- [x] Crisp 光栅路径与 Smooth SDF 路径内部派发
-
-### 阶段 D：裁剪体系
-
-- [x] 基础矩形 scissor
-- [x] Smooth `push_smooth_rounded_clip`（DrawList::push_rounded_clip + UI shader SDF 裁剪）
-- [x] Smooth 裁剪 1px AA 余量
-- [x] Crisp 裁剪物理像素整数边界（push_pixel_clip / push_crisp_rounded_clip）
-- [x] 嵌套裁剪求交规则（矩形 scissor 求交 + shader 最多 4 层圆角 SDF 裁剪交集）
-
-### 阶段 E：纹理/文字/混合边界
-
-- [x] 纹理：像素图 Nearest / 图片 Linear 明确归属（TextureUsage → 槽过滤 + ImagePrimitive）
-- [x] 文字：FontAtlas pixel_ratio + dynamic_sizes + pixel_snap（新增 TextSnapMode 显式策略）
-- [x] 透明度/混合按绘制批次处理 不混入几何策略（push_opacity/批次状态 验证预乘只乘一次）
-
-### 阶段 F：`primitive_demo` 展示台
-
-- [x] 模式切换：Crisp / Smooth / Crisp+Fixed / 全部对比
-- [x] 图元页：矩形、边框、正交线、斜线、折线、圆角矩形、圆/环、cap/join
-- [x] 参数：ui_scale、线宽、最小物理宽度、缩放策略、snap
-- [x] 保留网格/选框作为像素参考
-
-### 阶段 G：测试与基线
-
-- [x] CPU 测试：线宽、物理坐标、共享边界、角点、Crisp 栅格化、SDF clamp
-- [x] GPU 快照：Crisp/Smooth 对比场景与 ui_scale 组合基线（0.75/1/1.5/2/4）
-- [x] 保持 `test_ui_pixel_grid` 旧契约不变
-
-## 旧图元体系更迭方案（无兼容层）
-
-目标：公共名称回归直觉几何词汇，内部全部走新光栅/策略引擎；不保留旧实现、旧别名、旧 `snap_rect` 契约。
-
-- 公共层：`graphics/shapes.hpp` 提供 `ShapeStyle`、`RasterMode`、`WidthMode`、`draw_rect` / `draw_rounded_rect` / `draw_line` / `draw_polyline` / `draw_triangle` / `draw_circle` / `draw_ring` / `draw_arc` / `draw_sprite` / `draw_icon` / `draw_inset_shadow`
-- 实现层：`primitive.hpp` 的 `Primitive` / `PrimitiveShape` / `draw_primitive` 降为内部调度；吸收旧 `sdf.hpp` / `box.hpp` 能力
-- 删除目标：旧 `rectangle.hpp` / `line.hpp` / `triangle.hpp` / `sprite.hpp` / `box.hpp` / `sdf.hpp` 与 `DrawList::snap_rect`（删除文件前先问用户）
-- 测试：重写 `test_ui_pixel_grid` 为 `snap_pixel_rect` 新契约；重写 SDF/icon 测试；重录 UI 与图元快照
-
-### 迁移批次
-
-- [x] 批次 1：新引擎自洽（吸收 SDF、新增 icon、Image/Sprite、shadow、公共 API）
-- [x] 批次 2：`ui/paint/painters.hpp` / `glyphs.hpp` / `Node` 统一改走公共 API
-- [x] 批次 3：`src/ui/widgets` 全量迁移
-- [x] 批次 4：`src/cosine` 与 `pixel_light_studio` 迁移
-- [x] 批次 5：其余示例迁移
-- [x] 批次 6：重写测试并删除旧头文件、重录基线
-
-### 验收
-
-- [x] 全量构建（`-j4`）与相关 ctest 通过
-- [x] grep 无旧图元 API 残留（旧名仅作迁移说明除外）
-- [x] 所有示例冒烟无 Vulkan 校验错误
-- [x] 重录 `ui_style_snapshot` / `ui_render_snapshot` / `primitive_snapshot` / `primitive_scale_snapshot`
 
 ## Graphics 层性能与契约修正（Crisp 去 CPU 像素栅格）
 
@@ -144,3 +22,110 @@
 - [x] 批次 5：Polyline 去拷贝/去临时分配、顶点直写（draw_polyline_style 直通）
 - [ ] 批次 6：Smooth polyline overdraw/重叠问题评估（仍需单独处理半透明重叠）
 - [x] 批次 7：更新测试/快照基线/示例冒烟（全屏帧率由用户实机确认）
+
+## 长期架构路线
+
+目标：把 cosine 收敛为稳定的 2D GUI/动画引擎，同时具备编辑器、离屏导出和视频输出的长期扩展能力。示例和实验代码不反灌核心层。
+
+### 架构分层与依赖方向
+
+```text
+examples / 编辑器宿主
+  → cosine（文档 / 场景 / 视图 / 动画）
+  → ui（控件 / 布局 / 主题 / 交互）
+  → graphics（图元 / 文字 / 图像 / 裁剪 / 离屏）
+  → backend/vulkan（Renderer / 管线 / 资源）
+  → platform（窗口 / 输入 / DPI / 系统服务）
+
+export（目标模块）
+  → 只依赖 graphics 的离屏捕获与通用帧接口
+  → 通过可替换 Sink 接 raw / PNG 序列 / FFmpeg / Media Foundation
+```
+
+原则：
+
+- 上层不直接依赖 Vulkan 细节，backend 保持可替换边界
+- CPU 负责布局、物理像素策略、时间求值、顶点提交，GPU 负责绘制
+- 公共图形 API 保持直觉几何命名，不为旧 API 留兼容层
+- 示例和独立 Win32 实验留在 `examples/`，不进入 `src` 依赖图
+- 导出管线与交互渲染共用渲染图，不单独写第二套绘制逻辑
+- 文件删除必须先确认，测试和快照基线随行为变化同步更新
+
+### 阶段 0：现有基础收敛
+
+- [ ] 完成 `R15` 文本 shaping（BiDi / 复杂字形 / 字体回退 / IME）
+- [ ] 完成 `G1` 圆角嵌套裁剪（子项/图片/阴影不再被矩形 scissor 切直角）
+- [ ] 完成 `G2` 字体 MSDF 路线（按 `docs/todo-fntmsdf.md` P0–P3）
+- [ ] 完成 `G3` 图标清单与 SVG 输入评估
+- [ ] 补齐 `R17` 序列化资源引用
+- [ ] 补齐自动保存 / 崩溃恢复（`D07`）
+- [ ] 收敛 UI 间距 token 与滚动条宽度/命中区策略
+- [ ] 清理 Smooth 折线半透明 overdraw 与批次状态边界
+
+### 阶段 1：离屏渲染与确定性时间
+
+目标：同一套场景既能在窗口里实时运行，也能离线逐帧渲染。
+
+- [ ] 抽出通用 `RenderTarget`：固定尺寸、格式、sRGB/alpha 规则、可复用帧缓冲
+- [ ] 复用离屏资源（image/framebuffer/staging/command buffer），禁止每帧重建
+- [ ] 提供 headless/隐藏窗口导出入口，不依赖窗口消息循环的墙钟节奏
+- [ ] 场景与动画接口支持显式 `update(dt, time)` 或 frame index 时间源
+- [ ] 导出循环固定 fps / 帧数，不受机器性能、VSync、掉帧影响
+- [ ] 统一 PNG 导出与视频导出前置捕获路径：`capture_frame(w, h) -> 像素缓冲`
+- [ ] 定义画面格式契约：RGBA8 / BGRA8、sRGB、预乘 alpha、行对齐、背景填充
+- [ ] 支持导出视口与窗口尺寸解耦，UI 按导出视口重新 layout
+- [ ] 提供 staging 双缓冲/异步读回选项，避免大分辨率导出等待 GPU
+
+### 阶段 2：视频导出 MVP
+
+目标：先跑通确定性离线视频，不引入重依赖。
+
+- [ ] 定义 `FrameSink`：`open / write_frame / close`，与渲染端解耦
+- [ ] 实现 Raw Sink：RGBA/BGRA 原始帧 + 尺寸/fps/帧数元数据
+- [ ] 实现 PNG 序列 Sink，作为调试、逐帧验收和失败恢复格式
+- [ ] 实现可选 FFmpeg 管道 Sink：stdin 写 raw 帧，外部 ffmpeg 编码 mp4/webm
+- [ ] 支持 `COSINE_EXPORT_VIDEO` / fps / 帧数或秒数 / 宽高 / 输出路径
+- [ ] 找不到 ffmpeg 时回退 raw 或 PNG 序列并明确报错
+- [ ] 独立 writer 线程 + 有界队列，编码不阻塞渲染
+- [ ] 进程/管道失败、Ctrl+C、半成品文件清理与错误传播
+- [ ] 编码参数：H.264/H.265、CRF/码率、preset、输出偶数尺寸检查
+- [ ] 小分辨率/短帧数导出冒烟与 sink 单元测试（帧数/尺寸/顺序/哈希）
+
+### 阶段 3：交互脚本与音频
+
+- [ ] UI 示例支持脚本化输入事件（hover / click / key / drag），按帧号注入
+- [ ] 可选输入录制与重放，用于展示真实交互的演示视频
+- [ ] 明确实时窗口录制与离线导出的边界：系统窗口捕获只作为可选工具，不进核心渲染图
+- [ ] 音频导出最小流程：固定采样率 PCM/WAV 输出
+- [ ] 音视频混流 mux（视频帧时间轴 + PCM 时间轴）
+- [ ] 音频时间与动画时间统一到导出会话，禁止使用实时音频设备时钟
+
+### 阶段 4：编码器产品化与性能
+
+- [ ] 编码后端抽象：Raw / PNG 序列 / FFmpeg 管道 / 内置编码器可切换
+- [ ] Windows 产品化路径：Media Foundation `IMFSinkWriter` H.264/HEVC（不依赖外部 ffmpeg）
+- [ ] 可选硬件编码路径（NVENC / AMF / QSV / VideoToolbox 按平台接入）
+- [ ] 色彩管理：HDR/线性/色彩范围、YUV 转换、alpha 处理、背景填充
+- [ ] 专业中间格式评估：PNG 序列 / EXR 序列（高要求合成/调色流程）
+- [ ] 容器元数据：时间码、标题、帧率、章节、字幕/封闭字幕扩展点
+- [ ] 大分辨率导出性能基准：4K / 60fps / 长时长的内存、带宽、编码吞吐
+- [ ] 导出进度、取消、分段、断点续渲和失败重试
+- [ ] 第三方编解码许可与分发策略评审（不默认捆绑受许可限制的二进制）
+
+### 阶段 5：编辑器与长期平台能力
+
+- [ ] 文档模型完善：资源引用、保存/读取、自动保存、崩溃恢复
+- [ ] 动画求值与属性面板显示统一（`D08`）
+- [ ] 撤销/重做和编辑操作的事务边界
+- [ ] 文本富内容/TextSpan 评估（真实需求出现时）
+- [ ] 平台服务抽象：窗口/输入/DPI/文件对话框/系统主题/剪贴板
+- [ ] 独立 Win32 示例（native_window / window_control / inject_lab / inject_arcade）保持隔离
+- [ ] 后续实验示例统一遵守不改 `src`、独立构建、冒烟退出规范
+
+### 验收与基线
+
+- [ ] 每次架构改动保持全量 ctest 通过
+- [ ] 图形/UI 行为变化同步重录对应 snapshot 基线
+- [ ] 导出链路验证帧数、时间、尺寸、颜色格式、字体和恢复状态一致
+- [ ] 示例冒烟无 Vulkan validation error
+- [ ] 构建命令保持 `-j4`，不引入 Python/Node 依赖
