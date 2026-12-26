@@ -162,6 +162,27 @@ endif()
 add_dependencies(primitive_demo shaders copy_assets)
 cosine_apply_sanitizers(primitive_demo)
 
+# code_editor：直角主题极简 XEL 代码编辑器
+add_executable(code_editor
+    code_editor/main.cpp
+    code_editor/code_view.cpp
+    code_editor/text_buffer.cpp
+    code_editor/xel_highlighter.cpp
+    code_editor/platform_io.cpp
+)
+target_link_libraries(code_editor PRIVATE cosine_app)
+target_include_directories(code_editor PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/code_editor
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(code_editor PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(code_editor shaders copy_assets)
+cosine_apply_sanitizers(code_editor)
+if(WIN32)
+    target_link_libraries(code_editor PRIVATE comdlg32 user32)
+endif()
+
 # noise：程序化噪声展示台（GPU 噪声管线 + UI 参数面板）
 add_executable(noise
     noise/main.cpp
