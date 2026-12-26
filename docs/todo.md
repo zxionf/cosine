@@ -80,16 +80,16 @@ export（目标模块）
 
 目标：先跑通确定性离线视频，不引入重依赖。
 
-- [ ] 定义 `FrameSink`：`open / write_frame / close`，与渲染端解耦
-- [ ] 实现 Raw Sink：RGBA/BGRA 原始帧 + 尺寸/fps/帧数元数据
-- [ ] 实现 PNG 序列 Sink，作为调试、逐帧验收和失败恢复格式
-- [ ] 实现可选 FFmpeg 管道 Sink：stdin 写 raw 帧，外部 ffmpeg 编码 mp4/webm
-- [ ] 支持 `COSINE_EXPORT_VIDEO` / fps / 帧数或秒数 / 宽高 / 输出路径
-- [ ] 找不到 ffmpeg 时回退 raw 或 PNG 序列并明确报错
-- [ ] 独立 writer 线程 + 有界队列，编码不阻塞渲染
-- [ ] 进程/管道失败、Ctrl+C、半成品文件清理与错误传播
-- [ ] 编码参数：H.264/H.265、CRF/码率、preset、输出偶数尺寸检查
-- [ ] 小分辨率/短帧数导出冒烟与 sink 单元测试（帧数/尺寸/顺序/哈希）
+- [x] 定义 `FrameSink`：`open / write_frame / close`，与渲染端解耦
+- [x] 实现 Raw Sink：RGBA/BGRA 原始帧 + 尺寸/fps/帧数元数据
+- [x] 实现 PNG 序列 Sink，作为调试、逐帧验收和失败恢复格式
+- [x] 实现可选 FFmpeg 管道 Sink：stdin 写 raw 帧，外部 ffmpeg 编码 mp4/webm
+- [x] 支持 `COSINE_EXPORT_VIDEO` / fps / 帧数或秒数 / 宽高 / 输出路径
+- [x] 找不到 ffmpeg 时回退 raw 或 PNG 序列并明确报错
+- [x] 独立 writer 线程 + 有界队列，编码不阻塞渲染
+- [x] 进程/管道失败、Ctrl+C、半成品文件清理与错误传播
+- [x] 编码参数：H.264/H.265、CRF/码率、preset、输出偶数尺寸检查
+- [x] 小分辨率/短帧数导出冒烟与 sink 单元测试（帧数/尺寸/顺序/哈希）
 
 ### 阶段 3：交互脚本与音频
 

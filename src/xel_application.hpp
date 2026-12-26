@@ -11,6 +11,7 @@
 #include "backend/vulkan/renderer.hpp"
 #include "core/display_scale.hpp"
 #include "export/export.hpp"
+#include "export/video_export.hpp"
 #include "graphics/frame_buffer.hpp"
 #include "ui/system/ui_runtime.hpp"
 
@@ -99,6 +100,19 @@ public:
     // 确定性导出循环：固定 fps 与帧数 不依赖 VSync/墙钟
     bool export_frames(const exporting::ExportSpec& spec, const ExportUpdateFn& update,
                        const ExportFrameFn& on_frame, WindowHandle handle = kMainWindow);
+
+    struct VideoExportResult
+    {
+        bool ok = false;
+        bool used_fallback = false;
+        std::string output_path;
+        std::string message;
+    };
+
+    // 视频导出：独立 writer 线程 + 有界队列 + 可选 FFmpeg 管道
+    VideoExportResult export_video(const exporting::VideoExportConfig& config,
+                                   const ExportUpdateFn& update,
+                                   WindowHandle handle = kMainWindow);
 
     bool save_png(const std::string& path, std::uint32_t width, std::uint32_t height,
                   WindowHandle handle = kMainWindow);

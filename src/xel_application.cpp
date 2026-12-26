@@ -1,6 +1,7 @@
 #include "xel_application.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <string_view>
 
@@ -56,6 +57,8 @@ namespace xel
 {
 Application::Application(Options options)
 {
+    // 视频导出由确定性循环驱动 默认不显示窗口 不依赖桌面交互
+    if (exporting::video_export_requested()) options.hidden = true;
     windows_.push_back(create_instance(std::move(options)));
 }
 
@@ -295,6 +298,25 @@ void Application::refresh_window(WindowInstance& inst)
 
 int Application::run(const FrameFn& update)
 {
+    if (exporting::video_export_requested()) {
+        exporting::VideoExportConfig config;
+        std::string error;
+        if (!exporting::parse_video_export_env(config, error)) {
+            std::fprintf(stderr, "video export config error: %s\n", error.c_str());
+            return 1;
+        }
+        const VideoExportResult result = export_video(
+            config, [&](const exporting::FrameTime& time) {
+                if (update) update(time.dt);
+            });
+        if (!result.message.empty()) {
+            std::fprintf(stderr, "%s\n", result.message.c_str());
+        }
+        if (!result.ok) return 1;
+        std::printf("exported video %s\n", result.output_path.c_str());
+        return 0;
+    }
+
     const float exit_after = exit_after_from_env();
     float total_time = 0.0f;
 
@@ -487,6 +509,98 @@ bool Application::export_frames(const exporting::ExportSpec& spec, const ExportU
 
     if (!drain_previous()) return false;
     return true;
+}
+
+Application::VideoExportResult Application::export_video(
+    const exporting::VideoExportConfig& config, const ExportUpdateFn& update,
+    WindowHandle handle)
+{
+    VideoExportResult result;
+    if (!valid(handle) || config.spec.width == 0 || config.spec.height == 0 ||
+        !(config.spec.fps > 0.0f) || config.spec.frame_count == 0) {
+        result.message = "invalid video export config";
+        return result;
+    }
+
+    exporting::SinkSelection selection;
+    std::string error;
+    if (!exporting::create_video_sink(config, selection, error)) {
+        result.message = error;
+        return result;
+    }
+    result.used_fallback = selection.used_fallback;
+    result.output_path = selection.actual_output_path;
+    const std::string warning = selection.message;
+    const auto combine_error = [&](const std::string& suffix) {
+        if (warning.empty()) return suffix;
+        if (suffix.empty()) return warning;
+        return warning + "; " + suffix;
+    };
+
+    exporting::VideoMetadata metadata;
+    metadata.width = config.spec.width;
+    metadata.height = config.spec.height;
+    metadata.fps = config.spec.fps;
+    metadata.frame_count = config.spec.frame_count;
+    metadata.premultiplied_alpha = true;
+
+    exporting::ExportInterruptGuard interrupt_guard;
+    exporting::AsyncSinkWriter writer(*selection.sink, config.queue_capacity);
+    if (!writer.start(metadata)) {
+        result.ok = false;
+        result.message = combine_error(writer.error());
+        return result;
+    }
+
+    const float dt = 1.0f / config.spec.fps;
+    bool canceled = false;
+    std::string loop_error;
+    for (std::uint32_t i = 0; i < config.spec.frame_count; ++i) {
+        if (exporting::export_interrupted()) {
+            canceled = true;
+            break;
+        }
+        const exporting::FrameTime time{i, static_cast<float>(i) / config.spec.fps, dt};
+        if (update) update(time);
+        if (exporting::export_interrupted()) {
+            canceled = true;
+            break;
+        }
+
+        CaptureRequest request;
+        request.width = config.spec.width;
+        request.height = config.spec.height;
+        request.pixel_scale = config.spec.pixel_scale > 0.0f ? config.spec.pixel_scale : 1.0f;
+        request.clear_color = config.spec.clear_color;
+        request.ui_dt = dt;
+        request.time_seconds = time.time;
+        graphics::FrameBuffer frame = capture_frame(request, handle);
+        if (!frame.valid()) {
+            loop_error = "offscreen capture failed at frame " + std::to_string(i);
+            break;
+        }
+        if (!writer.submit(std::move(frame))) {
+            loop_error = writer.error();
+            if (loop_error.empty()) loop_error = "sink writer rejected frame";
+            break;
+        }
+    }
+
+    if (canceled || !loop_error.empty()) {
+        if (loop_error.empty()) loop_error = writer.error();
+        writer.cancel();
+        result.ok = false;
+        result.message = combine_error(canceled ? "export canceled" : loop_error);
+        return result;
+    }
+    if (!writer.finish()) {
+        result.ok = false;
+        result.message = combine_error(writer.error());
+        return result;
+    }
+    result.ok = true;
+    result.message = warning;
+    return result;
 }
 
 bool Application::save_png(const std::string& path, std::uint32_t width, std::uint32_t height,

@@ -19,11 +19,30 @@ target_include_directories(cosine_graphics INTERFACE
 )
 target_link_libraries(cosine_graphics INTERFACE cosine_core)
 
-add_library(cosine_export INTERFACE)
-target_include_directories(cosine_export INTERFACE
+find_package(Threads REQUIRED)
+
+add_library(cosine_export STATIC
+    platform/png_writer.cpp
+    export/frame_sink.cpp
+    export/raw_sink.cpp
+    export/png_sink.cpp
+    export/ffmpeg_sink.cpp
+    export/video_export.cpp
+)
+target_include_directories(cosine_export PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
-target_link_libraries(cosine_export INTERFACE cosine_graphics)
+target_include_directories(cosine_export PRIVATE ${STB_INCLUDE_DIR})
+target_link_libraries(cosine_export PUBLIC
+    cosine_graphics
+    Threads::Threads
+)
+if(MSVC)
+    target_compile_options(cosine_export PRIVATE /W4)
+else()
+    target_compile_options(cosine_export PRIVATE -Wall -Wextra -Wshadow)
+endif()
+cosine_apply_sanitizers(cosine_export)
 
 add_library(cosine_events INTERFACE)
 target_include_directories(cosine_events INTERFACE
@@ -151,7 +170,6 @@ set_source_files_properties("${COSINE_EMBEDDED_ASSETS_CPP}" PROPERTIES GENERATED
 # 后端只依赖 Vulkan 与自己的代码 不认识任何窗口库（GLFW 在 cosine_platform_glfw 里）
 add_library(cosine_backend STATIC
     platform/asset_path.cpp
-    platform/png_writer.cpp
     ${COSINE_EMBEDDED_ASSETS_CPP}
     backend/vulkan/vulkan_context.cpp
     backend/vulkan/surface.cpp

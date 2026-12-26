@@ -199,6 +199,21 @@ endif()
 add_dependencies(markdown_viewer shaders copy_assets)
 cosine_apply_sanitizers(markdown_viewer)
 
+# video_demo：确定性动画测试卡 验证离屏捕获与视频导出
+add_executable(video_demo
+    video_demo/main.cpp
+    video_demo/video_scene.cpp
+)
+target_link_libraries(video_demo PRIVATE cosine_app)
+target_include_directories(video_demo PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/video_demo
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(video_demo PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(video_demo shaders copy_assets)
+cosine_apply_sanitizers(video_demo)
+
 # noise：程序化噪声展示台（GPU 噪声管线 + UI 参数面板）
 add_executable(noise
     noise/main.cpp
