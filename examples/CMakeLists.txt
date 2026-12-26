@@ -183,6 +183,22 @@ if(WIN32)
     target_link_libraries(code_editor PRIVATE comdlg32 user32)
 endif()
 
+# markdown_viewer：直角主题极简 Markdown 阅读器
+add_executable(markdown_viewer
+    markdown_viewer/main.cpp
+    markdown_viewer/markdown.cpp
+    markdown_viewer/markdown_view.cpp
+)
+target_link_libraries(markdown_viewer PRIVATE cosine_app)
+target_include_directories(markdown_viewer PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/markdown_viewer
+)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(markdown_viewer PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(markdown_viewer shaders copy_assets)
+cosine_apply_sanitizers(markdown_viewer)
+
 # noise：程序化噪声展示台（GPU 噪声管线 + UI 参数面板）
 add_executable(noise
     noise/main.cpp
