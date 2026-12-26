@@ -7,7 +7,9 @@
 #include "pipeline_cache.hpp"
 #include "ui_pipeline.hpp"
 #include "image_slots.hpp"
+#include "offscreen_target.hpp"
 #include "../render_backend.hpp"
+#include "../../graphics/frame_buffer.hpp"
 #include "../../graphics/drawable.hpp"
 #include "../../graphics/mesh.hpp"
 #include "../../graphics/scene3d.hpp"
@@ -17,7 +19,9 @@
 // #define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
 #include <glm/glm.hpp>
 
+#include <array>
 #include <chrono>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -115,6 +119,42 @@ public:
                                                const graphics::Drawable& overlay, uint32_t width,
                                                uint32_t height, float pixel_scale = 1.0f);
 
+    // ── 统一离屏捕获 API（阶段 1）───────────────────────────────
+    struct OffscreenStats
+    {
+        std::uint64_t captures = 0;
+        std::uint64_t target_allocations = 0;
+        std::uint64_t readback_allocations = 0;
+        std::uint64_t command_allocations = 0;
+        std::uint64_t target_reuses = 0;
+    };
+
+    struct CaptureTicket
+    {
+        std::uint32_t id = 0;
+        bool valid() const { return id != 0; }
+    };
+
+    graphics::FrameBuffer capture_frame(const graphics::Drawable& drawable,
+                                        const CaptureOptions& options) override;
+    graphics::FrameBuffer capture_frame(const graphics::Drawable* drawable,
+                                        const graphics::Scene3D* scene,
+                                        const CaptureOptions& options);
+
+    // 异步读回：双 staging 槽 提交后返回 ticket 由 poll/finish 取回像素
+    CaptureTicket begin_capture_frame(const graphics::Drawable* drawable,
+                                      const graphics::Scene3D* scene,
+                                      const CaptureOptions& options);
+    bool poll_capture_frame(CaptureTicket ticket);
+    bool finish_capture_frame(CaptureTicket ticket, graphics::FrameBuffer& out);
+
+    void set_time_seconds(float seconds) { explicit_time_seconds_ = seconds; }
+    void clear_time_seconds() { explicit_time_seconds_.reset(); }
+    bool has_time_seconds() const { return explicit_time_seconds_.has_value(); }
+    float current_time_seconds() const;
+    float last_capture_time_seconds() const { return last_capture_time_seconds_; }
+    OffscreenStats offscreen_stats() const { return offscreen_stats_; }
+
     std::vector<unsigned char> capture(const graphics::Drawable& drawable, std::uint32_t width,
                                        std::uint32_t height) override
     {
@@ -160,9 +200,35 @@ private:
     // UI 管线的帧级推送常量：一帧只算一次 绑管线时才真正下发
     PushConstant frame_push_{};
 
-    std::vector<unsigned char> render_offscreen_impl(const graphics::Drawable* drawable,
-                                                     const graphics::Scene3D* scene, uint32_t width,
-                                                     uint32_t height, float pixel_scale);
+    struct ReadbackSlot
+    {
+        vk::raii::Buffer buffer = nullptr;
+        vk::raii::DeviceMemory memory = nullptr;
+        void* mapped = nullptr;
+        vk::DeviceSize size = 0;
+    };
+
+    struct CaptureSlotState
+    {
+        bool active = false;
+        std::uint32_t ticket = 0;
+    };
+
+    struct PendingCapture
+    {
+        std::uint32_t slot = 0;
+        std::uint32_t width = 0;
+        std::uint32_t height = 0;
+        bool ready = false;
+        graphics::FrameBuffer frame;
+    };
+
+    void ensure_readback(std::uint32_t slot, vk::DeviceSize bytes);
+    void finalize_capture_slot(std::uint32_t slot);
+    void record_offscreen_capture(std::uint32_t slot, const graphics::Drawable* drawable,
+                                  const graphics::Scene3D* scene,
+                                  const CaptureOptions& options,
+                                  const RenderTarget& target);
 
     void upload_vertex_data(vk::raii::CommandBuffer& command_buffer, uint32_t frame_index);
     void record_batches(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
@@ -286,5 +352,17 @@ private:
     bool             scene_camera_valid_ = false;
     // 必须声明在 context_/resources_ 之后：它的构造要用到这两个引用
     ImageSlots image_slots_{context_, resources_};
+
+    OffscreenTarget offscreen_target_;
+    std::vector<ReadbackSlot> readback_slots_;
+    std::vector<vk::raii::CommandBuffer> offscreen_command_buffers_;
+    std::vector<vk::raii::Fence> offscreen_fences_;
+    std::array<CaptureSlotState, 2> capture_slots_{};
+    std::unordered_map<std::uint32_t, PendingCapture> pending_captures_;
+    std::uint32_t next_capture_ticket_ = 1;
+    std::uint32_t next_capture_slot_ = 0;
+    OffscreenStats offscreen_stats_{};
+    std::optional<float> explicit_time_seconds_;
+    float last_capture_time_seconds_ = 0.0f;
 };
 } // namespace xel::backend::vulkan

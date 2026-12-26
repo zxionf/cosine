@@ -1,6 +1,7 @@
 #pragma once
 
 #include "graphics/drawable.hpp"
+#include "graphics/frame_buffer.hpp"
 #include "graphics/frame_stats.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "graphics/texture.hpp"
@@ -11,11 +12,21 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace xel::backend
 {
+struct CaptureOptions
+{
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    float pixel_scale = 1.0f;
+    glm::vec4 clear_color{0.0f, 0.0f, 0.0f, 0.0f};
+    std::optional<float> time_seconds;
+};
+
 class RenderBackend
 {
 public:
@@ -43,6 +54,9 @@ public:
 
     virtual void set_scale(float scale) = 0;
     virtual float scale() const = 0;
+
+    virtual graphics::FrameBuffer capture_frame(const graphics::Drawable& drawable,
+                                                const CaptureOptions& options) = 0;
 
     virtual std::vector<unsigned char> capture(const graphics::Drawable& drawable,
                                                std::uint32_t width, std::uint32_t height) = 0;

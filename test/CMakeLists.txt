@@ -237,6 +237,9 @@ add_executable(test_ui_context test_ui_context.cpp)
 target_link_libraries(test_ui_context PRIVATE cosine_ui)
 
 add_executable(test_render_target test_render_target.cpp)
+
+add_executable(test_export_pipeline test_export_pipeline.cpp)
+target_link_libraries(test_export_pipeline PRIVATE cosine_app)
 target_link_libraries(test_render_target PRIVATE Vulkan::Vulkan)
 
 add_executable(testglfwinit testglfwinit.cpp)
@@ -486,6 +489,7 @@ set(COSINE_TEST_TARGETS
     test_ui_controls
     test_text
     test_render_target
+    test_export_pipeline
     test_ui_context
     test_key_code
     test_asset_path
@@ -638,6 +642,7 @@ set_tests_properties(
 
 add_test(NAME ui_controls COMMAND test_ui_controls)
 add_test(NAME render_target COMMAND test_render_target)
+add_test(NAME export_pipeline COMMAND test_export_pipeline)
 add_test(NAME ui_context COMMAND test_ui_context)
 add_test(NAME key_code COMMAND test_key_code)
 add_test(NAME asset_path COMMAND test_asset_path)

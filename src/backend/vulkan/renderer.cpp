@@ -586,6 +586,33 @@ void Renderer::create_command_buffers()
         .commandBufferCount = MAX_FRAMES_IN_FLIGHT
     };
     command_buffers_ = vk::raii::CommandBuffers(context_.device(), alloc_info);
+
+    // 离屏捕获单独持有 2 条命令缓冲与 2 个 fence 避免和窗口帧互相覆盖
+    vk::CommandBufferAllocateInfo offscreen_info{
+        .commandPool = command_pool_,
+        .level = vk::CommandBufferLevel::ePrimary,
+        .commandBufferCount = 2
+    };
+    vk::raii::CommandBuffers offscreen =
+        vk::raii::CommandBuffers(context_.device(), offscreen_info);
+    offscreen_command_buffers_.reserve(2);
+    for (auto& command : offscreen) {
+        offscreen_command_buffers_.push_back(std::move(command));
+    }
+    offscreen_stats_.command_allocations = offscreen_command_buffers_.size();
+
+    offscreen_fences_.reserve(2);
+    for (uint32_t i = 0; i < 2; ++i) {
+        offscreen_fences_.emplace_back(
+            context_.device(),
+            vk::FenceCreateInfo{.flags = vk::FenceCreateFlagBits::eSignaled});
+    }
+    readback_slots_.resize(2);
+}
+
+float Renderer::current_time_seconds() const
+{
+    return explicit_time_seconds_.value_or(now_seconds());
 }
 
 void Renderer::update_push_constants(uint32_t frame_index, const RenderTarget& target)
@@ -597,7 +624,7 @@ void Renderer::update_push_constants(uint32_t frame_index, const RenderTarget& t
     frame_push_ = PushConstant{
         .scale      = glm::vec2(2.0f / logical_w, 2.0f / logical_h),
         .translate  = glm::vec2(-1.0f,                -1.0f),
-        .time = static_cast<float>(now_seconds()),
+        .time = current_time_seconds(),
         .inv_pixel_scale = 1.0f / pixel_scale_,
         // 纹理槽序号是每批的（record_batches 重推） 帧级常量用白色占位
         .texture_index = graphics::kWhiteSlot,
@@ -873,16 +900,24 @@ void Renderer::end_rendering(vk::raii::CommandBuffer& command_buffer, const Rend
 void Renderer::begin_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
                                glm::vec4 clear_color)
 {
-    transition_image_layout(
-        command_buffer,
-        target,
-        target.initial_layout,
-        vk::ImageLayout::eColorAttachmentOptimal,
-        {},                                                        // srcAccessMask (no need to wait for previous operations)
-        vk::AccessFlagBits2::eColorAttachmentWrite,                // dstAccessMask
-        vk::PipelineStageFlagBits2::eColorAttachmentOutput,        // srcStage
-        vk::PipelineStageFlagBits2::eColorAttachmentOutput         // dstStage
-    );
+    if (target.initial_layout != vk::ImageLayout::eColorAttachmentOptimal) {
+        vk::AccessFlags2 src_access{};
+        vk::PipelineStageFlags2 src_stage = vk::PipelineStageFlagBits2::eColorAttachmentOutput;
+        if (target.initial_layout == vk::ImageLayout::eTransferSrcOptimal) {
+            src_access = vk::AccessFlagBits2::eTransferRead;
+            src_stage = vk::PipelineStageFlagBits2::eTransfer;
+        } else if (target.initial_layout == vk::ImageLayout::eShaderReadOnlyOptimal) {
+            src_access = vk::AccessFlagBits2::eShaderRead;
+            src_stage = vk::PipelineStageFlagBits2::eFragmentShader;
+        } else if (target.initial_layout != vk::ImageLayout::eUndefined) {
+            src_access = vk::AccessFlagBits2::eColorAttachmentWrite;
+            src_stage = vk::PipelineStageFlagBits2::eColorAttachmentOutput;
+        }
+        transition_image_layout(command_buffer, target, target.initial_layout,
+                                vk::ImageLayout::eColorAttachmentOptimal, src_access,
+                                vk::AccessFlagBits2::eColorAttachmentWrite, src_stage,
+                                vk::PipelineStageFlagBits2::eColorAttachmentOutput);
+    }
     vk::ClearValue clear_value = vk::ClearColorValue(clear_color.r, clear_color.g, clear_color.b, clear_color.a);
     vk::RenderingAttachmentInfo attachment_info = {
         .imageView   = target.view,
@@ -954,14 +989,26 @@ std::vector<unsigned char> Renderer::render_offscreen(const graphics::Drawable& 
                                                       uint32_t width, uint32_t height,
                                                       float pixel_scale)
 {
-    return render_offscreen_impl(&drawable, nullptr, width, height, pixel_scale);
+    CaptureOptions options;
+    options.width = width;
+    options.height = height;
+    options.pixel_scale = pixel_scale;
+    options.clear_color = clear_color_;
+    graphics::FrameBuffer frame = capture_frame(&drawable, nullptr, options);
+    return frame.valid() ? std::move(frame.pixels) : std::vector<unsigned char>{};
 }
 
 std::vector<unsigned char> Renderer::capture_scene3d(const graphics::Scene3D& scene,
                                                      uint32_t width, uint32_t height,
                                                      float pixel_scale)
 {
-    return render_offscreen_impl(nullptr, &scene, width, height, pixel_scale);
+    CaptureOptions options;
+    options.width = width;
+    options.height = height;
+    options.pixel_scale = pixel_scale;
+    options.clear_color = clear_color_;
+    graphics::FrameBuffer frame = capture_frame(nullptr, &scene, options);
+    return frame.valid() ? std::move(frame.pixels) : std::vector<unsigned char>{};
 }
 
 std::vector<unsigned char> Renderer::capture_scene3d(const graphics::Scene3D& scene,
@@ -969,96 +1016,218 @@ std::vector<unsigned char> Renderer::capture_scene3d(const graphics::Scene3D& sc
                                                      uint32_t width, uint32_t height,
                                                      float pixel_scale)
 {
-    return render_offscreen_impl(&overlay, &scene, width, height, pixel_scale);
+    CaptureOptions options;
+    options.width = width;
+    options.height = height;
+    options.pixel_scale = pixel_scale;
+    options.clear_color = clear_color_;
+    graphics::FrameBuffer frame = capture_frame(&overlay, &scene, options);
+    return frame.valid() ? std::move(frame.pixels) : std::vector<unsigned char>{};
 }
 
-std::vector<unsigned char> Renderer::render_offscreen_impl(const graphics::Drawable* drawable,
-                                                          const graphics::Scene3D* scene,
-                                                          uint32_t width, uint32_t height,
-                                                          float pixel_scale)
+graphics::FrameBuffer Renderer::capture_frame(const graphics::Drawable& drawable,
+                                              const CaptureOptions& options)
 {
-    if (width == 0 || height == 0) return {};
-    if (!(pixel_scale > 0.0f)) pixel_scale = 1.0f;
+    return capture_frame(&drawable, nullptr, options);
+}
 
-    context_.graphics_queue().waitIdle();
-    raytrace_accum_submitted_ = false;
+graphics::FrameBuffer Renderer::capture_frame(const graphics::Drawable* drawable,
+                                              const graphics::Scene3D* scene,
+                                              const CaptureOptions& options)
+{
+    CaptureTicket ticket = begin_capture_frame(drawable, scene, options);
+    if (!ticket.valid()) return {};
+    graphics::FrameBuffer out;
+    if (!finish_capture_frame(ticket, out)) return {};
+    return out;
+}
 
-    // 只在导出时同步一次 且必须在 append_to 之后：
-    // append_to 会按需加载新字号字形（revision 变化） 提前同步会用到旧纹理
+void Renderer::ensure_readback(std::uint32_t slot, vk::DeviceSize bytes)
+{
+    if (slot >= readback_slots_.size()) readback_slots_.resize(slot + 1);
+    ReadbackSlot& readback = readback_slots_[slot];
+    if (readback.buffer != nullptr && readback.size == bytes && readback.mapped != nullptr) return;
+
+    readback.mapped = nullptr;
+    readback.buffer = nullptr;
+    readback.memory = nullptr;
+    readback.size = 0;
+    auto [buffer, memory] = resources_.create_buffer(
+        bytes, vk::BufferUsageFlagBits::eTransferDst,
+        vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
+    readback.buffer = std::move(buffer);
+    readback.memory = std::move(memory);
+    readback.size = bytes;
+    readback.mapped = readback.memory.mapMemory(0, bytes);
+    ++offscreen_stats_.readback_allocations;
+}
+
+void Renderer::finalize_capture_slot(std::uint32_t slot)
+{
+    if (slot >= capture_slots_.size() || !capture_slots_[slot].active) return;
+    CaptureSlotState& state = capture_slots_[slot];
+    const std::uint32_t ticket = state.ticket;
+    const vk::Result waited =
+        context_.device().waitForFences(*offscreen_fences_[slot], vk::True, UINT64_MAX);
+    if (waited != vk::Result::eSuccess) {
+        throw std::runtime_error("[Renderer] offscreen capture fence wait failed");
+    }
+
+    auto pending = pending_captures_.find(ticket);
+    if (pending != pending_captures_.end() && !pending->second.ready) {
+        PendingCapture& info = pending->second;
+        ReadbackSlot& readback = readback_slots_[slot];
+        graphics::FrameBuffer& frame = info.frame;
+        frame.width = info.width;
+        frame.height = info.height;
+        frame.row_stride = info.width * 4u;
+        frame.format = graphics::FrameFormat::RGBA8Srgb;
+        frame.premultiplied_alpha = true;
+        frame.top_left_origin = true;
+        frame.pixels.resize(frame.byte_size());
+        if (readback.mapped != nullptr) {
+            std::memcpy(frame.pixels.data(), readback.mapped, frame.pixels.size());
+        }
+        info.ready = true;
+    }
+    state.active = false;
+    state.ticket = 0;
+}
+
+Renderer::CaptureTicket Renderer::begin_capture_frame(const graphics::Drawable* drawable,
+                                                      const graphics::Scene3D* scene,
+                                                      const CaptureOptions& options)
+{
+    if (options.width == 0 || options.height == 0) return {};
+    if (offscreen_command_buffers_.size() < 2 || offscreen_fences_.size() < 2) return {};
+
+    const std::uint32_t slot = next_capture_slot_ % 2u;
+    next_capture_slot_ = (slot + 1u) % 2u;
+    if (capture_slots_[slot].active) {
+        // 槽位资源要被覆盖 先把旧 ticket 的结果搬到 pending 缓存 不丢像素
+        finalize_capture_slot(slot);
+    }
+    const vk::Result slot_wait =
+        context_.device().waitForFences(*offscreen_fences_[slot], vk::True, UINT64_MAX);
+    if (slot_wait != vk::Result::eSuccess) {
+        throw std::runtime_error("[Renderer] offscreen slot fence wait failed");
+    }
+
+    RenderTargetSpec spec;
+    spec.width = options.width;
+    spec.height = options.height;
+    spec.color_format = vk::Format::eR8G8B8A8Srgb;
+    spec.with_depth = true;
+    const bool allocated = offscreen_target_.ensure(context_, resources_, spec);
+    if (allocated) ++offscreen_stats_.target_allocations;
+    else ++offscreen_stats_.target_reuses;
+    const RenderTarget target = offscreen_target_.render_target();
+
+    const vk::DeviceSize bytes = static_cast<vk::DeviceSize>(options.width) * options.height * 4u;
+    ensure_readback(slot, bytes);
+
+    auto& command_buffer = offscreen_command_buffers_[slot];
+    command_buffer.reset();
+    command_buffer.begin({});
+    record_offscreen_capture(slot, drawable, scene, options, target);
+    command_buffer.end();
+    offscreen_target_.set_color_layout(vk::ImageLayout::eTransferSrcOptimal);
+
+    const std::uint32_t ticket_id = next_capture_ticket_++;
+    PendingCapture pending;
+    pending.slot = slot;
+    pending.width = options.width;
+    pending.height = options.height;
+    pending_captures_.emplace(ticket_id, std::move(pending));
+    capture_slots_[slot].active = true;
+    capture_slots_[slot].ticket = ticket_id;
+
+    context_.device().resetFences(*offscreen_fences_[slot]);
+    vk::CommandBuffer raw_command = *command_buffer;
+    const vk::SubmitInfo submit_info{
+        .commandBufferCount = 1,
+        .pCommandBuffers = &raw_command,
+    };
+    context_.graphics_queue().submit(submit_info, *offscreen_fences_[slot]);
+    ++offscreen_stats_.captures;
+    return {ticket_id};
+}
+
+bool Renderer::poll_capture_frame(CaptureTicket ticket)
+{
+    if (!ticket.valid()) return false;
+    auto it = pending_captures_.find(ticket.id);
+    if (it == pending_captures_.end()) return false;
+    if (it->second.ready) return true;
+    const std::uint32_t slot = it->second.slot;
+    if ((*context_.device()).getFenceStatus(*offscreen_fences_[slot]) != vk::Result::eSuccess) {
+        return false;
+    }
+    finalize_capture_slot(slot);
+    auto updated = pending_captures_.find(ticket.id);
+    return updated != pending_captures_.end() && updated->second.ready;
+}
+
+bool Renderer::finish_capture_frame(CaptureTicket ticket, graphics::FrameBuffer& out)
+{
+    if (!ticket.valid()) return false;
+    auto it = pending_captures_.find(ticket.id);
+    if (it == pending_captures_.end()) return false;
+    if (!it->second.ready) {
+        const std::uint32_t slot = it->second.slot;
+        if (capture_slots_[slot].active && capture_slots_[slot].ticket == ticket.id) {
+            finalize_capture_slot(slot);
+        }
+        it = pending_captures_.find(ticket.id);
+        if (it == pending_captures_.end() || !it->second.ready) return false;
+    }
+    out = std::move(it->second.frame);
+    pending_captures_.erase(it);
+    return true;
+}
+
+void Renderer::record_offscreen_capture(std::uint32_t slot, const graphics::Drawable* drawable,
+                                       const graphics::Scene3D* scene,
+                                       const CaptureOptions& options,
+                                       const RenderTarget& target)
+{
+    const float pixel_scale = options.pixel_scale > 0.0f ? options.pixel_scale : 1.0f;
+    const std::uint32_t width = target.extent.width;
+    const std::uint32_t height = target.extent.height;
+    const std::optional<float> saved_time = explicit_time_seconds_;
+    if (options.time_seconds.has_value()) explicit_time_seconds_ = options.time_seconds;
+    last_capture_time_seconds_ = current_time_seconds();
+
     draw_list_.clear();
-    // 离屏不能用 reset_scissor()：它读 active_target_ 而离屏帧还没开始
-    // 直接按目标尺寸铺满裁剪区域 坐标是逻辑像素与 pixel_scale 无关
     draw_list_.set_full_clip({0.0f, 0.0f,
                               static_cast<float>(width) / pixel_scale,
                               static_cast<float>(height) / pixel_scale});
     draw_list_.set_pixel_scale(pixel_scale);
 
-    // 3D 在前 UI 在后：与窗口路径的批顺序一致
     scene_camera_valid_ = scene != nullptr;
     if (scene != nullptr) {
         scene_camera_ = scene->camera;
         scene_light_ = scene->light_direction;
         append_scene3d(*scene, {static_cast<float>(width), static_cast<float>(height)});
     }
-
     if (drawable != nullptr) {
         draw_list_.set_texture(drawable->texture());
         drawable->append_to(draw_list_);
     }
-
     fonts_.sync_texture();
-
-    // 离屏目标用自己的输出格式（RGBA） 与交换链（BGRA）无关：
-    // pipeline 按 format 缓存 不再需要为了复用管线而被迫用 BGRA 再逐像素交换
-    const vk::Format format = vk::Format::eR8G8B8A8Srgb;
-    auto [image, image_memory] = resources_.create_image(
-        width, height, format, vk::ImageTiling::eOptimal,
-        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferSrc,
-        vk::MemoryPropertyFlagBits::eDeviceLocal);
-    vk::raii::ImageView view = resources_.create_image_view(*image, format);
-
-    RenderTarget target;
-    target.image = *image;
-    target.view = *view;
-    target.extent = vk::Extent2D{width, height};
-    target.format = format;
-    target.initial_layout = vk::ImageLayout::eUndefined;
-    target.final_layout = vk::ImageLayout::eTransferSrcOptimal;
-    target.is_swapchain = false;
-
-    // 离屏也要深度：3D 内容的快照必须与窗口路径逐像素一致
-    const vk::Format depth_format = resources_.find_depth_format();
-    auto [depth_image, depth_memory] = resources_.create_image(
-        width, height, depth_format, vk::ImageTiling::eOptimal,
-        vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::MemoryPropertyFlagBits::eDeviceLocal);
-    vk::raii::ImageView depth_view = resources_.create_image_view(
-        *depth_image, depth_format, vk::ImageAspectFlagBits::eDepth);
-    target.depth_image = *depth_image;
-    target.depth_view = *depth_view;
-    target.depth_format = depth_format;
-
-    const vk::DeviceSize image_size = static_cast<vk::DeviceSize>(width) * height * 4;
-    auto [staging_buffer, staging_memory] = resources_.create_buffer(
-        image_size, vk::BufferUsageFlagBits::eTransferDst,
-        vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
 
     prepare_raytrace_accumulation(target);
 
-    vk::raii::CommandBuffer command_buffer = resources_.begin_single_time_commands();
-    // 离屏是单次命令缓冲 且前面已 waitIdle：固定用第 0 组缓冲
-    upload_vertex_data(command_buffer, 0);
-    draw_raytrace_accum_prepass(command_buffer, target, 0);
-    // 创建后只转一次：之后每帧由 beginRendering 直接清写 不再离开该布局
-    resources_.transition_image_layout(command_buffer, depth_image, vk::ImageLayout::eUndefined,
-                                      vk::ImageLayout::eDepthStencilAttachmentOptimal,
-                                      vk::ImageAspectFlagBits::eDepth);
+    auto& command_buffer = offscreen_command_buffers_[slot];
+    upload_vertex_data(command_buffer, slot);
+    draw_raytrace_accum_prepass(command_buffer, target, slot);
 
     const float logical_w = static_cast<float>(width) / pixel_scale;
     const float logical_h = static_cast<float>(height) / pixel_scale;
     frame_push_ = PushConstant{
         .scale = glm::vec2(2.0f / logical_w, 2.0f / logical_h),
         .translate = glm::vec2(-1.0f, -1.0f),
-        .time = static_cast<float>(now_seconds()),
+        .time = current_time_seconds(),
         .inv_pixel_scale = 1.0f / pixel_scale,
         .texture_index = graphics::kWhiteSlot,
         .clip_count = 0,
@@ -1069,11 +1238,9 @@ std::vector<unsigned char> Renderer::render_offscreen_impl(const graphics::Drawa
         *pipeline_layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
         frame_push_);
 
-    // 离屏也要写相机 UBO，3D 批才能用对视图投影
-    update_uniform_buffer(0, target.extent);
-
-    begin_rendering(command_buffer, target, clear_color_);
-    record_batches(command_buffer, target, 0, pixel_scale);
+    update_uniform_buffer(slot, target.extent);
+    begin_rendering(command_buffer, target, options.clear_color);
+    record_batches(command_buffer, target, slot, pixel_scale);
     end_rendering(command_buffer, target);
 
     const vk::BufferImageCopy region{
@@ -1084,18 +1251,13 @@ std::vector<unsigned char> Renderer::render_offscreen_impl(const graphics::Drawa
         .imageOffset = {0, 0, 0},
         .imageExtent = {width, height, 1},
     };
-    command_buffer.copyImageToBuffer(*image, vk::ImageLayout::eTransferSrcOptimal, *staging_buffer, region);
-
-    resources_.end_single_time_commands(std::move(command_buffer));
-
-    std::vector<unsigned char> pixels(static_cast<std::size_t>(image_size));
-    void* mapped = staging_memory.mapMemory(0, image_size);
-    memcpy(pixels.data(), mapped, static_cast<std::size_t>(image_size));
-    staging_memory.unmapMemory();
+    command_buffer.copyImageToBuffer(offscreen_target_.image(),
+                                     vk::ImageLayout::eTransferSrcOptimal,
+                                     *readback_slots_[slot].buffer, region);
 
     draw_list_.clear();
     scene_camera_valid_ = false;
-    return pixels;
+    if (options.time_seconds.has_value()) explicit_time_seconds_ = saved_time;
 }
 
 void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,

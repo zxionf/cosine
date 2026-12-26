@@ -1,6 +1,7 @@
 #include "export.hpp"
 
 #include "backend/render_backend.hpp"
+#include "graphics/frame_buffer.hpp"
 #include "platform/png_writer.hpp"
 #include "ui/system/uicontext.hpp"
 #include "ui/style/theme.hpp"
@@ -33,8 +34,21 @@ FrameSize frame_size(const model::ProjectSettings& settings)
 }
 
 // 离屏渲染一帧：画布按导出尺寸等比缩放 画布外填 export_background
-std::vector<unsigned char> render_frame(backend::RenderBackend& gfx, model::Project& project,
-                                        float time)
+// 捕获路径统一走 RenderBackend::capture_frame + FrameBuffer 格式契约
+backend::CaptureOptions capture_options(const model::ProjectSettings& settings,
+                                         const FrameSize& size, float time)
+{
+    backend::CaptureOptions options;
+    options.width = size.width;
+    options.height = size.height;
+    options.pixel_scale = 1.0f;
+    options.time_seconds = time;
+    options.clear_color = settings.export_background;
+    return options;
+}
+
+graphics::FrameBuffer render_frame(backend::RenderBackend& gfx, model::Project& project,
+                                   float time)
 {
     ui::UIContext context;
     context.font_atlas = &gfx.font_atlas();
@@ -53,7 +67,7 @@ std::vector<unsigned char> render_frame(backend::RenderBackend& gfx, model::Proj
     view.set_zoom(zoom);
 
     project.timeline.apply(project.scene, time);
-    return gfx.capture(view, size.width, size.height);
+    return gfx.capture_frame(view, capture_options(project.settings, size, time));
 }
 
 // 导出期间固定 1:1 像素比例 结束后恢复
@@ -79,14 +93,13 @@ bool export_png(backend::RenderBackend& gfx, model::Project& project, const std:
 
     ScaleGuard guard(gfx);
     const float time = project.timeline.time();
-    const std::vector<unsigned char> pixels = render_frame(gfx, project, time);
-    if (pixels.empty()) {
+    const graphics::FrameBuffer frame = render_frame(gfx, project, time);
+    if (!frame.valid()) {
         if (error) *error = "offscreen render failed";
         return false;
     }
 
-    const FrameSize size = frame_size(project.settings);
-    if (!backend::write_png(path, size.width, size.height, pixels)) {
+    if (!backend::write_png(path, frame)) {
         if (error) *error = "write PNG failed: " + path;
         return false;
     }
@@ -118,15 +131,15 @@ bool export_sequence(backend::RenderBackend& gfx, model::Project& project,
 
     for (std::uint32_t i = 0; i < count; ++i) {
         const float time = std::min(duration, static_cast<float>(i) / static_cast<float>(fps));
-        const std::vector<unsigned char> pixels = render_frame(gfx, project, time);
-        if (pixels.empty()) {
+        const graphics::FrameBuffer frame = render_frame(gfx, project, time);
+        if (!frame.valid()) {
             if (error) *error = "offscreen render failed at frame " + std::to_string(i);
             project.timeline.apply(project.scene, original_time);
             return false;
         }
 
         const std::filesystem::path path = dir / std::format("{}_{:04}.png", base, i);
-        if (!backend::write_png(path.string(), size.width, size.height, pixels)) {
+        if (!backend::write_png(path.string(), frame)) {
             if (error) *error = "write PNG failed: " + path.string();
             project.timeline.apply(project.scene, original_time);
             return false;

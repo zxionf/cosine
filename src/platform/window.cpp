@@ -133,13 +133,13 @@ event::Modifier map_mods(int mods)
 int g_glfw_sessions = 0;
 } // namespace
 
-Window::Window(int width, int height, std::string name)
+Window::Window(int width, int height, std::string name, bool visible)
 : width_{width}, height_{height}, window_name_{name}
 {
     if (g_glfw_sessions++ == 0) {
         glfwInit();
     }
-    init_window();
+    init_window(visible);
     init_callbacks();
 }
 
@@ -165,11 +165,12 @@ void Window::hide()
     }
 }
 
-void Window::init_window()
+void Window::init_window(bool visible)
 {
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
     glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
+    glfwWindowHint(GLFW_VISIBLE, visible ? GLFW_TRUE : GLFW_FALSE);
     window_ = glfwCreateWindow(width_, height_, window_name_.c_str(), nullptr, nullptr);
 }
 

@@ -19,6 +19,12 @@ target_include_directories(cosine_graphics INTERFACE
 )
 target_link_libraries(cosine_graphics INTERFACE cosine_core)
 
+add_library(cosine_export INTERFACE)
+target_include_directories(cosine_export INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(cosine_export INTERFACE cosine_graphics)
+
 add_library(cosine_events INTERFACE)
 target_include_directories(cosine_events INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -151,6 +157,7 @@ add_library(cosine_backend STATIC
     backend/vulkan/surface.cpp
     backend/vulkan/swap_chain.cpp
     backend/vulkan/frame_loop.cpp
+    backend/vulkan/offscreen_target.cpp
     backend/vulkan/vulkan_resources.cpp
     backend/vulkan/font_atlas_owner.cpp
     backend/vulkan/renderer.cpp
@@ -216,6 +223,7 @@ if(COSINE_BUILD_DESKTOP)
     target_link_libraries(cosine_app PUBLIC
         cosine_ui
         cosine_platform_glfw
+        cosine_export
     )
     if(COSINE_CXX_MODULE_SCAN)
         set_target_properties(cosine_app PROPERTIES CXX_SCAN_FOR_MODULES ON)

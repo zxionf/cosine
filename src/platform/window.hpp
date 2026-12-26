@@ -28,7 +28,7 @@ std::vector<const char*> window_instance_extensions();
 class Window final : public event::EventSource, public vulkan::WindowState
 {
 public:
-    Window(int width, int height, std::string name);
+    Window(int width, int height, std::string name, bool visible = true);
     ~Window();
 
     Window(const Window &) = delete;
@@ -90,7 +90,7 @@ public:
     void set_framebuffer_size(int width, int height);
 
 private:
-    void init_window();
+    void init_window(bool visible);
     void init_callbacks();
     static Window* from_glfw(GLFWwindow* window);
 

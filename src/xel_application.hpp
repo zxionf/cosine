@@ -10,6 +10,8 @@
 #include "backend/vulkan/frame_loop.hpp"
 #include "backend/vulkan/renderer.hpp"
 #include "core/display_scale.hpp"
+#include "export/export.hpp"
+#include "graphics/frame_buffer.hpp"
 #include "ui/system/ui_runtime.hpp"
 
 #include <cstdint>
@@ -32,6 +34,8 @@ public:
         int width = 1280;
         int height = 840;
         std::string title = "xel";
+        // 隐藏窗口：离屏/无交互导出入口 不依赖窗口消息循环
+        bool hidden = false;
     };
 
     explicit Application(Options options);
@@ -71,6 +75,31 @@ public:
     void set_overlay(const graphics::Drawable* overlay, WindowHandle handle = kMainWindow);
 
     void poll_events();
+
+    // 统一离屏捕获入口：按导出视口重新 layout UI 输出 FrameBuffer
+    struct CaptureRequest
+    {
+        std::uint32_t width = 0;
+        std::uint32_t height = 0;
+        float pixel_scale = 1.0f;
+        std::optional<float> time_seconds;
+        glm::vec4 clear_color{0.0f, 0.0f, 0.0f, 0.0f};
+        float ui_dt = 0.0f;
+        bool include_scene = true;
+        bool include_overlay = true;
+        bool include_ui = true;
+    };
+
+    graphics::FrameBuffer capture_frame(const CaptureRequest& request,
+                                        WindowHandle handle = kMainWindow);
+
+    using ExportUpdateFn = std::function<void(const exporting::FrameTime&)>;
+    using ExportFrameFn = std::function<bool(const exporting::FrameTime&,
+                                             const graphics::FrameBuffer&)>;
+    // 确定性导出循环：固定 fps 与帧数 不依赖 VSync/墙钟
+    bool export_frames(const exporting::ExportSpec& spec, const ExportUpdateFn& update,
+                       const ExportFrameFn& on_frame, WindowHandle handle = kMainWindow);
+
     bool save_png(const std::string& path, std::uint32_t width, std::uint32_t height,
                   WindowHandle handle = kMainWindow);
 
@@ -109,6 +138,8 @@ private:
     void poll_events(WindowInstance& inst);
     float frame_dt(const WindowInstance& inst) const;
     void sync_viewport(WindowInstance& inst);
+    backend::vulkan::Renderer::CaptureTicket begin_capture(const CaptureRequest& request,
+                                                           WindowHandle handle);
     // 画一帧：引擎持有全部内容 不调任何用户代码
     void render_window(WindowInstance& inst, float dt);
     // WM_PAINT 入口：拖动缩放期间也能实时重画

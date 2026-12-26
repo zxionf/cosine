@@ -66,15 +66,15 @@ export（目标模块）
 
 目标：同一套场景既能在窗口里实时运行，也能离线逐帧渲染。
 
-- [ ] 抽出通用 `RenderTarget`：固定尺寸、格式、sRGB/alpha 规则、可复用帧缓冲
-- [ ] 复用离屏资源（image/framebuffer/staging/command buffer），禁止每帧重建
-- [ ] 提供 headless/隐藏窗口导出入口，不依赖窗口消息循环的墙钟节奏
-- [ ] 场景与动画接口支持显式 `update(dt, time)` 或 frame index 时间源
-- [ ] 导出循环固定 fps / 帧数，不受机器性能、VSync、掉帧影响
-- [ ] 统一 PNG 导出与视频导出前置捕获路径：`capture_frame(w, h) -> 像素缓冲`
-- [ ] 定义画面格式契约：RGBA8 / BGRA8、sRGB、预乘 alpha、行对齐、背景填充
-- [ ] 支持导出视口与窗口尺寸解耦，UI 按导出视口重新 layout
-- [ ] 提供 staging 双缓冲/异步读回选项，避免大分辨率导出等待 GPU
+- [x] 抽出通用 `RenderTarget`：固定尺寸、格式、sRGB/alpha 规则、可复用帧缓冲
+- [x] 复用离屏资源（image/framebuffer/staging/command buffer），禁止每帧重建
+- [x] 提供 headless/隐藏窗口导出入口，不依赖窗口消息循环的墙钟节奏
+- [x] 场景与动画接口支持显式 `update(dt, time)` 或 frame index 时间源
+- [x] 导出循环固定 fps / 帧数，不受机器性能、VSync、掉帧影响
+- [x] 统一 PNG 导出与视频导出前置捕获路径：`capture_frame(w, h) -> 像素缓冲`
+- [x] 定义画面格式契约：RGBA8 / BGRA8、sRGB、预乘 alpha、行对齐、背景填充
+- [x] 支持导出视口与窗口尺寸解耦，UI 按导出视口重新 layout
+- [x] 提供 staging 双缓冲/异步读回选项，避免大分辨率导出等待 GPU
 
 ### 阶段 2：视频导出 MVP
 

@@ -25,6 +25,8 @@ public:
     void tick();
     // dt 单位为秒；UI 状态过渡用它推进 无参重载按 1/60s 处理 保持旧调用点不变
     void tick(float dt);
+    // 显式导出视口尺寸：不扣窗口 viewport 状态 直接布局并推进过渡
+    void tick_at_size(glm::vec2 logical_size, float dt);
 
     // 宿主注入：只提供光标回调（空则不改光标）
     void bind_host(UiHost host)

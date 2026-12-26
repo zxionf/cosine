@@ -53,4 +53,9 @@ void UiRuntime::tick(float dt)
 {
     uisys_.tick(dt);
 }
+
+void UiRuntime::tick_at_size(glm::vec2 logical_size, float dt)
+{
+    uisys_.tick_at_size(logical_size, dt);
+}
 } // namespace xel::ui

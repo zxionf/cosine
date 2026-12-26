@@ -47,6 +47,22 @@ void UISystem::tick()
     tick(1.0f / 60.0f);
 }
 
+void UISystem::tick_at_size(glm::vec2 logical_size, float dt)
+{
+    if (logical_size.x <= 0.0f || logical_size.y <= 0.0f) return;
+    prune_stale_targets();
+    elapsed_ += dt;
+    router_.set_elapsed(elapsed_);
+    router_.update();
+    if (!root_) return;
+    root_->set_pos(0.0f, 0.0f);
+    root_->set_size(logical_size);
+    root_->mark_layout_dirty();
+    root_->layout();
+    root_->clear_layout_dirty();
+    update_tree(root_.get(), dt);
+}
+
 void UISystem::tick(float dt)
 {
     // 先清理悬垂目标 再触发 layout（layout 会销毁已移除的 overlay）

@@ -33,6 +33,23 @@ float exit_after_from_env()
     const char* env = std::getenv("COSINE_EXIT_AFTER");
     return env != nullptr ? static_cast<float>(std::atof(env)) : 0.0f;
 }
+
+struct CompositeDrawable final : xel::graphics::Drawable
+{
+    const xel::graphics::Drawable* overlay = nullptr;
+    const xel::graphics::Drawable* ui = nullptr;
+
+    void append_to(xel::graphics::DrawList& list) const override
+    {
+        if (overlay != nullptr) overlay->append_to(list);
+        if (ui != nullptr) ui->append_to(list);
+    }
+
+    xel::graphics::TextureHandle texture() const override
+    {
+        return xel::graphics::kFontTexture;
+    }
+};
 } // namespace
 
 namespace xel
@@ -53,7 +70,8 @@ std::unique_ptr<Application::WindowInstance> Application::create_instance(Option
 {
     auto inst = std::make_unique<WindowInstance>();
 
-    inst->window = std::make_unique<backend::Window>(options.width, options.height, options.title);
+    inst->window = std::make_unique<backend::Window>(options.width, options.height, options.title,
+                                                    !options.hidden);
 
     if (!vulkan_context_) {
         // 实例扩展由平台注入（桌面走 GLFW）
@@ -342,19 +360,146 @@ bool Application::window_open(WindowHandle handle) const
     return !inst.closed && !inst.window->quit_requested();
 }
 
+backend::vulkan::Renderer::CaptureTicket Application::begin_capture(const CaptureRequest& request,
+                                                                    WindowHandle handle)
+{
+    if (!valid(handle) || request.width == 0 || request.height == 0) return {};
+    WindowInstance& inst = instance(handle);
+    const float pixel_scale = request.pixel_scale > 0.0f ? request.pixel_scale : 1.0f;
+    const glm::vec2 logical{
+        static_cast<float>(request.width) / pixel_scale,
+        static_cast<float>(request.height) / pixel_scale};
+
+    auto& root = inst.ui->root();
+    const glm::vec2 old_pos = root.bounds().pos;
+    const glm::vec2 old_size = root.bounds().size;
+    if (request.include_ui) {
+        inst.ui->tick_at_size(logical, request.ui_dt);
+    }
+
+    CompositeDrawable composite;
+    if (request.include_overlay) composite.overlay = inst.content_overlay;
+    if (request.include_ui) composite.ui = &root;
+    if (composite.overlay == &root) composite.overlay = nullptr;
+
+    const graphics::Scene3D* scene = nullptr;
+    if (request.include_scene && inst.content_scene.has_value()) scene = &*inst.content_scene;
+
+    backend::CaptureOptions options;
+    options.width = request.width;
+    options.height = request.height;
+    options.pixel_scale = pixel_scale;
+    options.clear_color = request.clear_color;
+    options.time_seconds = request.time_seconds;
+
+    const auto ticket = inst.renderer->begin_capture_frame(&composite, scene, options);
+
+    // begin_capture_frame 已同步录制完 DrawList 这里立即恢复窗口布局
+    if (request.include_ui) {
+        root.set_pos(old_pos);
+        root.set_size(old_size);
+        root.mark_layout_dirty();
+        root.layout();
+        root.clear_layout_dirty();
+    }
+    return ticket;
+}
+
+graphics::FrameBuffer Application::capture_frame(const CaptureRequest& request,
+                                                WindowHandle handle)
+{
+    const auto ticket = begin_capture(request, handle);
+    if (!ticket.valid()) return {};
+    graphics::FrameBuffer frame;
+    if (!instance(handle).renderer->finish_capture_frame(ticket, frame)) return {};
+    return frame;
+}
+
+bool Application::export_frames(const exporting::ExportSpec& spec, const ExportUpdateFn& update,
+                                const ExportFrameFn& on_frame, WindowHandle handle)
+{
+    if (!valid(handle) || spec.width == 0 || spec.height == 0 || spec.frame_count == 0 ||
+        !(spec.fps > 0.0f)) {
+        return false;
+    }
+    WindowInstance& inst = instance(handle);
+    const float dt = 1.0f / spec.fps;
+    CaptureRequest request;
+    request.width = spec.width;
+    request.height = spec.height;
+    request.pixel_scale = spec.pixel_scale > 0.0f ? spec.pixel_scale : 1.0f;
+    request.clear_color = spec.clear_color;
+
+    if (!spec.async_readback) {
+        for (std::uint32_t i = 0; i < spec.frame_count; ++i) {
+            const exporting::FrameTime time{i, static_cast<float>(i) / spec.fps, dt};
+            if (update) update(time);
+            request.ui_dt = dt;
+            request.time_seconds = time.time;
+            graphics::FrameBuffer frame = capture_frame(request, handle);
+            if (!frame.valid()) return false;
+            if (on_frame && !on_frame(time, frame)) return false;
+        }
+        return true;
+    }
+
+    // 双 staging 管线：先提交下一帧 GPU 再读回上一帧 CPU 避免大分辨率串行等待
+    backend::vulkan::Renderer::CaptureTicket previous_ticket{};
+    exporting::FrameTime previous_time{};
+    bool has_previous = false;
+    auto drain_previous = [&]() {
+        if (!has_previous) return true;
+        graphics::FrameBuffer frame;
+        const bool ok = inst.renderer->finish_capture_frame(previous_ticket, frame);
+        has_previous = false;
+        if (!ok) return false;
+        return !on_frame || on_frame(previous_time, frame);
+    };
+
+    for (std::uint32_t i = 0; i < spec.frame_count; ++i) {
+        const exporting::FrameTime time{i, static_cast<float>(i) / spec.fps, dt};
+        if (update) update(time);
+        request.ui_dt = dt;
+        request.time_seconds = time.time;
+        const auto ticket = begin_capture(request, handle);
+        if (!ticket.valid()) {
+            drain_previous();
+            return false;
+        }
+        if (has_previous) {
+            graphics::FrameBuffer frame;
+            const bool finished = inst.renderer->finish_capture_frame(previous_ticket, frame);
+            if (!finished) {
+                graphics::FrameBuffer discard;
+                inst.renderer->finish_capture_frame(ticket, discard);
+                return false;
+            }
+            if (on_frame && !on_frame(previous_time, frame)) {
+                graphics::FrameBuffer discard;
+                inst.renderer->finish_capture_frame(ticket, discard);
+                return false;
+            }
+        }
+        previous_ticket = ticket;
+        previous_time = time;
+        has_previous = true;
+    }
+
+    if (!drain_previous()) return false;
+    return true;
+}
+
 bool Application::save_png(const std::string& path, std::uint32_t width, std::uint32_t height,
                            WindowHandle handle)
 {
     if (!valid(handle)) return false;
     WindowInstance& inst = instance(handle);
-
-    auto& root = inst.ui->root();
-    root.set_size({static_cast<float>(width), static_cast<float>(height)});
-    root.mark_layout_dirty();
-    root.layout();
-    root.clear_layout_dirty();
-
-    const auto pixels = inst.renderer->capture(root, width, height);
-    return backend::write_png(path, width, height, pixels);
+    CaptureRequest request;
+    request.width = width;
+    request.height = height;
+    request.pixel_scale = 1.0f;
+    request.clear_color = inst.ui->context()->theme().window_bg;
+    const graphics::FrameBuffer frame = capture_frame(request, handle);
+    return frame.valid() && backend::write_png(path, frame);
 }
 } // namespace xel
