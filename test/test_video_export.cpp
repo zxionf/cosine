@@ -107,7 +107,10 @@ void clear_export_env()
         "COSINE_EXPORT_HEIGHT", "COSINE_EXPORT_FPS", "COSINE_EXPORT_FRAMES",
         "COSINE_EXPORT_SECONDS", "COSINE_EXPORT_CODEC", "COSINE_EXPORT_CRF",
         "COSINE_EXPORT_BITRATE", "COSINE_EXPORT_PRESET", "COSINE_EXPORT_FALLBACK",
-        "COSINE_EXPORT_QUEUE", "COSINE_FFMPEG",
+        "COSINE_EXPORT_QUEUE", "COSINE_FFMPEG", "COSINE_EXPORT_AUDIO",
+        "COSINE_EXPORT_AUDIO_OUTPUT", "COSINE_EXPORT_AUDIO_RATE",
+        "COSINE_EXPORT_AUDIO_CHANNELS", "COSINE_EXPORT_AUDIO_FORMAT",
+        "COSINE_EXPORT_AUDIO_BITRATE",
     };
     for (const char* name : names) set_env_raw(name, "");
 }
@@ -468,6 +471,34 @@ void test_ffmpeg_args_and_config()
               config.bitrate_kbps == 4000,
           "env config frames/output/bitrate");
 
+    set_env("COSINE_EXPORT_AUDIO", "1");
+    set_env("COSINE_EXPORT_AUDIO_RATE", "44100");
+    set_env("COSINE_EXPORT_AUDIO_CHANNELS", "1");
+    set_env("COSINE_EXPORT_AUDIO_FORMAT", "pcm");
+    set_env("COSINE_EXPORT_AUDIO_BITRATE", "256k");
+    check(parse_video_export_env(config, error), "env config parse audio");
+    check(config.audio.enabled && config.audio.format.sample_rate == 44100 &&
+              config.audio.format.channels == 1 &&
+              config.audio.container == AudioContainer::Pcm16 &&
+              config.audio.bitrate_kbps == 256 && config.audio.output_path == "override.pcm",
+          "env audio config parsed");
+
+    set_env("COSINE_EXPORT_AUDIO", "build/custom_audio.wav");
+    set_env("COSINE_EXPORT_AUDIO_RATE", "");
+    set_env("COSINE_EXPORT_AUDIO_CHANNELS", "");
+    set_env("COSINE_EXPORT_AUDIO_FORMAT", "");
+    set_env("COSINE_EXPORT_AUDIO_BITRATE", "");
+    check(parse_video_export_env(config, error), "env config parse audio path");
+    check(config.audio.enabled && config.audio.output_path == "build/custom_audio.wav" &&
+              config.audio.container == AudioContainer::Wav &&
+              config.audio.format.sample_rate == 48000 &&
+              config.audio.format.channels == 2 && config.audio.bitrate_kbps == 128,
+          "env audio path derives wav defaults");
+
+    set_env("COSINE_EXPORT_AUDIO", "0");
+    check(parse_video_export_env(config, error) && !config.audio.enabled,
+          "env audio zero disables");
+
     set_env("COSINE_EXPORT_VIDEO", "0");
     check(!video_export_requested(), "video export zero disables");
     clear_export_env();
@@ -612,6 +643,50 @@ void test_application_video_fallback(const std::filesystem::path& dir)
         check(bytes.size() >= 4 && bytes[0] < 40 && bytes[1] > 200 && bytes[2] < 40,
               "application raw frame content order");
 
+        // 应用音频回退：无 ffmpeg 时视频回退 raw 音频仍独立写 wav
+        VideoExportConfig audio_config = config;
+        audio_config.output_path = (dir / "app_audio.mp4").string();
+        audio_config.audio.enabled = true;
+        audio_config.audio.format = {48000, 2};
+        audio_config.audio.container = AudioContainer::Wav;
+        audio_config.audio.output_path = (dir / "app_audio.wav").string();
+        std::vector<exporting::AudioFrameTime> audio_frames;
+        const auto audio_fill = [&](const exporting::AudioFrameTime& at, std::int16_t* out) {
+            audio_frames.push_back(at);
+            const std::uint32_t channels = at.format.channels;
+            for (std::uint32_t i = 0; i < at.sample_count; ++i) {
+                const auto value = static_cast<std::int16_t>((at.sample_start + i) & 0x3FFF);
+                for (std::uint32_t c = 0; c < channels; ++c) {
+                    out[i * channels + c] = static_cast<std::int16_t>(value + c);
+                }
+            }
+        };
+        const auto audio_result = app.export_video(audio_config, [](const exporting::FrameTime&) {},
+                                                   kMainWindow, audio_fill);
+        check(audio_result.ok && audio_result.used_fallback,
+              "application audio raw fallback succeeds");
+        check(audio_result.message.find("ffmpeg not found") != std::string::npos &&
+                  audio_result.message.find("audio:") != std::string::npos,
+              "application audio fallback message");
+        check(audio_frames.size() == 2 && audio_frames[0].frame_index == 0 &&
+                  audio_frames[0].sample_start == 0 && audio_frames[0].sample_count == 4800 &&
+                  audio_frames[1].frame_index == 1 && audio_frames[1].sample_start == 4800 &&
+                  audio_frames[1].sample_count == 4800 &&
+                  std::fabs(audio_frames[0].time) < 1e-4f &&
+                  std::fabs(audio_frames[1].time - 0.1f) < 1e-4f &&
+                  audio_frames[0].format.sample_rate == 48000 &&
+                  audio_frames[0].format.channels == 2,
+              "application audio timeline matches frame time");
+        const std::filesystem::path audio_wav = dir / "app_audio.wav";
+        const auto audio_bytes = read_bytes(audio_wav);
+        check(std::filesystem::exists(audio_wav, ec) &&
+                  audio_bytes.size() == 44u + 9600u * 2u * 2u,
+              "application audio wav size");
+        check(audio_bytes.size() >= 48 && std::memcmp(audio_bytes.data(), "RIFF", 4) == 0 &&
+                  audio_bytes[44] == 0 && audio_bytes[45] == 0 && audio_bytes[46] == 1 &&
+                  audio_bytes[47] == 0,
+              "application audio wav payload");
+
         // 取消信号：首帧 update 请求取消 半成品清理
         VideoExportConfig cancel_config = config;
         cancel_config.output_path = (dir / "cancel.mp4").string();
@@ -625,6 +700,71 @@ void test_application_video_fallback(const std::filesystem::path& dir)
         check(!std::filesystem::exists(dir / "cancel.raw", ec),
               "application video cancel cleans raw partial");
 
+        VideoExportConfig cancel_audio_config = audio_config;
+        cancel_audio_config.output_path = (dir / "cancel_audio.mp4").string();
+        cancel_audio_config.audio.output_path = (dir / "cancel_audio.wav").string();
+        const auto cancel_audio_result = app.export_video(
+            cancel_audio_config, [](const exporting::FrameTime& time) {
+                if (time.frame_index == 0) exporting::request_export_cancel();
+            },
+            kMainWindow, audio_fill);
+        check(!cancel_audio_result.ok &&
+                  cancel_audio_result.message.find("canceled") != std::string::npos &&
+                  !std::filesystem::exists(dir / "cancel_audio.raw", ec) &&
+                  !std::filesystem::exists(dir / "cancel_audio.wav", ec),
+              "application audio cancel cleans outputs");
+
+        // 真实 ffmpeg：应用视频 + PCM 音频混流
+        const std::string ffmpeg = exporting::find_ffmpeg_executable();
+        if (!ffmpeg.empty()) {
+            VideoExportConfig mux_config;
+            mux_config.spec.width = 32;
+            mux_config.spec.height = 32;
+            mux_config.spec.fps = 10.0f;
+            mux_config.spec.frame_count = 3;
+            mux_config.spec.pixel_scale = 1.0f;
+            mux_config.spec.clear_color = {0.0f, 0.0f, 0.0f, 1.0f};
+            mux_config.output_path = (dir / "app_mux.mp4").string();
+            mux_config.ffmpeg_path = ffmpeg;
+            mux_config.fallback = FallbackSink::Raw;
+            mux_config.codec = VideoCodec::H264;
+            mux_config.crf = 28;
+            mux_config.preset = "ultrafast";
+            mux_config.audio.enabled = true;
+            mux_config.audio.format = {48000, 1};
+            mux_config.audio.container = AudioContainer::Wav;
+            mux_config.audio.output_path = (dir / "app_mux.wav").string();
+            mux_config.audio.bitrate_kbps = 96;
+            const auto mux_fill = [](const exporting::AudioFrameTime& at, std::int16_t* out) {
+                for (std::uint32_t i = 0; i < at.sample_count; ++i) {
+                    const auto v = static_cast<std::int16_t>(
+                        std::lround(std::sin(static_cast<double>(at.sample_start + i) / 48000.0 *
+                                             6.2831853 * 330.0) *
+                                    8000.0));
+                    out[i] = v;
+                }
+            };
+            const auto mux_result = app.export_video(mux_config,
+                                                     [](const exporting::FrameTime&) {},
+                                                     kMainWindow, mux_fill);
+            check(mux_result.ok && !mux_result.used_fallback,
+                  "application audio/video mux succeeds");
+            check(mux_result.output_path == mux_config.output_path &&
+                      mux_result.message.find("muxed audio") != std::string::npos,
+                  "application mux result metadata");
+            const std::filesystem::path mux_output = dir / "app_mux.mp4";
+            const std::filesystem::path mux_audio = dir / "app_mux.wav";
+            const std::filesystem::path mux_temp = dir / "app_mux.video_tmp.mp4";
+            check(std::filesystem::exists(mux_output, ec) &&
+                      std::filesystem::file_size(mux_output, ec) > 500,
+                  "application mux video exists");
+            check(std::filesystem::exists(mux_audio, ec) &&
+                      std::filesystem::file_size(mux_audio, ec) == 44u + 14400u * 2u,
+                  "application mux sidecar wav exists");
+            check(!std::filesystem::exists(mux_temp, ec),
+                  "application mux removes temporary video");
+        }
+
         // 应用 run() 环境变量入口：固定 fps/帧数 + fallback
         clear_export_env();
         set_env("COSINE_EXPORT_VIDEO", (dir / "env_output.mp4").string().c_str());
@@ -634,10 +774,24 @@ void test_application_video_fallback(const std::filesystem::path& dir)
         set_env("COSINE_EXPORT_FRAMES", "2");
         set_env("COSINE_EXPORT_FALLBACK", "raw");
         set_env("COSINE_FFMPEG", (dir / "missing" / "ffmpeg.exe").string().c_str());
+        set_env("COSINE_EXPORT_AUDIO", (dir / "env_audio.wav").string().c_str());
+        app.set_audio_fill([](const exporting::AudioFrameTime& at, std::int16_t* out) {
+            for (std::uint32_t i = 0; i < at.sample_count; ++i) {
+                for (std::uint32_t c = 0; c < at.format.channels; ++c) {
+                    out[i * at.format.channels + c] = static_cast<std::int16_t>(100 + c);
+                }
+            }
+        });
         const int code = app.run([](float) {});
         check(code == 0, "application run video env exit code");
         const auto env_raw = read_bytes(dir / "env_output.raw");
         check(env_raw.size() == 8u * 8u * 4u * 2u, "application run env raw bytes");
+        const auto env_audio = read_bytes(dir / "env_audio.wav");
+        check(env_audio.size() == 44u + 19200u * 2u * 2u,
+              "application run env audio bytes");
+        check(env_audio.size() >= 48 && env_audio[44] == 100 && env_audio[45] == 0 &&
+                  env_audio[46] == 101 && env_audio[47] == 0,
+              "application run env audio payload");
         clear_export_env();
     } catch (const std::exception& error) {
         std::printf("skip (no vulkan?): %s\n", error.what());

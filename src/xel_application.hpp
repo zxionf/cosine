@@ -10,6 +10,8 @@
 #include "backend/vulkan/frame_loop.hpp"
 #include "backend/vulkan/renderer.hpp"
 #include "core/display_scale.hpp"
+#include "events/event.hpp"
+#include "export/audio.hpp"
 #include "export/export.hpp"
 #include "export/video_export.hpp"
 #include "graphics/frame_buffer.hpp"
@@ -76,7 +78,17 @@ public:
     void set_ui_scale(WindowHandle handle, float scale);
 
     using FrameFn = std::function<void(float dt)>;
+    using FrameTimeFn = std::function<void(const exporting::FrameTime&)>;
     int run(const FrameFn& update = {});
+    // 带帧号/时间的更新循环：实时与离线导出都提供确定性 FrameTime
+    int run_frames(const FrameTimeFn& update = {});
+    std::uint32_t current_frame_index() const { return frame_index_; }
+
+    // 实时输入观察器：在事件送入 UI 前回调 用于录制输入脚本
+    using InputObserver = std::function<void(std::uint32_t, const event::InputEvent&)>;
+    void set_input_observer(InputObserver observer) { input_observer_ = std::move(observer); }
+    // 导出音频回调：与视频 update 共用同一帧时间轴
+    void set_audio_fill(exporting::AudioFillFn fill) { audio_fill_ = std::move(fill); }
 
     // 一帧要画的内容（引擎持副本 / 指针）：update 回调只改状态 不直接画
     // 这样可以脱离 update 重画一帧 —— 拖动缩放时 Windows 的模态循环会阻塞主循环，
@@ -120,10 +132,11 @@ public:
         std::string message;
     };
 
-    // 视频导出：独立 writer 线程 + 有界队列 + 可选 FFmpeg 管道
+    // 视频导出：独立 writer 线程 + 有界队列 + 可选 FFmpeg 管道 + 可选音频回调和混流
     VideoExportResult export_video(const exporting::VideoExportConfig& config,
                                    const ExportUpdateFn& update,
-                                   WindowHandle handle = kMainWindow);
+                                   WindowHandle handle = kMainWindow,
+                                   const exporting::AudioFillFn& audio = {});
 
     bool save_png(const std::string& path, std::uint32_t width, std::uint32_t height,
                   WindowHandle handle = kMainWindow);
@@ -181,6 +194,9 @@ private:
 
     std::vector<std::unique_ptr<WindowInstance>> windows_;
     CloseHandler close_handler_;
+    InputObserver input_observer_;
+    exporting::AudioFillFn audio_fill_;
+    std::uint32_t frame_index_ = 0;
 
     float ui_scale_seed_ = 1.0f;
 };

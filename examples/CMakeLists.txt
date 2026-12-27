@@ -214,6 +214,17 @@ endif()
 add_dependencies(video_demo shaders copy_assets)
 cosine_apply_sanitizers(video_demo)
 
+# interaction_demo：脚本输入 录制/重放 确定性音频与混流验证台
+add_executable(interaction_demo
+    interaction_demo/main.cpp
+)
+target_link_libraries(interaction_demo PRIVATE cosine_app)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(interaction_demo PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(interaction_demo shaders copy_assets)
+cosine_apply_sanitizers(interaction_demo)
+
 # noise：程序化噪声展示台（GPU 噪声管线 + UI 参数面板）
 add_executable(noise
     noise/main.cpp

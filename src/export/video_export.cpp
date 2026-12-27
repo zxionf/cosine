@@ -318,6 +318,70 @@ bool parse_video_export_env(VideoExportConfig& out, std::string& error)
     if (const char* value = env_value("COSINE_FFMPEG")) {
         out.ffmpeg_path = trim_copy(value);
     }
+
+    if (const char* value = env_value("COSINE_EXPORT_AUDIO")) {
+        const std::string audio_value = trim_copy(value);
+        const std::string lower = lower_copy(audio_value);
+        if (lower != "0" && lower != "false") {
+            out.audio.enabled = true;
+            if (lower != "" && lower != "1" && lower != "true" && lower != "yes") {
+                out.audio.output_path = audio_value;
+            }
+        }
+    }
+    if (const char* value = env_value("COSINE_EXPORT_AUDIO_OUTPUT")) {
+        const std::string path = trim_copy(value);
+        if (!path.empty()) {
+            out.audio.enabled = true;
+            out.audio.output_path = path;
+        }
+    }
+    if (const char* value = env_value("COSINE_EXPORT_AUDIO_RATE")) {
+        if (!parse_u32(value, out.audio.format.sample_rate) ||
+            out.audio.format.sample_rate < 1000 || out.audio.format.sample_rate > 384000) {
+            error = "invalid COSINE_EXPORT_AUDIO_RATE (expected 1000..384000)";
+            return false;
+        }
+    }
+    if (const char* value = env_value("COSINE_EXPORT_AUDIO_CHANNELS")) {
+        if (!parse_u32(value, out.audio.format.channels) ||
+            (out.audio.format.channels != 1 && out.audio.format.channels != 2)) {
+            error = "invalid COSINE_EXPORT_AUDIO_CHANNELS (expected 1 or 2)";
+            return false;
+        }
+    }
+    bool audio_container_explicit = false;
+    if (const char* value = env_value("COSINE_EXPORT_AUDIO_FORMAT")) {
+        const std::string format = lower_copy(trim_copy(value));
+        if (format == "wav") out.audio.container = AudioContainer::Wav;
+        else if (format == "pcm" || format == "pcm16") out.audio.container = AudioContainer::Pcm16;
+        else {
+            error = "invalid COSINE_EXPORT_AUDIO_FORMAT (expected wav or pcm)";
+            return false;
+        }
+        audio_container_explicit = true;
+    }
+    if (const char* value = env_value("COSINE_EXPORT_AUDIO_BITRATE")) {
+        if (!parse_bitrate(value, out.audio.bitrate_kbps) || out.audio.bitrate_kbps <= 0 ||
+            out.audio.bitrate_kbps > 2000) {
+            error = "invalid COSINE_EXPORT_AUDIO_BITRATE (expected 1k..2000k)";
+            return false;
+        }
+    }
+    if (out.audio.enabled) {
+        if (!audio_container_explicit && !out.audio.output_path.empty()) {
+            out.audio.container = lower_extension(out.audio.output_path) == ".pcm"
+                                      ? AudioContainer::Pcm16
+                                      : AudioContainer::Wav;
+        }
+        if (out.audio.output_path.empty()) {
+            std::filesystem::path audio_path(out.output_path);
+            const char* extension = out.audio.container == AudioContainer::Pcm16 ? ".pcm" : ".wav";
+            if (audio_path.has_extension()) audio_path.replace_extension(extension);
+            else audio_path += extension;
+            out.audio.output_path = audio_path.string();
+        }
+    }
     out.spec.pixel_scale = 1.0f;
     out.spec.clear_color = {0.0f, 0.0f, 0.0f, 1.0f};
     return true;

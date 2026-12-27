@@ -649,6 +649,32 @@ COSINE_PIXEL_LIGHT_EXAMPLE=1 COSINE_EXPORT_PNG=shot.png ./build/examples/pixel_l
 
 ---
 
+## interaction_demo — 帧号脚本输入 + 录制/重放 + 音频混流
+
+UI 示例支持按帧号注入 hover / click / key / drag 输入脚本；默认播放内置脚本 演示按钮、滑块、文本框与复选框交互。
+
+```bash
+# 实时预览内置脚本
+./build/examples/interaction_demo
+
+# 录制真实窗口输入（退出时保存脚本）
+COSINE_RECORD_INPUT=build/input.iin ./build/examples/interaction_demo
+
+# 离线重放脚本并导出带音频的视频
+COSINE_INPUT_SCRIPT=build/input.iin \
+  COSINE_EXPORT_VIDEO=build/interaction.mp4 COSINE_EXPORT_AUDIO=1 \
+  ./build/examples/interaction_demo
+
+# 单帧导出
+COSINE_EXPORT_PNG=build/interaction.png ./build/examples/interaction_demo
+```
+
+导出环境变量：`COSINE_EXPORT_VIDEO`、`COSINE_EXPORT_WIDTH/HEIGHT`、`COSINE_EXPORT_FPS`、`COSINE_EXPORT_FRAMES/SECONDS`、`COSINE_EXPORT_AUDIO`（路径或 `1`）、`COSINE_EXPORT_AUDIO_RATE`（默认 `48000`）、`COSINE_EXPORT_AUDIO_CHANNELS`（`1|2` 默认 `2`）、`COSINE_EXPORT_AUDIO_FORMAT`（`wav|pcm`）、`COSINE_EXPORT_AUDIO_BITRATE`（默认 `128k`）。
+
+边界：离线音视频导出使用 `Application::export_video()` 的离屏捕获 + `FrameSink` + `AudioTimeline`，音频只由帧号和采样率计算，不使用实时音频设备时钟；实时系统窗口抓取只在 `pixel_lens` 等独立工具中使用，不进入核心渲染图。
+
+---
+
 ## primitive_demo — 图元展示台
 
 左侧操作面板可调 `ui_scale`（0.25~4.0 拖动预览 点“应用”提交）、线宽、最小物理宽度、缩放策略（量化/连续/固定物理）与“吸附物理像素”；主区域显示物理像素整数网格、网格吸附单格选框与两种页面：

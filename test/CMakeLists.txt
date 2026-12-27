@@ -245,6 +245,12 @@ add_executable(test_video_export test_video_export.cpp)
 target_link_libraries(test_video_export PRIVATE cosine_app)
 target_link_libraries(test_render_target PRIVATE Vulkan::Vulkan)
 
+add_executable(test_input_script test_input_script.cpp)
+target_link_libraries(test_input_script PRIVATE cosine_ui cosine_export)
+
+add_executable(test_audio_export test_audio_export.cpp)
+target_link_libraries(test_audio_export PRIVATE cosine_export)
+
 add_executable(testglfwinit testglfwinit.cpp)
 target_link_libraries(testglfwinit PRIVATE glfw)
 
@@ -498,6 +504,8 @@ set(COSINE_TEST_TARGETS
     test_render_target
     test_export_pipeline
     test_video_export
+    test_input_script
+    test_audio_export
     test_ui_context
     test_key_code
     test_asset_path
@@ -653,6 +661,8 @@ add_test(NAME ui_controls COMMAND test_ui_controls)
 add_test(NAME render_target COMMAND test_render_target)
 add_test(NAME export_pipeline COMMAND test_export_pipeline)
 add_test(NAME video_export COMMAND test_video_export)
+add_test(NAME input_script COMMAND test_input_script)
+add_test(NAME audio_export COMMAND test_audio_export)
 add_test(NAME ui_context COMMAND test_ui_context)
 add_test(NAME key_code COMMAND test_key_code)
 add_test(NAME asset_path COMMAND test_asset_path)

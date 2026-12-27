@@ -21,13 +21,22 @@ target_link_libraries(cosine_graphics INTERFACE cosine_core)
 
 find_package(Threads REQUIRED)
 
+add_library(cosine_events INTERFACE)
+target_include_directories(cosine_events INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(cosine_events INTERFACE cosine_core)
+
 add_library(cosine_export STATIC
     platform/png_writer.cpp
     export/frame_sink.cpp
     export/raw_sink.cpp
     export/png_sink.cpp
     export/ffmpeg_sink.cpp
+    export/ffmpeg_mux.cpp
     export/video_export.cpp
+    export/input_script.cpp
+    export/audio.cpp
 )
 target_include_directories(cosine_export PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -35,6 +44,7 @@ target_include_directories(cosine_export PUBLIC
 target_include_directories(cosine_export PRIVATE ${STB_INCLUDE_DIR})
 target_link_libraries(cosine_export PUBLIC
     cosine_graphics
+    cosine_events
     Threads::Threads
 )
 if(MSVC)
@@ -43,12 +53,6 @@ else()
     target_compile_options(cosine_export PRIVATE -Wall -Wextra -Wshadow)
 endif()
 cosine_apply_sanitizers(cosine_export)
-
-add_library(cosine_events INTERFACE)
-target_include_directories(cosine_events INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-)
-target_link_libraries(cosine_events INTERFACE cosine_core)
 
 # 字体/文本基础库：只编译一次 供 backend、UI 和测试共同链接
 add_library(cosine_text STATIC

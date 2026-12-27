@@ -1,5 +1,6 @@
 #pragma once
 
+#include "export/audio.hpp"
 #include "export/export.hpp"
 #include "export/frame_sink.hpp"
 #include "export/ffmpeg_sink.hpp"
@@ -18,6 +19,15 @@ enum class FallbackSink
     Png,
 };
 
+struct AudioExportConfig
+{
+    bool enabled = false;
+    AudioFormat format{};
+    AudioContainer container = AudioContainer::Wav;
+    std::string output_path;
+    int bitrate_kbps = 128;
+};
+
 struct VideoExportConfig
 {
     ExportSpec spec;
@@ -29,6 +39,7 @@ struct VideoExportConfig
     std::string preset = "medium";
     FallbackSink fallback = FallbackSink::Raw;
     std::size_t queue_capacity = 4;
+    AudioExportConfig audio;
 };
 
 struct SinkSelection

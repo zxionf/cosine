@@ -1,9 +1,15 @@
 #include "xel_application.hpp"
 
+#include "export/ffmpeg_mux.hpp"
+
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <string>
 #include <string_view>
+#include <system_error>
 
 namespace
 {
@@ -41,6 +47,14 @@ bool env_flag(const char* name)
     if (env == nullptr || env[0] == '\0') return false;
     const std::string_view value{env};
     return value != "0" && value != "false" && value != "FALSE";
+}
+
+std::string lower_extension(const std::string& path)
+{
+    std::string ext = std::filesystem::path(path).extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return ext;
 }
 
 struct CompositeDrawable final : xel::graphics::Drawable
@@ -270,6 +284,7 @@ void Application::poll_events(WindowInstance& inst)
     }
     for (const auto& event : inst.window->events()) {
         if (inst.inspector && inst.inspector->handle_event(event)) continue;
+        if (input_observer_) input_observer_(frame_index_, event);
         inst.ui->dispatch(event);
     }
     if (!inst.window->has_pending_viewport()) return;
@@ -372,6 +387,13 @@ void Application::refresh_window(WindowInstance& inst)
 
 int Application::run(const FrameFn& update)
 {
+    return run_frames([&](const exporting::FrameTime& time) {
+        if (update) update(time.dt);
+    });
+}
+
+int Application::run_frames(const FrameTimeFn& update)
+{
     if (exporting::video_export_requested()) {
         exporting::VideoExportConfig config;
         std::string error;
@@ -379,10 +401,7 @@ int Application::run(const FrameFn& update)
             std::fprintf(stderr, "video export config error: %s\n", error.c_str());
             return 1;
         }
-        const VideoExportResult result = export_video(
-            config, [&](const exporting::FrameTime& time) {
-                if (update) update(time.dt);
-            });
+        const VideoExportResult result = export_video(config, update, kMainWindow, audio_fill_);
         if (!result.message.empty()) {
             std::fprintf(stderr, "%s\n", result.message.c_str());
         }
@@ -393,8 +412,10 @@ int Application::run(const FrameFn& update)
 
     const float exit_after = exit_after_from_env();
     float total_time = 0.0f;
+    std::uint32_t frame_number = 0;
 
     while (!quit_requested()) {
+        frame_index_ = frame_number;
         poll_events();
 
         bool updated = false;
@@ -418,13 +439,15 @@ int Application::run(const FrameFn& update)
             // update 每轮只调一次（主窗口 dt）；它只改状态 不负责画
             if (!updated) {
                 frame_dt_seconds = dt;
-                if (update) update(dt);
+                const exporting::FrameTime time{frame_number, total_time, dt};
+                if (update) update(time);
                 updated = true;
             }
             render_window(*w, dt);
         }
 
         total_time += frame_dt_seconds;
+        ++frame_number;
         if (exit_after > 0.0f && total_time >= exit_after) request_quit();
     }
 
@@ -587,7 +610,7 @@ bool Application::export_frames(const exporting::ExportSpec& spec, const ExportU
 
 Application::VideoExportResult Application::export_video(
     const exporting::VideoExportConfig& config, const ExportUpdateFn& update,
-    WindowHandle handle)
+    WindowHandle handle, const exporting::AudioFillFn& audio)
 {
     VideoExportResult result;
     if (!valid(handle) || config.spec.width == 0 || config.spec.height == 0 ||
@@ -595,17 +618,59 @@ Application::VideoExportResult Application::export_video(
         result.message = "invalid video export config";
         return result;
     }
+    const exporting::AudioFillFn effective_audio = audio ? audio : audio_fill_;
+    exporting::AudioTimeline audio_timeline(config.audio.format, config.spec.fps);
+    exporting::AudioBuffer audio_buffer;
+    std::string audio_path = config.audio.output_path;
+    if (config.audio.enabled) {
+        if (!audio_timeline.valid()) {
+            result.message = "invalid audio format or fps";
+            return result;
+        }
+        if (audio_path.empty()) {
+            std::filesystem::path derived(config.output_path);
+            const char* extension =
+                config.audio.container == exporting::AudioContainer::Pcm16 ? ".pcm" : ".wav";
+            if (derived.has_extension()) derived.replace_extension(extension);
+            else derived += extension;
+            audio_path = derived.string();
+        }
+        if (audio_path == config.output_path) {
+            result.message = "audio output path must differ from video output path";
+            return result;
+        }
+        const std::uint64_t total = audio_timeline.total_samples(config.spec.frame_count);
+        std::string alloc_error;
+        if (!exporting::allocate_audio_buffer(config.audio.format, total, audio_buffer,
+                                             alloc_error)) {
+            result.message = alloc_error;
+            return result;
+        }
+    }
+
+    const std::string executable = exporting::find_ffmpeg_executable(config.ffmpeg_path);
+    const bool mux_possible =
+        config.audio.enabled && !executable.empty() && lower_extension(config.output_path) != ".raw";
+    exporting::VideoExportConfig sink_config = config;
+    if (mux_possible) {
+        const std::filesystem::path final_path(config.output_path);
+        std::string stem = final_path.stem().string();
+        if (stem.empty()) stem = "video";
+        const std::filesystem::path temp_path =
+            final_path.parent_path() / (stem + ".video_tmp" + final_path.extension().string());
+        sink_config.output_path = temp_path.string();
+    }
 
     exporting::SinkSelection selection;
     std::string error;
-    if (!exporting::create_video_sink(config, selection, error)) {
+    if (!exporting::create_video_sink(sink_config, selection, error)) {
         result.message = error;
         return result;
     }
     result.used_fallback = selection.used_fallback;
     result.output_path = selection.actual_output_path;
     const std::string warning = selection.message;
-    const auto combine_error = [&](const std::string& suffix) {
+    const auto combine_message = [&](const std::string& suffix) {
         if (warning.empty()) return suffix;
         if (suffix.empty()) return warning;
         return warning + "; " + suffix;
@@ -622,11 +687,12 @@ Application::VideoExportResult Application::export_video(
     exporting::AsyncSinkWriter writer(*selection.sink, config.queue_capacity);
     if (!writer.start(metadata)) {
         result.ok = false;
-        result.message = combine_error(writer.error());
+        result.message = combine_message(writer.error());
         return result;
     }
 
     const float dt = 1.0f / config.spec.fps;
+    const std::uint32_t channels = config.audio.format.channels;
     bool canceled = false;
     std::string loop_error;
     for (std::uint32_t i = 0; i < config.spec.frame_count; ++i) {
@@ -639,6 +705,22 @@ Application::VideoExportResult Application::export_video(
         if (exporting::export_interrupted()) {
             canceled = true;
             break;
+        }
+        if (config.audio.enabled) {
+            const exporting::AudioFrameTime at = audio_timeline.frame_at(i, time.time, dt);
+            if (at.sample_count > 0) {
+                std::int16_t* dst = audio_buffer.samples.data() + at.sample_start * channels;
+                std::fill_n(dst, static_cast<std::size_t>(at.sample_count) * channels,
+                            std::int16_t{0});
+                if (effective_audio) {
+                    try {
+                        effective_audio(at, dst);
+                    } catch (const std::exception& e) {
+                        loop_error = std::string("audio fill callback failed: ") + e.what();
+                        break;
+                    }
+                }
+            }
         }
 
         CaptureRequest request;
@@ -664,16 +746,54 @@ Application::VideoExportResult Application::export_video(
         if (loop_error.empty()) loop_error = writer.error();
         writer.cancel();
         result.ok = false;
-        result.message = combine_error(canceled ? "export canceled" : loop_error);
+        result.message = combine_message(canceled ? "export canceled" : loop_error);
+        return result;
+    }
+
+    std::string audio_error;
+    if (config.audio.enabled &&
+        !exporting::write_audio_file(audio_path, audio_buffer, config.audio.container,
+                                     audio_error)) {
+        writer.cancel();
+        result.ok = false;
+        result.message = combine_message(audio_error);
         return result;
     }
     if (!writer.finish()) {
+        if (config.audio.enabled) {
+            std::error_code ec;
+            std::filesystem::remove(audio_path, ec);
+        }
         result.ok = false;
-        result.message = combine_error(writer.error());
+        result.message = combine_message(writer.error());
         return result;
     }
+
+    if (config.audio.enabled && mux_possible) {
+        exporting::FfmpegMuxOptions mux;
+        mux.executable = executable;
+        mux.audio_bitrate_kbps = config.audio.bitrate_kbps;
+        std::string mux_error;
+        if (!exporting::mux_audio_video(mux, selection.actual_output_path, audio_path,
+                                        config.output_path, mux_error)) {
+            std::error_code ec;
+            std::filesystem::remove(selection.actual_output_path, ec);
+            std::filesystem::remove(audio_path, ec);
+            result.ok = false;
+            result.message = combine_message(mux_error);
+            return result;
+        }
+        std::error_code ec;
+        std::filesystem::remove(selection.actual_output_path, ec);
+        result.output_path = config.output_path;
+        result.used_fallback = false;
+        result.ok = true;
+        result.message = combine_message("muxed audio: " + audio_path);
+        return result;
+    }
+
     result.ok = true;
-    result.message = warning;
+    result.message = config.audio.enabled ? combine_message("audio: " + audio_path) : warning;
     return result;
 }
 
