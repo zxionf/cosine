@@ -35,6 +35,14 @@ float exit_after_from_env()
     return env != nullptr ? static_cast<float>(std::atof(env)) : 0.0f;
 }
 
+bool env_flag(const char* name)
+{
+    const char* env = std::getenv(name);
+    if (env == nullptr || env[0] == '\0') return false;
+    const std::string_view value{env};
+    return value != "0" && value != "false" && value != "FALSE";
+}
+
 struct CompositeDrawable final : xel::graphics::Drawable
 {
     const xel::graphics::Drawable* overlay = nullptr;
@@ -51,14 +59,25 @@ struct CompositeDrawable final : xel::graphics::Drawable
         return xel::graphics::kFontTexture;
     }
 };
+
 } // namespace
 
 namespace xel
 {
+void InspectorOverlayDrawable::append_to(graphics::DrawList& list) const
+{
+    if (inspector != nullptr) inspector->draw(list);
+}
+
+graphics::TextureHandle InspectorOverlayDrawable::texture() const
+{
+    return graphics::kFontTexture;
+}
 Application::Application(Options options)
 {
     // 视频导出由确定性循环驱动 默认不显示窗口 不依赖桌面交互
     if (exporting::video_export_requested()) options.hidden = true;
+    if (env_flag("COSINE_UI_INSPECTOR")) options.ui_inspector = true;
     windows_.push_back(create_instance(std::move(options)));
 }
 
@@ -72,6 +91,8 @@ Application::~Application()
 std::unique_ptr<Application::WindowInstance> Application::create_instance(Options options)
 {
     auto inst = std::make_unique<WindowInstance>();
+    if (env_flag("COSINE_UI_INSPECTOR")) options.ui_inspector = true;
+    inst->inspector_enabled = options.ui_inspector;
 
     inst->window = std::make_unique<backend::Window>(options.width, options.height, options.title,
                                                     !options.hidden);
@@ -123,6 +144,22 @@ void Application::finish_instance(WindowInstance& inst)
     const auto extent = window->get_extent();
     ui.set_viewport({static_cast<float>(extent.width), static_cast<float>(extent.height)});
     apply_display_scale(inst);
+
+    if (inst.inspector_enabled) {
+        inst.inspector = std::make_unique<ui::debug::PixelInspector>();
+        inst.inspector->set_font_atlas(inst.ui->context()->font_atlas);
+        if (const char* zoom_env = std::getenv("COSINE_UI_INSPECTOR_ZOOM")) {
+            const int zoom = std::atoi(zoom_env);
+            if (zoom == 2 || zoom == 4 || zoom == 8 || zoom == 16) {
+                inst.inspector->set_zoom(static_cast<std::uint32_t>(zoom));
+            }
+        }
+        if (const char* mode_env = std::getenv("COSINE_UI_INSPECTOR_MODE")) {
+            if (std::string_view{mode_env} == "locked") inst.inspector->set_locked_mode(true);
+        }
+        inst.inspector->set_active(true);
+        inst.inspector_overlay.inspector = inst.inspector.get();
+    }
 
     // WM_PAINT 入口：只能捕获对象地址（unique_ptr 里的 WindowInstance 地址稳定）
     WindowInstance* self = &inst;
@@ -225,7 +262,16 @@ void Application::sync_viewport(WindowInstance& inst)
 void Application::poll_events(WindowInstance& inst)
 {
     inst.window->poll();
-    for (const auto& event : inst.window->events()) inst.ui->dispatch(event);
+    if (inst.inspector) {
+        const auto extent = inst.window->get_extent();
+        inst.inspector->update_surface({static_cast<float>(extent.width),
+                                        static_cast<float>(extent.height)},
+                                       inst.scale.ui_scale);
+    }
+    for (const auto& event : inst.window->events()) {
+        if (inst.inspector && inst.inspector->handle_event(event)) continue;
+        inst.ui->dispatch(event);
+    }
     if (!inst.window->has_pending_viewport()) return;
 
     sync_viewport(inst);
@@ -278,6 +324,34 @@ void Application::render_window(WindowInstance& inst, float dt)
 
     backend::vulkan::FrameContext frame_ctx;
     if (!inst.frame_loop->acquire(frame_ctx)) return;
+
+    if (inst.inspector) {
+        const auto extent = inst.window->get_extent();
+        inst.inspector->update_surface({static_cast<float>(extent.width),
+                                        static_cast<float>(extent.height)},
+                                       inst.scale.ui_scale);
+        if (inst.inspector->active()) {
+            const ui::debug::InspectorVisual visual = inst.inspector->visual_for_render();
+            backend::vulkan::Renderer::InspectorFrame frame{};
+            frame.enabled = true;
+            frame.freeze = visual.freeze;
+            frame.zoom = visual.zoom;
+            frame.source_x = visual.source_x;
+            frame.source_y = visual.source_y;
+            frame.source_width = visual.source_width;
+            frame.source_height = visual.source_height;
+            frame.dest_x = visual.dest_x;
+            frame.dest_y = visual.dest_y;
+            frame.dest_width = visual.dest_width;
+            frame.dest_height = visual.dest_height;
+            frame.overlay = &inst.inspector_overlay;
+            inst.renderer->set_inspector_frame(frame);
+        } else {
+            inst.renderer->set_inspector_frame({});
+        }
+    } else {
+        inst.renderer->set_inspector_frame({});
+    }
 
     inst.renderer->begin_frame(frame_ctx, inst.ui->context()->theme().window_bg);
     // 绘制顺序：3D → 应用层 2D → UI（调用顺序 = 画的顺序）

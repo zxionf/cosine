@@ -85,6 +85,7 @@ target_link_libraries(cosine_model PUBLIC cosine_core)
 # UI 库：布局、控件、事件、DrawList 消费端；测试和 ex4 不再各自重复编译
 add_library(cosine_ui STATIC
     ui/node.cpp
+    ui/debug/pixel_inspector.cpp
     ui/widgets/composites/debug_window.cpp
     ui/widgets/composites/menu_popup.cpp
     ui/widgets/composites/context_menu.cpp

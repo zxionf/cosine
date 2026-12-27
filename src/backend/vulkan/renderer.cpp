@@ -823,6 +823,51 @@ void Renderer::draw_scene3d(const graphics::Scene3D& scene)
     reset_scissor();
 }
 
+void Renderer::begin_rendering_load(vk::raii::CommandBuffer& command_buffer,
+                                    const RenderTarget& target)
+{
+    vk::RenderingAttachmentInfo color_attachment{
+        .imageView = target.view,
+        .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .loadOp = vk::AttachmentLoadOp::eLoad,
+        .storeOp = vk::AttachmentStoreOp::eStore,
+    };
+    const vk::RenderingInfo rendering_info{
+        .renderArea = {.offset = {0, 0}, .extent = target.extent},
+        .layerCount = 1,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &color_attachment,
+    };
+    command_buffer.beginRendering(rendering_info);
+    command_buffer.setViewport(0, vk::Viewport(0, 0, static_cast<float>(target.extent.width),
+                                               static_cast<float>(target.extent.height), 0.0f,
+                                               1.0f));
+    command_buffer.setScissor(0, vk::Rect2D(vk::Offset2D(0, 0), target.extent));
+}
+
+void Renderer::ensure_inspector_source(vk::Extent2D extent, vk::Format format)
+{
+    if (extent.width == 0 || extent.height == 0) return;
+    if (inspector_source_.valid && inspector_source_.extent == extent &&
+        inspector_source_.format == format) {
+        return;
+    }
+    if (inspector_source_.valid) context_.graphics_queue().waitIdle();
+    inspector_source_.image = nullptr;
+    inspector_source_.memory = nullptr;
+    inspector_source_.valid = false;
+    auto [image, memory] = resources_.create_image(
+        extent.width, extent.height, format, vk::ImageTiling::eOptimal,
+        vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eTransferSrc,
+        vk::MemoryPropertyFlagBits::eDeviceLocal);
+    inspector_source_.image = std::move(image);
+    inspector_source_.memory = std::move(memory);
+    inspector_source_.extent = extent;
+    inspector_source_.format = format;
+    inspector_source_.layout = vk::ImageLayout::eUndefined;
+    inspector_source_.valid = true;
+}
+
 void Renderer::end_frame(const FrameContext& frame)
 {
     if (!frame_open_) return;
@@ -831,6 +876,14 @@ void Renderer::end_frame(const FrameContext& frame)
     const RenderTarget& target = active_target_;
     const uint32_t index = frame.frame_index;
 
+    const std::size_t main_batch_end = draw_list_.batches().size();
+    if (inspector_frame_.enabled && inspector_frame_.overlay != nullptr) {
+        reset_scissor();
+        draw_list_.set_texture(inspector_frame_.overlay->texture());
+        draw_list_.set_pixel_scale(pixel_scale_);
+        inspector_frame_.overlay->append_to(draw_list_);
+    }
+    const std::size_t total_batches = draw_list_.batches().size();
     frame_stats_.draw = graphics::collect_draw_stats(
         draw_list_,
         static_cast<float>(target.extent.width),
@@ -843,6 +896,9 @@ void Renderer::end_frame(const FrameContext& frame)
         raytrace_accum_submitted_ = false;
     }
     prepare_raytrace_accumulation(target);
+    if (inspector_frame_.enabled) {
+        ensure_inspector_source(target.extent, target.format);
+    }
 
     auto& command_buffer = command_buffers_[index];
     command_buffer.reset();
@@ -851,8 +907,128 @@ void Renderer::end_frame(const FrameContext& frame)
     upload_vertex_data(command_buffer, index);
     draw_raytrace_accum_prepass(command_buffer, target, index);
     begin_rendering(command_buffer, target, clear_color_);
-    record_batches(command_buffer, target, index, pixel_scale_);
-    end_rendering(command_buffer, target);
+    record_batches(command_buffer, target, index, pixel_scale_, 0, main_batch_end);
+    if (!inspector_frame_.enabled) {
+        end_rendering(command_buffer, target);
+        inspector_frame_ = {};
+    } else {
+        command_buffer.endRendering();
+        const InspectorFrame& ins = inspector_frame_;
+        const bool has_source = inspector_source_.valid && ins.source_width > 0 &&
+                                ins.source_height > 0 && ins.dest_width > 0 &&
+                                ins.dest_height > 0;
+        if (has_source) {
+            RenderTarget source_target;
+            source_target.image = *inspector_source_.image;
+            source_target.extent = inspector_source_.extent;
+            source_target.format = inspector_source_.format;
+            const auto transition_source = [&](vk::ImageLayout old_layout,
+                                               vk::ImageLayout new_layout,
+                                               vk::AccessFlags2 src_access,
+                                               vk::AccessFlags2 dst_access,
+                                               vk::PipelineStageFlags2 src_stage,
+                                               vk::PipelineStageFlags2 dst_stage) {
+                transition_image_layout(command_buffer, source_target, old_layout, new_layout,
+                                        src_access, dst_access, src_stage, dst_stage);
+            };
+            const bool copy_source = !ins.freeze ||
+                                     inspector_source_.layout == vk::ImageLayout::eUndefined;
+            if (copy_source) {
+                transition_image_layout(
+                    command_buffer, target, vk::ImageLayout::eColorAttachmentOptimal,
+                    vk::ImageLayout::eTransferSrcOptimal,
+                    vk::AccessFlagBits2::eColorAttachmentWrite,
+                    vk::AccessFlagBits2::eTransferRead,
+                    vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+                    vk::PipelineStageFlagBits2::eTransfer);
+                vk::AccessFlags2 src_access{};
+                vk::PipelineStageFlags2 src_stage = vk::PipelineStageFlagBits2::eTopOfPipe;
+                if (inspector_source_.layout == vk::ImageLayout::eTransferSrcOptimal) {
+                    src_access = vk::AccessFlagBits2::eTransferRead;
+                    src_stage = vk::PipelineStageFlagBits2::eTransfer;
+                }
+                transition_source(inspector_source_.layout,
+                                  vk::ImageLayout::eTransferDstOptimal, src_access,
+                                  vk::AccessFlagBits2::eTransferWrite, src_stage,
+                                  vk::PipelineStageFlagBits2::eTransfer);
+                const vk::ImageCopy copy{
+                    .srcSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
+                    .srcOffset = {0, 0, 0},
+                    .dstSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
+                    .dstOffset = {0, 0, 0},
+                    .extent = {target.extent.width, target.extent.height, 1},
+                };
+                command_buffer.copyImage(target.image,
+                                         vk::ImageLayout::eTransferSrcOptimal,
+                                         *inspector_source_.image,
+                                         vk::ImageLayout::eTransferDstOptimal, copy);
+                transition_source(vk::ImageLayout::eTransferDstOptimal,
+                                  vk::ImageLayout::eTransferSrcOptimal,
+                                  vk::AccessFlagBits2::eTransferWrite,
+                                  vk::AccessFlagBits2::eTransferRead,
+                                  vk::PipelineStageFlagBits2::eTransfer,
+                                  vk::PipelineStageFlagBits2::eTransfer);
+                inspector_source_.layout = vk::ImageLayout::eTransferSrcOptimal;
+                transition_image_layout(
+                    command_buffer, target, vk::ImageLayout::eTransferSrcOptimal,
+                    vk::ImageLayout::eTransferDstOptimal,
+                    vk::AccessFlagBits2::eTransferRead,
+                    vk::AccessFlagBits2::eTransferWrite,
+                    vk::PipelineStageFlagBits2::eTransfer,
+                    vk::PipelineStageFlagBits2::eTransfer);
+            } else if (inspector_source_.layout == vk::ImageLayout::eTransferSrcOptimal) {
+                transition_image_layout(
+                    command_buffer, target, vk::ImageLayout::eColorAttachmentOptimal,
+                    vk::ImageLayout::eTransferDstOptimal,
+                    vk::AccessFlagBits2::eColorAttachmentWrite,
+                    vk::AccessFlagBits2::eTransferWrite,
+                    vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+                    vk::PipelineStageFlagBits2::eTransfer);
+            }
+
+            if (inspector_source_.layout == vk::ImageLayout::eTransferSrcOptimal) {
+                const auto& source_extent = inspector_source_.extent;
+                std::int32_t sx = std::clamp(ins.source_x, 0, static_cast<std::int32_t>(source_extent.width));
+                std::int32_t sy = std::clamp(ins.source_y, 0, static_cast<std::int32_t>(source_extent.height));
+                std::uint32_t sw = std::min(ins.source_width, source_extent.width - static_cast<std::uint32_t>(sx));
+                std::uint32_t sh = std::min(ins.source_height, source_extent.height - static_cast<std::uint32_t>(sy));
+                std::int32_t dx = std::clamp(ins.dest_x, 0, static_cast<std::int32_t>(target.extent.width));
+                std::int32_t dy = std::clamp(ins.dest_y, 0, static_cast<std::int32_t>(target.extent.height));
+                std::uint32_t dw = std::min(ins.dest_width, target.extent.width - static_cast<std::uint32_t>(dx));
+                std::uint32_t dh = std::min(ins.dest_height, target.extent.height - static_cast<std::uint32_t>(dy));
+                if (sw > 0 && sh > 0 && dw > 0 && dh > 0) {
+                    vk::ImageBlit blit{};
+                    blit.srcSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1};
+                    blit.srcOffsets[0] = vk::Offset3D{sx, sy, 0};
+                    blit.srcOffsets[1] = vk::Offset3D{sx + static_cast<std::int32_t>(sw),
+                                                      sy + static_cast<std::int32_t>(sh), 0};
+                    blit.dstSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1};
+                    blit.dstOffsets[0] = vk::Offset3D{dx, dy, 0};
+                    blit.dstOffsets[1] = vk::Offset3D{dx + static_cast<std::int32_t>(dw),
+                                                      dy + static_cast<std::int32_t>(dh), 0};
+                    command_buffer.blitImage(*inspector_source_.image,
+                                             vk::ImageLayout::eTransferSrcOptimal,
+                                             target.image,
+                                             vk::ImageLayout::eTransferDstOptimal, blit,
+                                             vk::Filter::eNearest);
+                }
+                transition_image_layout(
+                    command_buffer, target, vk::ImageLayout::eTransferDstOptimal,
+                    vk::ImageLayout::eColorAttachmentOptimal,
+                    vk::AccessFlagBits2::eTransferWrite,
+                    vk::AccessFlagBits2::eColorAttachmentWrite,
+                    vk::PipelineStageFlagBits2::eTransfer,
+                    vk::PipelineStageFlagBits2::eColorAttachmentOutput);
+            }
+        }
+        begin_rendering_load(command_buffer, target);
+        if (total_batches > main_batch_end) {
+            record_batches(command_buffer, target, index, pixel_scale_, main_batch_end,
+                           total_batches);
+        }
+        end_rendering(command_buffer, target);
+        inspector_frame_ = {};
+    }
     command_buffer.end();
 
     vk::PipelineStageFlags wait_stage{vk::PipelineStageFlagBits::eColorAttachmentOutput};
@@ -1261,11 +1437,16 @@ void Renderer::record_offscreen_capture(std::uint32_t slot, const graphics::Draw
 }
 
 void Renderer::record_batches(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
-                              uint32_t frame_index, float scale)
+                              uint32_t frame_index, float scale, std::size_t begin_batch,
+                              std::size_t end_batch)
 {
     // bound_id 用“尚未绑定”哨兵值：kDefaultPipeline 本身是合法值 不能当哨兵
     PipelineId bound_id = PipelineCache::kInvalid;
-    for (const auto& batch : draw_list_.batches()) {
+    const auto& all_batches = draw_list_.batches();
+    if (begin_batch > all_batches.size()) return;
+    if (end_batch > all_batches.size()) end_batch = all_batches.size();
+    for (std::size_t batch_index = begin_batch; batch_index < end_batch; ++batch_index) {
+        const auto& batch = all_batches[batch_index];
         // 3D 批没有 CPU 侧索引（在网格静态缓冲里） 不能按 indices 过滤
         if (batch.mesh == graphics::kInvalidMesh && batch.indices.empty()) continue;
         const float sx0 = batch.scissor.x;

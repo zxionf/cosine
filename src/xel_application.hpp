@@ -13,6 +13,7 @@
 #include "export/export.hpp"
 #include "export/video_export.hpp"
 #include "graphics/frame_buffer.hpp"
+#include "ui/debug/pixel_inspector.hpp"
 #include "ui/system/ui_runtime.hpp"
 
 #include <cstdint>
@@ -27,6 +28,14 @@ namespace xel
 using WindowHandle = std::uint32_t;
 inline constexpr WindowHandle kMainWindow = 0;
 
+struct InspectorOverlayDrawable final : graphics::Drawable
+{
+    const ui::debug::PixelInspector* inspector = nullptr;
+
+    void append_to(graphics::DrawList& list) const override;
+    graphics::TextureHandle texture() const override;
+};
+
 class Application
 {
 public:
@@ -37,6 +46,8 @@ public:
         std::string title = "xel";
         // 隐藏窗口：离屏/无交互导出入口 不依赖窗口消息循环
         bool hidden = false;
+        // 内嵌像素检查器（也可由 COSINE_UI_INSPECTOR 环境变量打开）
+        bool ui_inspector = false;
     };
 
     explicit Application(Options options);
@@ -133,6 +144,9 @@ private:
         std::unique_ptr<backend::vulkan::Renderer> renderer;
         std::unique_ptr<backend::vulkan::FrameLoop> frame_loop;
         std::unique_ptr<ui::UiRuntime> ui;
+        std::unique_ptr<ui::debug::PixelInspector> inspector;
+        InspectorOverlayDrawable inspector_overlay;
+        bool inspector_enabled = false;
         graphics::DisplayScale scale{};
         // 画什么由引擎持有：update 与绘制解耦才能从 WM_PAINT 重画
         std::optional<graphics::Scene3D> content_scene;

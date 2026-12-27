@@ -55,6 +55,15 @@ void SwapChain::create_swap_chain()
     std::vector<vk::PresentModeKHR> available_present_modes = context_.physical_device().getSurfacePresentModesKHR(surface_.handle());
     vk::PresentModeKHR present_mode = choose_swap_chain_present_mode(available_present_modes);
 
+    vk::ImageUsageFlags image_usage = vk::ImageUsageFlagBits::eColorAttachment;
+    if ((surface_capabilities.supportedUsageFlags & vk::ImageUsageFlagBits::eTransferSrc) !=
+        static_cast<vk::ImageUsageFlags>(0)) {
+        image_usage |= vk::ImageUsageFlagBits::eTransferSrc;
+    }
+    if ((surface_capabilities.supportedUsageFlags & vk::ImageUsageFlagBits::eTransferDst) !=
+        static_cast<vk::ImageUsageFlags>(0)) {
+        image_usage |= vk::ImageUsageFlagBits::eTransferDst;
+    }
     vk::SwapchainCreateInfoKHR swapChainCreateInfo{
         .surface       = surface_.handle(),
         .minImageCount    = min_image_count,
@@ -62,7 +71,7 @@ void SwapChain::create_swap_chain()
         .imageColorSpace  = swap_chain_surface_format_.colorSpace,
         .imageExtent      = swap_chain_extent_,
         .imageArrayLayers = 1,
-        .imageUsage       = vk::ImageUsageFlagBits::eColorAttachment,
+        .imageUsage       = image_usage,
         .imageSharingMode = vk::SharingMode::eExclusive,
         .preTransform     = surface_capabilities.currentTransform,
         .compositeAlpha   = choose_composite_alpha(surface_capabilities),

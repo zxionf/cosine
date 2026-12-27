@@ -21,6 +21,8 @@
 
 #include <array>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -87,6 +89,25 @@ public:
     }
 
     float scale() const override { return pixel_scale_; }
+
+    // 调试像素检查器：启用时主画面渲染到 swapchain 后复制 source texture
+    // 再按物理像素 nearest blit 到面板区域 最后叠加 overlay chrome
+    struct InspectorFrame
+    {
+        bool enabled = false;
+        bool freeze = false;
+        std::uint32_t zoom = 1;
+        std::int32_t source_x = 0;
+        std::int32_t source_y = 0;
+        std::uint32_t source_width = 0;
+        std::uint32_t source_height = 0;
+        std::int32_t dest_x = 0;
+        std::int32_t dest_y = 0;
+        std::uint32_t dest_width = 0;
+        std::uint32_t dest_height = 0;
+        const graphics::Drawable* overlay = nullptr;
+    };
+    void set_inspector_frame(const InspectorFrame& frame) { inspector_frame_ = frame; }
 
     graphics::TextureHandle create_texture(std::uint32_t width, std::uint32_t height,
                                           const unsigned char* rgba,
@@ -232,10 +253,14 @@ private:
 
     void upload_vertex_data(vk::raii::CommandBuffer& command_buffer, uint32_t frame_index);
     void record_batches(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
-                        uint32_t frame_index, float scale);
+                        uint32_t frame_index, float scale, std::size_t begin_batch = 0,
+                        std::size_t end_batch = static_cast<std::size_t>(-1));
 
     void begin_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target,
                          glm::vec4 clear_color);
+    void begin_rendering_load(vk::raii::CommandBuffer& command_buffer,
+                              const RenderTarget& target);
+    void ensure_inspector_source(vk::Extent2D extent, vk::Format format);
     void begin_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
     void end_rendering(vk::raii::CommandBuffer& command_buffer, const RenderTarget& target);
 
@@ -364,5 +389,17 @@ private:
     OffscreenStats offscreen_stats_{};
     std::optional<float> explicit_time_seconds_;
     float last_capture_time_seconds_ = 0.0f;
+
+    struct InspectorSource
+    {
+        vk::raii::Image image = nullptr;
+        vk::raii::DeviceMemory memory{nullptr};
+        vk::Extent2D extent{};
+        vk::Format format = vk::Format::eUndefined;
+        vk::ImageLayout layout = vk::ImageLayout::eUndefined;
+        bool valid = false;
+    };
+    InspectorSource inspector_source_;
+    InspectorFrame inspector_frame_{};
 };
 } // namespace xel::backend::vulkan

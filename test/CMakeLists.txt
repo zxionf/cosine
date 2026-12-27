@@ -372,6 +372,9 @@ target_link_libraries(test_ui_style_snapshot PRIVATE cosine_app)
 add_executable(test_ui_scroll_measure test_ui_scroll_measure.cpp)
 target_link_libraries(test_ui_scroll_measure PRIVATE cosine_ui)
 
+add_executable(test_ui_pixel_inspector test_ui_pixel_inspector.cpp)
+target_link_libraries(test_ui_pixel_inspector PRIVATE cosine_ui)
+
 add_executable(test_ui_layout_contract test_ui_layout_contract.cpp)
 target_link_libraries(test_ui_layout_contract PRIVATE cosine_ui cosine_text)
 
@@ -475,6 +478,7 @@ set(COSINE_TEST_TARGETS
     test_ui_modal
     test_ui_scale
     test_ui_scroll_measure
+    test_ui_pixel_inspector
     test_ui_layout_contract
     test_ui_layout_probe
     test_ui_main_axis
@@ -618,6 +622,7 @@ add_test(NAME ui_layer COMMAND test_ui_layer)
 add_test(NAME ui_modal COMMAND test_ui_modal)
 add_test(NAME ui_scale COMMAND test_ui_scale)
 add_test(NAME ui_scroll_measure COMMAND test_ui_scroll_measure)
+add_test(NAME ui_pixel_inspector COMMAND test_ui_pixel_inspector)
 add_test(NAME ui_layout_contract COMMAND test_ui_layout_contract)
 add_test(NAME ui_layout_probe COMMAND test_ui_layout_probe)
 add_test(NAME ui_main_axis COMMAND test_ui_main_axis)

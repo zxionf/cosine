@@ -368,6 +368,20 @@ if(WIN32)
     )
     add_dependencies(inject_lab inject_payload)
 
+    # pixel_lens：独立 Win32 像素放大镜（WGC + D3D11 + GDI）
+    add_executable(pixel_lens
+        pixel_lens/main.cpp
+    )
+    target_link_libraries(pixel_lens PRIVATE
+        d3d11 dxgi runtimeobject windowsapp user32 gdi32
+    )
+    if(MINGW)
+        target_link_options(pixel_lens PRIVATE -static-libgcc -static-libstdc++)
+    endif()
+    set_target_properties(pixel_lens PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    )
+
     # window_control：外部窗口置顶与 DWM 描边颜色控制
     add_executable(window_control WIN32
         window_control/main.cpp
