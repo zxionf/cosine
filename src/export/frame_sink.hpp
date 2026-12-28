@@ -32,6 +32,10 @@ public:
     virtual bool close() = 0;
     // 失败/取消时清理半成品 默认无操作
     virtual void abort() {}
+    // 是否保留 RGBA alpha 通道：视频编码器默认合成到背景
+    virtual bool supports_alpha() const { return false; }
+    // 断点续渲：open 后已存在的连续帧数 非连续序列 Sink 返回 0
+    virtual std::uint32_t resume_frame_index() const { return 0; }
 
     const std::string& error() const { return error_; }
     bool failed() const { return !error_.empty(); }

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -608,9 +609,49 @@ bool Application::export_frames(const exporting::ExportSpec& spec, const ExportU
     return true;
 }
 
+void Application::emit_export_progress(const exporting::VideoExportConfig& config,
+                                       const exporting::ExportProgress& progress) const
+{
+    if (!config.progress) return;
+    try {
+        config.progress(progress);
+    } catch (...) {
+    }
+}
+
 Application::VideoExportResult Application::export_video(
     const exporting::VideoExportConfig& config, const ExportUpdateFn& update,
     WindowHandle handle, const exporting::AudioFillFn& audio)
+{
+    const std::uint32_t attempts = std::clamp(config.max_attempts, 1u, 8u);
+    VideoExportResult last;
+    for (std::uint32_t attempt = 1; attempt <= attempts; ++attempt) {
+        if (exporting::export_cancel_requested(config.cancel_token)) {
+            last.ok = false;
+            last.message = "export canceled";
+            return last;
+        }
+        last = export_video_attempt(config, update, handle, audio, attempt, attempts);
+        if (last.ok) {
+            if (attempts > 1) {
+                if (!last.message.empty()) last.message += "; ";
+                last.message += "attempts: " + std::to_string(attempt);
+            }
+            return last;
+        }
+        if (attempt >= attempts ||
+            last.message.find("canceled") != std::string::npos ||
+            last.message.find("invalid") != std::string::npos) {
+            return last;
+        }
+    }
+    return last;
+}
+
+Application::VideoExportResult Application::export_video_attempt(
+    const exporting::VideoExportConfig& config, const ExportUpdateFn& update,
+    WindowHandle handle, const exporting::AudioFillFn& audio, std::uint32_t attempt,
+    std::uint32_t attempts)
 {
     VideoExportResult result;
     if (!valid(handle) || config.spec.width == 0 || config.spec.height == 0 ||
@@ -618,9 +659,20 @@ Application::VideoExportResult Application::export_video(
         result.message = "invalid video export config";
         return result;
     }
+    if (static_cast<std::uint64_t>(config.start_frame) + config.spec.frame_count >
+        0xFFFFFFFFull) {
+        result.message = "invalid frame range";
+        return result;
+    }
+    const auto start_clock = std::chrono::steady_clock::now();
+    const auto elapsed_seconds = [&]() {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - start_clock)
+            .count();
+    };
     const exporting::AudioFillFn effective_audio = audio ? audio : audio_fill_;
     exporting::AudioTimeline audio_timeline(config.audio.format, config.spec.fps);
     exporting::AudioBuffer audio_buffer;
+    std::uint64_t audio_base_sample = 0;
     std::string audio_path = config.audio.output_path;
     if (config.audio.enabled) {
         if (!audio_timeline.valid()) {
@@ -639,7 +691,11 @@ Application::VideoExportResult Application::export_video(
             result.message = "audio output path must differ from video output path";
             return result;
         }
-        const std::uint64_t total = audio_timeline.total_samples(config.spec.frame_count);
+        audio_base_sample = audio_timeline.sample_at_frame(config.start_frame);
+        const std::uint64_t audio_end_sample = audio_timeline.sample_at_frame(
+            config.start_frame + config.spec.frame_count);
+        const std::uint64_t total =
+            audio_end_sample > audio_base_sample ? audio_end_sample - audio_base_sample : 0;
         std::string alloc_error;
         if (!exporting::allocate_audio_buffer(config.audio.format, total, audio_buffer,
                                              alloc_error)) {
@@ -649,8 +705,11 @@ Application::VideoExportResult Application::export_video(
     }
 
     const std::string executable = exporting::find_ffmpeg_executable(config.ffmpeg_path);
-    const bool mux_possible =
-        config.audio.enabled && !executable.empty() && lower_extension(config.output_path) != ".raw";
+    const bool mux_backend = config.backend == exporting::EncoderBackend::Auto ||
+                             config.backend == exporting::EncoderBackend::Ffmpeg ||
+                             config.backend == exporting::EncoderBackend::MediaFoundation;
+    const bool mux_possible = config.audio.enabled && mux_backend && !executable.empty() &&
+                              lower_extension(config.output_path) != ".raw";
     exporting::VideoExportConfig sink_config = config;
     if (mux_possible) {
         const std::filesystem::path final_path(config.output_path);
@@ -663,7 +722,10 @@ Application::VideoExportResult Application::export_video(
 
     exporting::SinkSelection selection;
     std::string error;
-    if (!exporting::create_video_sink(sink_config, selection, error)) {
+    const bool sink_ok = export_sink_factory_
+                             ? export_sink_factory_(sink_config, selection, error)
+                             : exporting::create_video_sink(sink_config, selection, error);
+    if (!sink_ok) {
         result.message = error;
         return result;
     }
@@ -685,31 +747,61 @@ Application::VideoExportResult Application::export_video(
 
     exporting::ExportInterruptGuard interrupt_guard;
     exporting::AsyncSinkWriter writer(*selection.sink, config.queue_capacity);
+    std::uint32_t resumed_frames = 0;
+    const auto emit_progress = [&](exporting::ExportStage stage, std::uint32_t completed) {
+        exporting::ExportProgress progress;
+        progress.stage = stage;
+        progress.frames_total = config.spec.frame_count;
+        progress.frames_completed = completed;
+        progress.frames_written = resumed_frames + writer.frames_written();
+        progress.resumed_frames = resumed_frames;
+        progress.attempt = attempt;
+        progress.attempts = attempts;
+        progress.elapsed_seconds = elapsed_seconds();
+        emit_export_progress(config, progress);
+    };
+    emit_progress(exporting::ExportStage::Rendering, 0);
     if (!writer.start(metadata)) {
         result.ok = false;
         result.message = combine_message(writer.error());
         return result;
     }
+    resumed_frames = std::min(selection.sink->resume_frame_index(), config.spec.frame_count);
 
     const float dt = 1.0f / config.spec.fps;
     const std::uint32_t channels = config.audio.format.channels;
     bool canceled = false;
     std::string loop_error;
     for (std::uint32_t i = 0; i < config.spec.frame_count; ++i) {
-        if (exporting::export_interrupted()) {
+        if (exporting::export_interrupted() ||
+            exporting::export_cancel_requested(config.cancel_token)) {
             canceled = true;
             break;
         }
-        const exporting::FrameTime time{i, static_cast<float>(i) / config.spec.fps, dt};
+        const std::uint32_t frame_index = config.start_frame + i;
+        const exporting::FrameTime time{frame_index,
+                                        static_cast<float>(frame_index) / config.spec.fps,
+                                        dt};
         if (update) update(time);
-        if (exporting::export_interrupted()) {
+        if (exporting::export_interrupted() ||
+            exporting::export_cancel_requested(config.cancel_token)) {
             canceled = true;
             break;
         }
         if (config.audio.enabled) {
-            const exporting::AudioFrameTime at = audio_timeline.frame_at(i, time.time, dt);
+            const exporting::AudioFrameTime at =
+                audio_timeline.frame_at(frame_index, time.time, dt);
             if (at.sample_count > 0) {
-                std::int16_t* dst = audio_buffer.samples.data() + at.sample_start * channels;
+                const std::uint64_t relative =
+                    at.sample_start >= audio_base_sample
+                        ? at.sample_start - audio_base_sample
+                        : 0;
+                if (relative + at.sample_count > audio_buffer.sample_frames()) {
+                    loop_error = "audio timeline range overflow";
+                    break;
+                }
+                std::int16_t* dst =
+                    audio_buffer.samples.data() + relative * channels;
                 std::fill_n(dst, static_cast<std::size_t>(at.sample_count) * channels,
                             std::int16_t{0});
                 if (effective_audio) {
@@ -721,6 +813,10 @@ Application::VideoExportResult Application::export_video(
                     }
                 }
             }
+        }
+        if (i < resumed_frames) {
+            emit_progress(exporting::ExportStage::Rendering, i + 1);
+            continue;
         }
 
         CaptureRequest request;
@@ -735,11 +831,13 @@ Application::VideoExportResult Application::export_video(
             loop_error = "offscreen capture failed at frame " + std::to_string(i);
             break;
         }
+        exporting::apply_alpha_mode(frame, config.color, selection.sink->supports_alpha());
         if (!writer.submit(std::move(frame))) {
             loop_error = writer.error();
             if (loop_error.empty()) loop_error = "sink writer rejected frame";
             break;
         }
+        emit_progress(exporting::ExportStage::Rendering, i + 1);
     }
 
     if (canceled || !loop_error.empty()) {
@@ -750,6 +848,7 @@ Application::VideoExportResult Application::export_video(
         return result;
     }
 
+    emit_progress(exporting::ExportStage::Finalizing, config.spec.frame_count);
     std::string audio_error;
     if (config.audio.enabled &&
         !exporting::write_audio_file(audio_path, audio_buffer, config.audio.container,
@@ -773,6 +872,7 @@ Application::VideoExportResult Application::export_video(
         exporting::FfmpegMuxOptions mux;
         mux.executable = executable;
         mux.audio_bitrate_kbps = config.audio.bitrate_kbps;
+        mux.metadata = config.metadata;
         std::string mux_error;
         if (!exporting::mux_audio_video(mux, selection.actual_output_path, audio_path,
                                         config.output_path, mux_error)) {
@@ -789,11 +889,18 @@ Application::VideoExportResult Application::export_video(
         result.used_fallback = false;
         result.ok = true;
         result.message = combine_message("muxed audio: " + audio_path);
+        emit_progress(exporting::ExportStage::Completed, config.spec.frame_count);
         return result;
     }
 
     result.ok = true;
-    result.message = config.audio.enabled ? combine_message("audio: " + audio_path) : warning;
+    std::string message = config.audio.enabled ? combine_message("audio: " + audio_path) : warning;
+    if (resumed_frames > 0) {
+        if (!message.empty()) message += "; ";
+        message += "resumed from frame " + std::to_string(resumed_frames);
+    }
+    result.message = message;
+    emit_progress(exporting::ExportStage::Completed, config.spec.frame_count);
     return result;
 }
 

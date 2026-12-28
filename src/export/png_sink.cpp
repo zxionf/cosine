@@ -33,7 +33,18 @@ bool PngSequenceSink::open(const VideoMetadata& metadata)
     }
     metadata_ = metadata;
     written_ = 0;
+    resumed_frames_ = 0;
     written_files_.clear();
+    if (options_.resume) {
+        for (std::uint32_t index = 0; index < metadata.frame_count; ++index) {
+            const std::filesystem::path frame_path =
+                directory_ / std::format("{}_{:04}.png", base_name_, index);
+            std::error_code frame_ec;
+            if (!std::filesystem::exists(frame_path, frame_ec)) break;
+            resumed_frames_ = index + 1;
+        }
+        written_ = resumed_frames_;
+    }
     opened_ = true;
     closed_ = false;
     aborted_ = false;

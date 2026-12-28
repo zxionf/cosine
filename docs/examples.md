@@ -669,7 +669,7 @@ COSINE_INPUT_SCRIPT=build/input.iin \
 COSINE_EXPORT_PNG=build/interaction.png ./build/examples/interaction_demo
 ```
 
-导出环境变量：`COSINE_EXPORT_VIDEO`、`COSINE_EXPORT_WIDTH/HEIGHT`、`COSINE_EXPORT_FPS`、`COSINE_EXPORT_FRAMES/SECONDS`、`COSINE_EXPORT_AUDIO`（路径或 `1`）、`COSINE_EXPORT_AUDIO_RATE`（默认 `48000`）、`COSINE_EXPORT_AUDIO_CHANNELS`（`1|2` 默认 `2`）、`COSINE_EXPORT_AUDIO_FORMAT`（`wav|pcm`）、`COSINE_EXPORT_AUDIO_BITRATE`（默认 `128k`）。
+导出环境变量：`COSINE_EXPORT_VIDEO`、`COSINE_EXPORT_WIDTH/HEIGHT`、`COSINE_EXPORT_FPS`、`COSINE_EXPORT_FRAMES/SECONDS`、`COSINE_EXPORT_AUDIO`（路径或 `1`）、`COSINE_EXPORT_AUDIO_RATE`（默认 `48000`）、`COSINE_EXPORT_AUDIO_CHANNELS`（`1|2` 默认 `2`）、`COSINE_EXPORT_AUDIO_FORMAT`（`wav|pcm`）、`COSINE_EXPORT_AUDIO_BITRATE`（默认 `128k`）。编码后端/硬件/色彩/元数据/续渲等阶段 4 环境变量见 `docs/export.md`。
 
 边界：离线音视频导出使用 `Application::export_video()` 的离屏捕获 + `FrameSink` + `AudioTimeline`，音频只由帧号和采样率计算，不使用实时音频设备时钟；实时系统窗口抓取只在 `pixel_lens` 等独立工具中使用，不进入核心渲染图。
 

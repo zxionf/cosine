@@ -110,7 +110,14 @@ void clear_export_env()
         "COSINE_EXPORT_QUEUE", "COSINE_FFMPEG", "COSINE_EXPORT_AUDIO",
         "COSINE_EXPORT_AUDIO_OUTPUT", "COSINE_EXPORT_AUDIO_RATE",
         "COSINE_EXPORT_AUDIO_CHANNELS", "COSINE_EXPORT_AUDIO_FORMAT",
-        "COSINE_EXPORT_AUDIO_BITRATE",
+        "COSINE_EXPORT_AUDIO_BITRATE", "COSINE_EXPORT_BACKEND",
+        "COSINE_EXPORT_HARDWARE", "COSINE_EXPORT_HARDWARE_FALLBACK",
+        "COSINE_EXPORT_COLOR_MATRIX", "COSINE_EXPORT_COLOR_RANGE",
+        "COSINE_EXPORT_COLOR_PRIMARIES", "COSINE_EXPORT_COLOR_TRANSFER",
+        "COSINE_EXPORT_ALPHA", "COSINE_EXPORT_BACKGROUND",
+        "COSINE_EXPORT_METADATA_TITLE", "COSINE_EXPORT_METADATA_COMMENT",
+        "COSINE_EXPORT_METADATA_TIMECODE", "COSINE_EXPORT_METADATA_LANGUAGE",
+        "COSINE_EXPORT_START_FRAME", "COSINE_EXPORT_RESUME", "COSINE_EXPORT_ATTEMPTS",
     };
     for (const char* name : names) set_env_raw(name, "");
 }
@@ -498,6 +505,45 @@ void test_ffmpeg_args_and_config()
     set_env("COSINE_EXPORT_AUDIO", "0");
     check(parse_video_export_env(config, error) && !config.audio.enabled,
           "env audio zero disables");
+
+    set_env("COSINE_EXPORT_BACKEND", "builtin");
+    set_env("COSINE_EXPORT_HARDWARE", "nvenc");
+    set_env("COSINE_EXPORT_HARDWARE_FALLBACK", "0");
+    set_env("COSINE_EXPORT_COLOR_MATRIX", "bt2020");
+    set_env("COSINE_EXPORT_COLOR_RANGE", "full");
+    set_env("COSINE_EXPORT_COLOR_PRIMARIES", "bt2020");
+    set_env("COSINE_EXPORT_COLOR_TRANSFER", "hlg");
+    set_env("COSINE_EXPORT_ALPHA", "composite");
+    set_env("COSINE_EXPORT_BACKGROUND", "#112233");
+    set_env("COSINE_EXPORT_METADATA_TITLE", "My Title");
+    set_env("COSINE_EXPORT_METADATA_COMMENT", "My Comment");
+    set_env("COSINE_EXPORT_METADATA_TIMECODE", "00:00:01:00");
+    set_env("COSINE_EXPORT_METADATA_LANGUAGE", "eng");
+    set_env("COSINE_EXPORT_START_FRAME", "7");
+    set_env("COSINE_EXPORT_RESUME", "1");
+    set_env("COSINE_EXPORT_ATTEMPTS", "3");
+    check(parse_video_export_env(config, error), "env phase4 config parse");
+    check(config.backend == EncoderBackend::Builtin &&
+              config.hardware == HardwareEncoder::Nvenc && !config.hardware_fallback &&
+              config.color.matrix == ColorMatrix::Bt2020 &&
+              config.color.range == ColorRange::Full &&
+              config.color.primaries == ColorPrimaries::Bt2020 &&
+              config.color.transfer == ColorTransfer::Hlg &&
+              config.color.alpha == AlphaMode::Composite &&
+              std::fabs(config.color.background.x - 0x11 / 255.0f) < 1e-4f &&
+              config.metadata.title == "My Title" && config.metadata.comment == "My Comment" &&
+              config.metadata.timecode == "00:00:01:00" &&
+              config.metadata.video_language == "eng" && config.start_frame == 7 &&
+              config.resume && config.max_attempts == 3,
+          "env phase4 fields parsed");
+    set_env("COSINE_EXPORT_BACKEND", "bad");
+    check(!parse_video_export_env(config, error) && !error.empty(),
+          "env invalid backend rejected");
+    set_env("COSINE_EXPORT_BACKEND", "builtin");
+    set_env("COSINE_EXPORT_BACKGROUND", "#xyzxyz");
+    check(!parse_video_export_env(config, error) && !error.empty(),
+          "env invalid background rejected");
+    clear_export_env();
 
     set_env("COSINE_EXPORT_VIDEO", "0");
     check(!video_export_requested(), "video export zero disables");

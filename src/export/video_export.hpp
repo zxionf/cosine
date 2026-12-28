@@ -1,9 +1,11 @@
 #pragma once
 
 #include "export/audio.hpp"
+#include "export/color.hpp"
 #include "export/export.hpp"
 #include "export/frame_sink.hpp"
 #include "export/ffmpeg_sink.hpp"
+#include "export/metadata.hpp"
 #include "export/png_sink.hpp"
 #include "export/raw_sink.hpp"
 
@@ -40,6 +42,19 @@ struct VideoExportConfig
     FallbackSink fallback = FallbackSink::Raw;
     std::size_t queue_capacity = 4;
     AudioExportConfig audio;
+
+    EncoderBackend backend = EncoderBackend::Auto;
+    HardwareEncoder hardware = HardwareEncoder::None;
+    bool hardware_fallback = true;
+    ColorConfig color{};
+    ContainerMetadata metadata{};
+
+    // 分段/断点续渲/重试/进度
+    std::uint32_t start_frame = 0;
+    bool resume = false;
+    std::uint32_t max_attempts = 1;
+    ExportProgressFn progress;
+    CancelToken cancel_token;
 };
 
 struct SinkSelection

@@ -31,6 +31,7 @@ public:
     bool write_frame(const graphics::FrameBuffer& frame) override;
     bool close() override;
     void abort() override;
+    bool supports_alpha() const override { return true; }
 
 private:
     void cleanup_files();

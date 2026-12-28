@@ -34,6 +34,10 @@ add_library(cosine_export STATIC
     export/png_sink.cpp
     export/ffmpeg_sink.cpp
     export/ffmpeg_mux.cpp
+    export/avi_sink.cpp
+    export/mf_sink.cpp
+    export/color.cpp
+    export/metadata.cpp
     export/video_export.cpp
     export/input_script.cpp
     export/audio.cpp
@@ -47,6 +51,9 @@ target_link_libraries(cosine_export PUBLIC
     cosine_events
     Threads::Threads
 )
+if(WIN32)
+    target_link_libraries(cosine_export PRIVATE mfplat mfreadwrite mfuuid ole32 uuid)
+endif()
 if(MSVC)
     target_compile_options(cosine_export PRIVATE /W4)
 else()

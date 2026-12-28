@@ -1,5 +1,7 @@
 #pragma once
 
+#include "export/metadata.hpp"
+
 #include <string>
 #include <vector>
 
@@ -9,6 +11,7 @@ struct FfmpegMuxOptions
 {
     std::string executable = "ffmpeg";
     int audio_bitrate_kbps = 128;
+    ContainerMetadata metadata{};
 };
 
 bool build_ffmpeg_mux_args(const FfmpegMuxOptions& options, const std::string& video_path,

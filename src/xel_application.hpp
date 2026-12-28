@@ -132,11 +132,18 @@ public:
         std::string message;
     };
 
-    // 视频导出：独立 writer 线程 + 有界队列 + 可选 FFmpeg 管道 + 可选音频回调和混流
+    // 视频导出：独立 writer 线程 + 有界队列 + 可切换编码后端 + 可选音频回调/混流
     VideoExportResult export_video(const exporting::VideoExportConfig& config,
                                    const ExportUpdateFn& update,
                                    WindowHandle handle = kMainWindow,
                                    const exporting::AudioFillFn& audio = {});
+    using ExportSinkFactory = std::function<bool(const exporting::VideoExportConfig&,
+                                                 exporting::SinkSelection&, std::string&)>;
+    // 测试/宿主自定义编码后端工厂 留空使用内置 create_video_sink
+    void set_export_sink_factory(ExportSinkFactory factory)
+    {
+        export_sink_factory_ = std::move(factory);
+    }
 
     bool save_png(const std::string& path, std::uint32_t width, std::uint32_t height,
                   WindowHandle handle = kMainWindow);
@@ -186,6 +193,12 @@ private:
     // WM_PAINT 入口：拖动缩放期间也能实时重画
     void refresh_window(WindowInstance& inst);
     void destroy_closed_windows();
+    VideoExportResult export_video_attempt(const exporting::VideoExportConfig& config,
+                                           const ExportUpdateFn& update, WindowHandle handle,
+                                           const exporting::AudioFillFn& audio,
+                                           std::uint32_t attempt, std::uint32_t attempts);
+    void emit_export_progress(const exporting::VideoExportConfig& config,
+                              const exporting::ExportProgress& progress) const;
 
     std::unique_ptr<backend::vulkan::VulkanContext> vulkan_context_;
     std::unique_ptr<backend::vulkan::VulkanResources> resources_;
@@ -196,6 +209,7 @@ private:
     CloseHandler close_handler_;
     InputObserver input_observer_;
     exporting::AudioFillFn audio_fill_;
+    ExportSinkFactory export_sink_factory_;
     std::uint32_t frame_index_ = 0;
 
     float ui_scale_seed_ = 1.0f;

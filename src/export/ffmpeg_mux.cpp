@@ -123,7 +123,7 @@ bool build_ffmpeg_mux_args(const FfmpegMuxOptions& options, const std::string& v
         return false;
     }
     const std::string extension = lower_extension(output_path);
-    args.reserve(28);
+    args.reserve(44);
     args.push_back("-y");
     args.push_back("-hide_banner");
     args.push_back("-loglevel");
@@ -132,6 +132,10 @@ bool build_ffmpeg_mux_args(const FfmpegMuxOptions& options, const std::string& v
     args.push_back(video_path);
     args.push_back("-i");
     args.push_back(audio_path);
+    if (!options.metadata.subtitles.empty() &&
+        !append_ffmpeg_subtitle_args(options.metadata, output_path, 2, args, error)) {
+        return false;
+    }
     args.push_back("-map");
     args.push_back("0:v:0");
     args.push_back("-map");
@@ -150,6 +154,12 @@ bool build_ffmpeg_mux_args(const FfmpegMuxOptions& options, const std::string& v
         args.push_back(std::format("{}k", options.audio_bitrate_kbps));
     }
     args.push_back("-shortest");
+    args.push_back("-map_metadata");
+    args.push_back("0");
+    args.push_back("-map_chapters");
+    args.push_back("0");
+    append_metadata_args(args, options.metadata);
+    append_timecode_muxer_arg(args, options.metadata, output_path);
     if (extension == ".mp4" || extension == ".mov") {
         args.push_back("-movflags");
         args.push_back("+faststart");

@@ -12,3 +12,7 @@ add_executable(cnn_train cnn_train/main.cpp)
 # stardew_import：解析 xnbcli 解包后的 xTile TBIN 地图并烘焙 demo 用世界纹理
 add_executable(stardew_import stardew_import/main.cpp)
 target_include_directories(stardew_import PRIVATE ${STB_INCLUDE_DIR})
+
+# export_bench：导出链路大分辨率/长时长内存与吞吐基准
+add_executable(export_bench export_bench/main.cpp)
+target_link_libraries(export_bench PRIVATE cosine_export)

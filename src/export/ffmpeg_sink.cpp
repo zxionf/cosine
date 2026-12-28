@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cerrno>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -164,6 +165,152 @@ std::string find_ffmpeg_executable(std::string_view requested)
     return {};
 }
 
+namespace
+{
+std::string preset_to_nvenc(std::string_view preset)
+{
+    if (preset == "ultrafast" || preset == "superfast") return "p1";
+    if (preset == "veryfast" || preset == "faster") return "p2";
+    if (preset == "fast") return "p3";
+    if (preset == "medium") return "p4";
+    if (preset == "slow" || preset == "slower") return "p5";
+    if (preset == "veryslow") return "p6";
+    return "p4";
+}
+
+std::string preset_to_amf_quality(std::string_view preset)
+{
+    if (preset == "ultrafast" || preset == "superfast" || preset == "veryfast" ||
+        preset == "faster" || preset == "fast") {
+        return "speed";
+    }
+    if (preset == "slow" || preset == "slower" || preset == "veryslow") return "quality";
+    return "balanced";
+}
+
+std::string preset_to_qsv(std::string_view preset)
+{
+    if (preset == "ultrafast" || preset == "superfast" || preset == "veryfast") return "veryfast";
+    if (preset == "faster" || preset == "fast") return "fast";
+    if (preset == "slow" || preset == "slower" || preset == "veryslow") return "slow";
+    return "medium";
+}
+} // namespace
+
+std::string hardware_encoder_name(VideoCodec codec, HardwareEncoder hardware)
+{
+    if (hardware == HardwareEncoder::None || hardware == HardwareEncoder::Auto) return {};
+    switch (hardware) {
+        case HardwareEncoder::Nvenc:
+            if (codec == VideoCodec::H264) return "h264_nvenc";
+            if (codec == VideoCodec::H265) return "hevc_nvenc";
+            return {};
+        case HardwareEncoder::Amf:
+            if (codec == VideoCodec::H264) return "h264_amf";
+            if (codec == VideoCodec::H265) return "hevc_amf";
+            return {};
+        case HardwareEncoder::Qsv:
+            if (codec == VideoCodec::H264) return "h264_qsv";
+            if (codec == VideoCodec::H265) return "hevc_qsv";
+            if (codec == VideoCodec::Vp9) return "vp9_qsv";
+            return {};
+        case HardwareEncoder::VideoToolbox:
+            if (codec == VideoCodec::H264) return "h264_videotoolbox";
+            if (codec == VideoCodec::H265) return "hevc_videotoolbox";
+            return {};
+        case HardwareEncoder::None:
+        case HardwareEncoder::Auto:
+            break;
+    }
+    return {};
+}
+
+bool ffmpeg_has_encoder(const std::string& executable, std::string_view encoder_name)
+{
+    if (executable.empty() || encoder_name.empty()) return false;
+    const std::string command =
+        "\"" + executable + "\" -hide_banner -encoders 2>&1";
+#if defined(_WIN32)
+    FILE* pipe = _popen(command.c_str(), "r");
+#else
+    FILE* pipe = popen(command.c_str(), "r");
+#endif
+    if (pipe == nullptr) return false;
+    char buffer[512];
+    bool found = false;
+    while (!found && std::fgets(buffer, sizeof(buffer), pipe) != nullptr) {
+        std::string_view line(buffer);
+        std::size_t i = 0;
+        while (i < line.size()) {
+            while (i < line.size() && (line[i] == ' ' || line[i] == '\t' ||
+                                       line[i] == '\r' || line[i] == '\n')) {
+                ++i;
+            }
+            const std::size_t start = i;
+            while (i < line.size() && line[i] != ' ' && line[i] != '\t' && line[i] != '\r' &&
+                   line[i] != '\n') {
+                ++i;
+            }
+            if (line.substr(start, i - start) == encoder_name) {
+                found = true;
+                break;
+            }
+        }
+    }
+#if defined(_WIN32)
+    _pclose(pipe);
+#else
+    pclose(pipe);
+#endif
+    return found;
+}
+
+bool resolve_hardware_encoder(const std::string& executable, HardwareEncoder requested,
+                              VideoCodec codec, bool fallback_to_software,
+                              HardwareEncoder& actual, std::string& message, std::string& error)
+{
+    actual = HardwareEncoder::None;
+    message.clear();
+    error.clear();
+    if (requested == HardwareEncoder::None) return true;
+    const auto fallback = [&](const std::string& reason) {
+        if (!fallback_to_software) {
+            error = reason;
+            return false;
+        }
+        message = reason + "; fallback to software";
+        actual = HardwareEncoder::None;
+        return true;
+    };
+    if (requested == HardwareEncoder::Auto) {
+        std::vector<HardwareEncoder> candidates;
+#if defined(_WIN32)
+        candidates = {HardwareEncoder::Nvenc, HardwareEncoder::Amf, HardwareEncoder::Qsv};
+#elif defined(__APPLE__)
+        candidates = {HardwareEncoder::VideoToolbox};
+#else
+        candidates = {HardwareEncoder::Nvenc, HardwareEncoder::Qsv};
+#endif
+        for (HardwareEncoder candidate : candidates) {
+            const std::string name = hardware_encoder_name(codec, candidate);
+            if (!name.empty() && ffmpeg_has_encoder(executable, name)) {
+                actual = candidate;
+                return true;
+            }
+        }
+        return fallback("no supported hardware encoder available");
+    }
+    const std::string name = hardware_encoder_name(codec, requested);
+    if (name.empty()) {
+        return fallback("hardware encoder not supported for selected codec");
+    }
+    if (!ffmpeg_has_encoder(executable, name)) {
+        return fallback("hardware encoder not found: " + name);
+    }
+    actual = requested;
+    return true;
+}
+
 bool build_ffmpeg_args(const FfmpegOptions& options, const VideoMetadata& metadata,
                        const std::string& output_path, std::vector<std::string>& args,
                        std::string& error)
@@ -190,15 +337,24 @@ bool build_ffmpeg_args(const FfmpegOptions& options, const VideoMetadata& metada
         error = "video output path is empty";
         return false;
     }
+    if (!valid_color_config(options.color, &error)) return false;
     const std::string extension = lower_extension(output_path);
     if (extension == ".webm" && (options.codec == VideoCodec::H264 ||
                                  options.codec == VideoCodec::H265)) {
         error = "webm container requires vp9 codec";
         return false;
     }
+    const bool hardware_requested =
+        options.hardware != HardwareEncoder::None && options.hardware != HardwareEncoder::Auto;
+    const std::string hardware_encoder =
+        hardware_requested ? hardware_encoder_name(options.codec, options.hardware) : std::string{};
+    if (hardware_requested && hardware_encoder.empty()) {
+        error = "hardware encoder is not supported for selected codec";
+        return false;
+    }
 
     std::string preset = options.preset.empty() ? "medium" : options.preset;
-    args.reserve(24);
+    args.reserve(40);
     args.push_back("-y");
     args.push_back("-hide_banner");
     args.push_back("-loglevel");
@@ -213,61 +369,165 @@ bool build_ffmpeg_args(const FfmpegOptions& options, const VideoMetadata& metada
     args.push_back(std::format("{:.6g}", metadata.fps));
     args.push_back("-i");
     args.push_back("-");
+    if (!options.chapters_path.empty()) {
+        args.push_back("-i");
+        args.push_back(options.chapters_path);
+        args.push_back("-map_metadata");
+        args.push_back("1");
+        args.push_back("-map_chapters");
+        args.push_back("1");
+    }
 
     const bool use_bitrate = options.bitrate_kbps > 0;
-    switch (options.codec) {
-        case VideoCodec::H264:
-            args.push_back("-c:v");
-            args.push_back("libx264");
-            args.push_back("-preset");
-            args.push_back(preset);
-            args.push_back("-pix_fmt");
-            args.push_back("yuv420p");
-            if (use_bitrate) {
-                args.push_back("-b:v");
-                args.push_back(std::format("{}k", options.bitrate_kbps));
-            } else {
-                args.push_back("-crf");
-                args.push_back(std::to_string(options.crf));
-            }
-            break;
-        case VideoCodec::H265:
-            args.push_back("-c:v");
-            args.push_back("libx265");
-            args.push_back("-preset");
-            args.push_back(preset);
-            args.push_back("-pix_fmt");
-            args.push_back("yuv420p");
-            if (use_bitrate) {
-                args.push_back("-b:v");
-                args.push_back(std::format("{}k", options.bitrate_kbps));
-            } else {
-                args.push_back("-crf");
-                args.push_back(std::to_string(options.crf));
-            }
-            if (extension == ".mp4" || extension == ".mov") {
-                args.push_back("-tag:v");
-                args.push_back("hvc1");
-            }
-            break;
-        case VideoCodec::Vp9:
-            args.push_back("-c:v");
-            args.push_back("libvpx-vp9");
-            args.push_back("-pix_fmt");
-            args.push_back("yuv420p");
-            args.push_back("-deadline");
-            args.push_back("good");
-            if (use_bitrate) {
-                args.push_back("-b:v");
-                args.push_back(std::format("{}k", options.bitrate_kbps));
-            } else {
-                args.push_back("-b:v");
-                args.push_back("0");
-                args.push_back("-crf");
-                args.push_back(std::to_string(options.crf));
-            }
-            break;
+    if (hardware_requested) {
+        args.push_back("-c:v");
+        args.push_back(hardware_encoder);
+        switch (options.hardware) {
+            case HardwareEncoder::Nvenc:
+                args.push_back("-preset");
+                args.push_back(preset_to_nvenc(preset));
+                args.push_back("-pix_fmt");
+                args.push_back("yuv420p");
+                if (use_bitrate) {
+                    args.push_back("-b:v");
+                    args.push_back(std::format("{}k", options.bitrate_kbps));
+                } else {
+                    args.push_back("-rc");
+                    args.push_back("vbr");
+                    args.push_back("-cq");
+                    args.push_back(std::to_string(options.crf));
+                    args.push_back("-b:v");
+                    args.push_back("0");
+                }
+                break;
+            case HardwareEncoder::Amf:
+                args.push_back("-quality");
+                args.push_back(preset_to_amf_quality(preset));
+                args.push_back("-pix_fmt");
+                args.push_back("yuv420p");
+                if (use_bitrate) {
+                    args.push_back("-b:v");
+                    args.push_back(std::format("{}k", options.bitrate_kbps));
+                } else {
+                    args.push_back("-rc");
+                    args.push_back("cqp");
+                    args.push_back("-qp_i");
+                    args.push_back(std::to_string(options.crf));
+                    args.push_back("-qp_p");
+                    args.push_back(std::to_string(options.crf));
+                }
+                break;
+            case HardwareEncoder::Qsv:
+                args.push_back("-preset");
+                args.push_back(preset_to_qsv(preset));
+                args.push_back("-pix_fmt");
+                args.push_back("yuv420p");
+                if (use_bitrate) {
+                    args.push_back("-b:v");
+                    args.push_back(std::format("{}k", options.bitrate_kbps));
+                } else {
+                    args.push_back("-global_quality");
+                    args.push_back(std::to_string(options.crf));
+                }
+                break;
+            case HardwareEncoder::VideoToolbox:
+                args.push_back("-pix_fmt");
+                args.push_back("yuv420p");
+                if (use_bitrate) {
+                    args.push_back("-b:v");
+                    args.push_back(std::format("{}k", options.bitrate_kbps));
+                } else {
+                    args.push_back("-q:v");
+                    args.push_back(std::to_string(std::clamp(100 - options.crf * 2, 1, 100)));
+                }
+                break;
+            case HardwareEncoder::None:
+            case HardwareEncoder::Auto:
+                break;
+        }
+        if (options.codec == VideoCodec::H265 && (extension == ".mp4" || extension == ".mov")) {
+            args.push_back("-tag:v");
+            args.push_back("hvc1");
+        }
+    } else {
+        switch (options.codec) {
+            case VideoCodec::H264:
+                args.push_back("-c:v");
+                args.push_back("libx264");
+                args.push_back("-preset");
+                args.push_back(preset);
+                args.push_back("-pix_fmt");
+                args.push_back("yuv420p");
+                args.push_back("-x264-params");
+                args.push_back(std::format("colorprim={}:transfer={}:colormatrix={}:fullrange={}",
+                                           color_primaries_ffmpeg_name(options.color.primaries),
+                                           color_transfer_ffmpeg_name(options.color.transfer),
+                                           color_matrix_ffmpeg_name(options.color.matrix),
+                                           options.color.range == ColorRange::Full ? "on" : "off"));
+                if (use_bitrate) {
+                    args.push_back("-b:v");
+                    args.push_back(std::format("{}k", options.bitrate_kbps));
+                } else {
+                    args.push_back("-crf");
+                    args.push_back(std::to_string(options.crf));
+                }
+                break;
+            case VideoCodec::H265:
+                args.push_back("-c:v");
+                args.push_back("libx265");
+                args.push_back("-preset");
+                args.push_back(preset);
+                args.push_back("-pix_fmt");
+                args.push_back("yuv420p");
+                args.push_back("-x265-params");
+                args.push_back(std::format("colorprim={}:transfer={}:colormatrix={}:range={}",
+                                           color_primaries_ffmpeg_name(options.color.primaries),
+                                           color_transfer_ffmpeg_name(options.color.transfer),
+                                           color_matrix_ffmpeg_name(options.color.matrix),
+                                           options.color.range == ColorRange::Full ? "full" : "limited"));
+                if (use_bitrate) {
+                    args.push_back("-b:v");
+                    args.push_back(std::format("{}k", options.bitrate_kbps));
+                } else {
+                    args.push_back("-crf");
+                    args.push_back(std::to_string(options.crf));
+                }
+                if (extension == ".mp4" || extension == ".mov") {
+                    args.push_back("-tag:v");
+                    args.push_back("hvc1");
+                }
+                break;
+            case VideoCodec::Vp9:
+                args.push_back("-c:v");
+                args.push_back("libvpx-vp9");
+                args.push_back("-pix_fmt");
+                args.push_back("yuv420p");
+                args.push_back("-deadline");
+                args.push_back("good");
+                if (use_bitrate) {
+                    args.push_back("-b:v");
+                    args.push_back(std::format("{}k", options.bitrate_kbps));
+                } else {
+                    args.push_back("-b:v");
+                    args.push_back("0");
+                    args.push_back("-crf");
+                    args.push_back(std::to_string(options.crf));
+                }
+                break;
+        }
     }
+
+    args.push_back("-color_primaries");
+    args.push_back(color_primaries_ffmpeg_name(options.color.primaries));
+    args.push_back("-color_trc");
+    args.push_back(color_transfer_ffmpeg_name(options.color.transfer));
+    args.push_back("-colorspace");
+    args.push_back(color_matrix_ffmpeg_name(options.color.matrix));
+    args.push_back("-color_range");
+    args.push_back(color_range_ffmpeg_name(options.color.range));
+
+    append_metadata_args(args, options.metadata);
+    append_timecode_muxer_arg(args, options.metadata, output_path);
     if (extension == ".mp4" || extension == ".mov") {
         args.push_back("-movflags");
         args.push_back("+faststart");
@@ -295,9 +555,23 @@ bool FfmpegSink::open(const VideoMetadata& metadata)
         fail("ffmpeg executable not found: " + options_.executable);
         return false;
     }
+    if (!options_.metadata.chapters.empty()) {
+        chapters_path_ = output_path_ + ".chapters.ffmeta";
+        std::string chapter_error;
+        if (!write_ffmetadata_chapters(chapters_path_, options_.metadata, chapter_error)) {
+            fail(chapter_error);
+            return false;
+        }
+        options_.chapters_path = chapters_path_;
+    }
     std::vector<std::string> args;
     std::string arg_error;
     if (!build_ffmpeg_args(options_, metadata, output_path_, args, arg_error)) {
+        if (!chapters_path_.empty()) {
+            std::error_code chapter_ec;
+            std::filesystem::remove(chapters_path_, chapter_ec);
+            chapters_path_.clear();
+        }
         fail(arg_error);
         return false;
     }
@@ -511,6 +785,11 @@ void FfmpegSink::cleanup_output()
     std::filesystem::remove(output_path_, ec);
     ec.clear();
     std::filesystem::remove(log_path_, ec);
+    if (!chapters_path_.empty()) {
+        ec.clear();
+        std::filesystem::remove(chapters_path_, ec);
+        chapters_path_.clear();
+    }
 }
 
 bool FfmpegSink::close()
@@ -542,6 +821,11 @@ bool FfmpegSink::close()
 
     if (written_ == metadata_.frame_count && exit_ok && output_nonempty) {
         std::filesystem::remove(log_path_, ec);
+        if (!chapters_path_.empty()) {
+            ec.clear();
+            std::filesystem::remove(chapters_path_, ec);
+            chapters_path_.clear();
+        }
         return true;
     }
 
