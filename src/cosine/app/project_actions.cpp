@@ -1,6 +1,7 @@
 #include "project_actions.hpp"
 
 #include "model/serialize.hpp"
+#include "platform/platform.hpp"
 #include "ui/widgets/composites/dialog.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/label.hpp"
@@ -29,6 +30,24 @@ void ProjectActions::new_project()
 void ProjectActions::open_dialog()
 {
     if (root_ == nullptr || dialog_ != nullptr) return;
+
+    platform::FileDialogOptions native_options;
+    native_options.title = "Open project";
+    native_options.filters = {{"Cosine Project (*.cos)", "*.cos"},
+                             {"All Files (*.*)", "*.*"}};
+    if (!document_->path().empty()) {
+        native_options.initial_directory =
+            std::filesystem::path(document_->path()).parent_path().string();
+    }
+    const platform::FileDialogResult native = platform::open_file_dialog(native_options);
+    if (native.supported) {
+        if (!native.accepted) {
+            if (hooks_.status) hooks_.status("open canceled", std::nullopt);
+            return;
+        }
+        load(native.path);
+        return;
+    }
 
     auto dialog = std::make_unique<ui::Dialog>("Open project", 640.0f);
     ui::Dialog* dialog_ptr = dialog.get();
@@ -121,6 +140,30 @@ bool ProjectActions::load(const std::string& path)
 void ProjectActions::save_as_dialog()
 {
     if (root_ == nullptr || dialog_ != nullptr) return;
+
+    platform::FileDialogOptions native_options;
+    native_options.title = "Save project";
+    native_options.default_name = document_->path().empty()
+        ? std::string{"untitled.cos"}
+        : std::filesystem::path(document_->path()).filename().string();
+    native_options.default_extension = "cos";
+    native_options.filters = {{"Cosine Project (*.cos)", "*.cos"},
+                             {"All Files (*.*)", "*.*"}};
+    if (!document_->path().empty()) {
+        native_options.initial_directory =
+            std::filesystem::path(document_->path()).parent_path().string();
+    }
+    const platform::FileDialogResult native = platform::save_file_dialog(native_options);
+    if (native.supported) {
+        if (!native.accepted) {
+            if (hooks_.status) hooks_.status("save canceled", std::nullopt);
+            return;
+        }
+        std::string path = native.path;
+        if (std::filesystem::path(path).extension().empty()) path += ".cos";
+        write(path);
+        return;
+    }
 
     auto dialog = std::make_unique<ui::Dialog>("Save project", 640.0f);
     ui::Dialog* dialog_ptr = dialog.get();

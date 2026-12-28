@@ -1,28 +1,31 @@
 #pragma once
 
-#ifndef GLFW_INCLUDE_NONE
-#define GLFW_INCLUDE_NONE
-#endif
-#define GLFW_INCLUDE_VULKAN
-#include <GLFW/glfw3.h>
-
+#include "platform/platform.hpp"
 #include "events/event_source.hpp"
 #include "core/display_scale.hpp"
 #include "backend/vulkan/window_state.hpp"
 
+#include <vulkan/vulkan.h>
+
 #include <glm/glm.hpp>
 
+#include <cstdint>
 #include <functional>
+#include <memory>
 #include <span>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
+namespace xel::platform
+{
+class WindowBackend;
+}
+
 namespace xel::backend
 {
-// GLFW 要求的实例扩展（VK_KHR_surface + 平台 surface 扩展）
-// 注入给 VulkanContext 后端不自己调 GLFW
+// 平台窗口实例扩展（桌面 GLFW / 可选 Win32）
+// 注入给 VulkanContext 后端不自己调平台 API
 std::vector<const char*> window_instance_extensions();
 
 class Window final : public event::EventSource, public vulkan::WindowState
@@ -31,14 +34,15 @@ public:
     Window(int width, int height, std::string name, bool visible = true);
     ~Window();
 
-    Window(const Window &) = delete;
-    Window &operator=(const Window &) = delete;
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
     Window(Window&&) = delete;
     Window& operator=(Window&&) = delete;
 
-    VkExtent2D get_extent() const;
-    VkExtent2D get_window_extent() const;
+    platform::Extent get_extent() const;
+    platform::Extent get_window_extent() const;
     std::pair<float, float> framebuffer_scale() const;
+    const char* backend_name() const;
 
     // 用已经建好的实例创建窗口 surface 返回值交给 backend::vulkan::Surface 接管
     VkSurfaceKHR create_vulkan_surface(VkInstance instance) const;
@@ -49,7 +53,6 @@ public:
 
     bool was_window_resized() const { return framebuffer_resized_; }
     void reset_window_resized_flag() { framebuffer_resized_ = false; }
-    GLFWwindow* get_glfw_window() { return window_; }
 
     void set_display_scale(const graphics::DisplayScale& scale) { scale_ = scale; }
     const graphics::DisplayScale& display_scale() const { return scale_; }
@@ -72,44 +75,25 @@ public:
     bool key_down(event::KeyCode key) const override;
 
     // 窗口内容需要重画（WM_PAINT）时触发
-    // Windows 拖动边框缩放时 DefWindowProc 会进入自己的模态循环 主循环拿不回控制权，
-    // 只有这个回调能在拖动期间被调到 —— 实时缩放的唯一入口
     using RefreshHandler = std::function<void()>;
     void set_refresh_handler(RefreshHandler handler) { refresh_handler_ = std::move(handler); }
 
-    enum class Cursor
-    {
-        Arrow,
-        ResizeEW,     // 左右
-        ResizeNS,     // 上下
-        ResizeNWSE,   // 左上 ↔ 右下
-        ResizeNESW,   // 右上 ↔ 左下
-    };
+    using Cursor = platform::Cursor;
     void set_cursor(Cursor cursor);
 
+    // 抽象窗口缩放入口：测试和多后端共用 不再暴露 GLFW 句柄
+    void set_window_size(int width, int height);
     void set_framebuffer_size(int width, int height);
 
 private:
-    void init_window(bool visible);
-    void init_callbacks();
-    static Window* from_glfw(GLFWwindow* window);
-
     void on_framebuffer_size(int width, int height);
-    void on_mouse_button(int button, int action, int mods);
-    void on_key(int key, int action, int mods);
-    void on_char(unsigned int codepoint);
-    void on_cursor_pos(double mx, double my);
-    void on_scroll(double xoffset, double yoffset);
 
-    int width_;
-    int height_;
+    int width_ = 0;
+    int height_ = 0;
     bool framebuffer_resized_ = false;
     RefreshHandler refresh_handler_;
     graphics::DisplayScale scale_{};
-
-    std::string window_name_;
-    GLFWwindow* window_ = nullptr;
-    std::unordered_map<int, GLFWcursor*> cursor_cache_;
+    std::unique_ptr<platform::WindowBackend> backend_;
 
     std::vector<event::InputEvent> pending_events_;
     bool viewport_pending_ = false;

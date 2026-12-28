@@ -77,15 +77,12 @@ private:
     bool closed_ = false;
     bool aborted_ = false;
 
-#if defined(_WIN32)
+    // Windows 与 POSIX 字段都声明在头文件 避免公共头依赖平台条件编译
     void* process_handle_ = nullptr;
     void* stdin_handle_ = nullptr;
     unsigned long exit_code_ = 1;
-    bool exit_ok_ = false;
-#else
     int child_pid_ = -1;
     int stdin_fd_ = -1;
     bool exit_ok_ = false;
-#endif
 };
 } // namespace xel::exporting

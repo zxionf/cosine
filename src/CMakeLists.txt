@@ -225,22 +225,29 @@ if(COSINE_CXX_MODULE_SCAN)
 endif()
 
 if(COSINE_BUILD_DESKTOP)
-    # GLFW 窗口：实现 WindowState 并提供 surface 创建（安卓端自己写一份）
-    add_library(cosine_platform_glfw STATIC
+    # 桌面平台层：窗口 facade + GLFW 后端 + 可选 Win32 后端 + 系统服务
+    add_library(cosine_platform STATIC
         platform/window.cpp
+        platform/window_glfw.cpp
+        platform/services.cpp
     )
-    target_include_directories(cosine_platform_glfw PUBLIC
+    if(WIN32)
+        target_sources(cosine_platform PRIVATE platform/window_win32.cpp)
+        target_link_libraries(cosine_platform PRIVATE comdlg32 user32 gdi32 advapi32)
+    endif()
+    target_include_directories(cosine_platform PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
     )
-    target_link_libraries(cosine_platform_glfw PUBLIC
+    target_link_libraries(cosine_platform PUBLIC
         cosine_backend
         glfw
         Vulkan::Vulkan
     )
+    add_library(cosine_platform_glfw ALIAS cosine_platform)
     if(MSVC)
-        target_compile_options(cosine_platform_glfw PRIVATE /W4)
+        target_compile_options(cosine_platform PRIVATE /W4)
     else()
-        target_compile_options(cosine_platform_glfw PRIVATE -Wall -Wextra -Wshadow)
+        target_compile_options(cosine_platform PRIVATE -Wall -Wextra -Wshadow)
     endif()
 
     # 应用层：窗口/Vulkan/UI 的装配与事件桥接 供 examples 复用
@@ -253,7 +260,7 @@ if(COSINE_BUILD_DESKTOP)
     )
     target_link_libraries(cosine_app PUBLIC
         cosine_ui
-        cosine_platform_glfw
+        cosine_platform
         cosine_export
     )
     if(COSINE_CXX_MODULE_SCAN)
@@ -280,6 +287,6 @@ cosine_apply_sanitizers(cosine_text)
 cosine_apply_sanitizers(cosine_ui)
 cosine_apply_sanitizers(cosine_backend)
 if(COSINE_BUILD_DESKTOP)
-    cosine_apply_sanitizers(cosine_platform_glfw)
+    cosine_apply_sanitizers(cosine_platform)
     cosine_apply_sanitizers(cosine_app)
 endif()

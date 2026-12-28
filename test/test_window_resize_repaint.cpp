@@ -13,8 +13,6 @@
 #include "graphics/shapes.hpp"
 #include "xel_application.hpp"
 
-#include <GLFW/glfw3.h>
-
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -95,7 +93,7 @@ int main()
         const int updates_before = update_calls;
         const float root_width_before = app.ui().root().bounds().size.x;
 
-        glfwSetWindowSize(app.window().get_glfw_window(), 520, 380);
+        app.window().set_window_size(520, 380);
         app.poll_events();
 
         check(app.gfx().stats().frame_count > before,

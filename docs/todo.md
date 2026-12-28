@@ -129,10 +129,12 @@ export（目标模块）
 5.1 详情：项目格式升级到 v1.3（`texture_resource` + 资源引用表 + `selected_node`，项目目录内相对路径）；保存改为临时文件原子替换；`AutosaveManager` 周期写 `.cosine + .meta` 并在 Editor 启动时恢复脏文档；资源测试覆盖 override 优先级与默认烘焙不被覆盖。
 
 #### 5.2 平台服务抽象
-- [ ] 抽象窗口/输入/DPI/文件对话框/系统主题/剪贴板服务
-- [ ] 公共头逐步移出 GLFW / `_WIN32` 直接依赖
-- [ ] 可选 Win32 后端评估与接入（先解耦，不重写 GLFW）
-- [ ] 独立 Win32 示例（native_window / window_control / inject_lab / inject_arcade）保持隔离
+- [x] 抽象窗口/输入/DPI/文件对话框/系统主题/剪贴板服务
+- [x] 公共头逐步移出 GLFW / `_WIN32` 直接依赖
+- [x] 可选 Win32 后端评估与接入（先解耦，不重写 GLFW）
+- [x] 独立 Win32 示例（native_window / window_control / inject_lab / inject_arcade）保持隔离
+
+5.2 详情：新增 `platform::WindowBackend` facade 与 GLFW/Win32 双后端（`COSINE_WINDOW_BACKEND` 切换）；`platform::SystemServices` 提供剪贴板/系统主题/文件对话框与注入测试；`ProjectActions` 与 `code_editor` 接入平台文件对话框/剪贴板；公共头无 GLFW include 与 `_WIN32` 条件编译；Win32 后端通过窗口缩放契约与 Vulkan 导出冒烟。
 
 #### 5.3 编辑能力
 - [ ] 撤销/重做和编辑操作的事务边界

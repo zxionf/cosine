@@ -1,7 +1,10 @@
 #include "glm/ext/vector_float4.hpp"
+#include "platform/types.hpp"
 #include "ui/widgets/composites/scroll_panel.hpp"
 #include "xel/version.hpp"
 #include "xel_application.hpp"
+
+#include "platform/platform.hpp"
 
 #include "ui/widgets/containers/vbox.hpp"
 #include "ui/widgets/containers/panel.hpp"
@@ -17,9 +20,21 @@
 
 int main()
 {
+#if defined(_WIN32)
+    xel::platform::set_window_backend_preference(xel::platform::WindowBackendPreference::Win32);
+#endif
     xel::Application app{{600, 400, "moss"}};
 
     std::cout << "xel " << xel::version_string() << std::endl;
+    std::cout << "window backend: " << app.window().backend_name() << '\n';
+    const auto fb = app.window().get_extent();
+    const auto win = app.window().get_window_extent();
+    const auto fbs = app.window().framebuffer_scale();
+    std::cout << "framebuffer: " << fb.width << "x" << fb.height
+                << "  window: " << win.width << "x" << win.height
+                << "  scale: " << fbs.first << "x" << fbs.second << '\n';
+    std::cout << "dpr: " << app.display_scale().dpr
+                << "  ui_scale: " << app.ui_scale() << '\n';
 
     xel::ui::Theme base_theme = xel::ui::Theme::dark();
     base_theme = base_theme.with_rounding(false)

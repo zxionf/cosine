@@ -1,8 +1,11 @@
 # 移植 / 嵌入（无窗口后端）
 
 `cosine_backend` 不依赖 GLFW、不认识任何窗口库类型。上层工程（例如安卓）引用它时
-只需要提供 3 个注入点就能出帧。GLFW 那一层单独在 `cosine_platform_glfw`
-（`platform/window.cpp`）；`cosine_app`（`Application`）与示例 / 编辑器 / 测试也都在桌面层。
+只需要提供 3 个注入点就能出帧。桌面平台层在 `cosine_platform`（`cosine_platform_glfw` 保留为别名）：
+窗口 facade (`platform/window.{hpp,cpp}`) + `platform::WindowBackend` 接口，
+GLFW (`platform/window_glfw.cpp`) 与可选 Win32 (`platform/window_win32.cpp`) 各自实现；
+`platform::SystemServices` 提供文件对话框 / 系统主题 / 剪贴板。`cosine_app`（`Application`）与示例 / 编辑器 / 测试也都在桌面层。
+公共头不再包含 GLFW 或使用 `_WIN32` 条件编译；窗口属性和系统服务由平台层提供。
 
 ## 构建开关
 
@@ -14,7 +17,7 @@ target_link_libraries(my_app PRIVATE cosine_backend)
 
 | 选项 | 默认 | 作用 |
 |---|---|---|
-| `COSINE_BUILD_DESKTOP` | 非 Android = ON / Android = OFF | GLFW、`cosine_platform_glfw`、`cosine_app` |
+| `COSINE_BUILD_DESKTOP` | 非 Android = ON / Android = OFF | GLFW、`cosine_platform`、`cosine_app` |
 | `COSINE_BUILD_EXAMPLES` / `_TESTS` / `_TOOLS` / `_INTERPRETER` / `BUILD_EDITOR` | 跟 `COSINE_BUILD_DESKTOP` | 各自子目录 |
 | `COSINE_VULKAN_INCLUDE_DIR` | 空 | 额外的 Vulkan 头目录（NDK 自带的头没有 `vulkan_raii.hpp` 时指向 Vulkan-Headers） |
 
@@ -23,6 +26,21 @@ target_link_libraries(my_app PRIVATE cosine_backend)
   `-DSLANGC_EXECUTABLE=<path>`。仓库里只有 `.slang`，`glslc` 不再是必需。
 - Android 上 `find_package(Vulkan)` 找不到时自动用 NDK sysroot 的 `vulkan` 存根，
   不设 `Vulkan::Vulkan` 的 SDK 路径。
+
+## 平台服务与窗口后端
+
+- 窗口后端选择：`platform::WindowBackendPreference` 或环境变量 `COSINE_WINDOW_BACKEND=auto|glfw|win32`
+  - `Auto` 默认 GLFW，保持现有桌面壳行为
+  - `Win32` 后端仅 Windows 构建：原生 HWND、Win32 surface (`VK_KHR_win32_surface`)、输入/字符/滚轮/缩放/刷新消息映射
+  - 窗口公开 API：`backend::Window` 不再暴露 GLFW 句柄；测试与多后端统一用 `get_extent()` / `set_window_size()` / `backend_name()`
+- 系统服务抽象 `platform::SystemServices`：`platform/platform.hpp`
+  - 剪贴板：`clipboard_get_text` / `clipboard_set_text`
+  - 系统主题：`system_theme()`（Windows 读取 `AppsUseLightTheme`）
+  - 文件对话框：`open_file_dialog` / `save_file_dialog`（Windows 原生对话框；无实现平台返回 `supported=false`，UI 可回退自绘对话框）
+  - 测试/宿主可通过 `set_system_services()` 注入替身
+- 示例隔离：`native_window` / `window_control` / `inject_lab` / `inject_arcade` / `pixel_lens` 仍为独立 Win32 程序，不包含 `src` 公共头
+
+Win32 后端评估结论：基础窗口、输入/字符/滚轮映射、DPI 缩放、窗口缩放刷新、Vulkan surface 已接通并可通过窗口缩放契约与导出冒烟；`Auto` 仍优先 GLFW，Win32 作为可选项用于后续主后端演进。未对齐项：透明 framebuffer、IME preedit、触控/笔、系统托盘/原生菜单、多显示器高级 DPI 策略，仍留待后续。
 
 ## 三个注入点
 
