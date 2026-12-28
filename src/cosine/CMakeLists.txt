@@ -6,6 +6,7 @@ add_library(cosine_editor STATIC
     app/export.cpp
     app/project_actions.cpp
     app/shell.cpp
+    document/autosave.cpp
     document/document.cpp
     panels/inspector_panel.cpp
     panels/preview_panel.cpp

@@ -42,7 +42,7 @@
 ### 2.3 头部十六进制示例
 
 ```text
-43 53 4E 50  0D 0A 1A 0A  01 00 00 00  10 00 00 00
+43 53 4E 50  0D 0A 1A 0A  01 03 00 00  10 00 00 00
 └─ CSNP ──┘  └─ guard ──┘ └ maj min ┘  └ header 16 ┘
               flags=0x0000 ┘
 ```
@@ -108,6 +108,7 @@ node_count u32
   texture_path  u32 长度 + UTF-8   ← v1.1 新增：图片资源路径
   child_count   u32
   child_ids     u64 × child_count     ← 保留顺序
+  texture_resource u32              ← v1.3 新增：资源表引用 id 0=仅用 texture_path
 ```
 
 - **只存 `child_ids`，不存 `parent_id`**：读回时遍历一次把 `parent` 反推出来，
@@ -155,7 +156,23 @@ export_background   f32 × 4
 
 读 v1.0 / v1.1 文件时使用默认值（1280×720、1920×1080@30）。
 
-### 5.5 结束标记与可选校验
+### 5.5 资源引用表与编辑器状态（v1.3）
+
+```text
+resource_count u32
+每条资源:
+  id       u32      唯一且 >= 1
+  type     u8       0=Image
+  path     u32 长度 + UTF-8   项目目录内保存相对路径 目录外保留原路径
+selected_node u64    0=无选中
+```
+
+- 节点的 `texture_resource` 引用资源表 id；读回时解析为 `texture_path` 方便运行时使用。
+- 保存项目时写入前把项目目录内绝对资源路径规范成相对路径；资源实际文件不入 `.cosine`，只存引用。
+- `selected_node` 保存编辑器选择状态，读回后若节点不存在则拒绝文件。
+- 读 v1.0 / v1.1 / v1.2 时资源表为空、`selected_node` 为 0；旧节点只有 `texture_path`。
+
+### 5.6 结束标记与可选校验
 
 ```text
 end_marker  u32 = 'E' 'N' 'D' '!'  → 字节 45 4E 44 21
@@ -195,6 +212,7 @@ crc32       u32（仅当 flags.bit1 = 1）  覆盖 header 起到 end_marker（�
 | 1.0 | 初版：节点表 + 时间轴元数据 + 轨道表 + `END!` |
 | 1.1 | 节点表末尾新增 `texture_path`（图片资源路径）。`texture_id` 语义收紧为「运行时纹理句柄，0 = 未绑定」（世代 + 槽号，仅运行时有效，不跨进程稳定；槽回收后旧句柄自动失效）。读 1.0 文件时 `texture_path` 留空，由编辑器按需重新绑定。 |
 | 1.2 | 轨道表后新增项目设置（画布尺寸/底色、导出尺寸/帧率/底色）。读 1.0 / 1.1 文件时用默认值。 |
+| 1.3 | 节点表末尾新增 `texture_resource`；项目设置后新增资源引用表和编辑器选择状态 `selected_node`。读 1.0/1.1/1.2 时资源表为空、选择为 0。 |
 - 读取器**不做「尽力解析」**：宁可报错，也不要写出损坏文件。
 
 ## 8. 错误处理
@@ -208,6 +226,10 @@ crc32       u32（仅当 flags.bit1 = 1）  覆盖 header 起到 end_marker（�
 | 长度字段超限 | `length N exceeds limit`（单字符串上限 64 MB，节点数上限 1,000,000） |
 | `child_ids` 自引用 / 成环 | `invalid hierarchy: cycle at node N` |
 | `child_ids` 重复引用 | `invalid hierarchy: node N has multiple parents` |
+| 资源 id 为 0 / 重复 | `invalid resource id` / `duplicate resource id N` |
+| 未知资源类型 | `unknown resource type N` |
+| 节点引用不存在的资源 | `node N references unknown resource R` |
+| 选中节点不存在 | `selection references unknown node N` |
 
 ## 9. 演进策略
 
@@ -220,8 +242,8 @@ crc32       u32（仅当 flags.bit1 = 1）  覆盖 header 起到 end_marker（�
 
 ## 10. 未定项
 
-1. 是否把资源（图片、字体）内嵌进 `.cosine`，还是只存相对路径引用。
+1. 资源已决定不内嵌：v1.3 资源表只存路径引用，项目目录内保存相对路径，目录外保留原路径。
 2. 压缩 codec 选型（zstd / lz4 / 无）。
 3. 是否需要「增量保存 / 撤销记录落盘」。
 
-以上三项在 M6.5（资源）与 M6.6（导出）之前给出决策，并记入 `docs/todo.md`。
+压缩与增量保存后续需要时再决定并记入 `docs/todo.md`。

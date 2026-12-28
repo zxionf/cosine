@@ -32,6 +32,7 @@ class Shell;
 class ProjectActions;
 class ResourceBrowser;
 class SettingsWindow;
+class AutosaveManager;
 
 // 编辑器组合根：拥有文档、动作表、外壳、工具窗与纹理缓存
 class Editor
@@ -108,6 +109,7 @@ private:
     graphics::TextureHandle icon_texture_ = graphics::kNoTexture;
 
     std::unique_ptr<ProjectActions> project_actions_;
+    std::unique_ptr<AutosaveManager> autosave_;
     std::unique_ptr<Shell> shell_;
 
     // 所有权在 root 这里只持裸指针（与 DebugWindow 等浮动窗口同一规则）

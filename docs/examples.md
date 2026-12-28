@@ -645,6 +645,8 @@ COSINE_PIXEL_LIGHT_EXAMPLE=1 COSINE_EXPORT_PNG=shot.png ./build/examples/pixel_l
 
 环境变量：`COSINE_STARDEW_DIR`（默认找 `build/pixel_light_studio/stardew`）、`COSINE_PIXEL_LIGHT_PRESET=dawn|noon|dusk|night`、`COSINE_PIXEL_LIGHT_DISPLAY=0..5`、`COSINE_PIXEL_LIGHT_TIME=秒`、`COSINE_PIXEL_LIGHT_EXAMPLE=1`、`COSINE_PIXEL_LIGHT_IMPORT_MAP=1`、`COSINE_EXPORT_PNG`、`COSINE_EXPORT_DELAY`、`COSINE_EXIT_AFTER`。
 
+资源 override 契约：默认烘焙文件为 `pixel_light_sheets/<prefix>_masks.png` / `_normals.png`；手动修改写入 `*_masks_override.png` / `*_normals_override.png`、`pixel_light_resource_overrides.txt`、`pixel_light_custom_resources.txt`。重跑 `stardew_import` 只覆盖默认烘焙产物，不覆盖这些手动文件；读取时逐像素 override 优先于标量 override 与默认烘焙。
+
 显示模式：`0` 最终画面 `1` Albedo `2` 高度遮罩水面 `3` 太阳阴影 `4` 薄雾 `5` 局部灯火。
 
 ---

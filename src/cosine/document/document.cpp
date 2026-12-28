@@ -50,6 +50,7 @@ Document::Document()
 {
     demo_card_ = build_demo(project_);
     selected_ = demo_card_;
+    project_.selected_node = selected_;
     player_ = std::make_unique<model::Player>(project_.scene, project_.timeline);
     player_->play();
 }
@@ -80,6 +81,8 @@ bool Document::redo()
 
 void Document::select(scene::NodeId id)
 {
+    if (id != scene::kInvalidNode && project_.scene.find(id) == nullptr) id = scene::kInvalidNode;
+    project_.selected_node = id;
     if (id == selected_) return;
     selected_ = id;
     notify(selection_hooks_);
@@ -120,6 +123,7 @@ void Document::reset()
     project_ = model::Project{};
     stack_.clear();
     path_.clear();
+    project_.selected_node = scene::kInvalidNode;
     selected_ = scene::kInvalidNode;
     demo_card_ = scene::kInvalidNode;
     dirty_ = false;
@@ -138,7 +142,11 @@ void Document::adopt(model::Project project, std::string path)
     project_ = std::move(project);
     stack_.clear();
     path_ = std::move(path);
-    selected_ = scene::kInvalidNode;
+    if (project_.selected_node != scene::kInvalidNode &&
+        project_.scene.find(project_.selected_node) == nullptr) {
+        project_.selected_node = scene::kInvalidNode;
+    }
+    selected_ = project_.selected_node;
     demo_card_ = scene::kInvalidNode;
     dirty_ = false;
     if (player_ == nullptr) {

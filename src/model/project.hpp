@@ -6,9 +6,24 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace xel::model
 {
+enum class ResourceType : std::uint8_t
+{
+    Image = 0,
+};
+
+struct ResourceRef
+{
+    std::uint32_t id = 0;
+    ResourceType type = ResourceType::Image;
+    // 稳定引用路径：项目目录内优先相对路径 否则保留原路径
+    std::string path;
+};
+
 // 项目级设置：属于文档 随 .cosine 保存（v1.2 起）
 struct ProjectSettings
 {
@@ -30,5 +45,9 @@ struct Project
     scene::Scene scene;
     Timeline timeline;
     ProjectSettings settings;
+    // 资源引用表：节点通过 texture_resource 引用稳定 id
+    std::vector<ResourceRef> resources;
+    // 编辑器选择状态：随项目保存 用于恢复/自动保存
+    scene::NodeId selected_node = scene::kInvalidNode;
 };
 } // namespace xel::model

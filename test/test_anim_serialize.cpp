@@ -2,7 +2,9 @@
 
 #include "model/easing.hpp"
 #include "model/property.hpp"
+#include "model/resources.hpp"
 #include "model/scene.hpp"
+#include "model/serialize.hpp"
 #include "model/timeline.hpp"
 
 #include <cassert>
@@ -418,6 +420,134 @@ void test_file_error_paths()
     assert(!xel::model::load_project_file("/nonexistent-file-xyz.cos", p, &error));
     assert(!error.empty());
 }
+
+void test_resource_references_and_selection()
+{
+    Project source;
+    const auto a = source.scene.create(ns::NodeType::Image, "a");
+    const auto b = source.scene.create(ns::NodeType::Image, "b");
+    auto* an = source.scene.find(a);
+    auto* bn = source.scene.find(b);
+    an->texture_path = "assets/a.png";
+    bn->texture_path = "assets/a.png";
+    an->texture_resource = xel::model::ensure_resource(source, xel::model::ResourceType::Image,
+                                                       an->texture_path);
+    bn->texture_resource = an->texture_resource;
+    bn->texture_path = "assets/b.png";
+    const auto b_ref = xel::model::ensure_resource(source, xel::model::ResourceType::Image,
+                                                   bn->texture_path);
+    // 让 b 引用自己的资源 验证多节点引用表
+    bn->texture_resource = b_ref;
+    source.selected_node = b;
+
+    const auto bytes = serialize(source);
+    Project loaded;
+    std::string error;
+    assert(deserialize(bytes, loaded, &error));
+    assert(error.empty());
+    assert(loaded.resources.size() == 2);
+    assert(loaded.resources[0].id == an->texture_resource);
+    assert(loaded.resources[0].path == "assets/a.png");
+    assert(loaded.resources[1].id == b_ref);
+    assert(loaded.resources[1].path == "assets/b.png");
+    assert(loaded.selected_node == b);
+    const auto* loaded_a = loaded.scene.find(a);
+    const auto* loaded_b = loaded.scene.find(b);
+    assert(loaded_a != nullptr && loaded_b != nullptr);
+    assert(loaded_a->texture_resource == an->texture_resource);
+    assert(loaded_a->texture_path == "assets/a.png");
+    assert(loaded_b->texture_resource == b_ref);
+    assert(loaded_b->texture_path == "assets/b.png");
+    assert(serialize(loaded) == bytes);
+
+    // 同一路径自动合并成一个资源引用
+    Project dedup;
+    const auto n1 = dedup.scene.create(ns::NodeType::Image, "n1");
+    const auto n2 = dedup.scene.create(ns::NodeType::Image, "n2");
+    dedup.scene.find(n1)->texture_path = "same.png";
+    dedup.scene.find(n2)->texture_path = "same.png";
+    Project dedup_loaded;
+    assert(deserialize(serialize(dedup), dedup_loaded, &error));
+    assert(dedup_loaded.resources.size() == 1);
+    assert(dedup_loaded.scene.find(n1)->texture_resource ==
+           dedup_loaded.scene.find(n2)->texture_resource);
+}
+
+void test_relative_resource_and_failure_recovery()
+{
+    const auto stamp = std::filesystem::file_time_type::clock::now().time_since_epoch().count();
+    const auto dir = std::filesystem::temp_directory_path() /
+                     ("cosine_r17_" + std::to_string(stamp));
+    std::error_code ec;
+    std::filesystem::create_directories(dir / "assets", ec);
+    assert(!ec);
+
+    Project source;
+    const auto image = source.scene.create(ns::NodeType::Image, "image");
+    auto* node = source.scene.find(image);
+    const std::filesystem::path absolute_asset =
+        std::filesystem::absolute(dir / "assets" / "a.png").lexically_normal();
+    node->texture_path = absolute_asset.string();
+    node->texture_resource = xel::model::ensure_resource(
+        source, xel::model::ResourceType::Image, node->texture_path);
+    source.selected_node = image;
+
+    const std::filesystem::path project_path = dir / "project.cos";
+    std::string error;
+    assert(xel::model::save_project_file(project_path.string(), source, &error));
+    assert(error.empty());
+    assert(std::filesystem::exists(project_path, ec));
+    assert(!std::filesystem::exists(project_path.string() + ".tmp", ec));
+
+    Project loaded;
+    assert(xel::model::load_project_file(project_path.string(), loaded, &error));
+    assert(loaded.resources.size() == 1);
+    assert(loaded.resources[0].path == "assets/a.png");
+    assert(loaded.selected_node == image);
+    const auto* loaded_node = loaded.scene.find(image);
+    assert(loaded_node != nullptr && loaded_node->texture_path == "assets/a.png");
+    const std::string resolved =
+        xel::model::resolve_resource_path(project_path.string(), loaded_node->texture_path);
+    assert(std::filesystem::path(resolved).lexically_normal() == absolute_asset);
+
+    // 资源路径在项目目录外时保留原路径
+    auto outside = loaded;
+    outside.resources[0].path = (dir.parent_path() / "outside_asset.png").generic_string();
+    outside.scene.find(image)->texture_path = outside.resources[0].path;
+    const auto outside_path = dir / "outside.cos";
+    assert(xel::model::save_project_file(outside_path.string(), outside, &error));
+    Project outside_loaded;
+    assert(xel::model::load_project_file(outside_path.string(), outside_loaded, &error));
+    assert(outside_loaded.resources.size() == 1);
+    assert(std::filesystem::path(outside_loaded.resources[0].path).is_absolute());
+
+    // 损坏文件读取失败且不覆盖已有 Project
+    const auto corrupt_path = dir / "corrupt.cos";
+    {
+        std::ofstream corrupt(corrupt_path, std::ios::binary | std::ios::trunc);
+        corrupt << "not a cosine project";
+    }
+    Project existing = loaded;
+    existing.selected_node = image;
+    error.clear();
+    assert(!xel::model::load_project_file(corrupt_path.string(), existing, &error));
+    assert(!error.empty());
+    assert(existing.selected_node == image);
+    assert(existing.scene.find(image)->texture_path == "assets/a.png");
+
+    // 原子保存失败不留下临时文件且原文件保留
+    const auto directory_target = dir / "as_directory.cos";
+    std::filesystem::create_directories(directory_target, ec);
+    assert(xel::model::save_project_file(directory_target.string(), source, &error) == false);
+    assert(!error.empty());
+    assert(std::filesystem::is_directory(directory_target, ec));
+    assert(!std::filesystem::exists(directory_target.string() + ".tmp", ec));
+
+    // 损坏恢复文件不覆盖现有内存 Project
+    assert(xel::model::load_project_file(corrupt_path.string(), existing, &error) == false);
+    assert(existing.scene.find(image) != nullptr);
+    std::filesystem::remove_all(dir, ec);
+}
 } // namespace
 
 int main()
@@ -429,6 +559,8 @@ int main()
     test_hierarchy_rebuild();
     test_file_round_trip();
     test_file_error_paths();
+    test_resource_references_and_selection();
+    test_relative_resource_and_failure_recovery();
     std::printf("test_anim_serialize: all passed\n");
     return 0;
 }

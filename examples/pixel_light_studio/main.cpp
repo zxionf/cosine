@@ -814,33 +814,6 @@ glm::vec2 logical_viewport(const Application& app)
         {static_cast<float>(extent.width), static_cast<float>(extent.height)});
 }
 
-bool file_exists(const std::filesystem::path& path)
-{
-    std::error_code ec;
-    return std::filesystem::is_regular_file(path, ec);
-}
-
-std::filesystem::path find_asset_dir()
-{
-    std::vector<std::filesystem::path> candidates;
-    if (const char* env = std::getenv("COSINE_STARDEW_DIR")) {
-        if (env[0] != '\0') {
-            candidates.emplace_back(env);
-            candidates.emplace_back(std::filesystem::path(env) / "pixel_light_studio/stardew");
-        }
-    }
-    candidates.emplace_back("build/pixel_light_studio/stardew");
-    candidates.emplace_back("pixel_light_studio/stardew");
-    candidates.emplace_back("../pixel_light_studio/stardew");
-    candidates.emplace_back("../../build/pixel_light_studio/stardew");
-    for (const auto& dir : candidates) {
-        if (file_exists(dir / "pixel_light_world_albedo.png") && file_exists(dir / "pixel_light_world_masks.png")) {
-            return dir;
-        }
-    }
-    return {};
-}
-
 bool load_rgba(const std::filesystem::path& path, int& width, int& height,
                std::vector<unsigned char>& pixels, std::string& error)
 {

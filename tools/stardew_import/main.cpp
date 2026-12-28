@@ -1,4 +1,6 @@
 // stardew_import：解析 xnbcli 解包后的 xTile TBIN 地图 烘焙 2D 光照 demo 用的世界纹理
+// 只重写默认烘焙产物 不覆盖 *_override.png / pixel_light_resource_overrides.txt /
+// pixel_light_custom_resources.txt 等手动编辑文件
 // 用法：stardew_import [unpacked_dir] [output_dir]
 // 默认：build/pixel_light_studio/stardew/unpacked  build/pixel_light_studio/stardew
 

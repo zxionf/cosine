@@ -275,10 +275,12 @@ void SetNodeImageCommand::apply(Project& project)
     auto* node = project.scene.find(node_);
     if (node == nullptr) return;
     if (!before_.has_value()) {
-        before_ = Before{node->type, node->texture_path, node->texture_id, node->color};
+        before_ = Before{node->type, node->texture_path, node->texture_resource,
+                         node->texture_id, node->color};
     }
     node->type = scene::NodeType::Image;
     node->texture_path = path_;
+    node->texture_resource = texture_resource_;
     node->texture_id = texture_id_;
     // 图片默认不叠色 否则默认 color 会把画面压暗
     node->color = glm::vec4{1.0f, 1.0f, 1.0f, 1.0f};
@@ -291,6 +293,7 @@ void SetNodeImageCommand::revert(Project& project)
     if (node == nullptr) return;
     node->type = before_->type;
     node->texture_path = before_->path;
+    node->texture_resource = before_->texture_resource;
     node->texture_id = before_->texture_id;
     node->color = before_->color;
 }

@@ -330,8 +330,10 @@ private:
 class SetNodeImageCommand final : public Command
 {
 public:
-    SetNodeImageCommand(scene::NodeId node, std::string path, std::uint32_t texture_id)
-        : node_(node), path_(std::move(path)), texture_id_(texture_id)
+    SetNodeImageCommand(scene::NodeId node, std::string path, std::uint32_t texture_id,
+                        std::uint32_t texture_resource = 0)
+        : node_(node), path_(std::move(path)), texture_id_(texture_id),
+          texture_resource_(texture_resource)
     {}
 
     const char* name() const override { return "set node image"; }
@@ -343,6 +345,7 @@ private:
     {
         scene::NodeType type = scene::NodeType::Group;
         std::string path;
+        std::uint32_t texture_resource = 0;
         std::uint32_t texture_id = 0;
         glm::vec4 color{1.0f};
     };
@@ -350,6 +353,7 @@ private:
     scene::NodeId node_;
     std::string path_;
     std::uint32_t texture_id_ = 0;
+    std::uint32_t texture_resource_ = 0;
     std::optional<Before> before_;
 };
 

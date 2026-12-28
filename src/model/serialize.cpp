@@ -2,14 +2,28 @@
 
 #include "easing.hpp"
 #include "property.hpp"
+#include "resources.hpp"
 
 #include <algorithm>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <system_error>
 #include <type_traits>
 #include <unordered_map>
 #include <variant>
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace xel::model
 {
@@ -276,8 +290,63 @@ std::vector<std::uint8_t> serialize(const Project& project)
     std::sort(nodes.begin(), nodes.end(),
               [](const scene::Node* a, const scene::Node* b) { return a->id < b->id; });
 
+    // 1.3 资源表：节点可以引用稳定 id；旧的 texture_path 自动登记为资源
+    std::map<std::uint32_t, ResourceRef> resource_by_id;
+    for (const ResourceRef& ref : project.resources) {
+        if (ref.id == 0 || ref.path.empty()) continue;
+        resource_by_id.emplace(ref.id, ref);
+    }
+    std::uint32_t next_resource_id = 1;
+    for (const auto& [id, ref] : resource_by_id) {
+        (void)ref;
+        if (id >= next_resource_id) next_resource_id = id + 1;
+    }
+
+    std::vector<std::uint32_t> node_resource_ids(nodes.size(), 0);
+    std::vector<std::string> node_resource_paths(nodes.size());
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        const scene::Node* node = nodes[i];
+        std::uint32_t rid = node->texture_resource;
+        std::string path = node->texture_path;
+        if (rid != 0) {
+            if (rid >= next_resource_id) next_resource_id = rid + 1;
+            const auto existing = resource_by_id.find(rid);
+            if (existing != resource_by_id.end()) {
+                path = existing->second.path;
+            } else if (!path.empty()) {
+                ResourceRef ref;
+                ref.id = rid;
+                ref.type = ResourceType::Image;
+                ref.path = path;
+                resource_by_id.emplace(rid, std::move(ref));
+            } else {
+                rid = 0;
+            }
+        } else if (!path.empty()) {
+            std::uint32_t found = 0;
+            for (const auto& [id, ref] : resource_by_id) {
+                if (ref.type == ResourceType::Image && ref.path == path) {
+                    found = id;
+                    break;
+                }
+            }
+            if (found == 0) {
+                ResourceRef ref;
+                ref.id = next_resource_id++;
+                ref.type = ResourceType::Image;
+                ref.path = path;
+                found = ref.id;
+                resource_by_id.emplace(found, std::move(ref));
+            }
+            rid = found;
+        }
+        node_resource_ids[i] = rid;
+        node_resource_paths[i] = std::move(path);
+    }
+
     put_u32(out, static_cast<std::uint32_t>(nodes.size()));
-    for (const scene::Node* node : nodes) {
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        const scene::Node* node = nodes[i];
         put_u64(out, node->id);
         put_u8(out, static_cast<std::uint8_t>(node->type));
 
@@ -297,10 +366,11 @@ std::vector<std::uint8_t> serialize(const Project& project)
         put_str(out, node->name);
         put_str(out, node->text);
         // 1.1 新增：图片资源路径（稳定标识 texture_id 只是运行时槽号）
-        put_str(out, node->texture_path);
+        put_str(out, node_resource_paths[i]);
 
         put_u32(out, static_cast<std::uint32_t>(node->children.size()));
         for (const scene::NodeId child : node->children) put_u64(out, child);
+        if (kFormatMinor >= 3) put_u32(out, node_resource_ids[i]);
     }
 
     put_f32(out, project.timeline.duration());
@@ -339,6 +409,15 @@ std::vector<std::uint8_t> serialize(const Project& project)
     put_vec2(out, project.settings.export_size);
     put_u32(out, project.settings.export_fps);
     put_vec4(out, project.settings.export_background);
+
+    // 1.3：资源引用表 + 选择状态
+    put_u32(out, static_cast<std::uint32_t>(resource_by_id.size()));
+    for (const auto& [id, ref] : resource_by_id) {
+        put_u32(out, id);
+        put_u8(out, static_cast<std::uint8_t>(ref.type));
+        put_str(out, ref.path);
+    }
+    put_u64(out, project.selected_node);
 
     put_u32(out, kEndMarker);
     return out;
@@ -438,6 +517,7 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
         for (std::uint32_t c = 0; c < child_count; ++c) {
             if (!reader.u64(node.children[c])) return finish(false);
         }
+        if (minor >= 3 && !reader.u32(node.texture_resource)) return finish(false);
 
         loaded.push_back(std::move(node));
     }
@@ -511,6 +591,42 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
         project.settings = settings;
     }
 
+    // 1.3：资源引用表 + 编辑器选择状态
+    if (minor >= 3) {
+        std::uint32_t resource_count = 0;
+        if (!reader.u32(resource_count)) return finish(false);
+        if (resource_count > kMaxNodes) {
+            reader.error = "resource count " + std::to_string(resource_count) + " exceeds limit";
+            return finish(false);
+        }
+        std::unordered_map<std::uint32_t, bool> seen_ids;
+        project.resources.clear();
+        project.resources.reserve(resource_count);
+        for (std::uint32_t i = 0; i < resource_count; ++i) {
+            ResourceRef ref;
+            std::uint8_t type = 0;
+            if (!reader.u32(ref.id) || !reader.u8(type) || !reader.str(ref.path)) {
+                return finish(false);
+            }
+            if (ref.id == 0) {
+                reader.error = "invalid resource id 0";
+                return finish(false);
+            }
+            if (type > static_cast<std::uint8_t>(ResourceType::Image)) {
+                reader.error = "unknown resource type " + std::to_string(type);
+                return finish(false);
+            }
+            if (seen_ids.count(ref.id) != 0) {
+                reader.error = "duplicate resource id " + std::to_string(ref.id);
+                return finish(false);
+            }
+            seen_ids.emplace(ref.id, true);
+            ref.type = static_cast<ResourceType>(type);
+            project.resources.push_back(std::move(ref));
+        }
+        if (!reader.u64(project.selected_node)) return finish(false);
+    }
+
     std::uint32_t end_marker = 0;
     if (!reader.u32(end_marker)) return finish(false);
     if (end_marker != kEndMarker) {
@@ -525,6 +641,29 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
     for (const scene::Node& node : loaded) {
         if (project.scene.insert(node) == scene::kInvalidNode) {
             reader.error = "duplicate or invalid node id";
+            return finish(false);
+        }
+    }
+
+    // 1.3：校验并解析节点资源引用；旧版本只有 texture_path
+    if (minor >= 3) {
+        for (const scene::Node& node : loaded) {
+            if (node.texture_resource == 0) continue;
+            const ResourceRef* ref = find_resource(project, node.texture_resource);
+            if (ref == nullptr) {
+                reader.error = "node " + std::to_string(node.id) +
+                               " references unknown resource " +
+                               std::to_string(node.texture_resource);
+                return finish(false);
+            }
+            if (auto* target = project.scene.find(node.id)) {
+                target->texture_path = ref->path;
+            }
+        }
+        if (project.selected_node != scene::kInvalidNode &&
+            project.scene.find(project.selected_node) == nullptr) {
+            reader.error = "selection references unknown node " +
+                           std::to_string(project.selected_node);
             return finish(false);
         }
     }
@@ -594,22 +733,75 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
     return true;
 }
 
-bool save_project_file(const std::string& path, const Project& project, std::string* error)
+bool save_project_file_for_base(const std::string& path, const Project& project,
+                                const std::string& resource_base_path, std::string* error)
 {
-    const std::vector<std::uint8_t> bytes = serialize(project);
-    std::ofstream out(path, std::ios::binary | std::ios::trunc);
-    if (!out) {
-        if (error != nullptr) *error = "cannot open for writing: " + path;
+    Project normalized = project;
+    if (!resource_base_path.empty()) {
+        for (ResourceRef& ref : normalized.resources) {
+            ref.path = normalize_resource_path(resource_base_path, ref.path);
+        }
+        for (const auto& [id, source] : project.scene.nodes()) {
+            scene::Node* node = normalized.scene.find(id);
+            if (node == nullptr) continue;
+            node->texture_path = normalize_resource_path(resource_base_path, node->texture_path);
+            if (node->texture_resource != 0) {
+                if (const ResourceRef* ref = find_resource(normalized, node->texture_resource)) {
+                    node->texture_path = ref->path;
+                }
+            }
+        }
+    }
+    const std::vector<std::uint8_t> bytes = serialize(normalized);
+    std::error_code ec;
+    if (std::filesystem::is_directory(path, ec)) {
+        if (error != nullptr) *error = "cannot write project: path is a directory: " + path;
         return false;
     }
-    out.write(reinterpret_cast<const char*>(bytes.data()),
-              static_cast<std::streamsize>(bytes.size()));
-    if (!out) {
-        if (error != nullptr) *error = "write failed: " + path;
+    const std::string temp = path + ".tmp";
+    {
+        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+        if (!out) {
+            if (error != nullptr) *error = "cannot open for writing: " + path;
+            return false;
+        }
+        out.write(reinterpret_cast<const char*>(bytes.data()),
+                  static_cast<std::streamsize>(bytes.size()));
+        out.flush();
+        if (!out.good()) {
+            out.close();
+            ec.clear();
+            std::filesystem::remove(temp, ec);
+            if (error != nullptr) *error = "write failed: " + path;
+            return false;
+        }
+    }
+#if defined(_WIN32)
+    if (!MoveFileExA(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        const DWORD code = GetLastError();
+        std::error_code temp_ec;
+        std::filesystem::remove(temp, temp_ec);
+        if (error != nullptr) *error = "replace failed: " + path + ": error " +
+                                       std::to_string(code);
         return false;
     }
+#else
+    ec.clear();
+    std::filesystem::rename(temp, path, ec);
+    if (ec) {
+        std::error_code temp_ec;
+        std::filesystem::remove(temp, temp_ec);
+        if (error != nullptr) *error = "replace failed: " + path + ": " + ec.message();
+        return false;
+    }
+#endif
     if (error != nullptr) error->clear();
     return true;
+}
+
+bool save_project_file(const std::string& path, const Project& project, std::string* error)
+{
+    return save_project_file_for_base(path, project, path, error);
 }
 
 bool load_project_file(const std::string& path, Project& out, std::string* error)
@@ -621,11 +813,13 @@ bool load_project_file(const std::string& path, Project& out, std::string* error
     }
     std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)),
                                     std::istreambuf_iterator<char>());
+    Project loaded;
     std::string reason;
-    if (!deserialize(bytes, out, &reason)) {
+    if (!deserialize(bytes, loaded, &reason)) {
         if (error != nullptr) *error = reason;
         return false;
     }
+    out = std::move(loaded);
     if (error != nullptr) error->clear();
     return true;
 }

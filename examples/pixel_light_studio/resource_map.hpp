@@ -63,6 +63,8 @@ inline constexpr int kIconCell = 48;
 
 bool load_resources(const std::filesystem::path& asset_dir, ResourceAtlas& out,
                           std::string& error);
+// 默认素材目录探测：COSINE_STARDEW_DIR 优先 再尝试仓库/构建相对路径
+std::filesystem::path find_asset_dir();
 
 struct StudioMapLayer
 {

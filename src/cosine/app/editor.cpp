@@ -11,8 +11,10 @@
 #include "settings_window.hpp"
 #include "shell/theme_builder.hpp"
 
+#include "document/autosave.hpp"
 #include "model/command.hpp"
 #include "model/player.hpp"
+#include "model/resources.hpp"
 #include "model/timeline.hpp"
 #include "ui/node.hpp"
 #include "ui/semantics.hpp"
@@ -42,12 +44,28 @@ void load_icons(graphics::SdfAtlas& atlas, TextureCache& cache, graphics::Textur
     // 钉住：切项目时 clear() 不能把图标图集一起释放
     *handle = cache.load(png.string(), true);
 }
+std::filesystem::path default_autosave_path()
+{
+    if (const char* env = std::getenv("COSINE_AUTOSAVE_FILE")) {
+        if (env[0] != '\0') return std::filesystem::path(env);
+    }
+    const std::filesystem::path settings = settings_path();
+    const std::filesystem::path dir = settings.has_parent_path() ? settings.parent_path()
+                                                                  : std::filesystem::path(".");
+    return dir / "autosave.cos";
+}
 } // namespace
 
 Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gfx)
     : root_(&root), uisys_(&uisys), gfx_(&gfx), texture_cache_(gfx)
 {
     load_settings(settings_path(), settings_);
+    const std::filesystem::path autosave_path = default_autosave_path();
+    if (autosave_path.has_parent_path()) {
+        std::error_code autosave_ec;
+        std::filesystem::create_directories(autosave_path.parent_path(), autosave_ec);
+    }
+    autosave_ = std::make_unique<AutosaveManager>(autosave_path, 30.0f);
 
     // 验证用环境变量：启动即套用设置 便于离屏核对
     if (std::getenv("COSINE_EDITOR_ROUNDED") != nullptr) settings_.rounded_style = true;
@@ -69,9 +87,16 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
         sync_resource_directory(path);
         rebind_textures();
         remember_recent(path);
+        if (autosave_) autosave_->clear();
     };
-    hooks.on_saved = [this](const std::string& path) { remember_recent(path); };
-    hooks.on_reset = [this] { sync_resource_directory({}); };
+    hooks.on_saved = [this](const std::string& path) {
+        remember_recent(path);
+        if (autosave_) autosave_->clear();
+    };
+    hooks.on_reset = [this] {
+        sync_resource_directory({});
+        if (autosave_) autosave_->clear();
+    };
     project_actions_ = std::make_unique<ProjectActions>(*root_, document_, std::move(hooks));
 
     build_actions();
@@ -99,6 +124,17 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
 
     settings_window_ = std::make_unique<SettingsWindow>(*root_, *this);
     debug_window_ = std::make_unique<ui::DebugWindow>(*root_);
+
+    if (autosave_ && autosave_->has_recovery_file()) {
+        std::string recover_error;
+        if (autosave_->recover(document_, &recover_error)) {
+            sync_resource_directory(document_.path());
+            rebind_textures();
+            set_status("recovered autosave", ui::Tone::Warning);
+        } else {
+            set_status("autosave recovery failed: " + recover_error, ui::Tone::Danger);
+        }
+    }
 
     if (std::getenv("COSINE_EDITOR_OPEN") != nullptr) project_actions_->open_dialog();
     if (std::getenv("COSINE_DEBUG_TARGET") != nullptr && debug_window_ != nullptr
@@ -136,6 +172,7 @@ Editor::~Editor()
 
 void Editor::tick(float dt)
 {
+    if (autosave_) autosave_->tick(dt, document_);
     document_.player().tick(dt);
     shell_->sync_time(document_.player().time());
     if (gfx_ != nullptr) {
@@ -292,13 +329,17 @@ bool Editor::assign_image(scene::NodeId node, const std::string& path)
 {
     if (path.empty() || document_.scene().find(node) == nullptr) return false;
 
-    const std::uint32_t handle = texture_cache_.load(path);
+    const std::string resolved = model::resolve_resource_path(document_.path(), path);
+    const std::uint32_t handle = texture_cache_.load(resolved);
     if (handle == 0) {
         set_status("import failed: " + path, ui::Tone::Danger);
         return false;
     }
+    const std::string stored = model::normalize_resource_path(document_.path(), resolved);
+    const std::uint32_t resource_id =
+        model::ensure_resource(document_.project(), model::ResourceType::Image, stored);
 
-    document_.push(std::make_unique<model::SetNodeImageCommand>(node, path, handle));
+    document_.push(std::make_unique<model::SetNodeImageCommand>(node, stored, handle, resource_id));
     document_.touch_structure();
     set_status("imported " + path, ui::Tone::Success);
     return true;
@@ -310,7 +351,9 @@ void Editor::rebind_textures()
     texture_cache_.clear();
     for (const auto& [id, source] : document_.scene().nodes()) {
         if (source.type != scene::NodeType::Image || source.texture_path.empty()) continue;
-        const std::uint32_t handle = texture_cache_.load(source.texture_path);
+        const std::string resolved =
+            model::resolve_resource_path(document_.path(), source.texture_path);
+        const std::uint32_t handle = texture_cache_.load(resolved);
         if (auto* target = document_.scene().find(id)) target->texture_id = handle;
     }
 }
@@ -340,6 +383,7 @@ bool Editor::request_close()
     dialog->add(std::make_unique<ui::Label>("Discard unsaved changes and quit?", 16.0f));
     dialog->add_action("Discard", [this, dialog_ptr] {
         document_.mark_saved();
+        if (autosave_) autosave_->clear();
         dialog_ptr->dismiss();
         if (quit_) quit_();
     }, true);

@@ -90,6 +90,7 @@ void ProjectActions::save()
 
 bool ProjectActions::write(const std::string& path)
 {
+    document_->project().selected_node = document_->selected();
     std::string error;
     if (!model::save_project_file(path, document_->project(), &error)) {
         if (hooks_.status) hooks_.status("save failed: " + error, ui::Tone::Danger);

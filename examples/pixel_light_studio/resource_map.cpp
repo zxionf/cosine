@@ -3,8 +3,9 @@
 #include <stb_image.h>
 #include <stb_image_write.h>
 
-#include <fstream>
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
 #include <map>
 
 namespace xstudio
@@ -296,6 +297,32 @@ int find_or_add_resource_rect(ResourceAtlas& resources, int sheet, int sx, int s
     r.shape = 0;
     resources.items.push_back(r);
     return static_cast<int>(resources.items.size()) - 1;
+}
+
+std::filesystem::path find_asset_dir()
+{
+    const auto file_exists = [](const std::filesystem::path& path) {
+        std::error_code ec;
+        return std::filesystem::is_regular_file(path, ec);
+    };
+    std::vector<std::filesystem::path> candidates;
+    if (const char* env = std::getenv("COSINE_STARDEW_DIR")) {
+        if (env[0] != '\0') {
+            candidates.emplace_back(env);
+            candidates.emplace_back(std::filesystem::path(env) / "pixel_light_studio/stardew");
+        }
+    }
+    candidates.emplace_back("build/pixel_light_studio/stardew");
+    candidates.emplace_back("pixel_light_studio/stardew");
+    candidates.emplace_back("../pixel_light_studio/stardew");
+    candidates.emplace_back("../../build/pixel_light_studio/stardew");
+    for (const auto& dir : candidates) {
+        if (file_exists(dir / "pixel_light_world_albedo.png") &&
+            file_exists(dir / "pixel_light_world_masks.png")) {
+            return dir;
+        }
+    }
+    return {};
 }
 
 bool load_map_file(const std::filesystem::path& asset_dir, StudioMapData& out, std::string& error)
