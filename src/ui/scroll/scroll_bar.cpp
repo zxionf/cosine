@@ -20,30 +20,23 @@ ScrollBarGeometry ScrollBarGeometry::resolve(Rect bounds, float viewport, float 
                                              float offset, float max_scroll, bool vertical,
                                              bool has_other, const ScrollBarStyle& style)
 {
-    const float width = style.width;
-    const float margin = 0.0f; // 滚动条紧贴边缘 margin 不再参与位置
-    const float hit_width = std::max(width, style.hit_width);
-    const float reserved = has_other ? width : 0.0f;
+    const float width = std::max(0.0f, style.width);
+    const float margin = std::max(0.0f, style.margin);
+    const float hit_width = std::max(width, std::max(0.0f, style.hit_width));
+    // 另一轴也显示时沿轴方向让出 width + margin（含分隔边距）
+    const float reserved = has_other ? width + margin : 0.0f;
+    const float usable_h = std::max(0.0f, bounds.size.y - margin * 2.0f - reserved);
+    const float usable_w = std::max(0.0f, bounds.size.x - margin * 2.0f - reserved);
 
     ScrollBarGeometry out;
     if (vertical) {
-        out.track = {
-            {bounds.pos.x + bounds.size.x - width, bounds.pos.y},
-            {width, std::max(0.0f, bounds.size.y - reserved)}
-        };
-        out.hit_track = {
-            {bounds.pos.x + bounds.size.x - hit_width, bounds.pos.y},
-            {hit_width, std::max(0.0f, bounds.size.y - reserved)}
-        };
+        const float right = bounds.pos.x + bounds.size.x - margin;
+        out.track = {{right - width, bounds.pos.y + margin}, {width, usable_h}};
+        out.hit_track = {{right - hit_width, bounds.pos.y + margin}, {hit_width, usable_h}};
     } else {
-        out.track = {
-            {bounds.pos.x, bounds.pos.y + bounds.size.y - width},
-            {std::max(0.0f, bounds.size.x - reserved), width}
-        };
-        out.hit_track = {
-            {bounds.pos.x, bounds.pos.y + bounds.size.y - hit_width},
-            {std::max(0.0f, bounds.size.x - reserved), hit_width}
-        };
+        const float bottom = bounds.pos.y + bounds.size.y - margin;
+        out.track = {{bounds.pos.x + margin, bottom - width}, {usable_w, width}};
+        out.hit_track = {{bounds.pos.x + margin, bottom - hit_width}, {usable_w, hit_width}};
     }
 
     const float track_length = vertical ? out.track.size.y : out.track.size.x;
@@ -57,7 +50,6 @@ ScrollBarGeometry ScrollBarGeometry::resolve(Rect bounds, float viewport, float 
         out.thumb = {out.track.pos + glm::vec2{(out.track.size.x - length) * t, 0.0f},
                      {length, out.track.size.y}};
     }
-    (void)margin;
     return out;
 }
 

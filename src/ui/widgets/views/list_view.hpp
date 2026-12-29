@@ -139,11 +139,15 @@ public:
 
     bool on_mouse_down(glm::vec2 pos, int button) override
     {
-        if (button != 0 || !scrollbar_visible() || !scrollbar_track().contains(pos)) return false;
+        if (button != 0 || !scrollbar_contains(pos)) return false;
         scrollbar_hovered_ = true;
         sync_scroll_range();
-        const Rect thumb = scrollbar_thumb();
-        if (thumb.contains(pos)) {
+        const ScrollBarGeometry geometry = scrollbar_geometry();
+        const Rect& thumb = geometry.thumb;
+        const bool on_thumb = pos.x >= geometry.hit_track.pos.x
+            && pos.x <= geometry.hit_track.pos.x + geometry.hit_track.size.x
+            && pos.y >= thumb.pos.y && pos.y <= thumb.pos.y + thumb.size.y;
+        if (on_thumb) {
             drag_.begin(ScrollBarDrag::Axis::Vertical, pos.y, scroll_.offset());
         } else {
             const float page = std::max(1.0f, viewport_height()) * 0.9f;
@@ -154,7 +158,7 @@ public:
 
     bool on_mouse_move(glm::vec2 pos) override
     {
-        scrollbar_hovered_ = scrollbar_visible() && scrollbar_track().contains(pos);
+        scrollbar_hovered_ = scrollbar_contains(pos);
         if (!drag_.active()) return false;
         const ScrollBarGeometry geometry = scrollbar_geometry();
         scroll_.jump_to(drag_.update(pos.y, scroll_.max_offset(), geometry));
@@ -214,9 +218,10 @@ protected:
     }
     Rect scrollbar_track() const { return scrollbar_geometry().track; }
     Rect scrollbar_thumb() const { return scrollbar_geometry().thumb; }
+    Rect scrollbar_hit_rect() const { return scrollbar_geometry().hit_track; }
     bool scrollbar_contains(glm::vec2 pos) const
     {
-        return scrollbar_visible() && scrollbar_track().contains(pos);
+        return scrollbar_visible() && scrollbar_hit_rect().contains(pos);
     }
     float content_height() const
     {

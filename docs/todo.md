@@ -59,7 +59,7 @@ export（目标模块）
 - [ ] 完成 `G3` 图标清单与 SVG 输入评估
 - [x] 补齐 `R17` 序列化资源引用
 - [x] 补齐自动保存 / 崩溃恢复（`D07`）
-- [ ] 收敛 UI 间距 token 与滚动条宽度/命中区策略
+- [x] 收敛 UI 间距 token 与滚动条宽度/命中区策略
 - [ ] 清理 Smooth 折线半透明 overdraw 与批次状态边界
 
 ### 阶段 1：离屏渲染与确定性时间
@@ -161,9 +161,11 @@ export（目标模块）
 5.5 详情：新增 `test_example_conventions` 锁定示例 CMake target、Application 外壳、独立 Win32 示例隔离与 `COSINE_EXIT_AFTER`；`code_editor` 增加页签栏 / 新建切换关闭页签、Ctrl+F/H 搜索替换 Overlay、`TextBuffer::find_next/replace_selection`、IME preedit/commit、自测扩展与 `COSINE_EDITOR_AUTOTEST=1` 真实窗口键鼠自动化；`markdown_viewer` 增加 GFM 表格、任务列表、Markdown/HTML 图片与基础 HTML 标签解析、图片加载缓存与占位态，并扩展 selftest；新增 CTest `example_code_editor_selftest`、`example_code_editor_window`、`example_markdown_selftest`。XEL 新语法仍未定稿 旧解释器未重写。
 
 #### 5.6 已知契约缺口
-- [ ] 修复 `ScrollPanel::set_context()` 覆盖 `panel_padding`
-- [ ] 补齐 `ScrollPanel` 通过 `Node*` 调用 `clear_children/detach_child/replace_child/raise_child` 到 `content_` 的转发契约
-- [ ] 阶段 0 的 UI 间距 token 与滚动条宽度/命中区策略随平台抽象一并收敛
+- [x] 修复 `ScrollPanel::set_context()` 覆盖 `panel_padding`
+- [x] 补齐 `ScrollPanel` 通过 `Node*` 调用 `clear_children/detach_child/replace_child/raise_child` 到 `content_` 的转发契约
+- [x] 阶段 0 的 UI 间距 token 与滚动条宽度/命中区策略随平台抽象一并收敛
+
+5.6 详情：删除 `Theme::panel_padding` 死令牌 统一使用 `padding`（Panel/ScrollPanel 构造与 set_context 同源）；`Node` 新增单虚函数 `child_container()` 钩子 非虚 clear/detach/replace/raise 经它转发 到 `ScrollPanel::content_`（K5 预算 44/46）；`make_scrollbar_style` 统一非负与 `hit_width >= width` 收敛，`ScrollBarGeometry` 让 `scrollbar_margin` 在轨道/命中区/让位尺寸上一致生效，ScrollView/ListView/Table/TreeView 共用同一宽度与命中区策略；新增 `test_ui_phase56`。
 
 ### 验收与基线
 

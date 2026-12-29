@@ -99,12 +99,17 @@ void Node::adopt(std::unique_ptr<Node> child)
 
 void Node::clear_children()
 {
+    if (Node* host = child_container(); host != this) {
+        host->clear_children();
+        return;
+    }
     children_.clear();
     mark_layout_dirty();
 }
 
 std::unique_ptr<Node> Node::detach_child(std::size_t index)
 {
+    if (Node* host = child_container(); host != this) return host->detach_child(index);
     if (index >= children_.size()) return nullptr;
     auto owned = std::move(children_[index]);
     children_.erase(children_.begin() + static_cast<std::ptrdiff_t>(index));
@@ -114,6 +119,10 @@ std::unique_ptr<Node> Node::detach_child(std::size_t index)
 
 void Node::replace_child(std::size_t index, std::unique_ptr<Node> child)
 {
+    if (Node* host = child_container(); host != this) {
+        host->replace_child(index, std::move(child));
+        return;
+    }
     if (index >= children_.size() || !child) return;
     child->set_parent(this);
     child->set_context(context());
@@ -123,6 +132,10 @@ void Node::replace_child(std::size_t index, std::unique_ptr<Node> child)
 
 void Node::raise_child(Node* child)
 {
+    if (Node* host = child_container(); host != this) {
+        host->raise_child(child);
+        return;
+    }
     if (!child) return;
     for (auto it = children_.begin(); it != children_.end(); ++it) {
         if (it->get() != child) continue;

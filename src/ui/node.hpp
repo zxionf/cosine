@@ -106,6 +106,9 @@ public:
     // 因此浮层（弹层/模态/提示）就是所属宿主（通常是 UIRoot）的普通子项：
     // 宿主不裁剪它们 layer_paint_order 负责绘制/命中顺序 递归工具自动覆盖
     virtual void add(std::unique_ptr<Node> child) { adopt(std::move(child)); }
+    // 用户内容宿主：多数控件就是自己；ScrollPanel / Section 等复合控件把内容树放在内部容器
+    // 非 virtual 的 clear/detach/replace/raise 经它转发 保持 Node* 调用一致
+    virtual Node* child_container() { return this; }
     const std::vector<std::unique_ptr<Node>>& children() const { return children_; }
 
     Node* parent() const { return parent_; }

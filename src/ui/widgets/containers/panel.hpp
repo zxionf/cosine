@@ -14,7 +14,7 @@ public:
     Panel(float x, float y, float width, float height)
         : Vbox(x, y, width, height)
     {
-        apply_theme_padding(ui_theme().panel_padding);
+        apply_theme_padding(ui_theme().padding);
         apply_theme_spacing(ui_theme().spacing);
     }
 

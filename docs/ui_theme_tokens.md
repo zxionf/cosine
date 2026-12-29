@@ -81,8 +81,8 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 | `row_height` | 26 | 列表行 / 菜单行 / 时间轴行 |
 | `checkbox_size` | 18 | `Checkbox` / `Radio` |
 | `slider_height` | 6 | `Progress` 默认高度（`Slider` 改用 `control_height` 的整块外框） |
-| `scrollbar_width` / `scrollbar_min_thumb` / `scrollbar_margin` | 8 / 20 / 2 | `ScrollView` / `ListView` / `Table` / `TreeView` |
-| `padding` | 8 | 面板 / 按钮 / 输入 / 密集（59 处） |
+| `scrollbar_width` / `scrollbar_min_thumb` / `scrollbar_margin` / `scrollbar_hit_width` | 8 / 20 / 0 / 12 | `ScrollView` / `ListView` / `Table` / `TreeView`；`make_scrollbar_style` 统一收敛（非负、`hit_width >= width`），margin 同时作用于轨道内缩与 Reserve/stable-gutter 让位宽度 `width + margin` |
+| `padding` | 8 | 面板 / 按钮 / 输入 / 密集（59 处）；Panel/ScrollPanel 构造与 set_context 共用，不再有 `panel_padding` 双令牌 |
 | `page_gutter` / `section_gap` / `card_padding` / `control_gap` | 12 / 10 / 10 / 8 | `ui_demo` 页面与卡片布局 |
 | `spacing` | 6 | 容器间距 / 控件内元素间距（50 处） |
 | `inset_shadow_size` | 6 | `Panel` 内阴影 |
@@ -124,6 +124,7 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 | `Theme::scrollbar_track` | 读取 0 | 删（轨道走 `Track`） |
 | `Theme::radius_large` | 读取 0 | 删（无人使用的档位） |
 | `Theme::checkbox_fill` | UI-38 后读取 0（改走 `Accent`） | 删（历史上与 accent 同值） |
+| `Theme::panel_padding` | 2；仅构造期使用且不随密度缩放 | 删（与 `padding` 合并，Panel/ScrollPanel 统一走 `padding`） |
 | `Theme::name` | 仅供显示（About 页） | **保留**，不参与样式解析 |
 
 ### 对比度（UI-39 新增令牌）

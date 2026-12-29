@@ -78,36 +78,20 @@ public:
         return content_ != nullptr ? content_->main_align() : MainAlign::Start;
     }
 
-    // 用户内容进入 content Vbox 与 Node 容器树 API 保持一致
+    // 用户内容进入 content Vbox；Node 树的 clear/detach/replace/raise 经 child_container 转发
     void add(std::unique_ptr<Node> child) override
     {
         if (content_ != nullptr) content_->add(std::move(child));
     }
-
-    void clear_children()
+    Node* child_container() override
     {
-        if (content_ != nullptr) content_->clear_children();
-    }
-
-    std::unique_ptr<Node> detach_child(std::size_t index)
-    {
-        return content_ != nullptr ? content_->detach_child(index) : nullptr;
-    }
-
-    void replace_child(std::size_t index, std::unique_ptr<Node> child)
-    {
-        if (content_ != nullptr) content_->replace_child(index, std::move(child));
-    }
-
-    void raise_child(Node* child)
-    {
-        if (content_ != nullptr) content_->raise_child(child);
+        return content_ != nullptr ? static_cast<Node*>(content_) : this;
     }
 
     void set_context(UIContext* context) override
     {
         Node::set_context(context);
-        if (context) apply_theme_padding(context->theme().panel_padding);
+        if (context) apply_theme_padding(context->theme().padding);
     }
 
     glm::vec2 measure(glm::vec2 constraints) override
@@ -188,7 +172,7 @@ public:
 private:
     void init()
     {
-        apply_theme_padding(ui_theme().panel_padding);
+        apply_theme_padding(ui_theme().padding);
 
         auto box = std::make_unique<Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
         box->set_cross_align(Align::top_left());

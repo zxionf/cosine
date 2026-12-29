@@ -3,14 +3,18 @@
 #include "ui/scroll/scroll_bar.hpp"
 #include "ui/style/theme.hpp"
 
+#include <algorithm>
+
 namespace xel::ui
 {
-// 主题到滚动条几何的唯一映射 避免 ScrollView / ListView 各写一套
+// 主题到滚动条几何的唯一映射：宽度/边距非负 hit_width 不小于视觉宽度
 inline ScrollBarStyle make_scrollbar_style(const Theme& theme)
 {
-    return ScrollBarStyle{.width = theme.scrollbar_width,
-                          .min_thumb = theme.scrollbar_min_thumb,
-                          .margin = theme.scrollbar_margin,
-                          .hit_width = theme.scrollbar_hit_width};
+    const float width = std::max(0.0f, theme.scrollbar_width);
+    return ScrollBarStyle{
+        .width = width,
+        .min_thumb = std::max(0.0f, theme.scrollbar_min_thumb),
+        .margin = std::max(0.0f, theme.scrollbar_margin),
+        .hit_width = std::max(width, std::max(0.0f, theme.scrollbar_hit_width))};
 }
 } // namespace xel::ui

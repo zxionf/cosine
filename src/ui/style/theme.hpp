@@ -133,7 +133,6 @@ struct Theme
     float small_text_size = 12.0f;
     float heading_text_size = 22.0f;
     float padding = 8.0f;
-    float panel_padding = 2.0f;
     float spacing = 6.0f;
     float page_gutter = 12.0f;
     float section_gap = 10.0f;

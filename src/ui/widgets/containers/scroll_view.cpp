@@ -78,8 +78,8 @@ void ScrollView::sync_theme()
 
 void ScrollView::update_metrics(glm::vec2 outer)
 {
-    const auto& t = ui_theme();
-    const float bar = t.scrollbar_width + t.scrollbar_margin;
+    const ScrollBarStyle style = scrollbar_style();
+    const float bar = style.width + style.margin;
 
     viewport_ = outer;
     content_size_ = content_ ? Node::measure_child(*content_, content_constraints(viewport_))
@@ -146,8 +146,8 @@ float ScrollView::reserved_scrollbar_extent(bool vertical) const
                          (placement_ == ScrollbarPlacement::Reserve &&
                           scrollbar_needed(vertical));
     if (!reserve) return 0.0f;
-    const auto& t = ui_theme();
-    return t.scrollbar_width + t.scrollbar_margin;
+    const ScrollBarStyle style = scrollbar_style();
+    return style.width + style.margin;
 }
 
 float ScrollView::max_scroll(bool vertical) const
@@ -172,7 +172,6 @@ ScrollBarStyle ScrollView::scrollbar_style() const
 ScrollBarGeometry ScrollView::scrollbar_geometry(bool vertical) const
 {
     const ScrollState& state = vertical ? scroll_ : scroll_x_;
-    const auto& t = ui_theme();
     return ScrollBarGeometry::resolve(bounds_,
                                       vertical ? viewport_.y : viewport_.x,
                                       vertical ? content_size_.y : content_size_.x,
