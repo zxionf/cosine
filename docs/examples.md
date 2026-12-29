@@ -844,3 +844,41 @@ COSINE_EXIT_AFTER=4 ./build/examples/inject_lab --mode dodge
 `dodge` 和 `quake` 的移动帧率默认 60 可用 `COSINE_INJECT_FPS=15..144` 调整；`jelly` 和 `rainbow` 的窗口属性更新固定在约 20fps 以降低重绘开销。
 
 仅用于本机实验：不要注入安全进程、游戏反作弊或他人的进程。
+
+---
+
+## code_editor — 直角主题代码编辑器
+
+单文件/多页签编辑器：行号、当前行/选区、语法高亮、撤销重做、剪贴板、文件读写、搜索替换、IME preedit/commit。
+
+```bash
+./build/examples/code_editor
+COSINE_EDITOR_SELFTEST=1 ./build/examples/code_editor
+COSINE_EDITOR_AUTOTEST=1 ./build/examples/code_editor
+COSINE_EXPORT_PNG=code_editor.png ./build/examples/code_editor
+```
+
+- 页签栏：`+` / Ctrl+N 新建，点击切换，`x` / Ctrl+W 关闭，Ctrl+Tab 切换
+- 搜索替换：Ctrl+F 查找（Enter 下一个 Shift+Enter 上一个），Ctrl+H 替换（Tab 切换 Find/Replace 字段，Enter 替换当前 Ctrl+Enter 全部替换，Esc 关闭）
+- IME：聚焦后自动开启平台 IME preedit 候选窗，commit 写入当前页签或搜索字段
+- `COSINE_EDITOR_AUTOTEST=1` 在真实窗口事件循环中自动完成点击、按键、IME、搜索替换、多页签验证
+- 自测不创建窗口；所有入口都遵循 `cosine_app` 冒烟规范
+
+---
+
+## markdown_viewer — 直角主题 Markdown 阅读器
+
+解析并渲染 ATX 标题、段落、粗斜体/行内代码/链接/删除线、列表/任务列表、引用、代码块、分割线、GFM 表格、图片，以及基础 HTML 标签。
+
+```bash
+./build/examples/markdown_viewer
+COSINE_MARKDOWN_FILE=docs/todo.md ./build/examples/markdown_viewer
+COSINE_MARKDOWN_SELFTEST=1 ./build/examples/markdown_viewer
+COSINE_MARKDOWN_SCROLL=300 COSINE_EXPORT_PNG=markdown.png ./build/examples/markdown_viewer
+```
+
+- 表格：`|` 表头 + `:---`/`---:`/`:---:` 分隔行，等宽列与网格线渲染
+- 任务列表：`- [ ]` / `- [x]`，绘制方框与选中填充
+- 图片：`![alt](path)` 与 `<img src alt>`，相对路径按 Markdown 文件目录解析并缓存上传纹理，失败显示 alt 占位框；内建 sample 引用的 `assets/fonts/default8.png` 会走资源搜索路径
+- HTML：支持 `b/strong`、`i/em`、`code/kbd/tt`、`s/strike/del`、`a href`、`span`、`br`、`img`、`hr` 与常见实体；未知/块级标签剥离后保留内部文本
+- 自测覆盖解析、HTML/图片、布局响应、表格/任务/图片 op 计数

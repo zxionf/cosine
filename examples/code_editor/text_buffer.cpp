@@ -132,6 +132,71 @@ void TextBuffer::set_cursor(Cursor cursor, bool extend)
     if (!extend) anchor_ = cursor_;
 }
 
+std::size_t TextBuffer::offset_of(Cursor cursor) const
+{
+    const Cursor c = clamp_cursor(cursor);
+    std::size_t offset = 0;
+    for (std::size_t row = 0; row < c.line && row < lines_.size(); ++row) {
+        offset += lines_[row].size() + 1;
+    }
+    return offset + c.col;
+}
+
+Cursor TextBuffer::cursor_of(std::size_t offset) const
+{
+    Cursor c{};
+    while (c.line + 1 < lines_.size() && offset > lines_[c.line].size()) {
+        offset -= lines_[c.line].size() + 1;
+        ++c.line;
+    }
+    c.col = std::min(offset, lines_[c.line].size());
+    while (c.col > 0 && c.col < lines_[c.line].size() &&
+           (static_cast<unsigned char>(lines_[c.line][c.col]) & 0xC0) == 0x80) {
+        --c.col;
+    }
+    return c;
+}
+
+bool TextBuffer::find_next(std::string_view needle, bool backwards)
+{
+    if (needle.empty()) return false;
+    const std::string content = text();
+    std::vector<std::size_t> matches;
+    for (std::size_t pos = content.find(needle); pos != std::string::npos;
+         pos = content.find(needle, pos + 1)) {
+        matches.push_back(pos);
+    }
+    if (matches.empty()) return false;
+    const std::size_t current = has_selection()
+        ? offset_of(backwards ? selection_start() : selection_end())
+        : offset_of(cursor_);
+    std::size_t target = matches.front();
+    bool found = false;
+    if (!backwards) {
+        for (const std::size_t pos : matches) {
+            if (pos >= current) {
+                target = pos;
+                found = true;
+                break;
+            }
+        }
+        if (!found) target = matches.front();
+    } else {
+        for (auto it = matches.rbegin(); it != matches.rend(); ++it) {
+            if (*it < current) {
+                target = *it;
+                found = true;
+                break;
+            }
+        }
+        if (!found) target = matches.back();
+    }
+    cursor_ = cursor_of(target);
+    anchor_ = cursor_;
+    cursor_ = cursor_of(target + needle.size());
+    return true;
+}
+
 void TextBuffer::select_all()
 {
     anchor_ = {0, 0};
@@ -195,6 +260,11 @@ void TextBuffer::insert_text(std::string_view text)
     if (normalized.empty() && !has_selection()) return;
 
     push_undo();
+    insert_text_raw(normalized);
+}
+
+void TextBuffer::insert_text_raw(std::string_view normalized)
+{
     if (has_selection()) {
         erase_range(selection_start(), selection_end());
     }
@@ -230,6 +300,17 @@ void TextBuffer::insert_text(std::string_view text)
         anchor_ = cursor_;
     }
     mark_changed();
+}
+
+bool TextBuffer::replace_selection(std::string_view replacement)
+{
+    if (!has_selection()) return false;
+    push_undo();
+    erase_range(selection_start(), selection_end());
+    const std::string normalized = normalize_newlines(replacement);
+    if (!normalized.empty()) insert_text_raw(normalized);
+    else mark_changed();
+    return true;
 }
 
 void TextBuffer::backspace()

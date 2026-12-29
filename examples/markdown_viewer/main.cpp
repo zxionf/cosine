@@ -1,6 +1,6 @@
 // markdown_viewer：直角主题的极简 Markdown 阅读器
 //
-// 解析：ATX 标题 / 段落 / 粗体斜体 / 行内代码 / 链接 / 删除线 / 列表 / 引用 / 代码块 / 分割线
+// 解析：ATX 标题 / 段落 / 粗体斜体 / 行内代码 / 链接 / 删除线 / 列表 / 任务列表 / 表格 / 图片 / 基础 HTML / 引用 / 代码块 / 分割线
 // 渲染：FontAtlas 度量 + DrawList + ScrollView Overlay 滚动条
 //
 // 环境变量：COSINE_EXIT_AFTER=秒 冒烟；COSINE_EXPORT_PNG=路径 离屏导出
@@ -10,17 +10,24 @@
 #include "markdown_theme.hpp"
 #include "markdown_view.hpp"
 
+#include "platform/asset_path.hpp"
 #include "ui/widgets/containers/scroll_view.hpp"
 #include "xel_application.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+
+#define STB_IMAGE_STATIC
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb_image.h>
 
 namespace
 {
@@ -67,6 +74,8 @@ bool run_self_test()
     bool has_quote = false;
     bool has_list = false;
     bool has_rule = false;
+    bool has_table = false;
+    bool has_task = false;
     for (const md::Block& block : sample.blocks) {
         switch (block.kind) {
             case md::BlockKind::Heading:
@@ -85,8 +94,17 @@ bool run_self_test()
                 break;
             case md::BlockKind::List:
                 if (block.items.size() >= 3) has_list = true;
+                for (const md::ListItem& item : block.items) {
+                    if (item.task && item.checked) has_task = true;
+                }
                 break;
             case md::BlockKind::Rule: has_rule = true; break;
+            case md::BlockKind::Table:
+                if (block.table_rows.size() >= 4 && block.table_align.size() == 3 &&
+                    block.table_align[1] == 1 && block.table_align[2] == 2) {
+                    has_table = true;
+                }
+                break;
         }
     }
     expect(has_h1 && has_h3, "sample headings");
@@ -95,6 +113,8 @@ bool run_self_test()
     expect(has_quote, "sample blockquote");
     expect(has_list, "sample list");
     expect(has_rule, "sample rule");
+    expect(has_table, "sample table");
+    expect(has_task, "sample task list");
 
     const md::Document inline_doc = md::parse_markdown(
         "**bold** *italic* `code` [link](https://example.com) ~~strike~~");
@@ -135,6 +155,31 @@ bool run_self_test()
         expect(nested, "nested quote block");
     }
 
+    // 基础 HTML 与图片解析
+    const md::Document html_doc =
+        md::parse_markdown("<p>a <b>bold</b> <i>it</i> <code>c</code> <a href=\"u\">l</a><br>b</p>\n\n![alt](img.png)");
+    bool html_bold = false;
+    bool html_italic = false;
+    bool html_code = false;
+    bool html_link = false;
+    bool html_break = false;
+    bool html_image = false;
+    for (const md::Block& block : html_doc.blocks) {
+        for (const md::Inline& run : block.inlines) {
+            if (run.flags & md::kInlineBold) html_bold = true;
+            if (run.flags & md::kInlineItalic) html_italic = true;
+            if (run.flags & md::kInlineCode) html_code = true;
+            if ((run.flags & md::kInlineLink) && run.url == "u") html_link = true;
+            if (run.flags & md::kInlineBreak) html_break = true;
+            if ((run.flags & md::kInlineImage) && run.url == "img.png" && run.text == "alt") {
+                html_image = true;
+            }
+        }
+    }
+    expect(html_bold && html_italic && html_code && html_link && html_break,
+           "inline html tags and br");
+    expect(html_image, "markdown and html image inline");
+
     const md::Document escape_doc = md::parse_markdown("\\*literal\\*");
     bool literal_ok = false;
     if (!escape_doc.blocks.empty()) {
@@ -149,6 +194,16 @@ bool run_self_test()
     expect(wide.x == 1120.0f && wide.y > 500.0f, "layout wide size");
     const glm::vec2 narrow = layout_doc.measure({600.0f, 100000.0f});
     expect(narrow.x == 600.0f && narrow.y > wide.y, "layout narrow wraps taller");
+
+    // 图片加载器回调与表格/任务列表布局
+    md::MarkdownDocument table_doc(md::parse_markdown(
+        "| A | B |\n| --- | ---: |\n| 1 | 2 |\n\n- [x] done\n\n![img](x.png)"));
+    table_doc.set_image_loader([](const std::string&) {
+        return md::ImageResource{xel::graphics::make_texture_handle(xel::graphics::kFirstImageSlot, 0),
+                                 64.0f, 32.0f};
+    });
+    const glm::vec2 table_size = table_doc.measure({700.0f, 100000.0f});
+    expect(table_size.y > 40.0f && table_doc.image_op_count() == 1, "table task image layout");
 
     if (ok) std::printf("markdown self-test: ok\n");
     return ok;
@@ -188,9 +243,6 @@ int main(int argc, char** argv)
         }
 
         md::Document document = md::parse_markdown(text);
-        auto doc_view = std::make_unique<md::MarkdownDocument>(std::move(document));
-        auto screen = std::make_unique<md::MarkdownScreen>(std::move(doc_view), file_name);
-        md::MarkdownScreen* screen_ptr = screen.get();
 
         xel::Application::Options options;
         options.width = 1120;
@@ -198,6 +250,47 @@ int main(int argc, char** argv)
         options.title = "markdown_viewer - " + file_name;
         xel::Application app{options};
         app.ui().set_theme(md::markdown_ui_theme());
+
+        const std::filesystem::path base_dir = source_path.empty()
+            ? std::filesystem::current_path()
+            : std::filesystem::path(source_path).parent_path();
+        auto images = std::make_shared<std::unordered_map<std::string, md::ImageResource>>();
+        auto doc_view = std::make_unique<md::MarkdownDocument>(std::move(document));
+        doc_view->set_image_loader([&app, base_dir, images](const std::string& source) {
+            const std::filesystem::path raw(source);
+            std::filesystem::path resolved = raw.is_absolute() ? raw : (base_dir / raw);
+            resolved = resolved.lexically_normal();
+            std::error_code ec;
+            if (!std::filesystem::exists(resolved, ec)) {
+                std::string relative = source;
+                if (relative.rfind("assets/", 0) == 0) relative.erase(0, 7);
+                const auto asset = xel::backend::find_asset(relative);
+                if (asset.found) resolved = asset.path;
+            }
+            const std::string key = resolved.string();
+            if (const auto it = images->find(key); it != images->end()) return it->second;
+            md::ImageResource resource;
+            int width = 0;
+            int height = 0;
+            int channels = 0;
+            stbi_uc* pixels = stbi_load(key.c_str(), &width, &height, &channels, STBI_rgb_alpha);
+            if (pixels != nullptr && width > 0 && height > 0) {
+                const xel::graphics::TextureHandle handle = app.gfx().create_texture(
+                    static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), pixels,
+                    xel::graphics::TextureFormat::Srgb, xel::graphics::TextureWrap::Clamp,
+                    xel::graphics::texture_filter_for(xel::graphics::TextureUsage::Picture));
+                if (xel::graphics::is_valid_texture_handle(handle)) {
+                    resource.texture = handle;
+                    resource.width = static_cast<float>(width);
+                    resource.height = static_cast<float>(height);
+                }
+            }
+            if (pixels != nullptr) stbi_image_free(pixels);
+            (*images)[key] = resource;
+            return resource;
+        });
+        auto screen = std::make_unique<md::MarkdownScreen>(std::move(doc_view), file_name);
+        md::MarkdownScreen* screen_ptr = screen.get();
         app.ui().root().add(std::move(screen));
         app.ui().set_focus(screen_ptr->scroll_view());
 

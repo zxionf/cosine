@@ -40,6 +40,8 @@ struct RectPalette
 struct RectMetrics
 {
     float toolbar_height = 42.0f;
+    float tab_height = 28.0f;
+    float tab_width = 156.0f;
     float status_height = 26.0f;
     float code_font_size = 15.0f;
     float gutter_font_size = 12.0f;

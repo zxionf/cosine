@@ -89,6 +89,10 @@ target_link_libraries(test_platform_services PRIVATE cosine_platform)
 target_compile_definitions(test_platform_services PRIVATE
     COSINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}/src")
 
+add_executable(test_example_conventions test_example_conventions.cpp)
+target_compile_definitions(test_example_conventions PRIVATE
+    COSINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}/src")
+
 # pixel_light_studio 资源 override / 默认路径契约
 add_executable(test_studio_resource_contract
     test_studio_resource_contract.cpp
@@ -609,6 +613,7 @@ set(COSINE_TEST_TARGETS
     test_editor_autosave
     test_studio_resource_contract
     test_platform_services
+    test_example_conventions
     test_interpreter_token
     test_intepreter_tree_structure
     test_intepreter_tree_evaluator
@@ -767,6 +772,7 @@ add_test(NAME editor_document COMMAND test_editor_document)
 add_test(NAME editor_autosave COMMAND test_editor_autosave)
 add_test(NAME studio_resource_contract COMMAND test_studio_resource_contract)
 add_test(NAME platform_services COMMAND test_platform_services)
+add_test(NAME example_conventions COMMAND test_example_conventions)
 add_test(NAME editor_actions COMMAND test_editor_actions)
 add_test(NAME editor_context_menu COMMAND test_editor_context_menu)
 add_test(NAME editor_inspector COMMAND test_editor_inspector)
@@ -780,6 +786,20 @@ add_test(NAME ui_table COMMAND test_ui_table)
 add_test(NAME ui_debug_window COMMAND test_ui_debug_window)
 add_test(NAME ui_tree COMMAND test_ui_tree)
 add_test(NAME text_utf8 COMMAND test_text)
+
+if(TARGET code_editor)
+    add_test(NAME example_code_editor_selftest COMMAND $<TARGET_FILE:code_editor>)
+    set_tests_properties(example_code_editor_selftest PROPERTIES
+        ENVIRONMENT "COSINE_EDITOR_SELFTEST=1")
+    add_test(NAME example_code_editor_window COMMAND $<TARGET_FILE:code_editor>)
+    set_tests_properties(example_code_editor_window PROPERTIES
+        ENVIRONMENT "COSINE_EDITOR_AUTOTEST=1")
+endif()
+if(TARGET markdown_viewer)
+    add_test(NAME example_markdown_selftest COMMAND $<TARGET_FILE:markdown_viewer>)
+    set_tests_properties(example_markdown_selftest PROPERTIES
+        ENVIRONMENT "COSINE_MARKDOWN_SELFTEST=1")
+endif()
 
 foreach(test_target IN LISTS COSINE_TEST_TARGETS)
     cosine_apply_sanitizers(${test_target})

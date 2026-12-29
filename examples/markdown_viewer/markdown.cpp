@@ -31,6 +31,9 @@ A small Markdown renderer for **cosine**, drawn with `FontAtlas` + `DrawList` + 
    - Nested unordered item
    - Another nested item
 
+- [ ] unchecked task
+- [x] checked task
+
 > Markdown rendering demo.
 > Chinese text and English text wrap by measured glyph width.
 >> Nested quote can contain another paragraph.
@@ -58,6 +61,20 @@ fun main() {
 ##### Heading level 5
 
 ###### Heading level 6
+
+## Table
+
+| Feature | Status | Notes |
+| :--- | :---: | ---: |
+| Tables | done | GFM pipe |
+| Tasks | done | `[ ]` / `[x]` |
+| Images | done | relative path |
+
+## HTML
+
+<p>HTML inline: <b>bold</b>, <i>italic</i>, <code>code</code>, <s>strike</s>, <a href="https://example.com">link</a>.<br>Second line after br.</p>
+
+![Cosine fallback atlas](assets/fonts/default8.png)
 
 ### Long paragraph
 
@@ -140,6 +157,86 @@ std::size_t find_closing(std::string_view text, std::size_t from, std::string_vi
     return std::string_view::npos;
 }
 
+std::string lower_copy(std::string_view text)
+{
+    std::string out(text);
+    for (char& c : out) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return out;
+}
+
+std::string html_attr(std::string_view tag, std::string_view name)
+{
+    const std::string lower = lower_copy(tag);
+    std::size_t pos = 0;
+    while ((pos = lower.find(name, pos)) != std::string::npos) {
+        const bool left_ok = pos == 0 || !std::isalnum(static_cast<unsigned char>(lower[pos - 1]));
+        const std::size_t after = pos + name.size();
+        if (!left_ok || after >= lower.size()) {
+            pos = after;
+            continue;
+        }
+        std::size_t i = after;
+        while (i < lower.size() && (lower[i] == ' ' || lower[i] == '\t')) ++i;
+        if (i >= lower.size() || lower[i] != '=') {
+            pos = after;
+            continue;
+        }
+        ++i;
+        while (i < lower.size() && (lower[i] == ' ' || lower[i] == '\t')) ++i;
+        if (i >= tag.size()) return {};
+        if (tag[i] == '"' || tag[i] == '\'') {
+            const char quote = tag[i++];
+            const std::size_t end = tag.find(quote, i);
+            if (end == std::string_view::npos) return {};
+            return std::string(tag.substr(i, end - i));
+        }
+        const std::size_t end = tag.find_first_of(" \t/", i);
+        return std::string(tag.substr(i, end == std::string_view::npos ? tag.size() - i : end - i));
+    }
+    return {};
+}
+
+std::size_t find_html_close(std::string_view text, std::size_t from, std::string_view name)
+{
+    const std::string lower_name = lower_copy(name);
+    std::size_t i = from;
+    while (i < text.size()) {
+        const std::size_t open = text.find('<', i);
+        if (open == std::string_view::npos) return std::string_view::npos;
+        if (open + 2 < text.size() && text[open + 1] == '/') {
+            std::size_t p = open + 2;
+            while (p < text.size() && (text[p] == ' ' || text[p] == '\t')) ++p;
+            const std::size_t end = text.find('>', p);
+            if (end != std::string_view::npos) {
+                if (lower_copy(text.substr(p, end - p)) == lower_name) return open;
+                i = end + 1;
+                continue;
+            }
+        }
+        i = open + 1;
+    }
+    return std::string_view::npos;
+}
+
+bool decode_entity(std::string_view text, std::size_t start, std::string& out,
+                   std::size_t& consumed)
+{
+    const std::size_t semi = text.find(';', start + 1);
+    if (semi == std::string_view::npos || semi - start > 10) return false;
+    const std::string_view name = text.substr(start + 1, semi - start - 1);
+    if (name == "amp") out.push_back('&');
+    else if (name == "lt") out.push_back('<');
+    else if (name == "gt") out.push_back('>');
+    else if (name == "quot") out.push_back('"');
+    else if (name == "apos") out.push_back('\'');
+    else if (name == "nbsp") out += "\xC2\xA0";
+    else return false;
+    consumed = semi + 1 - start;
+    return true;
+}
+
 void parse_inline_span(std::string_view text, std::uint8_t flags, const std::string& url,
                        std::vector<Inline>& out)
 {
@@ -158,6 +255,97 @@ void parse_inline_span(std::string_view text, std::uint8_t flags, const std::str
             buffer.push_back(text[i + 1]);
             i += 2;
             continue;
+        }
+        if (c == '&') {
+            std::string entity;
+            std::size_t consumed = 0;
+            if (decode_entity(text, i, entity, consumed)) {
+                buffer += entity;
+                i += consumed;
+                continue;
+            }
+        }
+        if (c == '<' && i + 1 < text.size() &&
+            (std::isalpha(static_cast<unsigned char>(text[i + 1])) || text[i + 1] == '/' ||
+             text[i + 1] == '!')) {
+            const std::size_t gt = text.find('>', i + 1);
+            if (gt != std::string_view::npos) {
+                std::string tag(text.substr(i + 1, gt - i - 1));
+                bool closing = false;
+                if (!tag.empty() && tag[0] == '/') {
+                    closing = true;
+                    tag.erase(tag.begin());
+                }
+                while (!tag.empty() && (tag.front() == ' ' || tag.front() == '\t')) tag.erase(tag.begin());
+                std::size_t name_end = 0;
+                while (name_end < tag.size() &&
+                       (std::isalnum(static_cast<unsigned char>(tag[name_end])) ||
+                        tag[name_end] == '-' || tag[name_end] == '_')) {
+                    ++name_end;
+                }
+                const std::string name = lower_copy(std::string_view(tag).substr(0, name_end));
+                if (!closing && name == "br") {
+                    flush();
+                    append_inline(out, "\n", static_cast<std::uint8_t>(flags | kInlineBreak));
+                    i = gt + 1;
+                    continue;
+                }
+                if (!closing && name == "img") {
+                    const std::string src = html_attr(tag, "src");
+                    const std::string alt = html_attr(tag, "alt");
+                    if (!src.empty()) {
+                        flush();
+                        Inline image;
+                        image.text = alt;
+                        image.url = src;
+                        image.flags = static_cast<std::uint8_t>(flags | kInlineImage);
+                        out.push_back(std::move(image));
+                    }
+                    i = gt + 1;
+                    continue;
+                }
+                std::uint8_t tag_flag = 0;
+                if (name == "b" || name == "strong") tag_flag = kInlineBold;
+                else if (name == "i" || name == "em") tag_flag = kInlineItalic;
+                else if (name == "code" || name == "kbd" || name == "tt") tag_flag = kInlineCode;
+                else if (name == "s" || name == "strike" || name == "del") tag_flag = kInlineStrike;
+                else if (name == "a") tag_flag = kInlineLink;
+                if (!closing && (tag_flag != 0 || name == "span")) {
+                    const std::size_t close = find_html_close(text, gt + 1, name);
+                    if (close != std::string_view::npos) {
+                        flush();
+                        std::string tag_url = url;
+                        if (name == "a") {
+                            const std::string href = html_attr(tag, "href");
+                            if (!href.empty()) tag_url = href;
+                        }
+                        const std::string_view inner = text.substr(gt + 1, close - gt - 1);
+                        parse_inline_span(inner, static_cast<std::uint8_t>(flags | tag_flag), tag_url, out);
+                        const std::size_t close_gt = text.find('>', close + 1);
+                        i = close_gt == std::string_view::npos ? close + 1 : close_gt + 1;
+                        continue;
+                    }
+                }
+                // 未知/闭合 HTML 标签直接剥离；块级标签如 <p> 保留内部文本
+                i = gt + 1;
+                continue;
+            }
+        }
+        if (c == '!' && i + 1 < text.size() && text[i + 1] == '[') {
+            const std::size_t sep = text.find("](", i + 2);
+            if (sep != std::string_view::npos) {
+                const std::size_t close = text.find(')', sep + 2);
+                if (close != std::string_view::npos) {
+                    flush();
+                    Inline image;
+                    image.text = std::string(text.substr(i + 2, sep - i - 2));
+                    image.url = std::string(text.substr(sep + 2, close - sep - 2));
+                    image.flags = static_cast<std::uint8_t>(flags | kInlineImage);
+                    out.push_back(std::move(image));
+                    i = close + 1;
+                    continue;
+                }
+            }
         }
         if (c == '`') {
             const std::size_t close = text.find('`', i + 1);
@@ -356,9 +544,70 @@ bool is_fence_close(std::string_view line, char marker, std::size_t count)
     return true;
 }
 
+std::vector<std::string> split_table_row(std::string_view line)
+{
+    std::string text = trim_copy(line);
+    if (text.empty()) return {};
+    if (text.front() == '|') text.erase(text.begin());
+    if (!text.empty() && text.back() == '|') text.pop_back();
+    std::vector<std::string> cells;
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        const std::size_t end = text.find('|', start);
+        const std::size_t stop = end == std::string::npos ? text.size() : end;
+        cells.push_back(trim_copy(std::string_view(text).substr(start, stop - start)));
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    return cells;
+}
+
+bool parse_table_separator(std::string_view line, std::vector<int>& aligns)
+{
+    if (line.find('|') == std::string_view::npos) return false;
+    const std::vector<std::string> cells = split_table_row(line);
+    if (cells.empty()) return false;
+    aligns.clear();
+    for (const std::string& raw : cells) {
+        const std::string cell = trim_copy(raw);
+        if (cell.empty()) return false;
+        bool left_colon = false;
+        bool right_colon = false;
+        std::size_t begin = 0;
+        std::size_t end = cell.size();
+        if (cell.front() == ':') {
+            left_colon = true;
+            ++begin;
+        }
+        if (end > begin && cell[end - 1] == ':') {
+            right_colon = true;
+            --end;
+        }
+        if (end <= begin) return false;
+        for (std::size_t i = begin; i < end; ++i) {
+            if (cell[i] != '-') return false;
+        }
+        if (left_colon && right_colon) aligns.push_back(1);
+        else if (right_colon) aligns.push_back(2);
+        else aligns.push_back(0);
+    }
+    return !aligns.empty();
+}
+
+bool is_html_hr(std::string_view line)
+{
+    std::string text = lower_copy(trim_copy(line));
+    std::string compact;
+    for (const char c : text) {
+        if (c != ' ' && c != '\t') compact.push_back(c);
+    }
+    return compact == "<hr>" || compact == "<hr/>";
+}
+
 bool is_block_start(std::string_view line)
 {
     if (is_blank(line)) return true;
+    if (is_html_hr(line)) return true;
     int level = 0;
     std::string_view heading;
     if (parse_heading(line, level, heading)) return true;
@@ -460,12 +709,49 @@ Document parse_lines(const std::vector<std::string>& lines)
             continue;
         }
 
-        if (is_rule(line)) {
+        if (is_rule(line) || is_html_hr(line)) {
             Block block;
             block.kind = BlockKind::Rule;
             document.blocks.push_back(std::move(block));
             ++i;
             continue;
+        }
+
+        // GFM 表格：表头行 + 分隔行，后续行带管道符直到空行/块边界
+        if (line.find('|') != std::string::npos && i + 1 < n) {
+            std::vector<int> aligns;
+            if (parse_table_separator(lines[i + 1], aligns)) {
+                const std::vector<std::string> header = split_table_row(line);
+                if (header.size() == aligns.size()) {
+                    Block table;
+                    table.kind = BlockKind::Table;
+                    table.table_align = aligns;
+                    std::vector<TableCell> header_cells;
+                    for (const std::string& cell : header) {
+                        TableCell parsed;
+                        parsed.inlines = parse_inlines(cell);
+                        header_cells.push_back(std::move(parsed));
+                    }
+                    table.table_rows.push_back(std::move(header_cells));
+                    i += 2;
+                    while (i < n && !is_blank(lines[i]) && lines[i].find('|') != std::string::npos &&
+                           !parse_list_marker(lines[i]).valid) {
+                        std::vector<std::string> cells = split_table_row(lines[i]);
+                        if (cells.empty()) break;
+                        cells.resize(aligns.size());
+                        std::vector<TableCell> row;
+                        for (const std::string& cell : cells) {
+                            TableCell parsed;
+                            parsed.inlines = parse_inlines(cell);
+                            row.push_back(std::move(parsed));
+                        }
+                        table.table_rows.push_back(std::move(row));
+                        ++i;
+                    }
+                    document.blocks.push_back(std::move(table));
+                    continue;
+                }
+            }
         }
 
         ListMarker marker = parse_list_marker(line);
@@ -480,6 +766,12 @@ Document parse_lines(const std::vector<std::string>& lines)
                 item.ordered = current.ordered;
                 item.number = current.number;
                 std::string text = trim_copy(current.content);
+                if (text.size() >= 3 && text[0] == '[' && text[2] == ']' &&
+                    (text[1] == ' ' || text[1] == 'x' || text[1] == 'X')) {
+                    item.task = true;
+                    item.checked = text[1] == 'x' || text[1] == 'X';
+                    text = trim_copy(std::string_view(text).substr(3));
+                }
                 ++i;
                 while (i < n) {
                     if (is_blank(lines[i])) break;

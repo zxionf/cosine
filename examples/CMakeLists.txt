@@ -204,6 +204,7 @@ add_executable(markdown_viewer
 target_link_libraries(markdown_viewer PRIVATE cosine_app)
 target_include_directories(markdown_viewer PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/markdown_viewer
+    ${STB_INCLUDE_DIR}
 )
 if(COSINE_CXX_MODULE_SCAN)
     set_target_properties(markdown_viewer PROPERTIES CXX_SCAN_FOR_MODULES ON)

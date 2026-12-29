@@ -4,7 +4,8 @@
 // 主题规则：所有控件圆角为 0 1px crisp 描边 无阴影无渐变
 //
 // 环境变量：COSINE_EXIT_AFTER=秒 冒烟；COSINE_EXPORT_PNG=路径 离屏导出
-//           COSINE_EDITOR_SELFTEST=1 只跑 TextBuffer/高亮自测 不创建窗口
+//           COSINE_EDITOR_SELFTEST=1 只跑 TextBuffer/高亮/多页签/搜索/IME 自测 不创建窗口
+//           COSINE_EDITOR_AUTOTEST=1 真实窗口键鼠/IME/搜索替换/多页签自动化冒烟
 
 #include "code_view.hpp"
 #include "platform_io.hpp"
@@ -145,6 +146,56 @@ bool run_self_test()
     expect(saved == "Xabc", "save button writes file");
     expect(!editor.buffer().dirty(), "save clears dirty flag");
 
+    // 多页签 / 搜索替换 / IME preedit-commit
+    code_editor::TextBuffer search_buffer("foo bar foo");
+    expect(search_buffer.find_next("foo", false) && search_buffer.selection_text() == "foo",
+           "find_next selects first match");
+    expect(search_buffer.find_next("foo", false) && search_buffer.selection_start().col == 8,
+           "find_next advances to second match");
+    expect(search_buffer.replace_selection("XYZ") && search_buffer.text() == "foo bar XYZ",
+           "replace_selection replaces match");
+
+    code_editor::CodeEditor multi;
+    multi.arrange({{0.0f, 0.0f}, {1120.0f, 760.0f}});
+    multi.set_focused(true);
+    expect(multi.tab_count() == 1, "initial tab count");
+    multi.new_tab();
+    expect(multi.tab_count() == 2, "new_tab adds tab");
+    expect(multi.on_char(U's') && multi.on_char(U'e') && multi.on_char(U'c'),
+           "type in second tab");
+    multi.switch_tab(0);
+    expect(multi.buffer().text().find("class Card") != std::string::npos, "switch back to sample tab");
+    multi.switch_tab(1);
+    expect(multi.buffer().text() == "sec", "second tab keeps its text");
+    multi.close_tab(1);
+    expect(multi.tab_count() == 1, "close_tab removes tab");
+
+    code_editor::CodeEditor edit2;
+    edit2.arrange({{0.0f, 0.0f}, {1120.0f, 760.0f}});
+    edit2.set_focused(true);
+    edit2.buffer().set_text("alpha beta alpha");
+    edit2.buffer().set_cursor({0, 0}, false);
+    edit2.open_search(false);
+    for (const char ch : std::string("alpha")) edit2.on_char(static_cast<unsigned char>(ch));
+    expect(edit2.find_next_match(false) && edit2.buffer().selection_text() == "alpha",
+           "search finds alpha");
+    edit2.open_search(true);
+    expect(edit2.on_key_down(xel::event::KeyCode::Tab, xel::event::Modifier::None),
+           "tab moves to replace field");
+    for (const char ch : std::string("omega")) edit2.on_char(static_cast<unsigned char>(ch));
+    expect(edit2.on_key_down(xel::event::KeyCode::Enter, xel::event::Modifier::None),
+           "replace one key");
+    expect(edit2.buffer().text() == "omega beta alpha", "replace one changes first match");
+    edit2.close_search();
+
+    xel::ui::input::Event preedit = xel::ui::input::Event::ime_preedit("ni");
+    expect(edit2.on_event(preedit) && edit2.preedit() == "ni" && edit2.composing(),
+           "ime preedit event");
+    xel::ui::input::Event commit = xel::ui::input::Event::ime_commit("你");
+    expect(edit2.on_event(commit) && edit2.preedit().empty() &&
+               edit2.buffer().text().find("你") != std::string::npos,
+           "ime commit inserts text");
+
     if (ok) std::printf("code_editor self-test: ok\n");
     return ok;
 }
@@ -193,6 +244,83 @@ int main(int argc, char** argv)
             if (!editor_ptr->load_file(initial_path, &error)) {
                 editor_ptr->set_status(error, true);
             }
+        }
+
+        const char* autotest_env = std::getenv("COSINE_EDITOR_AUTOTEST");
+        if (autotest_env != nullptr && autotest_env[0] != '\0' && autotest_env[0] != '0') {
+            bool validated = false;
+            bool failed = false;
+            std::string failure;
+            auto send_key = [&app](xel::event::KeyCode key,
+                                   xel::event::Modifier mods = xel::event::Modifier::None) {
+                xel::event::InputEvent event;
+                event.type = xel::event::InputEvent::Type::KeyDown;
+                event.key = key;
+                event.mods = mods;
+                app.ui().dispatch(event);
+            };
+            auto send_char = [&app](char32_t cp) {
+                xel::event::InputEvent event;
+                event.type = xel::event::InputEvent::Type::CharInput;
+                event.codepoint = cp;
+                app.ui().dispatch(event);
+            };
+            auto send_mouse = [&app](glm::vec2 pos) {
+                xel::event::InputEvent down;
+                down.type = xel::event::InputEvent::Type::MouseButtonDown;
+                down.mouse_pos = pos;
+                app.ui().dispatch(down);
+                xel::event::InputEvent up = down;
+                up.type = xel::event::InputEvent::Type::MouseButtonUp;
+                app.ui().dispatch(up);
+            };
+            auto send_ime = [&app](xel::event::InputEvent::Type type, std::string text) {
+                xel::event::InputEvent event;
+                event.type = type;
+                event.text = std::move(text);
+                app.ui().dispatch(event);
+            };
+            const int code = app.run([&](float) {
+                const std::uint32_t frame = app.current_frame_index();
+                switch (frame) {
+                    case 1: send_mouse({420.0f, 260.0f}); break;
+                    case 2: send_key(xel::event::KeyCode::A, xel::event::Modifier::Control); break;
+                    case 3: send_char(U'a'); send_char(U'b'); send_char(U'c'); break;
+                    case 4: send_ime(xel::event::InputEvent::Type::ImePreedit, "ni"); break;
+                    case 5: send_ime(xel::event::InputEvent::Type::ImeCommit, "你"); break;
+                    case 6: send_key(xel::event::KeyCode::F, xel::event::Modifier::Control); break;
+                    case 7: send_char(U'a'); send_char(U'b'); send_char(U'c'); break;
+                    case 8: send_key(xel::event::KeyCode::Enter); break;
+                    case 9: send_key(xel::event::KeyCode::Escape); break;
+                    case 10: send_key(xel::event::KeyCode::H, xel::event::Modifier::Control); break;
+                    case 11: send_key(xel::event::KeyCode::Tab); break;
+                    case 12: send_char(U'X'); send_char(U'Y'); send_char(U'Z'); break;
+                    case 13: send_key(xel::event::KeyCode::Enter); break;
+                    case 14: send_key(xel::event::KeyCode::Escape); break;
+                    case 15: send_key(xel::event::KeyCode::N, xel::event::Modifier::Control); break;
+                    case 16: send_char(U's'); send_char(U'e'); send_char(U'c'); break;
+                    case 17: send_key(xel::event::KeyCode::Tab, xel::event::Modifier::Control); break;
+                    default: break;
+                }
+                if (frame == 19) {
+                    validated = true;
+                    if (editor_ptr->tab_count() != 2) {
+                        failed = true;
+                        failure = "tab count";
+                    } else if (editor_ptr->buffer().text() != "XYZ你") {
+                        failed = true;
+                        failure = "buffer text: " + editor_ptr->buffer().text();
+                    }
+                    app.request_quit();
+                }
+            });
+            if (!validated || failed) {
+                std::fprintf(stderr, "code_editor real-window autotest failed: %s\n",
+                             validated ? failure.c_str() : "not validated");
+                return 1;
+            }
+            std::printf("code_editor real-window autotest: ok\n");
+            return code;
         }
 
         if (const char* png = std::getenv("COSINE_EXPORT_PNG")) {

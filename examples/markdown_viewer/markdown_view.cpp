@@ -24,6 +24,9 @@ struct Token
     std::string text;
     std::uint8_t flags = 0;
     bool space = false;
+    bool break_line = false;
+    bool image = false;
+    std::string image_path;
     float width = 0.0f;
 };
 
@@ -81,6 +84,25 @@ void MarkdownDocument::set_document(Document document)
     layout_dirty_ = true;
     ops_.clear();
     mark_layout_dirty();
+}
+
+std::size_t MarkdownDocument::image_op_count() const
+{
+    std::size_t count = 0;
+    for (const Op& op : ops_) {
+        if (op.kind == Op::Kind::Image) ++count;
+    }
+    return count;
+}
+
+ImageResource MarkdownDocument::image_for(const std::string& path) const
+{
+    if (path.empty()) return {};
+    if (const auto it = image_cache_.find(path); it != image_cache_.end()) return it->second;
+    ImageResource result;
+    if (image_loader_) result = image_loader_(path);
+    image_cache_[path] = result;
+    return result;
 }
 
 float MarkdownDocument::text_width(std::string_view text, float size) const
@@ -147,6 +169,22 @@ float MarkdownDocument::layout_inlines(const std::vector<Inline>& inlines, float
 
     for (const Inline& run : inlines) {
         const std::uint8_t flags = static_cast<std::uint8_t>(run.flags | base_flags);
+        if ((run.flags & kInlineBreak) != 0) {
+            Token token;
+            token.flags = flags;
+            token.break_line = true;
+            tokens.push_back(std::move(token));
+            continue;
+        }
+        if ((run.flags & kInlineImage) != 0) {
+            Token token;
+            token.text = run.text;
+            token.image_path = run.url;
+            token.image = true;
+            token.flags = flags;
+            tokens.push_back(std::move(token));
+            continue;
+        }
         std::size_t i = 0;
         while (i < run.text.size()) {
             const std::size_t before = i;
@@ -161,12 +199,20 @@ float MarkdownDocument::layout_inlines(const std::vector<Inline>& inlines, float
                     spaces.append(run.text, i, peek - i);
                     i = peek;
                 }
-                tokens.push_back({std::move(spaces), flags, true, 0.0f});
+                Token token;
+                token.text = std::move(spaces);
+                token.flags = flags;
+                token.space = true;
+                tokens.push_back(std::move(token));
                 continue;
             }
             if (is_cjk(cp)) {
-                const std::string text(glyph);
-                tokens.push_back({text, flags, false, text_width(text, font_size)});
+                const std::string glyph_text(glyph);
+                Token token;
+                token.text = glyph_text;
+                token.flags = flags;
+                token.width = text_width(glyph_text, font_size);
+                tokens.push_back(std::move(token));
                 continue;
             }
             std::string word(glyph);
@@ -183,11 +229,19 @@ float MarkdownDocument::layout_inlines(const std::vector<Inline>& inlines, float
                 while (pos < word.size()) {
                     const std::size_t next_pos = xel::graphics::utf8_next(word, pos);
                     const std::string part = word.substr(pos, next_pos - pos);
-                    tokens.push_back({part, flags, false, text_width(part, font_size)});
+                    Token token;
+                    token.text = part;
+                    token.flags = flags;
+                    token.width = text_width(part, font_size);
+                    tokens.push_back(std::move(token));
                     pos = next_pos;
                 }
             } else {
-                tokens.push_back({std::move(word), flags, false, w});
+                Token token;
+                token.text = std::move(word);
+                token.flags = flags;
+                token.width = w;
+                tokens.push_back(std::move(token));
             }
         }
     }
@@ -273,6 +327,34 @@ float MarkdownDocument::layout_inlines(const std::vector<Inline>& inlines, float
     };
 
     for (const Token& token : tokens) {
+        if (token.break_line) {
+            if (line_has) flush_line();
+            else line_top += line_h;
+            continue;
+        }
+        if (token.image) {
+            if (line_has) flush_line();
+            const ImageResource resource = image_for(token.image_path);
+            const float avail = std::max(8.0f, right_x - cont_x);
+            float w = resource.valid() ? resource.width : 240.0f;
+            float h = resource.valid() ? resource.height : 120.0f;
+            const float scale = std::min({1.0f, avail / std::max(1.0f, w), 240.0f / std::max(1.0f, h)});
+            w *= scale;
+            h *= scale;
+            Op image;
+            image.kind = Op::Kind::Image;
+            image.x = cont_x;
+            image.y = line_top;
+            image.w = w;
+            image.h = h;
+            image.texture = resource.texture;
+            image.text = token.text;
+            ops_.push_back(std::move(image));
+            line_top += h + 10.0f;
+            cur_x = cont_x;
+            line_has = false;
+            continue;
+        }
         if (token.space) {
             if (!line_has) continue;
             if (cur_x + token.width > right_x + 0.01f) {
@@ -310,6 +392,68 @@ void MarkdownDocument::layout_blocks(const std::vector<Block>& blocks, float lef
     for (const Block& block : blocks) {
         layout_block(block, left, width, cursor_y, base_color);
     }
+}
+
+void MarkdownDocument::layout_table(const Block& block, float left, float width, float& cursor_y,
+                                    glm::vec4 base_color)
+{
+    const MarkdownPalette palette = markdown_palette();
+    const MarkdownMetrics metrics = markdown_metrics();
+    const std::size_t cols = std::max(block.table_align.size(),
+                                      block.table_rows.empty() ? 0 : block.table_rows.front().size());
+    if (cols == 0 || block.table_rows.empty()) return;
+    const float col_w = width / static_cast<float>(cols);
+    const float pad = 6.0f;
+    const float font_size = metrics.body_font_size;
+    const float line_h = line_height_for(font_size) + 5.0f;
+    if (!ops_.empty()) cursor_y += 8.0f;
+    for (std::size_t row_index = 0; row_index < block.table_rows.size(); ++row_index) {
+        const auto& cells = block.table_rows[row_index];
+        const std::size_t ops_start = ops_.size();
+        float max_bottom = cursor_y + line_h + pad * 2.0f;
+        for (std::size_t col = 0; col < cols; ++col) {
+            const float cell_x = left + static_cast<float>(col) * col_w;
+            const std::vector<Inline> empty;
+            const std::vector<Inline>& inlines = col < cells.size() ? cells[col].inlines : empty;
+            const float cell_bottom = layout_inlines(
+                inlines, cell_x + pad, cell_x + pad, cell_x + col_w - pad,
+                cursor_y + pad, font_size, line_h,
+                row_index == 0 ? palette.heading : base_color,
+                row_index == 0 ? static_cast<std::uint8_t>(kInlineBold) : 0);
+            max_bottom = std::max(max_bottom, cell_bottom + pad);
+        }
+        const float row_h = std::max(18.0f, max_bottom - cursor_y);
+        if (row_index == 0) {
+            Op bg;
+            bg.kind = Op::Kind::Fill;
+            bg.x = left;
+            bg.y = cursor_y;
+            bg.w = width;
+            bg.h = row_h;
+            bg.color = palette.code_bg;
+            ops_.insert(ops_.begin() + static_cast<std::ptrdiff_t>(ops_start), bg);
+        }
+        for (std::size_t col = 0; col <= cols; ++col) {
+            Op line;
+            line.kind = Op::Kind::Fill;
+            line.x = left + static_cast<float>(col) * col_w;
+            line.y = cursor_y;
+            line.w = 1.0f;
+            line.h = row_h;
+            line.color = palette.border;
+            ops_.push_back(line);
+        }
+        Op bottom;
+        bottom.kind = Op::Kind::Fill;
+        bottom.x = left;
+        bottom.y = cursor_y + row_h - 1.0f;
+        bottom.w = width;
+        bottom.h = 1.0f;
+        bottom.color = palette.border;
+        ops_.push_back(bottom);
+        cursor_y += row_h;
+    }
+    cursor_y += metrics.paragraph_gap;
 }
 
 void MarkdownDocument::layout_block(const Block& block, float left, float width, float& cursor_y,
@@ -419,7 +563,28 @@ void MarkdownDocument::layout_block(const Block& block, float left, float width,
                 const float indent = static_cast<float>(item.indent) * 6.0f;
                 const float marker_x = left + std::min(indent, width * 0.3f);
                 float marker_width = 4.0f;
-                if (item.ordered) {
+                if (item.task) {
+                    marker_width = 14.0f;
+                    const float box = 12.0f;
+                    Op frame;
+                    frame.kind = Op::Kind::Frame;
+                    frame.x = marker_x;
+                    frame.y = cursor_y + (line_h - box) * 0.5f;
+                    frame.w = box;
+                    frame.h = box;
+                    frame.color = palette.accent;
+                    ops_.push_back(frame);
+                    if (item.checked) {
+                        Op check;
+                        check.kind = Op::Kind::Fill;
+                        check.x = frame.x + 2.0f;
+                        check.y = frame.y + 2.0f;
+                        check.w = box - 4.0f;
+                        check.h = box - 4.0f;
+                        check.color = palette.accent;
+                        ops_.push_back(check);
+                    }
+                } else if (item.ordered) {
                     const std::string label = std::to_string(item.number) + ".";
                     marker_width = text_width(label, metrics.body_font_size);
                     Op marker;
@@ -462,6 +627,10 @@ void MarkdownDocument::layout_block(const Block& block, float left, float width,
             rule.color = palette.border;
             ops_.push_back(rule);
             cursor_y += 1.0f + metrics.heading_gap;
+            break;
+        }
+        case BlockKind::Table: {
+            layout_table(block, left, width, cursor_y, base_color);
             break;
         }
     }
@@ -530,6 +699,19 @@ void MarkdownDocument::paint(xel::ui::PaintContext& ctx) const
                 break;
             case Op::Kind::Rule:
                 fill_rect(list, {{x, y}, {op.w, std::max(1.0f, op.h)}}, op.color);
+                break;
+            case Op::Kind::Image:
+                if (xel::graphics::is_valid_texture_handle(op.texture)) {
+                    xel::graphics::draw_sprite(list, op.texture, {x, y, op.w, op.h},
+                                               {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f});
+                } else {
+                    fill_rect(list, {{x, y}, {op.w, op.h}}, markdown_palette().code_bg);
+                    frame_rect(list, {{x, y}, {op.w, op.h}}, markdown_palette().border);
+                    if (atlas != nullptr && !op.text.empty()) {
+                        atlas->append_text(list, x + 8.0f, y + 8.0f, 14.0f, op.text,
+                                           markdown_palette().muted);
+                    }
+                }
                 break;
             case Op::Kind::Text:
                 if (atlas == nullptr || op.text.empty()) break;

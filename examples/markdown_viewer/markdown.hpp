@@ -14,6 +14,8 @@ enum InlineFlag : std::uint8_t
     kInlineCode = 1u << 2,
     kInlineStrike = 1u << 3,
     kInlineLink = 1u << 4,
+    kInlineImage = 1u << 5,
+    kInlineBreak = 1u << 6,
 };
 
 struct Inline
@@ -28,6 +30,13 @@ struct ListItem
     int indent = 0;
     bool ordered = false;
     int number = 0;
+    bool task = false;
+    bool checked = false;
+    std::vector<Inline> inlines;
+};
+
+struct TableCell
+{
     std::vector<Inline> inlines;
 };
 
@@ -39,6 +48,7 @@ enum class BlockKind
     BlockQuote,
     List,
     Rule,
+    Table,
 };
 
 struct Block
@@ -49,6 +59,9 @@ struct Block
     std::string code;
     std::string language;
     std::vector<ListItem> items;
+    // Table：行 -> 列；align 0=left 1=center 2=right
+    std::vector<std::vector<TableCell>> table_rows;
+    std::vector<int> table_align;
     std::vector<Block> children;
 };
 

@@ -145,15 +145,20 @@ export（目标模块）
 #### 5.4 文本与本地化
 - [ ] 文本富内容 / `TextSpan` 评估（真实需求出现时）
 - [ ] `R15` 文本 shaping 前置收敛：BiDi / 复杂字形 / 字体回退
+- [ ] 字体回退链（R15 字体部分）：当前只有单 `FontFace` + 缺字 `?` + 基准字号缩放 + `default8.png` 最终回退
+  - 缺口：无多字体列表 / 按 codepoint 或 run 选字；无 family/weight/italic 回退；无 emoji/彩色字体；无图集淘汰/分页；`default8.png` 仅 256 个 ASCII 位图格且无动态 glyph loader
+  - 缺口：`FontAtlas` 只有一个 `glyph_loader_`，`missing_` 按 `(size, cp)` 永久缓存；找不到 TTF 时直接丢弃 CJK；`COSINE_CJK_FONT_FACE` 只在 `COSINE_CJK_FONT` 存在时生效；无系统字体枚举/字体矩阵（DirectWrite/CoreText/fontconfig）
 - [x] IME preedit 实测与输入法场景
 
 5.4 IME 部分详情：平台事件 `ImePreedit/ImeCommit`，`WindowBackend` 增加 IME 激活与候选区接口（Windows 双后端接 Imm32，GLFW Windows 子类化 WNDPROC，非 Windows no-op）；`UiHost/UIContext` 注入 IME 回调，`EventRouter` 只把 IME 事件送给焦点控件；`TextInput` 支持 preedit 显示/取消、commit 替换选区、焦点/禁用清理及光标区域更新；`InputScript` 支持 IME 事件序列化；新增 `test_ui_ime` 与 `examples/ime_lab`。仅完成 IME 范围，TextSpan 与 R15 其余 shaping 项未动。
 
 #### 5.5 示例与工具收口
-- [ ] 后续实验示例统一遵守不改 `src`、独立构建、冒烟退出规范
-- [ ] `code_editor`：真实窗口键鼠自动化、IME、多页签、搜索替换
-- [ ] `markdown_viewer`：表格、图片、HTML、任务列表
-- [ ] XEL 新语法定稿后收敛正式 BNF 并重写解释器
+- [x] 后续实验示例统一遵守不改 `src`、独立构建、冒烟退出规范
+- [x] `code_editor`：真实窗口键鼠自动化、IME、多页签、搜索替换
+- [x] `markdown_viewer`：表格、图片、HTML、任务列表
+- [ ] XEL 新语法定稿后收敛正式 BNF 并重写解释器（等待新语法最终定稿）
+
+5.5 详情：新增 `test_example_conventions` 锁定示例 CMake target、Application 外壳、独立 Win32 示例隔离与 `COSINE_EXIT_AFTER`；`code_editor` 增加页签栏 / 新建切换关闭页签、Ctrl+F/H 搜索替换 Overlay、`TextBuffer::find_next/replace_selection`、IME preedit/commit、自测扩展与 `COSINE_EDITOR_AUTOTEST=1` 真实窗口键鼠自动化；`markdown_viewer` 增加 GFM 表格、任务列表、Markdown/HTML 图片与基础 HTML 标签解析、图片加载缓存与占位态，并扩展 selftest；新增 CTest `example_code_editor_selftest`、`example_code_editor_window`、`example_markdown_selftest`。XEL 新语法仍未定稿 旧解释器未重写。
 
 #### 5.6 已知契约缺口
 - [ ] 修复 `ScrollPanel::set_context()` 覆盖 `panel_padding`

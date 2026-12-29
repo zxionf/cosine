@@ -39,6 +39,10 @@ public:
     void set_cursor(Cursor cursor, bool extend);
     void select_all();
     void clear_selection();
+    // 查找下一个/上一个匹配并选中（循环）；找不到返回 false
+    bool find_next(std::string_view needle, bool backwards = false);
+    // 用 replacement 一次撤销地替换当前选区
+    bool replace_selection(std::string_view replacement);
 
     void move_left(bool extend, bool by_word = false);
     void move_right(bool extend, bool by_word = false);
@@ -74,6 +78,9 @@ private:
     void push_undo();
     void restore(Snapshot snapshot);
     void erase_range(Cursor a, Cursor b);
+    std::size_t offset_of(Cursor cursor) const;
+    Cursor cursor_of(std::size_t offset) const;
+    void insert_text_raw(std::string_view normalized);
     void mark_changed() { dirty_ = true; }
 
     std::vector<std::string> lines_;
