@@ -274,6 +274,22 @@ COSINE_EXPORT_PNG=font_lab.png ./build/examples/font_lab
 
 ---
 
+## ime_lab — IME preedit / commit 实验台
+
+单行/多行 `TextInput` 的真实输入法测试入口：点击输入框后切换系统输入法，组合串以强调色+下划线绘制并随光标移动候选窗，确认后提交为最终文本。
+
+```bash
+./build/examples/ime_lab
+COSINE_WINDOW_BACKEND=win32 COSINE_EXIT_AFTER=3 ./build/examples/ime_lab
+COSINE_IME_PREEDIT=ni COSINE_EXPORT_PNG=ime.png ./build/examples/ime_lab
+```
+
+- 默认走 GLFW 后端（Windows 下子类化 HWND 接 `WM_IME_*`）；`win32` 后端是原生 WndProc 实现
+- `COSINE_IME_PREEDIT` 仅在 `COSINE_EXPORT_PNG` 路径里注入合成 preedit 用于离屏核对
+- 非 Windows 后端未接平台 IME，可用合成 `ImePreedit/ImeCommit` 事件验证 UI 部分
+
+---
+
 ## cube — 三维旋转立方体
 
 三轴自转 + 透视投影的立方体。**同时提供 GPU 3D 管线与 CPU 参照两条路径**，按键 `G` 切换。

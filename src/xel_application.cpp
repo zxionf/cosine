@@ -151,6 +151,10 @@ void Application::finish_instance(WindowInstance& inst)
     ui.bind_host({
         [window](ui::CursorShape shape) { window->set_cursor(to_window_cursor(shape)); },
         [renderer](float scale) { renderer->set_scale(scale); },
+        [window](bool active) { window->set_ime_active(active); },
+        [window](glm::vec2 pos, glm::vec2 size) {
+            window->set_ime_cursor_area(pos, size);
+        },
     });
 
     const float dpr = window->framebuffer_scale().first;

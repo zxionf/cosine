@@ -80,6 +80,8 @@ bool Node::on_event(input::Event& event)
         case input::Event::Kind::KeyDown:     return on_key_down(event.key, event.mods);
         case input::Event::Kind::KeyUp:       return on_key_up(event.key, event.mods);
         case input::Event::Kind::Char:        return on_char(event.codepoint);
+        case input::Event::Kind::ImePreedit:  return false;
+        case input::Event::Kind::ImeCommit:   return false;
         case input::Event::Kind::FocusGained: on_focus_gained(); return false;
         case input::Event::Kind::FocusLost:   on_focus_lost(); return false;
     }

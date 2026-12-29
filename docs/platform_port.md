@@ -40,7 +40,15 @@ target_link_libraries(my_app PRIVATE cosine_backend)
   - 测试/宿主可通过 `set_system_services()` 注入替身
 - 示例隔离：`native_window` / `window_control` / `inject_lab` / `inject_arcade` / `pixel_lens` 仍为独立 Win32 程序，不包含 `src` 公共头
 
-Win32 后端评估结论：基础窗口、输入/字符/滚轮映射、DPI 缩放、窗口缩放刷新、Vulkan surface 已接通并可通过窗口缩放契约与导出冒烟；`Auto` 仍优先 GLFW，Win32 作为可选项用于后续主后端演进。未对齐项：透明 framebuffer、IME preedit、触控/笔、系统托盘/原生菜单、多显示器高级 DPI 策略，仍留待后续。
+Win32 后端评估结论：基础窗口、输入/字符/滚轮映射、DPI 缩放、窗口缩放刷新、Vulkan surface 已接通并可通过窗口缩放契约与导出冒烟；`Auto` 仍优先 GLFW，Win32 作为可选项用于后续主后端演进。未对齐项：透明 framebuffer、触控/笔、系统托盘/原生菜单、多显示器高级 DPI 策略，仍留待后续。
+
+## IME 平台接口
+
+- `WindowBackend` 提供 `set_ime_active(bool)` 与 `set_ime_cursor_area(pos, size)`；`backend::Window` 负责逻辑 UI 坐标 → 窗口坐标换算
+- 平台事件 `InputEvent::Type::ImePreedit`（UTF-8，空串取消）与 `ImeCommit`（UTF-8 最终提交）
+- Windows：平台库链接 `imm32`；Win32 后端原生 WndProc 处理 `WM_IME_START/COMPOSITION/END` 与 `WM_IME_SETCONTEXT`，GLFW 后端通过 `glfwGetWin32Window` 子类化 WNDPROC 走同一套逻辑；IME 默认关闭 焦点进入 `TextInput` 后启用，失焦/禁用关闭
+- `UiHost::ime` / `UIContext::ime` 注入激活与候选区定位；`EventRouter` 只把 IME 事件送给焦点控件（遵守模态作用域），不会送给 key_capture 浮层
+- 非 Windows 的 GLFW 后端 IME 方法为 no-op；UI 层的 `ImePreedit/ImeCommit` 事件与 TextInput preedit/commit 仍可通过合成事件测试
 
 ## 三个注入点
 

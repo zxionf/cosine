@@ -36,6 +36,8 @@ public:
     void add_key_down(std::uint32_t frame, event::KeyCode key, event::Modifier mods = event::Modifier::None);
     void add_key_up(std::uint32_t frame, event::KeyCode key, event::Modifier mods = event::Modifier::None);
     void add_char(std::uint32_t frame, char32_t codepoint);
+    void add_ime_preedit(std::uint32_t frame, std::string text);
+    void add_ime_commit(std::uint32_t frame, std::string text);
     // 从起点按下 线性移动到终点抬起；steps=0 时每帧一个 move
     void add_drag(std::uint32_t start_frame, std::uint32_t end_frame, glm::vec2 start, glm::vec2 end, int button = 0, std::uint32_t steps = 0);
 

@@ -68,6 +68,8 @@ private:
     void dispatch_mouse_scroll(const event::InputEvent& event);
     void dispatch_key(const event::InputEvent& event);
     void dispatch_char(const event::InputEvent& event);
+    void dispatch_ime(const event::InputEvent& event);
+    Node* ime_target() const;
     void update_resize_cursor(glm::vec2 pos);
     void update_long_press();
     std::vector<Node*> hit_path(glm::vec2 pos) const;

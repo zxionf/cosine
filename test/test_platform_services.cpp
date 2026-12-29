@@ -118,6 +118,9 @@ void test_window_backends()
               "glfw window extent available");
         window.set_window_size(80, 64);
         window.poll();
+        window.set_ime_active(true);
+        window.set_ime_cursor_area({12.0f, 20.0f}, {1.0f, 22.0f});
+        window.set_ime_active(false);
         window.request_quit();
         check(window.quit_requested(), "glfw quit requested");
         window.cancel_quit();
@@ -140,6 +143,9 @@ void test_window_backends()
         check(extent.width > 0 && extent.height > 0, "win32 window extent available");
         window.set_window_size(96, 72);
         window.poll();
+        window.set_ime_active(true);
+        window.set_ime_cursor_area({12.0f, 20.0f}, {1.0f, 22.0f});
+        window.set_ime_active(false);
         window.request_quit();
         check(window.quit_requested(), "win32 quit requested");
         window.cancel_quit();

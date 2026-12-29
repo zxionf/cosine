@@ -6,7 +6,22 @@
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
+#include <imm.h>
+#endif
+
+#include <cmath>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -161,12 +176,18 @@ public:
             throw std::runtime_error("failed to create GLFW window");
         }
         install_callbacks();
+#if defined(_WIN32)
+        install_ime();
+#endif
     }
 
     ~GlfwWindowBackend() override
     {
         for (auto& [shape, cursor] : cursor_cache_) glfwDestroyCursor(cursor);
         cursor_cache_.clear();
+#if defined(_WIN32)
+        destroy_ime();
+#endif
         if (window_ != nullptr) {
             glfwDestroyWindow(window_);
             window_ = nullptr;
@@ -236,6 +257,48 @@ public:
         const int glfw_key = glfw_key_of(key);
         if (glfw_key == GLFW_KEY_UNKNOWN) return false;
         return glfwGetKey(window_, glfw_key) == GLFW_PRESS;
+    }
+
+    void set_ime_active(bool active) override
+    {
+#if defined(_WIN32)
+        if (hwnd_ == nullptr || default_ime_ == nullptr) return;
+        if (active == ime_active_) return;
+        if (active) {
+            ImmAssociateContext(hwnd_, default_ime_);
+        } else {
+            if (HIMC previous = ImmAssociateContext(hwnd_, nullptr)) default_ime_ = previous;
+            ime_composing_ = false;
+        }
+        ime_active_ = active;
+#else
+        (void)active;
+#endif
+    }
+
+    void set_ime_cursor_area(glm::vec2 pos, glm::vec2 size) override
+    {
+#if defined(_WIN32)
+        if (hwnd_ == nullptr) return;
+        const int x = static_cast<int>(std::lround(pos.x));
+        const int y = static_cast<int>(std::lround(pos.y));
+        const int height = std::max(1, static_cast<int>(std::lround(size.y)));
+        HIMC context = ImmGetContext(hwnd_);
+        if (context == nullptr) return;
+        COMPOSITIONFORM composition{};
+        composition.dwStyle = CFS_POINT;
+        composition.ptCurrentPos = POINT{x, y};
+        ImmSetCompositionWindow(context, &composition);
+        CANDIDATEFORM candidate{};
+        candidate.dwIndex = 0;
+        candidate.dwStyle = CFS_CANDIDATEPOS;
+        candidate.ptCurrentPos = POINT{x, y + height};
+        ImmSetCandidateWindow(context, &candidate);
+        ImmReleaseContext(hwnd_, context);
+#else
+        (void)pos;
+        (void)size;
+#endif
     }
 
     void resize(int width, int height) override
@@ -358,9 +421,135 @@ private:
         });
     }
 
+#if defined(_WIN32)
+    static std::string wide_to_utf8(std::wstring_view text)
+    {
+        if (text.empty()) return {};
+        const int length = WideCharToMultiByte(CP_UTF8, 0, text.data(),
+                                               static_cast<int>(text.size()), nullptr, 0,
+                                               nullptr, nullptr);
+        if (length <= 0) return {};
+        std::string out(static_cast<std::size_t>(length), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(),
+                            length, nullptr, nullptr);
+        return out;
+    }
+
+    static std::string read_ime_string(HIMC context, DWORD flag)
+    {
+        if (context == nullptr) return {};
+        const LONG bytes = ImmGetCompositionStringW(context, flag, nullptr, 0);
+        if (bytes <= 0) return {};
+        std::wstring wide(static_cast<std::size_t>(bytes) / sizeof(wchar_t), L'\0');
+        const LONG copied = ImmGetCompositionStringW(context, flag, wide.data(), bytes);
+        if (copied <= 0) return {};
+        wide.resize(static_cast<std::size_t>(copied) / sizeof(wchar_t));
+        return wide_to_utf8(wide);
+    }
+
+    void push_ime_preedit(std::string text)
+    {
+        event::InputEvent event;
+        event.type = event::InputEvent::Type::ImePreedit;
+        event.text = std::move(text);
+        pending_.push_back(std::move(event));
+    }
+
+    void push_ime_commit(std::string text)
+    {
+        event::InputEvent event;
+        event.type = event::InputEvent::Type::ImeCommit;
+        event.text = std::move(text);
+        pending_.push_back(std::move(event));
+    }
+
+    void handle_ime_composition(HWND hwnd, LPARAM lparam)
+    {
+        HIMC context = ImmGetContext(hwnd);
+        if (context == nullptr) return;
+        const bool has_result = (lparam & GCS_RESULTSTR) != 0;
+        const bool has_composition = (lparam & GCS_COMPSTR) != 0;
+        std::string composition;
+        if (has_composition) composition = read_ime_string(context, GCS_COMPSTR);
+        std::string result;
+        if (has_result) result = read_ime_string(context, GCS_RESULTSTR);
+        ImmReleaseContext(hwnd, context);
+        if (has_composition && (!composition.empty() || !has_result)) {
+            push_ime_preedit(std::move(composition));
+        }
+        if (has_result && !result.empty()) {
+            push_ime_commit(std::move(result));
+        }
+    }
+
+    static LRESULT CALLBACK ime_wnd_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+    {
+        auto* self = reinterpret_cast<GlfwWindowBackend*>(
+            GetPropW(hwnd, L"CosineGlfwImeBackend"));
+        if (self == nullptr || self->original_wndproc_ == nullptr) {
+            return DefWindowProcW(hwnd, message, wparam, lparam);
+        }
+        switch (message) {
+            case WM_IME_SETCONTEXT:
+                lparam &= ~ISC_SHOWUICOMPOSITIONWINDOW;
+                return CallWindowProcW(self->original_wndproc_, hwnd, message, wparam, lparam);
+            case WM_IME_STARTCOMPOSITION:
+                self->ime_composing_ = true;
+                return 0;
+            case WM_IME_COMPOSITION:
+                self->handle_ime_composition(hwnd, lparam);
+                return 0;
+            case WM_IME_ENDCOMPOSITION:
+                self->ime_composing_ = false;
+                self->push_ime_preedit({});
+                return 0;
+            case WM_CHAR:
+                if (self->ime_composing_) return 0;
+                break;
+            default:
+                break;
+        }
+        return CallWindowProcW(self->original_wndproc_, hwnd, message, wparam, lparam);
+    }
+
+    void install_ime()
+    {
+        hwnd_ = glfwGetWin32Window(window_);
+        if (hwnd_ == nullptr) return;
+        SetPropW(hwnd_, L"CosineGlfwImeBackend", reinterpret_cast<HANDLE>(this));
+        original_wndproc_ = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(
+            hwnd_, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&GlfwWindowBackend::ime_wnd_proc)));
+        // IME 默认关闭，由焦点文本控件激活
+        default_ime_ = ImmAssociateContext(hwnd_, nullptr);
+    }
+
+    void destroy_ime()
+    {
+        if (hwnd_ == nullptr) return;
+        if (default_ime_ != nullptr) {
+            ImmAssociateContext(hwnd_, default_ime_);
+            default_ime_ = nullptr;
+        }
+        if (original_wndproc_ != nullptr) {
+            SetWindowLongPtrW(hwnd_, GWLP_WNDPROC,
+                              reinterpret_cast<LONG_PTR>(original_wndproc_));
+            original_wndproc_ = nullptr;
+        }
+        RemovePropW(hwnd_, L"CosineGlfwImeBackend");
+        hwnd_ = nullptr;
+    }
+#endif
+
     static int g_sessions_;
 
     GLFWwindow* window_ = nullptr;
+#if defined(_WIN32)
+    HWND hwnd_ = nullptr;
+    WNDPROC original_wndproc_ = nullptr;
+    HIMC default_ime_ = nullptr;
+    bool ime_active_ = false;
+    bool ime_composing_ = false;
+#endif
     WindowCallbacks callbacks_;
     std::unordered_map<int, GLFWcursor*> cursor_cache_;
     std::vector<event::InputEvent> pending_;

@@ -3,6 +3,8 @@
 #include <glm/glm.hpp>
 #include "key_code.hpp"
 
+#include <string>
+
 namespace xel::event
 {
 struct InputEvent
@@ -15,6 +17,8 @@ struct InputEvent
         KeyDown,
         KeyUp,
         CharInput,
+        ImePreedit,
+        ImeCommit,
     };
     Type type = Type::MouseMove;
 
@@ -26,6 +30,8 @@ struct InputEvent
     KeyCode  key = KeyCode::Unknown;
     Modifier mods = Modifier::None;
     char32_t codepoint = 0;
+    // IME preedit/commit 文本 UTF-8；preedit 为空表示取消/结束组合
+    std::string text;
 
     bool handled = false;
     void consume() { handled = true; }

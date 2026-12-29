@@ -12,6 +12,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <imm.h>
 #include <vulkan/vulkan_win32.h>
 
 #include <algorithm>
@@ -25,6 +26,18 @@ namespace xel::platform
 namespace
 {
 constexpr wchar_t kWindowClass[] = L"CosinePlatformWindow";
+
+std::string wide_to_utf8(std::wstring_view text)
+{
+    if (text.empty()) return {};
+    const int length = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
+                                           nullptr, 0, nullptr, nullptr);
+    if (length <= 0) return {};
+    std::string out(static_cast<std::size_t>(length), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), length,
+                        nullptr, nullptr);
+    return out;
+}
 
 std::wstring utf8_to_wide(std::string_view text)
 {
@@ -197,6 +210,8 @@ public:
         }
         dpi_ = window_dpi(hwnd_);
         cursor_ = LoadCursorA(nullptr, IDC_ARROW);
+        // IME 默认关闭，由焦点文本控件激活
+        default_ime_ = ImmAssociateContext(hwnd_, nullptr);
         if (config.visible) {
             ShowWindow(hwnd_, SW_SHOW);
             UpdateWindow(hwnd_);
@@ -206,6 +221,10 @@ public:
     ~Win32WindowBackend() override
     {
         if (hwnd_ != nullptr) {
+            if (default_ime_ != nullptr) {
+                ImmAssociateContext(hwnd_, default_ime_);
+                default_ime_ = nullptr;
+            }
             SetWindowLongPtrW(hwnd_, GWLP_USERDATA, 0);
             DestroyWindow(hwnd_);
             hwnd_ = nullptr;
@@ -318,6 +337,40 @@ public:
         return {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
     }
 
+    void set_ime_active(bool active) override
+    {
+        if (hwnd_ == nullptr || default_ime_ == nullptr) return;
+        if (active == ime_active_) return;
+        if (active) {
+            ImmAssociateContext(hwnd_, default_ime_);
+        } else {
+            if (HIMC previous = ImmAssociateContext(hwnd_, nullptr)) default_ime_ = previous;
+            ime_composing_ = false;
+        }
+        ime_active_ = active;
+    }
+
+    void set_ime_cursor_area(glm::vec2 pos, glm::vec2 size) override
+    {
+        if (hwnd_ == nullptr) return;
+        const double scale = static_cast<double>(dpi_ > 0 ? dpi_ : 96) / 96.0;
+        const int x = static_cast<int>(std::lround(pos.x * scale));
+        const int y = static_cast<int>(std::lround(pos.y * scale));
+        const int height = std::max(1, static_cast<int>(std::lround(size.y * scale)));
+        HIMC context = ImmGetContext(hwnd_);
+        if (context == nullptr) return;
+        COMPOSITIONFORM composition{};
+        composition.dwStyle = CFS_POINT;
+        composition.ptCurrentPos = POINT{x, y};
+        ImmSetCompositionWindow(context, &composition);
+        CANDIDATEFORM candidate{};
+        candidate.dwIndex = 0;
+        candidate.dwStyle = CFS_CANDIDATEPOS;
+        candidate.ptCurrentPos = POINT{x, y + height};
+        ImmSetCandidateWindow(context, &candidate);
+        ImmReleaseContext(hwnd_, context);
+    }
+
     const char* name() const override { return "win32"; }
 
 private:
@@ -389,6 +442,53 @@ private:
         input.key = map_virtual_key(wparam);
         input.mods = modifiers_from_state(0, false);
         pending_.push_back(input);
+    }
+
+    void push_ime_preedit(std::string text)
+    {
+        event::InputEvent input;
+        input.type = event::InputEvent::Type::ImePreedit;
+        input.text = std::move(text);
+        pending_.push_back(std::move(input));
+    }
+
+    void push_ime_commit(std::string text)
+    {
+        event::InputEvent input;
+        input.type = event::InputEvent::Type::ImeCommit;
+        input.text = std::move(text);
+        pending_.push_back(std::move(input));
+    }
+
+    std::string read_ime_string(HIMC context, DWORD flag) const
+    {
+        if (context == nullptr) return {};
+        const LONG bytes = ImmGetCompositionStringW(context, flag, nullptr, 0);
+        if (bytes <= 0) return {};
+        std::wstring wide(static_cast<std::size_t>(bytes) / sizeof(wchar_t), L'\0');
+        const LONG copied = ImmGetCompositionStringW(context, flag, wide.data(), bytes);
+        if (copied <= 0) return {};
+        wide.resize(static_cast<std::size_t>(copied) / sizeof(wchar_t));
+        return wide_to_utf8(wide);
+    }
+
+    void handle_ime_composition(HWND hwnd, LPARAM lparam)
+    {
+        HIMC context = ImmGetContext(hwnd);
+        if (context == nullptr) return;
+        const bool has_result = (lparam & GCS_RESULTSTR) != 0;
+        const bool has_composition = (lparam & GCS_COMPSTR) != 0;
+        std::string composition;
+        if (has_composition) composition = read_ime_string(context, GCS_COMPSTR);
+        std::string result;
+        if (has_result) result = read_ime_string(context, GCS_RESULTSTR);
+        ImmReleaseContext(hwnd, context);
+        if (has_composition && (!composition.empty() || !has_result)) {
+            push_ime_preedit(std::move(composition));
+        }
+        if (has_result && !result.empty()) {
+            push_ime_commit(std::move(result));
+        }
     }
 
     void push_char(WPARAM wparam)
@@ -495,14 +595,30 @@ private:
             case WM_KEYDOWN:
             case WM_SYSKEYDOWN:
                 if ((lparam & (1LL << 30)) != 0) return 0;
+                if (ime_composing_ || wparam == VK_PROCESSKEY) return 0;
                 push_key(true, wparam);
                 return 0;
             case WM_KEYUP:
             case WM_SYSKEYUP:
+                if (ime_composing_ || wparam == VK_PROCESSKEY) return 0;
                 push_key(false, wparam);
                 return 0;
             case WM_CHAR:
+                if (ime_composing_) return 0;
                 push_char(wparam);
+                return 0;
+            case WM_IME_SETCONTEXT:
+                lparam &= ~ISC_SHOWUICOMPOSITIONWINDOW;
+                return DefWindowProcW(hwnd, message, wparam, lparam);
+            case WM_IME_STARTCOMPOSITION:
+                ime_composing_ = true;
+                return 0;
+            case WM_IME_COMPOSITION:
+                handle_ime_composition(hwnd, lparam);
+                return 0;
+            case WM_IME_ENDCOMPOSITION:
+                ime_composing_ = false;
+                push_ime_preedit({});
                 return 0;
             case WM_SETCURSOR:
                 if (LOWORD(lparam) == HTCLIENT && cursor_ != nullptr) {
@@ -519,8 +635,11 @@ private:
     HINSTANCE hinstance_ = nullptr;
     HWND hwnd_ = nullptr;
     HCURSOR cursor_ = nullptr;
+    HIMC default_ime_ = nullptr;
     UINT dpi_ = 96;
     bool quit_ = false;
+    bool ime_active_ = false;
+    bool ime_composing_ = false;
     char32_t high_surrogate_ = 0;
     WindowCallbacks callbacks_;
     std::vector<event::InputEvent> pending_;

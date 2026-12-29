@@ -144,8 +144,10 @@ export（目标模块）
 
 #### 5.4 文本与本地化
 - [ ] 文本富内容 / `TextSpan` 评估（真实需求出现时）
-- [ ] `R15` 文本 shaping 前置收敛：BiDi / 复杂字形 / 字体回退 / IME
-- [ ] IME preedit 实测与输入法场景（真实需求出现时）
+- [ ] `R15` 文本 shaping 前置收敛：BiDi / 复杂字形 / 字体回退
+- [x] IME preedit 实测与输入法场景
+
+5.4 IME 部分详情：平台事件 `ImePreedit/ImeCommit`，`WindowBackend` 增加 IME 激活与候选区接口（Windows 双后端接 Imm32，GLFW Windows 子类化 WNDPROC，非 Windows no-op）；`UiHost/UIContext` 注入 IME 回调，`EventRouter` 只把 IME 事件送给焦点控件；`TextInput` 支持 preedit 显示/取消、commit 替换选区、焦点/禁用清理及光标区域更新；`InputScript` 支持 IME 事件序列化；新增 `test_ui_ime` 与 `examples/ime_lab`。仅完成 IME 范围，TextSpan 与 R15 其余 shaping 项未动。
 
 #### 5.5 示例与工具收口
 - [ ] 后续实验示例统一遵守不改 `src`、独立构建、冒烟退出规范

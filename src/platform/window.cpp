@@ -145,6 +145,19 @@ bool Window::key_down(event::KeyCode key) const
     return backend_->key_down(key);
 }
 
+void Window::set_ime_active(bool active)
+{
+    backend_->set_ime_active(active);
+}
+
+void Window::set_ime_cursor_area(glm::vec2 logical_pos, glm::vec2 logical_size)
+{
+    // 逆 window_to_logical：logical = window * (dpr / ui_scale)
+    const float dpr = scale_.dpr > 0.0f ? scale_.dpr : 1.0f;
+    const float factor = scale_.ui_scale / dpr;
+    backend_->set_ime_cursor_area(logical_pos * factor, logical_size * factor);
+}
+
 void Window::set_cursor(Cursor cursor)
 {
     platform::Cursor platform_cursor = platform::Cursor::Arrow;

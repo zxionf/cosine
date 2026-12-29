@@ -234,7 +234,7 @@ if(COSINE_BUILD_DESKTOP)
     )
     if(WIN32)
         target_sources(cosine_platform PRIVATE platform/window_win32.cpp)
-        target_link_libraries(cosine_platform PRIVATE comdlg32 user32 gdi32 advapi32)
+        target_link_libraries(cosine_platform PRIVATE comdlg32 user32 gdi32 advapi32 imm32)
     endif()
     target_include_directories(cosine_platform PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}

@@ -49,6 +49,7 @@ ctest --test-dir build --output-on-failure
 ./build/examples/pixel_light_studio                # 星露谷风格 2D 物理光照（地图 + 元素测试场）
 ./build/examples/primitive_demo                    # 图元展示台（ui_scale + 网格选框）
 ./build/examples/interaction_demo                  # 帧号输入脚本 + 录制重放 + 音频混流
+./build/examples/ime_lab                           # IME preedit / commit 实测
 ./build/examples/native_window                     # 原生 Win32 窗口 + 亚克力自定义标题栏（Windows）
 (cd build/examples && COSINE_EXIT_AFTER=3 ./ui_demo)  # 冒烟：无 VUID 即通过
 ```
@@ -67,7 +68,7 @@ src/
 ├── cosine/     编辑器产品层
 └── xel_application.*  窗口 + Vulkan + UI 装配
 interpreter/    XEL 解释器
-examples/       ui_demo / graphics_demo / font_lab / cube / grid / city / shading / scene3d / node_editor / noise / normals / lighting / moss / multi_window / pixel_light_studio / primitive_demo / interaction_demo / native_window
+examples/       ui_demo / graphics_demo / font_lab / ime_lab / cube / grid / city / shading / scene3d / node_editor / noise / normals / lighting / moss / multi_window / pixel_light_studio / primitive_demo / interaction_demo / native_window
 test/           CTest 用例
 scripts/        CI、打包、冒烟
 assets/         shader、字体与图集

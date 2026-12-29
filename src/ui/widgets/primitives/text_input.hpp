@@ -7,6 +7,7 @@
 #include "ui/paint/painters.hpp"
 #include "ui/layout/scroll_state.hpp"
 #include "ui/node.hpp"
+#include "ui/system/uicontext.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "core/utf8.hpp"
 
@@ -34,6 +35,7 @@ public:
     void set_text(std::string text, bool notify_change = false)
     {
         text_ = std::move(text);
+        preedit_.clear();
         cursor_ = text_.size();
         anchor_ = cursor_;
         scroll_v_.jump_to(0.0f);
@@ -45,6 +47,16 @@ public:
     }
 
     const std::string& text() const { return text_; }
+    // IME 组合中文本（UTF-8）；空表示未组合
+    const std::string& preedit() const { return preedit_; }
+    bool composing() const { return !preedit_.empty(); }
+    void cancel_preedit()
+    {
+        if (preedit_.empty()) return;
+        preedit_.clear();
+        mark_layout_dirty();
+        update_ime_cursor_area();
+    }
     void set_on_change(std::function<void(const std::string&)> handler) { handler_ = std::move(handler); }
 
     // 多行模式：Enter 换行、Up/Down 跨行、Home/End 行内跳转
@@ -135,6 +147,7 @@ public:
         anchor_ = cursor_;
         input.dragging = true;
         mark_layout_dirty();
+        update_ime_cursor_area();
         return true;
     }
 
@@ -143,6 +156,7 @@ public:
         if (!input.dragging) return false;
         cursor_ = index_from_point(pos);
         mark_layout_dirty();
+        update_ime_cursor_area();
         return true;
     }
 
@@ -150,6 +164,60 @@ public:
     {
         input.dragging = false;
         return true;
+    }
+
+    bool on_event(input::Event& event) override
+    {
+        if (event.kind == input::Event::Kind::ImePreedit) {
+            if (!is_enabled()) return false;
+            if (preedit_ != event.text) {
+                preedit_ = event.text;
+                mark_layout_dirty();
+            }
+            update_ime_cursor_area();
+            event.consume();
+            return true;
+        }
+        if (event.kind == input::Event::Kind::ImeCommit) {
+            if (!is_enabled()) return false;
+            const std::string committed = event.text;
+            preedit_.clear();
+            if (!committed.empty()) {
+                replace_selection(committed);
+            } else {
+                mark_layout_dirty();
+                update_ime_cursor_area();
+            }
+            event.consume();
+            return true;
+        }
+        return Node::on_event(event);
+    }
+
+    void on_focus_gained() override
+    {
+        preedit_.clear();
+        Node::on_focus_gained();
+        sync_ime_active();
+        update_ime_cursor_area();
+    }
+
+    void on_focus_lost() override
+    {
+        preedit_.clear();
+        input.dragging = false;
+        Node::on_focus_lost();
+        mark_layout_dirty();
+        update_ime_cursor_area();
+        sync_ime_active();
+    }
+
+    void set_enabled(bool enabled) override
+    {
+        Node::set_enabled(enabled);
+        if (!enabled) preedit_.clear();
+        sync_ime_active();
+        mark_layout_dirty();
     }
 
     bool on_char(char32_t codepoint) override
@@ -168,6 +236,17 @@ public:
     bool on_key_down(event::KeyCode key, event::Modifier mods) override
     {
         if (!is_enabled()) return false;
+        if (!preedit_.empty() && key == event::KeyCode::Escape) {
+            cancel_preedit();
+            return true;
+        }
+        if (!preedit_.empty() && key == event::KeyCode::Backspace) {
+            const std::size_t previous = graphics::utf8_prev(preedit_, preedit_.size());
+            preedit_.erase(previous);
+            mark_layout_dirty();
+            update_ime_cursor_area();
+            return true;
+        }
 
         const bool shift = event::has_modifier(mods, event::Modifier::Shift);
         const bool ctrl = event::has_modifier(mods, event::Modifier::Control);
@@ -237,7 +316,6 @@ public:
         }
     }
 
-    void on_focus_lost() override { input.dragging = false; Node::on_focus_lost(); }
 
 private:
     float line_height() const
@@ -342,10 +420,12 @@ private:
         const float text_y = bounds_.pos.y + std::max(0.0f, (bounds_.size.y - line_h) * 0.5f);
         const float viewport_w = std::max(0.0f, bounds_.size.x - pad * 2.0f);
         const float cursor_px = prefix_width(cursor_, font_size);
-        const float total_px = text_width(0, text_.size(), font_size);
+        const float preedit_px = preedit_width(font_size);
+        const float total_px = std::max(text_width(0, text_.size(), font_size), cursor_px);
 
+        const float caret_px = cursor_px + preedit_px;
         float scroll = 0.0f;
-        if (cursor_px > viewport_w) scroll = cursor_px - viewport_w + 1.0f;
+        if (caret_px > viewport_w) scroll = caret_px - viewport_w + 1.0f;
         if (cursor_px - scroll < 0.0f) scroll = cursor_px;
         scroll = std::clamp(scroll, 0.0f, std::max(0.0f, total_px - viewport_w));
         scroll_offset_ = scroll;
@@ -359,17 +439,36 @@ private:
                                 std::max(1.0f, x1 - x0), line_h}, t.text_input_selection);
         }
 
+        const bool composing = is_focused() && !preedit_.empty();
         if (atlas) {
-            atlas->append_text(list, bounds_.pos.x + pad - scroll, text_y, font_size,
-                               text_, text_style.text,
-                               {bounds_.pos.x + pad, bounds_.pos.y,
-                                bounds_.pos.x + bounds_.size.x - pad, bounds_.pos.y + bounds_.size.y});
+            const graphics::TextClip clip{bounds_.pos.x + pad, bounds_.pos.y,
+                                           bounds_.pos.x + bounds_.size.x - pad,
+                                           bounds_.pos.y + bounds_.size.y};
+            if (composing) {
+                const std::string prefix = text_.substr(0, cursor_);
+                const std::string suffix = text_.substr(cursor_);
+                const float start_x = bounds_.pos.x + pad - scroll;
+                if (!prefix.empty()) {
+                    atlas->append_text(list, start_x, text_y, font_size, prefix, text_style.text,
+                                       clip);
+                }
+                const float preedit_x = start_x + cursor_px;
+                draw_preedit(list, preedit_x, text_y, font_size, line_h);
+                if (!suffix.empty()) {
+                    atlas->append_text(list, preedit_x + preedit_px, text_y, font_size, suffix,
+                                       text_style.text, clip);
+                }
+            } else {
+                atlas->append_text(list, bounds_.pos.x + pad - scroll, text_y, font_size,
+                                   text_, text_style.text, clip);
+            }
         }
 
         if (is_focused()) {
             // 光标与选区都以行盒为基准 视觉上与文字居中对齐
             const float cursor_y = text_y + (line_h - font_size) * 0.5f;
-            graphics::draw_rect(list, {bounds_.pos.x + pad + cursor_px - scroll, cursor_y, 1.0f, font_size},
+            graphics::draw_rect(list, {bounds_.pos.x + pad + cursor_px + preedit_px - scroll,
+                                       cursor_y, 1.0f, font_size},
                                 t.text_input_cursor);
         }
         (void)line;
@@ -386,8 +485,9 @@ private:
 
         // 水平滚动只影响当前行 长行超出部分被裁掉
         const float viewport_w = std::max(0.0f, bounds_.size.x - pad * 2.0f);
+        const float preedit_px = preedit_width(font_size);
         float hscroll = 0.0f;
-        if (cursor_x > viewport_w) hscroll = cursor_x - viewport_w + 1.0f;
+        if (cursor_x + preedit_px > viewport_w) hscroll = cursor_x + preedit_px - viewport_w + 1.0f;
         hscroll = std::max(0.0f, hscroll);
         scroll_offset_ = hscroll;
 
@@ -414,16 +514,35 @@ private:
                 }
             }
 
-            if (atlas && begin < end) {
-                const std::string slice = text_.substr(begin, end - begin);
-                atlas->append_text(list, bounds_.pos.x + pad - row_scroll, y, font_size,
-                                   slice, text_style.text,
-                                   {bounds_.pos.x, bounds_.pos.y,
-                                    bounds_.pos.x + bounds_.size.x, bounds_.pos.y + bounds_.size.y});
+            const bool composing_row = is_focused() && row == cursor_line && !preedit_.empty();
+            if (atlas) {
+                const graphics::TextClip clip{bounds_.pos.x, bounds_.pos.y,
+                                               bounds_.pos.x + bounds_.size.x,
+                                               bounds_.pos.y + bounds_.size.y};
+                const float start_x = bounds_.pos.x + pad - row_scroll;
+                if (composing_row) {
+                    const std::string prefix = text_.substr(begin, cursor_ - begin);
+                    const std::string suffix = text_.substr(cursor_, end - cursor_);
+                    if (!prefix.empty()) {
+                        atlas->append_text(list, start_x, y, font_size, prefix, text_style.text,
+                                           clip);
+                    }
+                    const float preedit_x = start_x + text_width(begin, cursor_, font_size);
+                    draw_preedit(list, preedit_x, y, font_size, line);
+                    if (!suffix.empty()) {
+                        atlas->append_text(list, preedit_x + preedit_px, y, font_size, suffix,
+                                           text_style.text, clip);
+                    }
+                } else if (begin < end) {
+                    const std::string slice = text_.substr(begin, end - begin);
+                    atlas->append_text(list, start_x, y, font_size, slice, text_style.text, clip);
+                }
             }
 
             if (is_focused() && row == cursor_line) {
-                graphics::draw_rect(list, {bounds_.pos.x + pad + cursor_x - row_scroll, y, 1.0f, line},
+                const float base_x = bounds_.pos.x + pad + cursor_x - row_scroll;
+                draw_preedit(list, base_x, y, font_size, line);
+                graphics::draw_rect(list, {base_x + preedit_px, y, 1.0f, line},
                                     t.text_input_cursor);
             }
         }
@@ -518,7 +637,67 @@ private:
         text_.insert(lo, insert);
         cursor_ = lo + insert.size();
         anchor_ = cursor_;
+        preedit_.clear();
         notify();
+    }
+
+    float preedit_width(float font_size) const
+    {
+        if (preedit_.empty()) return 0.0f;
+        if (auto* atlas = font_atlas()) return atlas->measure(preedit_, font_size).x;
+        return graphics::FontAtlas::estimate_text_width(preedit_, font_size);
+    }
+
+    void draw_preedit(graphics::DrawList& list, float x, float y, float font_size,
+                      float line_h) const
+    {
+        if (preedit_.empty()) return;
+        const auto& t = ui_theme();
+        if (auto* atlas = font_atlas()) {
+            atlas->append_text(list, x, y, font_size, preedit_, t.accent,
+                               {bounds_.pos.x, bounds_.pos.y, bounds_.pos.x + bounds_.size.x,
+                                bounds_.pos.y + bounds_.size.y});
+        }
+        graphics::draw_rect(list, {x, y + line_h - 1.0f, std::max(1.0f, preedit_width(font_size)),
+                                    1.0f}, t.accent);
+    }
+
+    void sync_ime_active()
+    {
+        if (auto* ctx = context()) {
+            if (ctx->ime.set_active) ctx->ime.set_active(is_focused() && is_enabled());
+        }
+    }
+
+    void update_ime_cursor_area()
+    {
+        auto* ctx = context();
+        if (ctx == nullptr || !ctx->ime.set_cursor_area || !is_focused() || !is_enabled()) return;
+        const auto& t = ui_theme();
+        const float font_size = t.text_size;
+        const float line = line_height();
+        const float pad = t.padding;
+        const float preedit_px = preedit_width(font_size);
+        glm::vec2 pos{};
+        if (!multiline_) {
+            const float cursor_x = prefix_width(cursor_, font_size);
+            const float viewport_w = std::max(0.0f, bounds_.size.x - pad * 2.0f);
+            float scroll = scroll_offset_;
+            if (cursor_x + preedit_px - scroll > viewport_w) {
+                scroll = cursor_x + preedit_px - viewport_w + 1.0f;
+            }
+            pos.x = bounds_.pos.x + pad + cursor_x + preedit_px - scroll;
+            pos.y = bounds_.pos.y + std::max(0.0f, (bounds_.size.y - line) * 0.5f);
+        } else {
+            const std::size_t row = line_of(cursor_);
+            const float cursor_x = prefix_width(cursor_, font_size);
+            const float viewport_w = std::max(0.0f, bounds_.size.x - pad * 2.0f);
+            float hscroll = 0.0f;
+            if (cursor_x + preedit_px > viewport_w) hscroll = cursor_x + preedit_px - viewport_w + 1.0f;
+            pos.x = bounds_.pos.x + pad + cursor_x + preedit_px - hscroll;
+            pos.y = bounds_.pos.y + pad + static_cast<float>(row) * line - scroll_v_.offset();
+        }
+        ctx->ime.set_cursor_area(pos, {1.0f, line});
     }
 
     void notify()
@@ -526,9 +705,11 @@ private:
         if (handler_) handler_(text_);
         mark_layout_dirty();
         ensure_cursor_visible(static_cast<float>(line_of(cursor_)), line_height());
+        update_ime_cursor_area();
     }
 
     std::string text_;
+    std::string preedit_;
     size_t cursor_ = 0;
     size_t anchor_ = 0;
     float preferred_width_ = 220.0f;

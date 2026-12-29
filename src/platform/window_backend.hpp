@@ -49,6 +49,9 @@ public:
     virtual void resize(int width, int height) = 0;
     virtual VkSurfaceKHR create_vulkan_surface(VkInstance instance) const = 0;
     virtual std::vector<const char*> instance_extensions() const = 0;
+    // IME：焦点文本控件激活时开启候选/组合 定位候选窗到窗口坐标系区域
+    virtual void set_ime_active(bool active) = 0;
+    virtual void set_ime_cursor_area(glm::vec2 pos, glm::vec2 size) = 0;
     virtual const char* name() const = 0;
 };
 

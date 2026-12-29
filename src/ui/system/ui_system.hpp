@@ -33,6 +33,7 @@ public:
     {
         host_ = std::move(host);
         router_.set_hooks(input::EventRouter::Hooks{.set_cursor = host_.set_cursor});
+        if (auto* ctx = context()) ctx->ime = host_.ime;
     }
 
     // 视图尺寸（framebuffer 物理像素）：由宿主在初始化与 resize 时推入

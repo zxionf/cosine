@@ -36,6 +36,8 @@ public:
     {
         std::function<void(CursorShape)> set_cursor;  // 系统光标（见 ui_host.hpp）
         std::function<void(float)> set_render_scale;  // 渲染缩放 + 字体栅格化比例
+        std::function<void(bool)> set_ime_active;     // 焦点文本控件开启/关闭 IME
+        std::function<void(glm::vec2, glm::vec2)> set_ime_cursor_area; // 候选窗锚点（UI 逻辑坐标）
     };
 
     // 不给 root 时构造 0×0 空画布 尺寸随后由 set_viewport 推入

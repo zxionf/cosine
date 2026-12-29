@@ -14,7 +14,11 @@ void UiRuntime::bind_host(Hooks hooks)
 {
     hooks_ = std::move(hooks);
     // 光标下沉给调度器（它自己只认识 UiHost 回调 不认识窗口）
-    uisys_.bind_host(UiHost{hooks_.set_cursor});
+    UiHost host;
+    host.set_cursor = hooks_.set_cursor;
+    host.ime.set_active = hooks_.set_ime_active;
+    host.ime.set_cursor_area = hooks_.set_ime_cursor_area;
+    uisys_.bind_host(std::move(host));
     // 先注入再补一次：宿主可能在 set_ui_scale 之后才绑定 否则渲染缩放会漏一次
     apply_render_scale();
 }

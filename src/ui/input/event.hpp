@@ -4,6 +4,9 @@
 
 #include <glm/glm.hpp>
 
+#include <string>
+#include <utility>
+
 namespace xel::ui::input
 {
 // 派发中的事件：一个值对象 随冒泡链往下传
@@ -33,6 +36,8 @@ struct Event
         KeyDown,
         KeyUp,
         Char,
+        ImePreedit,
+        ImeCommit,
         FocusGained,
         FocusLost,
     };
@@ -52,6 +57,7 @@ struct Event
     event::KeyCode key = event::KeyCode::Unknown;
     event::Modifier mods = event::Modifier::None;
     char32_t codepoint = 0;
+    std::string text; // IME preedit/commit UTF-8
 
     bool consumed = false;
     void consume() { consumed = true; }
@@ -88,6 +94,20 @@ struct Event
         Event e;
         e.kind = Kind::Char;
         e.codepoint = cp;
+        return e;
+    }
+    static Event ime_preedit(std::string text)
+    {
+        Event e;
+        e.kind = Kind::ImePreedit;
+        e.text = std::move(text);
+        return e;
+    }
+    static Event ime_commit(std::string text)
+    {
+        Event e;
+        e.kind = Kind::ImeCommit;
+        e.text = std::move(text);
         return e;
     }
 };

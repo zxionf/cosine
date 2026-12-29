@@ -203,6 +203,38 @@ std::vector<std::string_view> split_tokens(std::string_view line)
     return tokens;
 }
 
+std::string bytes_to_hex(std::string_view text)
+{
+    static constexpr char kDigits[] = "0123456789abcdef";
+    std::string out;
+    out.reserve(text.size() * 2);
+    for (const unsigned char c : text) {
+        out.push_back(kDigits[c >> 4]);
+        out.push_back(kDigits[c & 0x0F]);
+    }
+    return out;
+}
+
+bool hex_to_bytes(std::string_view text, std::string& out)
+{
+    if ((text.size() & 1u) != 0) return false;
+    auto nibble = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    };
+    out.clear();
+    out.reserve(text.size() / 2);
+    for (std::size_t i = 0; i < text.size(); i += 2) {
+        const int hi = nibble(text[i]);
+        const int lo = nibble(text[i + 1]);
+        if (hi < 0 || lo < 0) return false;
+        out.push_back(static_cast<char>((hi << 4) | lo));
+    }
+    return true;
+}
+
 bool starts_with(std::string_view value, std::string_view prefix)
 {
     return value.size() >= prefix.size() && value.substr(0, prefix.size()) == prefix;
@@ -337,6 +369,18 @@ bool parse_input_tokens(const std::vector<std::string_view>& tokens, ScriptEvent
         }
         return true;
     }
+    if (kind == "ime_preedit" || kind == "ime_commit") {
+        out.event.type = kind == "ime_preedit" ? event::InputEvent::Type::ImePreedit
+                                                : event::InputEvent::Type::ImeCommit;
+        std::string_view hex;
+        if (parse_key_value(mutable_tokens, 2, "hex", hex)) {
+            if (!hex_to_bytes(hex, out.event.text)) {
+                error = "invalid ime text hex";
+                return false;
+            }
+        }
+        return true;
+    }
     error = "unknown event kind: " + std::string(kind);
     return false;
 }
@@ -429,6 +473,22 @@ void InputScript::add_char(std::uint32_t frame, char32_t codepoint)
     add(frame, input);
 }
 
+void InputScript::add_ime_preedit(std::uint32_t frame, std::string text)
+{
+    event::InputEvent input;
+    input.type = event::InputEvent::Type::ImePreedit;
+    input.text = std::move(text);
+    add(frame, input);
+}
+
+void InputScript::add_ime_commit(std::uint32_t frame, std::string text)
+{
+    event::InputEvent input;
+    input.type = event::InputEvent::Type::ImeCommit;
+    input.text = std::move(text);
+    add(frame, input);
+}
+
 void InputScript::add_drag(std::uint32_t start_frame, std::uint32_t end_frame, glm::vec2 start,
                            glm::vec2 end, int button, std::uint32_t steps)
 {
@@ -500,6 +560,12 @@ std::string InputScript::serialize() const
             case event::InputEvent::Type::CharInput:
                 out += std::format("char {} U+{:04X}\n", item.frame,
                                    static_cast<std::uint32_t>(e.codepoint));
+                break;
+            case event::InputEvent::Type::ImePreedit:
+                out += std::format("ime_preedit {} hex={}\n", item.frame, bytes_to_hex(e.text));
+                break;
+            case event::InputEvent::Type::ImeCommit:
+                out += std::format("ime_commit {} hex={}\n", item.frame, bytes_to_hex(e.text));
                 break;
         }
     }

@@ -183,6 +183,18 @@ if(WIN32)
     target_link_libraries(code_editor PRIVATE comdlg32 user32)
 endif()
 
+# ime_lab：TextInput IME preedit/commit 实测入口
+add_executable(ime_lab
+    ime_lab/main.cpp
+)
+target_link_libraries(ime_lab PRIVATE cosine_app)
+target_include_directories(ime_lab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ime_lab)
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(ime_lab PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(ime_lab shaders copy_assets)
+cosine_apply_sanitizers(ime_lab)
+
 # markdown_viewer：直角主题极简 Markdown 阅读器
 add_executable(markdown_viewer
     markdown_viewer/main.cpp

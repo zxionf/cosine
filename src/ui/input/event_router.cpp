@@ -124,6 +124,8 @@ void EventRouter::dispatch(const event::InputEvent& event)
         switch (event.type) {
             case event::InputEvent::Type::KeyDown:
             case event::InputEvent::Type::KeyUp:
+            case event::InputEvent::Type::ImePreedit:
+            case event::InputEvent::Type::ImeCommit:
                 context_->input_mode = InputMode::Keyboard;
                 break;
             case event::InputEvent::Type::MouseMove:
@@ -144,6 +146,8 @@ void EventRouter::dispatch(const event::InputEvent& event)
         case event::InputEvent::Type::KeyDown:
         case event::InputEvent::Type::KeyUp: dispatch_key(event); break;
         case event::InputEvent::Type::CharInput: dispatch_char(event); break;
+        case event::InputEvent::Type::ImePreedit:
+        case event::InputEvent::Type::ImeCommit: dispatch_ime(event); break;
     }
 }
 
@@ -311,6 +315,25 @@ void EventRouter::dispatch_key(const event::InputEvent& event)
 void EventRouter::dispatch_char(const event::InputEvent& event)
 {
     raise(key_target(), Event::character(event.codepoint));
+}
+
+Node* EventRouter::ime_target() const
+{
+    // IME 只送给焦点控件（不抢 key_capture 浮层）；必须仍在最上层模态作用域内
+    Node* focus = focus_.get();
+    if (focus == nullptr || root_ == nullptr || !contains(root_, focus)) return nullptr;
+    Node* scope = root_->modal_top();
+    if (scope != nullptr && !contains(scope, focus)) return nullptr;
+    return focus;
+}
+
+void EventRouter::dispatch_ime(const event::InputEvent& event)
+{
+    if (event.type == event::InputEvent::Type::ImePreedit) {
+        raise(ime_target(), Event::ime_preedit(event.text));
+    } else {
+        raise(ime_target(), Event::ime_commit(event.text));
+    }
 }
 
 } // namespace xel::ui::input

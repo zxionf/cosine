@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/style/theme.hpp"
+#include "ui/system/ui_host.hpp"
 #include "events/key_code.hpp"
 
 #include <cstdint>
@@ -42,6 +43,8 @@ struct UIContext
     // 最近一次输入事件携带的修饰键：控件不能在鼠标回调里拿到 mods
     // 需要 Shift/Ctrl 参与判定时读这里（例如时间轴的追加选择）
     event::Modifier modifiers = event::Modifier::None;
+    // IME 宿主回调（由 UiRuntime 从 UiHost 注入；纯测试可为空）
+    ImeHost ime;
 
 private:
     Theme theme_ = Theme::dark();

@@ -67,9 +67,11 @@ void test_script_dispatch_to_ui()
     script.add_key_down(10, event::KeyCode::Backspace);
     script.add_key_up(11, event::KeyCode::Backspace);
     script.add_char(12, U'C');
+    script.add_ime_preedit(13, "ni");
+    script.add_ime_commit(13, "你");
 
     bool hovered_ok = false;
-    for (std::uint32_t frame = 0; frame <= 12; ++frame) {
+    for (std::uint32_t frame = 0; frame <= 13; ++frame) {
         script.dispatch(frame, [&](const event::InputEvent& input_event) {
             runtime.dispatch(input_event);
         });
@@ -79,7 +81,7 @@ void test_script_dispatch_to_ui()
     check(clicks == 1, "click injected by frame");
     check(slider_value > 5.0f && slider_value < 95.0f, "drag moves slider value");
     check(slider->value() == slider_value, "slider callback updates value");
-    check(input->text() == "AC", "key and char events edit text input");
+    check(input->text() == "AC你", "key, char and ime events edit text input");
     check(runtime.uisys().focused() == input, "click shifts focus to text input");
 }
 
@@ -96,6 +98,8 @@ void test_script_serialization()
     script.add_key_down(6, event::KeyCode::F9, event::Modifier::Super);
     script.add_key_up(7, event::KeyCode::F9, event::Modifier::Super);
     script.add_char(8, U'X');
+    script.add_ime_preedit(9, "ni");
+    script.add_ime_commit(9, "你好");
     script.add_drag(10, 14, {10.0f, 20.0f}, {110.0f, 60.0f}, 0, 4);
     script.sort_stable();
 
@@ -106,6 +110,8 @@ void test_script_serialization()
     check(text.find("key_down 5 key=tab") != std::string::npos, "serialized key name");
     check(text.find("char 8 U+0058") != std::string::npos, "serialized char codepoint");
     check(text.find("mods=shift|ctrl") != std::string::npos, "serialized modifiers");
+    check(text.find("ime_preedit 9 hex=") != std::string::npos, "serialized ime preedit");
+    check(text.find("ime_commit 9 hex=") != std::string::npos, "serialized ime commit");
 
     InputScript parsed;
     std::string error;
@@ -118,6 +124,7 @@ void test_script_serialization()
         if (a.frame != b.frame || a.event.type != b.event.type ||
             a.event.mouse_button != b.event.mouse_button || a.event.key != b.event.key ||
             a.event.mods != b.event.mods || a.event.codepoint != b.event.codepoint ||
+            a.event.text != b.event.text ||
             !near(a.event.mouse_pos.x, b.event.mouse_pos.x) ||
             !near(a.event.mouse_pos.y, b.event.mouse_pos.y) ||
             !near(a.event.scroll_delta_x, b.event.scroll_delta_x) ||
