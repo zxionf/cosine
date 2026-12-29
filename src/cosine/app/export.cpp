@@ -2,6 +2,7 @@
 
 #include "backend/render_backend.hpp"
 #include "graphics/frame_buffer.hpp"
+#include "model/evaluation.hpp"
 #include "platform/png_writer.hpp"
 #include "ui/system/uicontext.hpp"
 #include "ui/style/theme.hpp"
@@ -47,14 +48,16 @@ backend::CaptureOptions capture_options(const model::ProjectSettings& settings,
     return options;
 }
 
-graphics::FrameBuffer render_frame(backend::RenderBackend& gfx, model::Project& project,
+graphics::FrameBuffer render_frame(backend::RenderBackend& gfx, const model::Project& project,
                                    float time)
 {
     ui::UIContext context;
     context.font_atlas = &gfx.font_atlas();
     context.set_theme(ui::Theme::dark());
 
-    ui::SceneView view(&project.scene);
+    // 基础场景不变 在派生副本上求值 渲染与属性面板共用同一套 evaluate_scene
+    scene::Scene evaluated = model::evaluate_scene(project.scene, project.timeline, time);
+    ui::SceneView view(&evaluated);
     view.set_context(&context);
 
     const FrameSize size = frame_size(project.settings);
@@ -66,7 +69,6 @@ graphics::FrameBuffer render_frame(backend::RenderBackend& gfx, model::Project& 
                                 static_cast<float>(size.height) / project.settings.canvas.y);
     view.set_zoom(zoom);
 
-    project.timeline.apply(project.scene, time);
     return gfx.capture_frame(view, capture_options(project.settings, size, time));
 }
 
@@ -83,7 +85,7 @@ struct ScaleGuard
 };
 } // namespace
 
-bool export_png(backend::RenderBackend& gfx, model::Project& project, const std::string& path,
+bool export_png(backend::RenderBackend& gfx, const model::Project& project, const std::string& path,
                 std::string* error)
 {
     if (path.empty()) {
@@ -103,11 +105,10 @@ bool export_png(backend::RenderBackend& gfx, model::Project& project, const std:
         if (error) *error = "write PNG failed: " + path;
         return false;
     }
-    project.timeline.apply(project.scene, time);
     return true;
 }
 
-bool export_sequence(backend::RenderBackend& gfx, model::Project& project,
+bool export_sequence(backend::RenderBackend& gfx, const model::Project& project,
                      const std::string& directory, const std::string& base_name,
                      std::uint32_t* frames, std::string* error)
 {
@@ -125,8 +126,6 @@ bool export_sequence(backend::RenderBackend& gfx, model::Project& project,
                                            std::ceil(duration * static_cast<float>(fps))));
 
     ScaleGuard guard(gfx);
-    const float original_time = project.timeline.time();
-    const FrameSize size = frame_size(project.settings);
     const std::string base = base_name.empty() ? "frame" : base_name;
 
     for (std::uint32_t i = 0; i < count; ++i) {
@@ -134,19 +133,16 @@ bool export_sequence(backend::RenderBackend& gfx, model::Project& project,
         const graphics::FrameBuffer frame = render_frame(gfx, project, time);
         if (!frame.valid()) {
             if (error) *error = "offscreen render failed at frame " + std::to_string(i);
-            project.timeline.apply(project.scene, original_time);
             return false;
         }
 
         const std::filesystem::path path = dir / std::format("{}_{:04}.png", base, i);
         if (!backend::write_png(path.string(), frame)) {
             if (error) *error = "write PNG failed: " + path.string();
-            project.timeline.apply(project.scene, original_time);
             return false;
         }
     }
 
-    project.timeline.apply(project.scene, original_time);
     if (frames) *frames = count;
     return true;
 }

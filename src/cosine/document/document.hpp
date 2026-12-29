@@ -4,8 +4,10 @@
 #include "model/player.hpp"
 #include "model/project.hpp"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,6 +41,50 @@ public:
     const model::Timeline& timeline() const { return project_.timeline; }
     model::Player& player() { return *player_; }
     const model::Player& player() const { return *player_; }
+
+    // 派生显示场景：基础场景 + 时间轴在当前时间的求值结果（不修改 project().scene）
+    const scene::Scene& evaluated_scene() const { return evaluated_scene_; }
+    std::optional<model::PropertyValue> evaluated_property(scene::NodeId node,
+                                                           model::PropertyId property) const;
+    bool property_animated(scene::NodeId node, model::PropertyId property) const;
+    // 重新从基础场景构造派生场景并应用当前时间
+    void refresh_evaluation();
+    // live 预览写：无轨道写基础字段 有轨道写当前时间关键帧；不入栈不通知 dirty
+    void preview_property(scene::NodeId node, model::PropertyId property,
+                          const model::PropertyValue& value, float time);
+
+    // 确定时间驱动：tick/seek 同步派生场景并通知 model hooks（不改 dirty）
+    void tick(float dt);
+    void seek(float time);
+
+    // 编辑事务边界：begin 拍快照 内部允许直接改模型或 push 延迟命令
+    // commit 合并为一条 undo；rollback 恢复快照且不污染撤销栈
+    class Transaction
+    {
+    public:
+        Transaction() = default;
+        Transaction(Transaction&& other) noexcept;
+        Transaction& operator=(Transaction&& other) noexcept;
+        Transaction(const Transaction&) = delete;
+        Transaction& operator=(const Transaction&) = delete;
+        ~Transaction();
+
+        bool active() const;
+        explicit operator bool() const { return active(); }
+        // command 为空时按快照差异生成一条整项目命令
+        bool commit(std::unique_ptr<model::Command> command = {});
+        void rollback();
+
+    private:
+        friend class Document;
+        Transaction(Document* document, std::uint64_t id) : document_(document), id_(id) {}
+        void release() { document_ = nullptr; id_ = 0; }
+
+        Document* document_ = nullptr;
+        std::uint64_t id_ = 0;
+    };
+    Transaction begin_transaction(std::string name);
+    bool in_transaction() const { return transaction_ != nullptr; }
 
     // 撤销：命令统一从这里入栈 保证 dirty 与通知一致
     bool push(std::unique_ptr<model::Command> command);
@@ -86,11 +132,19 @@ public:
     void on_selection_changed(Hook hook) { selection_hooks_.push_back(std::move(hook)); }
 
 private:
+    struct TransactionState;
+    bool commit_transaction(std::uint64_t id, std::unique_ptr<model::Command> command);
+    void rollback_transaction(std::uint64_t id);
     void notify(const std::vector<Hook>& hooks);
     bool subtree_contains(scene::NodeId node, scene::NodeId target) const;
+    bool validate_selection();
 
     model::Project project_;
+    // 渲染/属性面板读派生场景；基础场景保持作者原始值
+    scene::Scene evaluated_scene_;
     std::unique_ptr<model::Player> player_;
+    std::unique_ptr<TransactionState> transaction_;
+    std::uint64_t next_transaction_id_ = 1;
     model::CommandStack stack_{256};
     std::string path_;
 

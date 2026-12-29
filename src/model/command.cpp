@@ -15,22 +15,24 @@ void CommandStack::push(std::unique_ptr<Command> command, Project& project)
     while (undo_.size() > limit_) undo_.erase(undo_.begin());
 }
 
-bool CommandStack::undo(Project& project)
+bool CommandStack::undo(Project& project, bool* structure_changed)
 {
     if (undo_.empty()) return false;
     std::unique_ptr<Command> command = std::move(undo_.back());
     undo_.pop_back();
     command->revert(project);
+    if (structure_changed != nullptr) *structure_changed = command->changes_structure();
     redo_.push_back(std::move(command));
     return true;
 }
 
-bool CommandStack::redo(Project& project)
+bool CommandStack::redo(Project& project, bool* structure_changed)
 {
     if (redo_.empty()) return false;
     std::unique_ptr<Command> command = std::move(redo_.back());
     redo_.pop_back();
     command->apply(project);
+    if (structure_changed != nullptr) *structure_changed = command->changes_structure();
     undo_.push_back(std::move(command));
     return true;
 }
@@ -332,6 +334,35 @@ void SetTimelineOptionsCommand::revert(Project& project)
     timeline.set_duration(before_.duration);
     timeline.set_fps(before_.fps);
     timeline.set_loop(before_.loop);
+}
+
+void SetKeyValueCommand::apply(Project& project)
+{
+    if (!captured_) {
+        Track* existing = project.timeline.find_track(node_, property_);
+        had_track_ = existing != nullptr;
+        if (existing != nullptr) {
+            if (const Keyframe* key = existing->find_key(after_.time)) before_ = *key;
+        }
+        captured_ = true;
+    }
+    Track& track = project.timeline.ensure_track(node_, property_);
+    track.set_key(after_);
+}
+
+void SetKeyValueCommand::revert(Project& project)
+{
+    if (!captured_) return;
+    Track* track = project.timeline.find_track(node_, property_);
+    if (track == nullptr) return;
+    if (before_.has_value()) {
+        track->set_key(*before_);
+        return;
+    }
+    track->remove_key(after_.time);
+    if (track->keys().empty() && !had_track_) {
+        project.timeline.remove_track(node_, property_);
+    }
 }
 
 void CompoundCommand::apply(Project& project)

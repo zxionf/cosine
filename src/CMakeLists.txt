@@ -87,6 +87,7 @@ add_library(cosine_model STATIC
     model/player.cpp
     model/serialize.cpp
     model/resources.cpp
+    model/evaluation.cpp
     model/command.cpp
 )
 target_include_directories(cosine_model PUBLIC

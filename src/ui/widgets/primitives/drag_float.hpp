@@ -112,6 +112,7 @@ public:
         input.dragging = true;
         drag_start_x_ = pos.x;
         drag_start_value_ = value_;
+        drag_touched_ = false;
         if (drag_begin_) drag_begin_();
         return true;
     }
@@ -121,6 +122,7 @@ public:
         if (!input.dragging) return false;
         const float per_pixel = step_per_pixel();
         set_value(drag_start_value_ + (pos.x - drag_start_x_) * per_pixel);
+        if (std::fabs(value_ - drag_start_value_) > 1.0e-6f) drag_touched_ = true;
         notify();
         return true;
     }
@@ -130,7 +132,8 @@ public:
         const bool was_dragging = input.dragging;
         const bool changed = std::fabs(value_ - drag_start_value_) > 1.0e-6f;
         input.dragging = false;
-        if (was_dragging && changed && drag_end_) drag_end_();
+        if (was_dragging && (changed || drag_touched_) && drag_end_) drag_end_();
+        drag_touched_ = false;
         return was_dragging;
     }
 
@@ -163,7 +166,8 @@ public:
         const bool was_dragging = input.dragging;
         const bool changed = std::fabs(value_ - drag_start_value_) > 1.0e-6f;
         input.dragging = false;
-        if (was_dragging && changed && drag_end_) drag_end_();
+        if (was_dragging && (changed || drag_touched_) && drag_end_) drag_end_();
+        drag_touched_ = false;
         Node::on_focus_lost();
     }
 
@@ -199,6 +203,7 @@ private:
     int precision_ = 1;
     float drag_start_x_ = 0.0f;
     float drag_start_value_ = 0.0f;
+    bool drag_touched_ = false;
     std::function<void(float)> handler_;
     std::function<void(float, float)> commit_;
     std::function<void()> drag_begin_;

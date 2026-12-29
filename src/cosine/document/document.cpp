@@ -1,13 +1,44 @@
 #include "document.hpp"
 
 #include "model/easing.hpp"
+#include "model/evaluation.hpp"
 #include "model/property.hpp"
 
 #include <algorithm>
 #include <filesystem>
+#include <utility>
 
 namespace xel::editor
 {
+struct Document::TransactionState
+{
+    std::uint64_t id = 0;
+    std::string name;
+    model::Project snapshot;
+    scene::NodeId selected_before = scene::kInvalidNode;
+    bool dirty_before = false;
+    std::vector<std::unique_ptr<model::Command>> pending;
+};
+
+namespace
+{
+namespace prop = model::prop;
+
+bool scene_structure_equal(const scene::Scene& a, const scene::Scene& b)
+{
+    if (a.root() != b.root() || a.size() != b.size()) return false;
+    for (const auto& [id, node] : a.nodes()) {
+        const scene::Node* other = b.find(id);
+        if (other == nullptr) return false;
+        if (node.name != other->name || node.parent != other->parent || node.type != other->type
+            || node.children != other->children) {
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
 namespace
 {
 namespace prop = model::prop;
@@ -51,32 +82,237 @@ Document::Document()
     demo_card_ = build_demo(project_);
     selected_ = demo_card_;
     project_.selected_node = selected_;
-    player_ = std::make_unique<model::Player>(project_.scene, project_.timeline);
+    evaluated_scene_ = project_.scene;
+    player_ = std::make_unique<model::Player>(evaluated_scene_, project_.timeline);
     player_->play();
+    refresh_evaluation();
 }
 
 Document::~Document() = default;
 
+Document::Transaction::Transaction(Transaction&& other) noexcept
+: document_(other.document_), id_(other.id_)
+{
+    other.release();
+}
+
+Document::Transaction& Document::Transaction::operator=(Transaction&& other) noexcept
+{
+    if (this != &other) {
+        rollback();
+        document_ = other.document_;
+        id_ = other.id_;
+        other.release();
+    }
+    return *this;
+}
+
+Document::Transaction::~Transaction()
+{
+    rollback();
+}
+
+bool Document::Transaction::active() const
+{
+    return document_ != nullptr && document_->in_transaction();
+}
+
+bool Document::Transaction::commit(std::unique_ptr<model::Command> command)
+{
+    if (!active()) return false;
+    Document* document = document_;
+    const std::uint64_t id = id_;
+    release();
+    return document->commit_transaction(id, std::move(command));
+}
+
+void Document::Transaction::rollback()
+{
+    if (!active()) return;
+    Document* document = document_;
+    const std::uint64_t id = id_;
+    release();
+    document->rollback_transaction(id);
+}
+
+Document::Transaction Document::begin_transaction(std::string name)
+{
+    if (transaction_ != nullptr) return {};
+    auto state = std::make_unique<TransactionState>();
+    state->id = next_transaction_id_++;
+    state->name = std::move(name);
+    state->snapshot = project_;
+    state->selected_before = selected_;
+    state->dirty_before = dirty_;
+    const std::uint64_t id = state->id;
+    transaction_ = std::move(state);
+    return Transaction(this, id);
+}
+
+bool Document::commit_transaction(std::uint64_t id, std::unique_ptr<model::Command> command)
+{
+    if (transaction_ == nullptr || transaction_->id != id) return false;
+    std::unique_ptr<TransactionState> state = std::move(transaction_);
+
+    if (command != nullptr) state->pending.push_back(std::move(command));
+    std::unique_ptr<model::Command> combined;
+    if (state->pending.empty()) {
+        const bool structural = !scene_structure_equal(state->snapshot.scene, project_.scene);
+        combined = std::make_unique<model::ProjectSnapshotCommand>(
+            state->name, std::move(state->snapshot), project_, structural);
+    } else if (state->pending.size() == 1) {
+        combined = std::move(state->pending.front());
+    } else {
+        combined = std::make_unique<model::CompoundCommand>(std::move(state->pending));
+    }
+
+    const bool structural = combined->changes_structure();
+    stack_.push(std::move(combined), project_);
+    refresh_evaluation();
+    dirty_ = true;
+    const bool selection_changed = validate_selection();
+    project_.selected_node = selected_;
+    if (structural) notify(structure_hooks_);
+    notify(model_hooks_);
+    if (selection_changed) notify(selection_hooks_);
+    return true;
+}
+
+void Document::rollback_transaction(std::uint64_t id)
+{
+    if (transaction_ == nullptr || transaction_->id != id) return;
+    std::unique_ptr<TransactionState> state = std::move(transaction_);
+    const bool structural = !scene_structure_equal(state->snapshot.scene, project_.scene);
+    const scene::NodeId previous_selected = selected_;
+    project_ = std::move(state->snapshot);
+    selected_ = state->selected_before;
+    if (selected_ != scene::kInvalidNode && project_.scene.find(selected_) == nullptr) {
+        selected_ = scene::kInvalidNode;
+    }
+    project_.selected_node = selected_;
+    dirty_ = state->dirty_before;
+    refresh_evaluation();
+    if (structural) notify(structure_hooks_);
+    notify(model_hooks_);
+    if (selected_ != previous_selected) notify(selection_hooks_);
+}
+
 bool Document::push(std::unique_ptr<model::Command> command)
 {
     if (command == nullptr) return false;
+    if (transaction_ != nullptr) {
+        // 事务内的命令先应用并记入待提交列表 通知与撤销栈延迟到 commit
+        command->apply(project_);
+        transaction_->pending.push_back(std::move(command));
+        refresh_evaluation();
+        return true;
+    }
+    const bool structural = command->changes_structure();
     stack_.push(std::move(command), project_);
-    touch();
+    refresh_evaluation();
+    dirty_ = true;
+    const bool selection_changed = validate_selection();
+    project_.selected_node = selected_;
+    if (structural) notify(structure_hooks_);
+    notify(model_hooks_);
+    if (selection_changed) notify(selection_hooks_);
     return true;
 }
 
 bool Document::undo()
 {
-    if (!stack_.undo(project_)) return false;
-    touch();
+    if (transaction_ != nullptr) rollback_transaction(transaction_->id);
+    bool structural = false;
+    if (!stack_.undo(project_, &structural)) return false;
+    refresh_evaluation();
+    dirty_ = true;
+    const bool selection_changed = validate_selection();
+    project_.selected_node = selected_;
+    if (structural) notify(structure_hooks_);
+    notify(model_hooks_);
+    if (selection_changed) notify(selection_hooks_);
     return true;
 }
 
 bool Document::redo()
 {
-    if (!stack_.redo(project_)) return false;
-    touch();
+    if (transaction_ != nullptr) rollback_transaction(transaction_->id);
+    bool structural = false;
+    if (!stack_.redo(project_, &structural)) return false;
+    refresh_evaluation();
+    dirty_ = true;
+    const bool selection_changed = validate_selection();
+    project_.selected_node = selected_;
+    if (structural) notify(structure_hooks_);
+    notify(model_hooks_);
+    if (selection_changed) notify(selection_hooks_);
     return true;
+}
+
+void Document::refresh_evaluation()
+{
+    evaluated_scene_ = project_.scene;
+    if (player_ != nullptr) {
+        project_.timeline.apply(evaluated_scene_, player_->time());
+    }
+}
+
+std::optional<model::PropertyValue> Document::evaluated_property(
+    scene::NodeId node, model::PropertyId property) const
+{
+    return evaluated_scene_.get_property(node, property);
+}
+
+bool Document::property_animated(scene::NodeId node, model::PropertyId property) const
+{
+    return model::property_animated(project_.timeline, node, property);
+}
+
+void Document::preview_property(scene::NodeId node, model::PropertyId property,
+                                const model::PropertyValue& value, float time)
+{
+    if (project_.scene.find(node) == nullptr) return;
+    if (property_animated(node, property)) {
+        model::Track* track = project_.timeline.find_track(node, property);
+        model::Keyframe key;
+        key.time = time;
+        key.value = value;
+        if (track != nullptr) {
+            if (const model::Keyframe* existing = track->find_key(time)) {
+                key.easing = existing->easing;
+                key.custom = existing->custom;
+            }
+        }
+        if (track == nullptr) track = &project_.timeline.ensure_track(node, property);
+        track->set_key(std::move(key));
+    } else {
+        project_.scene.set_property(node, property, value);
+    }
+    refresh_evaluation();
+}
+
+void Document::tick(float dt)
+{
+    if (player_ == nullptr) return;
+    const float before = player_->time();
+    player_->tick(dt);
+    if (player_->time() != before) notify(model_hooks_);
+}
+
+void Document::seek(float time)
+{
+    if (player_ == nullptr) return;
+    player_->seek(time);
+    notify(model_hooks_);
+}
+
+bool Document::validate_selection()
+{
+    if (selected_ != scene::kInvalidNode && project_.scene.find(selected_) == nullptr) {
+        selected_ = scene::kInvalidNode;
+        return true;
+    }
+    return false;
 }
 
 void Document::select(scene::NodeId id)
@@ -120,6 +356,7 @@ void Document::set_canvas_size(glm::vec2 size)
 
 void Document::reset()
 {
+    if (transaction_ != nullptr) rollback_transaction(transaction_->id);
     project_ = model::Project{};
     stack_.clear();
     path_.clear();
@@ -127,11 +364,13 @@ void Document::reset()
     selected_ = scene::kInvalidNode;
     demo_card_ = scene::kInvalidNode;
     dirty_ = false;
+    evaluated_scene_ = project_.scene;
     if (player_ == nullptr) {
-        player_ = std::make_unique<model::Player>(project_.scene, project_.timeline);
+        player_ = std::make_unique<model::Player>(evaluated_scene_, project_.timeline);
     }
     player_->seek(0.0f);
     player_->play();
+    refresh_evaluation();
     notify(structure_hooks_);
     notify(model_hooks_);
     notify(selection_hooks_);
@@ -139,6 +378,7 @@ void Document::reset()
 
 void Document::adopt(model::Project project, std::string path)
 {
+    if (transaction_ != nullptr) rollback_transaction(transaction_->id);
     project_ = std::move(project);
     stack_.clear();
     path_ = std::move(path);
@@ -149,10 +389,12 @@ void Document::adopt(model::Project project, std::string path)
     selected_ = project_.selected_node;
     demo_card_ = scene::kInvalidNode;
     dirty_ = false;
+    evaluated_scene_ = project_.scene;
     if (player_ == nullptr) {
-        player_ = std::make_unique<model::Player>(project_.scene, project_.timeline);
+        player_ = std::make_unique<model::Player>(evaluated_scene_, project_.timeline);
     }
     player_->seek(0.0f);
+    refresh_evaluation();
     notify(structure_hooks_);
     notify(model_hooks_);
     notify(selection_hooks_);

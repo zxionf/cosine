@@ -1,5 +1,8 @@
 #include "property.hpp"
 
+#include <cmath>
+#include <type_traits>
+
 namespace xel::model
 {
 PropertyRegistry::PropertyRegistry()
@@ -59,5 +62,31 @@ const char* to_string(PropertyKind kind)
         case PropertyKind::UInt: return "uint";
     }
     return "unknown";
+}
+
+bool property_values_equal(const PropertyValue& a, const PropertyValue& b, float epsilon)
+{
+    auto near = [epsilon](float x, float y) {
+        return std::fabs(x - y) <= epsilon;
+    };
+    return std::visit(
+        [&](const auto& x) -> bool {
+            using T = std::decay_t<decltype(x)>;
+            const auto* y = std::get_if<T>(&b);
+            if (y == nullptr) return false;
+            if constexpr (std::is_same_v<T, float>) {
+                return near(x, *y);
+            } else if constexpr (std::is_same_v<T, glm::vec2>) {
+                return near(x.x, y->x) && near(x.y, y->y);
+            } else if constexpr (std::is_same_v<T, glm::vec3>) {
+                return near(x.x, y->x) && near(x.y, y->y) && near(x.z, y->z);
+            } else if constexpr (std::is_same_v<T, glm::vec4>) {
+                return near(x.x, y->x) && near(x.y, y->y) && near(x.z, y->z)
+                    && near(x.w, y->w);
+            } else {
+                return x == *y;
+            }
+        },
+        a);
 }
 } // namespace xel::model

@@ -30,6 +30,7 @@ using xel::model::SetNodeColorCommand;
 using xel::model::SetNodeFieldCommand;
 using xel::model::SetNodeImageCommand;
 using xel::model::SetPropertyCommand;
+using xel::model::SetPropertyValueCommand;
 using xel::model::SetTimelineOptionsCommand;
 using xel::model::TimelineOptions;
 using xel::model::Track;
@@ -306,6 +307,62 @@ void test_key_commands()
     assert(restored->keys()[0].easing == Easing::EaseIn);
 }
 
+void command_changes_structure_check(Project& p, ns::NodeId node);
+
+// 属性面板自动打帧的底层命令：插入/删除/还原关键帧 不污染轨道存在性
+void test_set_key_value_command()
+{
+    Project p;
+    const auto node = p.scene.create(ns::NodeType::Shape, "s");
+
+    CommandStack stack;
+    Keyframe key{1.0f, glm::vec2{10.0f, 20.0f}, Easing::EaseOut};
+    stack.push(std::make_unique<xel::model::SetKeyValueCommand>(node, prop::Position, key), p);
+    const Track* track = p.timeline.find_track(node, prop::Position);
+    assert(track != nullptr && track->keys().size() == 1);
+    assert(std::fabs(std::get<glm::vec2>(track->sample(1.0f)).x - 10.0f) < kEps);
+
+    assert(stack.undo(p));
+    assert(p.timeline.find_track(node, prop::Position) == nullptr);
+    assert(stack.redo(p));
+    track = p.timeline.find_track(node, prop::Position);
+    assert(track != nullptr && track->find_key(1.0f) != nullptr);
+
+    // 覆盖已有关键帧后撤销恢复原值/缓动
+    const std::optional<Keyframe> before = *track->find_key(1.0f);
+    Keyframe after{1.0f, glm::vec2{99.0f, 88.0f}, Easing::EaseIn};
+    CommandStack overwrite;
+    overwrite.push(std::make_unique<xel::model::SetKeyValueCommand>(
+                       node, prop::Position, before, true, after),
+                   p);
+    track = p.timeline.find_track(node, prop::Position);
+    assert(std::fabs(std::get<glm::vec2>(track->find_key(1.0f)->value).x - 99.0f) < kEps);
+    assert(track->find_key(1.0f)->easing == Easing::EaseIn);
+    assert(overwrite.undo(p));
+    track = p.timeline.find_track(node, prop::Position);
+    assert(std::fabs(std::get<glm::vec2>(track->find_key(1.0f)->value).x - 10.0f) < kEps);
+    assert(track->find_key(1.0f)->easing == Easing::EaseOut);
+
+    // 结构标记：增删/重命名 structural 属性修改不触发
+    command_changes_structure_check(p, node);
+}
+
+void command_changes_structure_check(Project& p, ns::NodeId node)
+{
+    SetPropertyValueCommand prop_cmd(node, prop::Position, glm::vec2{0.0f, 0.0f},
+                                    glm::vec2{1.0f, 0.0f});
+    assert(!prop_cmd.changes_structure());
+    RenameNodeCommand rename_cmd(node, "new");
+    assert(rename_cmd.changes_structure());
+    AddNodeCommand add_cmd(ns::Node{1, ns::kInvalidNode, ns::NodeType::Group, "g"});
+    assert(add_cmd.changes_structure());
+    RemoveNodeCommand remove_cmd(node);
+    assert(remove_cmd.changes_structure());
+    CompoundCommand compound({});
+    assert(!compound.changes_structure());
+    (void)p;
+}
+
 void test_push_clears_redo()
 {
     Project p;
@@ -394,6 +451,7 @@ int main()
     test_set_node_image();
     test_timeline_options();
     test_key_commands();
+    test_set_key_value_command();
     test_push_clears_redo();
     test_limit_drops_oldest();
     test_empty_stack();

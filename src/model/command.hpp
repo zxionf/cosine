@@ -25,6 +25,8 @@ public:
     virtual const char* name() const = 0;
     virtual void apply(Project& project) = 0;
     virtual void revert(Project& project) = 0;
+    // 是否改变场景树结构（增删节点 / 重命名） 决定 notification 分流
+    virtual bool changes_structure() const { return false; }
 };
 
 // 撤销/重做栈 push 会清空 redo 分支；超过上限时丢弃最旧的 undo
@@ -34,8 +36,8 @@ public:
     explicit CommandStack(std::size_t limit = 256);
 
     void push(std::unique_ptr<Command> command, Project& project);
-    bool undo(Project& project);
-    bool redo(Project& project);
+    bool undo(Project& project, bool* structure_changed = nullptr);
+    bool redo(Project& project, bool* structure_changed = nullptr);
 
     bool can_undo() const { return !undo_.empty(); }
     bool can_redo() const { return !redo_.empty(); }
@@ -132,6 +134,7 @@ public:
     explicit AddNodeCommand(scene::Node node) : node_(std::move(node)) {}
 
     const char* name() const override { return "add node"; }
+    bool changes_structure() const override { return true; }
     void apply(Project& project) override;
     void revert(Project& project) override;
 
@@ -148,6 +151,7 @@ public:
     explicit RemoveNodeCommand(scene::NodeId node) : node_(node) {}
 
     const char* name() const override { return "remove node"; }
+    bool changes_structure() const override { return true; }
     void apply(Project& project) override;
     void revert(Project& project) override;
 
@@ -267,6 +271,7 @@ public:
     {}
 
     const char* name() const override { return "rename node"; }
+    bool changes_structure() const override { return true; }
     void apply(Project& project) override;
     void revert(Project& project) override;
 
@@ -407,6 +412,56 @@ private:
 
 // 把多个命令当成一个整体：apply 正序、revert 逆序
 // 多选拖动多关键帧时用它 撤销一次就全部回滚
+// 在指定时间写入/覆盖关键帧（属性面板对已动画属性自动打帧）
+// 显式 before 用于「已就地改过轨道、只需补记一条命令」的场景
+class SetKeyValueCommand final : public Command
+{
+public:
+    SetKeyValueCommand(scene::NodeId node, PropertyId property, Keyframe after)
+        : node_(node), property_(property), after_(std::move(after))
+    {}
+
+    SetKeyValueCommand(scene::NodeId node, PropertyId property, std::optional<Keyframe> before,
+                       bool had_track, Keyframe after)
+        : node_(node), property_(property), before_(std::move(before)), had_track_(had_track),
+          after_(std::move(after)), captured_(true)
+    {}
+
+    const char* name() const override { return "set keyframe value"; }
+    void apply(Project& project) override;
+    void revert(Project& project) override;
+
+private:
+    scene::NodeId node_;
+    PropertyId property_ = kInvalidProperty;
+    std::optional<Keyframe> before_;
+    bool had_track_ = false;
+    Keyframe after_;
+    bool captured_ = false;
+};
+
+// 整项目快照命令：事务内直接改模型、没有显式增量命令时的兜底
+class ProjectSnapshotCommand final : public Command
+{
+public:
+    ProjectSnapshotCommand(std::string name, Project before, Project after,
+                           bool structure_changed = false)
+        : name_(std::move(name)), before_(std::move(before)), after_(std::move(after)),
+          structure_changed_(structure_changed)
+    {}
+
+    const char* name() const override { return name_.c_str(); }
+    bool changes_structure() const override { return structure_changed_; }
+    void apply(Project& project) override { project = after_; }
+    void revert(Project& project) override { project = before_; }
+
+private:
+    std::string name_;
+    Project before_;
+    Project after_;
+    bool structure_changed_ = false;
+};
+
 class CompoundCommand final : public Command
 {
 public:
@@ -415,6 +470,13 @@ public:
     {}
 
     const char* name() const override { return "compound"; }
+    bool changes_structure() const override
+    {
+        for (const auto& child : children_) {
+            if (child != nullptr && child->changes_structure()) return true;
+        }
+        return false;
+    }
     void apply(Project& project) override;
     void revert(Project& project) override;
     std::size_t size() const { return children_.size(); }

@@ -64,6 +64,10 @@ struct Node
     bool has_children() const { return !children.empty(); }
 };
 
+// 节点属性读写：无场景句柄的求值/面板代码复用同一套字段分发
+std::optional<model::PropertyValue> read_property(const Node& node, model::PropertyId prop);
+bool write_property(Node& node, model::PropertyId prop, const model::PropertyValue& value);
+
 class Scene
 {
 public:

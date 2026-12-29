@@ -95,9 +95,18 @@ public:
     void set_on_seek(std::function<void(float)> handler) { on_seek_ = std::move(handler); }
     void set_on_key_moved(std::function<void()> handler) { on_key_moved_ = std::move(handler); }
     void set_on_changed(std::function<void()> handler) { on_changed_ = std::move(handler); }
+    // 拖动关键帧事务边界：开始抓取前/结束提交/无位移取消
+    void set_on_move_begin(std::function<void()> handler)
+    {
+        move_begin_ = std::move(handler);
+    }
     void set_on_move_end(std::function<void(const std::vector<KeyMove>&)> handler)
     {
         move_end_ = std::move(handler);
+    }
+    void set_on_move_cancel(std::function<void()> handler)
+    {
+        move_cancel_ = std::move(handler);
     }
     // 单条删除（兼容旧调用）：右键/Delete 时逐条上报
     void set_on_remove_key(std::function<void(int, float)> handler)
@@ -235,7 +244,9 @@ private:
     std::function<void(float)> on_seek_;
     std::function<void()> on_key_moved_;
     std::function<void()> on_changed_;
+    std::function<void()> move_begin_;
     std::function<void(const std::vector<KeyMove>&)> move_end_;
+    std::function<void()> move_cancel_;
     std::function<void(int, float)> remove_key_;
     std::function<void(const std::vector<KeyRef>&)> remove_keys_;
     std::function<void(int, float)> add_key_;

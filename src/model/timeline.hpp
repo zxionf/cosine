@@ -36,6 +36,8 @@ public:
     // 按时间精确查找（供编辑命令改插值等字段）；找不到返回 nullptr
     Keyframe* find_key(float time);
     const Keyframe* find_key(float time) const;
+    // 同时间覆盖 否则有序插入；返回是否覆盖了已有帧
+    bool set_key(Keyframe key);
     const std::vector<Keyframe>& keys() const { return keys_; }
 
     // 两端外推取端点；单帧轨道恒定

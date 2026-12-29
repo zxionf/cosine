@@ -19,7 +19,7 @@ constexpr float kToolbarHeight = 30.0f;
 PreviewPanel::PreviewPanel(Document& document, std::function<void(float)> on_seek)
     : document_(&document)
 {
-    auto scene = std::make_unique<ui::SceneView>(&document.scene());
+    auto scene = std::make_unique<ui::SceneView>(&document.evaluated_scene());
     scene_ = scene.get();
     scene_->set_min_size({200.0f, 150.0f});
     scene_->set_canvas_size(document.canvas_size());

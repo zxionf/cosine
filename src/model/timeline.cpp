@@ -69,6 +69,18 @@ const Keyframe* Track::find_key(float time) const
     return nullptr;
 }
 
+bool Track::set_key(Keyframe key)
+{
+    const auto it = std::find_if(keys_.begin(), keys_.end(),
+                                 [&](const Keyframe& existing) { return existing.time == key.time; });
+    if (it != keys_.end()) {
+        *it = std::move(key);
+        return true;
+    }
+    add_key(std::move(key));
+    return false;
+}
+
 PropertyValue Track::sample(float time) const
 {
     if (keys_.empty()) return PropertyValue{0.0f};
@@ -170,6 +182,7 @@ const Track* Timeline::find_track(scene::NodeId node, PropertyId prop) const
 void Timeline::apply(scene::Scene& scene, float time) const
 {
     for (const auto& track : tracks_) {
+        if (track.keys().empty()) continue;
         scene.set_property(track.node(), track.property(), track.sample(time));
     }
 }

@@ -102,9 +102,9 @@ float rect_scale_step(float scale)
 }
 } // namespace
 
-SceneView::SceneView(scene::Scene* scene) : scene_(scene) {}
+SceneView::SceneView(const scene::Scene* scene) : scene_(scene) {}
 
-void SceneView::set_scene(scene::Scene* scene)
+void SceneView::set_scene(const scene::Scene* scene)
 {
     scene_ = scene;
     mark_layout_dirty();

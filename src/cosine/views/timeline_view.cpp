@@ -510,6 +510,7 @@ bool TimelineView::on_mouse_down(glm::vec2 pos, int button)
         primary_origin_ = hit.time;
         drag_start_time_ = time_at_x(pos.x);
         capture_drag_origins();
+        if (move_begin_) move_begin_();
         return true;
     }
 
@@ -579,14 +580,18 @@ bool TimelineView::on_mouse_up(glm::vec2, int)
         collect_box_selection();
     }
 
-    if (input.dragging && move_end_) {
+    if (input.dragging) {
         std::vector<KeyMove> moves;
         for (const DragOrigin& entry : drag_origins_) {
             if (std::fabs(entry.current - entry.origin) > 1.0e-4f) {
                 moves.push_back(KeyMove{entry.track, entry.origin, entry.current});
             }
         }
-        if (!moves.empty()) move_end_(moves);
+        if (!moves.empty() && move_end_) {
+            move_end_(moves);
+        } else if (moves.empty() && move_cancel_) {
+            move_cancel_();
+        }
     }
 
     input.dragging = false;

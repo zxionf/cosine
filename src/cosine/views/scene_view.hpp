@@ -18,10 +18,10 @@ namespace xel::ui
 class SceneView : public Node
 {
 public:
-    explicit SceneView(scene::Scene* scene = nullptr);
+    explicit SceneView(const scene::Scene* scene = nullptr);
 
-    void set_scene(scene::Scene* scene);
-    scene::Scene* scene() const { return scene_; }
+    void set_scene(const scene::Scene* scene);
+    const scene::Scene* scene() const { return scene_; }
 
     void set_canvas_size(glm::vec2 size);
     glm::vec2 canvas_size() const { return canvas_; }
@@ -91,7 +91,7 @@ private:
     scene::NodeId hit_node(scene::NodeId id, const World& parent, glm::vec2 scene_pos) const;
     void draw_node(graphics::DrawList& list, scene::NodeId id, const World& parent) const;
 
-    scene::Scene* scene_ = nullptr;
+    const scene::Scene* scene_ = nullptr;
     glm::vec2 canvas_{1280.0f, 720.0f};
     glm::vec4 background_{0.06f, 0.07f, 0.08f, 1.0f};
     glm::vec4 letterbox_{0.0f, 0.0f, 0.0f, 0.0f};

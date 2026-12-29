@@ -350,6 +350,38 @@ void test_shift_click_toggles_selection()
     assert(view.selection_count() == 2);
 }
 
+// 拖动关键帧事务边界：按下开始 / 松手提交 / 未移动取消
+void test_move_transaction_callbacks()
+{
+    Timeline timeline;
+    timeline.set_duration(5.0f);
+    auto& track = timeline.add_track(1, prop::Position);
+    track.add_key({1.0f, glm::vec2{0.0f, 0.0f}, Easing::Linear});
+
+    TimelineView view(&timeline);
+    view.set_group_by_node(false);
+    view.set_pixels_per_second(100.0f);
+    view.arrange({{0.0f, 0.0f}, {800.0f, 300.0f}});
+
+    int begins = 0;
+    int ends = 0;
+    int cancels = 0;
+    view.set_on_move_begin([&] { ++begins; });
+    view.set_on_move_end([&](const std::vector<xel::ui::KeyMove>&) { ++ends; });
+    view.set_on_move_cancel([&] { ++cancels; });
+
+    // 点击关键帧但不移动：取消事务 不产生提交
+    assert(view.on_mouse_down({268.0f, 52.0f}, 0));
+    assert(view.on_mouse_up({268.0f, 52.0f}, 0));
+    assert(begins == 1 && ends == 0 && cancels == 1);
+
+    // 真正拖动：提交一次
+    assert(view.on_mouse_down({268.0f, 52.0f}, 0));
+    assert(view.on_mouse_move({368.0f, 52.0f}));
+    assert(view.on_mouse_up({368.0f, 52.0f}, 0));
+    assert(begins == 2 && ends == 1 && cancels == 1);
+}
+
 void test_edit_then_round_trip()
 {
     Project project;
@@ -444,6 +476,7 @@ int main()
     test_double_click_cycles_easing();
     test_drag_snaps_to_second();
     test_box_select_and_move();
+    test_move_transaction_callbacks();
     test_edit_then_round_trip();
     test_grouped_rows_and_collapse();
     test_double_click_adds_key();

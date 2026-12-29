@@ -5,6 +5,7 @@
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
 
+#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -61,16 +62,15 @@ void TimelinePanel::build_toolbar()
     duration->set_suffix(" s");
     duration->set_value(document_->timeline().duration());
     duration->set_on_change([this](float value) {
+        if (!options_edit_active_) {
+            if (std::fabs(value - document_->timeline().duration()) <= 1.0e-6f) return;
+            begin_options_edit();
+        }
         document_->timeline().set_duration(value);
         if (on_edited_) on_edited_();
     });
-    duration->set_on_drag_begin([this] { options_before_ = current_options(); });
-    duration->set_on_drag_end([this] { push_options(options_before_); });
-    duration->set_on_commit([this](float before, float) {
-        model::TimelineOptions options = current_options();
-        options.duration = before;
-        push_options(options);
-    });
+    duration->set_on_drag_end([this] { commit_options_edit(); });
+    duration->set_on_commit([this](float, float) { commit_options_edit(); });
     duration_ = duration.get();
     bar->add(std::move(duration));
 
@@ -80,16 +80,15 @@ void TimelinePanel::build_toolbar()
     fps->set_suffix(" fps");
     fps->set_value(document_->timeline().fps());
     fps->set_on_change([this](float value) {
+        if (!options_edit_active_) {
+            if (std::fabs(value - document_->timeline().fps()) <= 1.0e-6f) return;
+            begin_options_edit();
+        }
         document_->timeline().set_fps(value);
         if (on_edited_) on_edited_();
     });
-    fps->set_on_drag_begin([this] { options_before_ = current_options(); });
-    fps->set_on_drag_end([this] { push_options(options_before_); });
-    fps->set_on_commit([this](float before, float) {
-        model::TimelineOptions options = current_options();
-        options.fps = before;
-        push_options(options);
-    });
+    fps->set_on_drag_end([this] { commit_options_edit(); });
+    fps->set_on_commit([this](float, float) { commit_options_edit(); });
     fps_ = fps.get();
     bar->add(std::move(fps));
 
@@ -127,7 +126,15 @@ void TimelinePanel::bind(Document& document)
         if (status_) status_("timeline edited");
     });
 
+    view_->set_on_move_begin([this] {
+        move_transaction_ = document_->begin_transaction("move keyframes");
+    });
+    view_->set_on_move_cancel([this] {
+        if (move_transaction_.active()) move_transaction_.rollback();
+        if (status_) status_("keyframe move canceled");
+    });
     view_->set_on_move_end([this](const std::vector<ui::KeyMove>& moves) {
+        Document::Transaction transaction = std::move(move_transaction_);
         const auto& tracks = document_->timeline().tracks();
         std::vector<std::unique_ptr<model::Command>> children;
         for (const ui::KeyMove& move : moves) {
@@ -136,9 +143,15 @@ void TimelinePanel::bind(Document& document)
             children.push_back(std::make_unique<model::MoveKeyCommand>(
                 entry.node(), entry.property(), move.from, move.to));
         }
-        if (children.empty()) return;
-        if (children.size() == 1) document_->push(std::move(children.front()));
-        else document_->push(std::make_unique<model::CompoundCommand>(std::move(children)));
+        if (children.empty()) {
+            if (transaction.active()) transaction.rollback();
+            return;
+        }
+        std::unique_ptr<model::Command> command = children.size() == 1
+            ? std::move(children.front())
+            : std::make_unique<model::CompoundCommand>(std::move(children));
+        if (transaction.active()) transaction.commit(std::move(command));
+        else document_->push(std::move(command));
         if (status_) status_("keyframe moved");
     });
 
@@ -178,9 +191,46 @@ void TimelinePanel::bind(Document& document)
 
 void TimelinePanel::sync_options()
 {
-    if (duration_ != nullptr) duration_->set_value(document_->timeline().duration());
-    if (fps_ != nullptr) fps_->set_value(document_->timeline().fps());
+    if (!options_edit_active_) {
+        if (duration_ != nullptr) duration_->set_value(document_->timeline().duration());
+        if (fps_ != nullptr) fps_->set_value(document_->timeline().fps());
+    }
     if (loop_ != nullptr) loop_->set_checked(document_->timeline().loop());
+}
+
+void TimelinePanel::begin_options_edit()
+{
+    if (options_edit_active_) return;
+    options_before_ = current_options();
+    options_transaction_ = document_->begin_transaction("timeline options");
+    options_edit_active_ = options_transaction_.active();
+}
+
+void TimelinePanel::commit_options_edit()
+{
+    if (!options_edit_active_) return;
+    options_edit_active_ = false;
+    Document::Transaction transaction = std::move(options_transaction_);
+    const model::TimelineOptions after = current_options();
+    if (options_before_.duration == after.duration && options_before_.fps == after.fps
+        && options_before_.loop == after.loop) {
+        if (transaction.active()) transaction.rollback();
+        return;
+    }
+    if (transaction.active()) {
+        transaction.commit(std::make_unique<model::SetTimelineOptionsCommand>(options_before_, after));
+    } else {
+        push_options(options_before_);
+    }
+    if (status_) status_("timeline options changed");
+}
+
+void TimelinePanel::rollback_options_edit()
+{
+    if (!options_edit_active_) return;
+    options_edit_active_ = false;
+    Document::Transaction transaction = std::move(options_transaction_);
+    if (transaction.active()) transaction.rollback();
 }
 
 model::TimelineOptions TimelinePanel::current_options() const

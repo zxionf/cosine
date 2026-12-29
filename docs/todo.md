@@ -137,8 +137,10 @@ export（目标模块）
 5.2 详情：新增 `platform::WindowBackend` facade 与 GLFW/Win32 双后端（`COSINE_WINDOW_BACKEND` 切换）；`platform::SystemServices` 提供剪贴板/系统主题/文件对话框与注入测试；`ProjectActions` 与 `code_editor` 接入平台文件对话框/剪贴板；公共头无 GLFW include 与 `_WIN32` 条件编译；Win32 后端通过窗口缩放契约与 Vulkan 导出冒烟。
 
 #### 5.3 编辑能力
-- [ ] 撤销/重做和编辑操作的事务边界
-- [ ] 动画求值与属性面板显示统一（`D08`）
+- [x] 撤销/重做和编辑操作的事务边界
+- [x] 动画求值与属性面板显示统一（`D08`）
+
+5.3 详情：`Document::Transaction` 提供 begin/commit/rollback 边界（事务内多命令合并一条 undo、延迟通知、快照兜底与回滚），`Command::changes_structure` 统一 structure/model 分流；属性面板拖动/色板/文本/名称/可见性与时间轴选项/关键帧拖动均按事务提交，取消或值未变自动回滚。`model/evaluation` 提供 `property_animated`/`evaluate_property`/`evaluate_scene`；基础场景保持作者值，预览、导出与属性面板统一读派生求值场景；编辑已动画属性在当前时间自动写入关键帧（`SetKeyValueCommand`），非动画属性写基础字段（`SetPropertyValueCommand`）。
 
 #### 5.4 文本与本地化
 - [ ] 文本富内容 / `TextSpan` 评估（真实需求出现时）

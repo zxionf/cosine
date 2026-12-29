@@ -6,6 +6,7 @@
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -18,19 +19,33 @@ namespace
 constexpr float kDegToRad = 3.14159265358979323846f / 180.0f;
 constexpr float kRadToDeg = 180.0f / 3.14159265358979323846f;
 constexpr float kLimit = 4000.0f;
+
+glm::vec2 vec2_or(const model::PropertyValue& value, glm::vec2 fallback)
+{
+    if (const auto* v = std::get_if<glm::vec2>(&value)) return *v;
+    return fallback;
+}
+
+glm::vec4 vec4_or(const model::PropertyValue& value, glm::vec4 fallback)
+{
+    if (const auto* v = std::get_if<glm::vec4>(&value)) return *v;
+    return fallback;
+}
 } // namespace
 
-// 输入框：边输入边改值 失焦时把整次编辑补记成一条命令
+// 输入框：边输入边改值 失焦时把整次编辑补记成一条事务命令
 class CommitTextInput final : public ui::TextInput
 {
 public:
     using ui::TextInput::TextInput;
 
+    std::function<void()> began;
     std::function<void(const std::string&, const std::string&)> committed;
 
     void on_focus_gained() override
     {
         before_ = text();
+        if (began) began();
         ui::TextInput::on_focus_gained();
     }
 
@@ -65,66 +80,215 @@ scene::Node* InspectorPanel::current() const
     return id == scene::kInvalidNode ? nullptr : document_->scene().find(id);
 }
 
-void InspectorPanel::push_field(const FloatRow& row, float before, float after)
+const scene::Node* InspectorPanel::current_display() const
 {
     const scene::NodeId id = document_->selected();
-    if (id == scene::kInvalidNode) return;
-    document_->push(
-        std::make_unique<model::SetNodeFieldCommand>(id, row.label, row.write, before, after));
+    return id == scene::kInvalidNode ? nullptr : document_->evaluated_scene().find(id);
 }
 
-InspectorPanel::FloatRow InspectorPanel::make_row(
-    ui::Section& section, std::string label, float lo, float hi, int precision, std::string unit,
-    float fallback, bool resettable, std::function<float(const scene::Node&)> read,
-    std::function<void(scene::Node&, float)> write)
+bool InspectorPanel::begin_property_edit(model::PropertyId property, std::string label)
 {
-    const std::string row_label = label;
-    auto drag = std::make_unique<ui::DragFloat>(std::move(label), metrics::kPropertyRowWidth);
-    drag->set_range(lo, hi);
-    drag->set_precision(precision);
-    drag->set_suffix(std::move(unit));
-    drag->set_enabled(false);
+    if (property_edit_.active) return false;
+    const scene::NodeId id = document_->selected();
+    if (id == scene::kInvalidNode || document_->scene().find(id) == nullptr) return false;
+    const auto before = document_->evaluated_property(id, property);
+    if (!before.has_value()) return false;
 
-    drag->set_on_drag_begin([this, read] {
-        if (const scene::Node* node = current()) pending_before_ = read(*node);
-    });
-    drag->set_on_change([this, write](float value) {
-        if (scene::Node* node = current()) {
-            write(*node, value);
-            if (on_edited_) on_edited_();
+    PropertyEdit edit;
+    edit.active = true;
+    edit.node = id;
+    edit.property = property;
+    edit.before_value = *before;
+    edit.after_value = *before;
+    edit.animated = document_->property_animated(id, property);
+    edit.time = document_->player().time();
+    edit.label = std::move(label);
+    if (edit.animated) {
+        if (const model::Track* track = document_->timeline().find_track(id, property)) {
+            edit.had_track = true;
+            if (const model::Keyframe* key = track->find_key(edit.time)) edit.before_key = *key;
         }
-    });
+    }
+    edit.transaction = document_->begin_transaction("edit " + edit.label);
+    if (!edit.transaction.active()) return false;
+    property_edit_ = std::move(edit);
+    return true;
+}
 
-    ui::DragFloat* widget = drag.get();
-    drag->set_on_drag_end([this, write, widget, row_label] {
-        const scene::NodeId id = document_->selected();
-        if (id == scene::kInvalidNode) return;
-        document_->push(std::make_unique<model::SetNodeFieldCommand>(
-            id, row_label, write, pending_before_, widget->value()));
-        if (status_) status_("edited " + row_label);
-    });
-    drag->set_on_commit([this, write, row_label](float before, float after) {
-        const scene::NodeId id = document_->selected();
-        if (id == scene::kInvalidNode) return;
-        document_->push(
-            std::make_unique<model::SetNodeFieldCommand>(id, row_label, write, before, after));
-        if (status_) status_("edited " + row_label);
-    });
+void InspectorPanel::preview_property_edit(model::PropertyValue after)
+{
+    if (!property_edit_.active) return;
+    if (document_->scene().find(property_edit_.node) == nullptr) return;
+    property_edit_.after_value = after;
+    document_->preview_property(property_edit_.node, property_edit_.property, after,
+                                property_edit_.time);
+    if (on_edited_) on_edited_();
+}
 
-    section.add(std::move(drag));
+void InspectorPanel::commit_property_edit()
+{
+    if (!property_edit_.active) return;
+    PropertyEdit edit = std::move(property_edit_);
+    property_edit_ = PropertyEdit{};
+    if (model::property_values_equal(edit.before_value, edit.after_value)) {
+        edit.transaction.rollback();
+        return;
+    }
 
+    std::unique_ptr<model::Command> command;
+    if (edit.animated) {
+        model::Keyframe key;
+        key.time = edit.time;
+        key.value = edit.after_value;
+        if (edit.before_key.has_value()) {
+            key.easing = edit.before_key->easing;
+            key.custom = edit.before_key->custom;
+        }
+        command = std::make_unique<model::SetKeyValueCommand>(
+            edit.node, edit.property, edit.before_key, edit.had_track, key);
+    } else {
+        command = std::make_unique<model::SetPropertyValueCommand>(
+            edit.node, edit.property, edit.before_value, edit.after_value);
+    }
+    const std::string label = edit.label;
+    edit.transaction.commit(std::move(command));
+    if (status_) status_("edited " + label);
+}
+
+void InspectorPanel::rollback_property_edit()
+{
+    if (!property_edit_.active) return;
+    PropertyEdit edit = std::move(property_edit_);
+    property_edit_ = PropertyEdit{};
+    edit.transaction.rollback();
+}
+
+void InspectorPanel::set_property_click(model::PropertyId property, model::PropertyValue after,
+                                        std::string label)
+{
+    const scene::NodeId node = document_->selected();
+    if (node == scene::kInvalidNode || document_->scene().find(node) == nullptr) return;
+    auto before = document_->evaluated_property(node, property);
+    if (!before.has_value()) return;
+    if (model::property_values_equal(*before, after)) return;
+
+    if (document_->property_animated(node, property)) {
+        const float time = document_->player().time();
+        std::optional<model::Keyframe> before_key;
+        if (const model::Track* track = document_->timeline().find_track(node, property)) {
+            if (const model::Keyframe* key = track->find_key(time)) before_key = *key;
+        }
+        model::Keyframe key;
+        key.time = time;
+        key.value = after;
+        if (before_key.has_value()) {
+            key.easing = before_key->easing;
+            key.custom = before_key->custom;
+        }
+        document_->push(std::make_unique<model::SetKeyValueCommand>(
+            node, property, before_key, true, key));
+    } else {
+        const auto base_before = document_->scene().get_property(node, property);
+        if (!base_before.has_value()) return;
+        document_->push(std::make_unique<model::SetPropertyValueCommand>(
+            node, property, *base_before, after));
+    }
+    if (status_) status_("edited " + label);
+}
+
+void InspectorPanel::begin_name_edit()
+{
+    if (name_edit_.active) return;
+    const scene::NodeId id = document_->selected();
+    const scene::Node* node = id == scene::kInvalidNode ? nullptr : document_->scene().find(id);
+    if (node == nullptr) return;
+    NameEdit edit;
+    edit.active = true;
+    edit.node = id;
+    edit.before = node->name;
+    edit.transaction = document_->begin_transaction("rename node");
+    if (!edit.transaction.active()) return;
+    name_edit_ = std::move(edit);
+}
+
+void InspectorPanel::preview_name_edit(const std::string& value)
+{
+    if (!name_edit_.active) return;
+    if (scene::Node* node = document_->scene().find(name_edit_.node)) node->name = value;
+    if (on_edited_) on_edited_();
+}
+
+void InspectorPanel::commit_name_edit(const std::string& before, const std::string& after)
+{
+    if (!name_edit_.active) return;
+    NameEdit edit = std::move(name_edit_);
+    name_edit_ = NameEdit{};
+    if (before == after) {
+        edit.transaction.rollback();
+        return;
+    }
+    edit.transaction.commit(
+        std::make_unique<model::RenameNodeCommand>(edit.node, before, after));
+    if (status_) status_("renamed node");
+}
+
+void InspectorPanel::add_float(
+    ui::Section& section, std::string label, float lo, float hi, int precision, std::string unit,
+    float fallback, bool resettable, model::PropertyId property,
+    std::function<float(const scene::Node&)> read,
+    std::function<model::PropertyValue(const model::PropertyValue&, float)> compose)
+{
     FloatRow row;
     row.section = &section;
-    row.label = row_label;
+    row.label = label;
     row.lo = lo;
     row.hi = hi;
     row.fallback = fallback;
     row.precision = precision;
+    row.unit = unit;
     row.resettable = resettable;
+    row.property = property;
     row.read = std::move(read);
-    row.write = std::move(write);
-    row.widget = widget;
-    return row;
+    row.compose = std::move(compose);
+    rows_.push_back(std::move(row));
+    FloatRow* stored = &rows_.back();
+
+    auto drag = std::make_unique<ui::DragFloat>(stored->label, metrics::kPropertyRowWidth);
+    drag->set_range(stored->lo, stored->hi);
+    drag->set_precision(stored->precision);
+    drag->set_suffix(stored->unit);
+    drag->set_enabled(false);
+
+    drag->set_on_change([this, stored](float value) {
+        if (!property_edit_.active) {
+            const scene::NodeId id = document_->selected();
+            const auto current = document_->evaluated_property(id, stored->property);
+            if (!current.has_value()) return;
+            const model::PropertyValue after = stored->compose(*current, value);
+            if (model::property_values_equal(*current, after)) return;
+            if (!begin_property_edit(stored->property, stored->label)) return;
+        }
+        if (!property_edit_.active || property_edit_.property != stored->property) return;
+        auto current = document_->evaluated_property(property_edit_.node, stored->property);
+        if (!current.has_value()) current = property_edit_.after_value;
+        preview_property_edit(stored->compose(*current, value));
+    });
+    drag->set_on_drag_end([this, stored] {
+        if (property_edit_.active && property_edit_.property == stored->property) {
+            commit_property_edit();
+        }
+    });
+    drag->set_on_commit([this, stored](float, float) {
+        if (!property_edit_.active) {
+            if (!begin_property_edit(stored->property, stored->label)) return;
+        }
+        if (property_edit_.active && property_edit_.property == stored->property) {
+            commit_property_edit();
+        }
+    });
+
+    stored->widget = drag.get();
+    section.add(std::move(drag));
 }
 
 void InspectorPanel::add_reset_button(ui::Section& section)
@@ -136,17 +300,50 @@ void InspectorPanel::add_reset_button(ui::Section& section)
 
 void InspectorPanel::reset_transform()
 {
-    scene::Node* node = current();
     const scene::NodeId id = document_->selected();
-    if (node == nullptr || id == scene::kInvalidNode) return;
+    const scene::Node* base = current();
+    if (base == nullptr || id == scene::kInvalidNode) return;
+
+    struct ResetSpec
+    {
+        model::PropertyId property;
+        model::PropertyValue fallback;
+    };
+    const ResetSpec specs[] = {
+        {model::prop::Position, model::PropertyValue{glm::vec2{0.0f, 0.0f}}},
+        {model::prop::Rotation, model::PropertyValue{0.0f}},
+        {model::prop::Scale, model::PropertyValue{glm::vec2{1.0f, 1.0f}}},
+    };
 
     std::vector<std::unique_ptr<model::Command>> children;
-    for (const FloatRow& row : rows_) {
-        if (!row.resettable || !row.read) continue;
-        const float value = row.read(*node);
-        if (std::fabs(value - row.fallback) < 1.0e-4f) continue;
-        children.push_back(std::make_unique<model::SetNodeFieldCommand>(
-            id, row.label, row.write, value, row.fallback));
+    for (const ResetSpec& spec : specs) {
+        const auto current_value = document_->evaluated_property(id, spec.property);
+        if (!current_value.has_value()
+            || model::property_values_equal(*current_value, spec.fallback)) {
+            continue;
+        }
+        if (document_->property_animated(id, spec.property)) {
+            const float time = document_->player().time();
+            std::optional<model::Keyframe> before_key;
+            if (const model::Track* track =
+                    document_->timeline().find_track(id, spec.property)) {
+                if (const model::Keyframe* key = track->find_key(time)) before_key = *key;
+            }
+            model::Keyframe key;
+            key.time = time;
+            key.value = spec.fallback;
+            if (before_key.has_value()) {
+                key.easing = before_key->easing;
+                key.custom = before_key->custom;
+            }
+            children.push_back(std::make_unique<model::SetKeyValueCommand>(
+                id, spec.property, before_key, true, key));
+        } else {
+            const auto base_value = document_->scene().get_property(id, spec.property);
+            if (!base_value.has_value()) continue;
+            children.push_back(std::make_unique<model::SetPropertyValueCommand>(
+                id, spec.property, *base_value, spec.fallback));
+        }
     }
     if (children.empty()) {
         if (status_) status_("transform is already default");
@@ -182,55 +379,78 @@ void InspectorPanel::build()
     node_section_ = add_section("Node");
     auto name = std::make_unique<CommitTextInput>("", metrics::kPropertyRowWidth);
     name_input_ = name.get();
+    name_input_->began = [this] { begin_name_edit(); };
     name_input_->set_on_change([this](const std::string& value) {
-        if (scene::Node* node = current()) {
-            node->name = value;
-            if (on_edited_) on_edited_();
-        }
+        if (!name_edit_.active) begin_name_edit();
+        if (name_edit_.active) preview_name_edit(value);
     });
     name_input_->committed = [this](const std::string& before, const std::string& after) {
-        const scene::NodeId id = document_->selected();
-        if (id == scene::kInvalidNode || before == after) return;
-        document_->push(std::make_unique<model::RenameNodeCommand>(id, before, after));
-        document_->touch_structure();
-        if (status_) status_("renamed node");
+        commit_name_edit(before, after);
     };
     node_section_->add(std::move(name));
 
     auto visible = std::make_unique<ui::Checkbox>("Visible", true, [this](bool value) {
-        const scene::NodeId id = document_->selected();
-        if (id == scene::kInvalidNode) return;
-        document_->push(std::make_unique<model::SetNodeFlagCommand>(
-            id, "set visible", [](const scene::Node& n) { return n.visible; },
-            [](scene::Node& n, bool v) { n.visible = v; }, value));
+        set_property_click(model::prop::Visible, model::PropertyValue{value}, "Visible");
     });
     visible_box_ = visible.get();
     node_section_->add(std::move(visible));
 
     // Transform
     transform_section_ = add_section("Transform");
-    rows_.push_back(make_row(*transform_section_, "Pos X", -kLimit, kLimit, 1, " px", 0.0f, true,
-                             [](const scene::Node& n) { return n.transform.position.x; },
-                             [](scene::Node& n, float v) { n.transform.position.x = v; }));
-    rows_.push_back(make_row(*transform_section_, "Pos Y", -kLimit, kLimit, 1, " px", 0.0f, true,
-                             [](const scene::Node& n) { return n.transform.position.y; },
-                             [](scene::Node& n, float v) { n.transform.position.y = v; }));
-    rows_.push_back(make_row(*transform_section_, "Rotation", -360.0f, 360.0f, 1, " deg", 0.0f,
-                             true,
-                             [](const scene::Node& n) { return n.transform.rotation * kRadToDeg; },
-                             [](scene::Node& n, float v) { n.transform.rotation = v * kDegToRad; }));
-    rows_.push_back(make_row(*transform_section_, "Scale X", 0.01f, 100.0f, 2, " x", 1.0f, true,
-                             [](const scene::Node& n) { return n.transform.scale.x; },
-                             [](scene::Node& n, float v) { n.transform.scale.x = v; }));
-    rows_.push_back(make_row(*transform_section_, "Scale Y", 0.01f, 100.0f, 2, " x", 1.0f, true,
-                             [](const scene::Node& n) { return n.transform.scale.y; },
-                             [](scene::Node& n, float v) { n.transform.scale.y = v; }));
-    rows_.push_back(make_row(*transform_section_, "Size W", 0.0f, kLimit, 1, " px", 0.0f, false,
-                             [](const scene::Node& n) { return n.size.x; },
-                             [](scene::Node& n, float v) { n.size.x = v; }));
-    rows_.push_back(make_row(*transform_section_, "Size H", 0.0f, kLimit, 1, " px", 0.0f, false,
-                             [](const scene::Node& n) { return n.size.y; },
-                             [](scene::Node& n, float v) { n.size.y = v; }));
+    add_float(*transform_section_, "Pos X", -kLimit, kLimit, 1, " px", 0.0f, true,
+              model::prop::Position,
+              [](const scene::Node& n) { return n.transform.position.x; },
+              [](const model::PropertyValue& cur, float v) {
+                  glm::vec2 p = vec2_or(cur, {0.0f, 0.0f});
+                  p.x = v;
+                  return model::PropertyValue{p};
+              });
+    add_float(*transform_section_, "Pos Y", -kLimit, kLimit, 1, " px", 0.0f, true,
+              model::prop::Position,
+              [](const scene::Node& n) { return n.transform.position.y; },
+              [](const model::PropertyValue& cur, float v) {
+                  glm::vec2 p = vec2_or(cur, {0.0f, 0.0f});
+                  p.y = v;
+                  return model::PropertyValue{p};
+              });
+    add_float(*transform_section_, "Rotation", -360.0f, 360.0f, 1, " deg", 0.0f, true,
+              model::prop::Rotation,
+              [](const scene::Node& n) { return n.transform.rotation * kRadToDeg; },
+              [](const model::PropertyValue&, float v) {
+                  return model::PropertyValue{v * kDegToRad};
+              });
+    add_float(*transform_section_, "Scale X", 0.01f, 100.0f, 2, " x", 1.0f, true,
+              model::prop::Scale,
+              [](const scene::Node& n) { return n.transform.scale.x; },
+              [](const model::PropertyValue& cur, float v) {
+                  glm::vec2 s = vec2_or(cur, {1.0f, 1.0f});
+                  s.x = v;
+                  return model::PropertyValue{s};
+              });
+    add_float(*transform_section_, "Scale Y", 0.01f, 100.0f, 2, " x", 1.0f, true,
+              model::prop::Scale,
+              [](const scene::Node& n) { return n.transform.scale.y; },
+              [](const model::PropertyValue& cur, float v) {
+                  glm::vec2 s = vec2_or(cur, {1.0f, 1.0f});
+                  s.y = v;
+                  return model::PropertyValue{s};
+              });
+    add_float(*transform_section_, "Size W", 0.0f, kLimit, 1, " px", 0.0f, false,
+              model::prop::Size,
+              [](const scene::Node& n) { return n.size.x; },
+              [](const model::PropertyValue& cur, float v) {
+                  glm::vec2 s = vec2_or(cur, {0.0f, 0.0f});
+                  s.x = v;
+                  return model::PropertyValue{s};
+              });
+    add_float(*transform_section_, "Size H", 0.0f, kLimit, 1, " px", 0.0f, false,
+              model::prop::Size,
+              [](const scene::Node& n) { return n.size.y; },
+              [](const model::PropertyValue& cur, float v) {
+                  glm::vec2 s = vec2_or(cur, {0.0f, 0.0f});
+                  s.y = v;
+                  return model::PropertyValue{s};
+              });
     add_reset_button(*transform_section_);
 
     // Appearance：色板（只改 RGB）+ 独立 alpha
@@ -239,25 +459,32 @@ void InspectorPanel::build()
     color_ = color.get();
     color_->set_enabled(false);
     color_->set_on_change([this](glm::vec4 value) {
-        if (scene::Node* node = current()) {
-            node->color = glm::vec4{value.r, value.g, value.b, node->color.a};
-            if (on_edited_) on_edited_();
+        const scene::NodeId id = property_edit_.active ? property_edit_.node : document_->selected();
+        const auto current = document_->evaluated_property(id, model::prop::Color);
+        if (!current.has_value()) return;
+        const glm::vec4 base = vec4_or(*current, glm::vec4{1.0f, 1.0f, 1.0f, 1.0f});
+        const model::PropertyValue after{glm::vec4{value.r, value.g, value.b, base.a}};
+        if (!property_edit_.active) {
+            if (model::property_values_equal(*current, after)) return;
+            if (!begin_property_edit(model::prop::Color, "Color")) return;
         }
+        if (!property_edit_.active || property_edit_.property != model::prop::Color) return;
+        preview_property_edit(after);
     });
-    color_->set_on_commit([this](glm::vec4 before, glm::vec4 after) {
-        const scene::NodeId id = document_->selected();
-        if (id == scene::kInvalidNode) return;
-        if (const scene::Node* node = document_->scene().find(id)) {
-            before.a = node->color.a;
-            after.a = node->color.a;
+    color_->set_on_commit([this](glm::vec4, glm::vec4) {
+        if (property_edit_.active && property_edit_.property == model::prop::Color) {
+            commit_property_edit();
         }
-        document_->push(std::make_unique<model::SetNodeColorCommand>(id, before, after));
-        if (status_) status_("edited Color");
     });
     appearance_section_->add(std::move(color));
-    rows_.push_back(make_row(*appearance_section_, "Alpha", 0.0f, 1.0f, 2, "", 1.0f, false,
-                             [](const scene::Node& n) { return n.color.a; },
-                             [](scene::Node& n, float v) { n.color.a = v; }));
+    add_float(*appearance_section_, "Alpha", 0.0f, 1.0f, 2, "", 1.0f, false,
+              model::prop::Color,
+              [](const scene::Node& n) { return n.color.a; },
+              [](const model::PropertyValue& cur, float v) {
+                  glm::vec4 c = vec4_or(cur, {1.0f, 1.0f, 1.0f, 1.0f});
+                  c.a = v;
+                  return model::PropertyValue{c};
+              });
 
     // Text：内容 + 字号
     text_section_ = add_section("Text");
@@ -265,22 +492,27 @@ void InspectorPanel::build()
     content->set_multiline(true);
     content->set_max_height(120.0f);
     content_input_ = content.get();
+    content_input_->began = [this] {
+        if (!property_edit_.active) begin_property_edit(model::prop::Text, "Text");
+    };
     content_input_->set_on_change([this](const std::string& value) {
-        if (scene::Node* node = current()) {
-            node->text = value;
-            if (on_edited_) on_edited_();
+        if (!property_edit_.active) {
+            if (!begin_property_edit(model::prop::Text, "Text")) return;
+        }
+        if (property_edit_.active && property_edit_.property == model::prop::Text) {
+            preview_property_edit(model::PropertyValue{value});
         }
     });
-    content_input_->committed = [this](const std::string& before, const std::string& after) {
-        const scene::NodeId id = document_->selected();
-        if (id == scene::kInvalidNode || before == after) return;
-        document_->push(std::make_unique<model::SetNodeTextCommand>(id, before, after));
-        if (status_) status_("edited Text");
+    content_input_->committed = [this](const std::string&, const std::string&) {
+        if (property_edit_.active && property_edit_.property == model::prop::Text) {
+            commit_property_edit();
+        }
     };
     text_section_->add(std::move(content));
-    rows_.push_back(make_row(*text_section_, "Text Size", 4.0f, 256.0f, 1, " px", 16.0f, false,
-                             [](const scene::Node& n) { return n.text_size; },
-                             [](scene::Node& n, float v) { n.text_size = v; }));
+    add_float(*text_section_, "Text Size", 4.0f, 256.0f, 1, " px", 16.0f, false,
+              model::prop::TextSize,
+              [](const scene::Node& n) { return n.text_size; },
+              [](const model::PropertyValue&, float v) { return model::PropertyValue{v}; });
 
     // Shape：椭圆开关
     shape_section_ = add_section("Shape");
@@ -313,9 +545,10 @@ void InspectorPanel::build()
 
     // Camera：缩放
     camera_section_ = add_section("Camera");
-    rows_.push_back(make_row(*camera_section_, "Zoom", 0.01f, 100.0f, 2, " x", 1.0f, true,
-                             [](const scene::Node& n) { return n.zoom; },
-                             [](scene::Node& n, float v) { n.zoom = v; }));
+    add_float(*camera_section_, "Zoom", 0.01f, 100.0f, 2, " x", 1.0f, true,
+              model::prop::Zoom,
+              [](const scene::Node& n) { return n.zoom; },
+              [](const model::PropertyValue&, float v) { return model::PropertyValue{v}; });
 
     panel_->set_min_size({240.0f, 200.0f});
 
@@ -336,8 +569,17 @@ void InspectorPanel::build()
 
 void InspectorPanel::sync()
 {
-    scene::Node* node = current();
-    const bool has = node != nullptr;
+    const scene::NodeId selected = document_->selected();
+    if (property_edit_.active && property_edit_.node != selected) rollback_property_edit();
+    if (name_edit_.active && name_edit_.node != selected) {
+        NameEdit edit = std::move(name_edit_);
+        name_edit_ = NameEdit{};
+        edit.transaction.rollback();
+    }
+
+    const scene::Node* node = current();
+    const scene::Node* display = current_display();
+    const bool has = node != nullptr && display != nullptr;
 
     hint_->set_visible(!has);
     node_section_->set_visible(has);
@@ -363,18 +605,25 @@ void InspectorPanel::sync()
     title_->set_text("Properties — " + name);
 
     name_input_->set_enabled(true);
-    name_input_->set_text(node->name);
+    if (!name_edit_.active && name_input_->text() != node->name) name_input_->set_text(node->name);
     visible_box_->set_enabled(true);
-    visible_box_->set_checked(node->visible);
+    visible_box_->set_checked(display->visible);
 
     for (FloatRow& row : rows_) {
         if (row.widget == nullptr) continue;
         row.widget->set_enabled(true);
-        row.widget->set_value(row.read(*node));
+        if (property_edit_.active && property_edit_.node == selected
+            && property_edit_.property == row.property) {
+            continue;
+        }
+        row.widget->set_value(row.read(*display));
     }
 
     color_->set_enabled(true);
-    color_->set_value(node->color);
+    if (!(property_edit_.active && property_edit_.node == selected
+          && property_edit_.property == model::prop::Color)) {
+        color_->set_value(display->color);
+    }
 
     const bool is_text = node->type == scene::NodeType::Text;
     const bool is_shape = node->type == scene::NodeType::Shape;
@@ -382,7 +631,10 @@ void InspectorPanel::sync()
     const bool is_camera = node->type == scene::NodeType::Camera;
 
     text_section_->set_visible(is_text);
-    if (is_text) content_input_->set_text(node->text);
+    if (is_text && !(property_edit_.active && property_edit_.node == selected
+                     && property_edit_.property == model::prop::Text)) {
+        if (content_input_->text() != display->text) content_input_->set_text(display->text);
+    }
 
     shape_section_->set_visible(is_shape);
     if (is_shape) ellipse_box_->set_checked(node->ellipse);
@@ -390,7 +642,9 @@ void InspectorPanel::sync()
     image_section_->set_visible(is_image);
     if (is_image) {
         texture_input_->set_enabled(true);
-        texture_input_->set_text(node->texture_path);
+        if (texture_input_->text() != node->texture_path) {
+            texture_input_->set_text(node->texture_path);
+        }
         texture_info_->set_text(node->texture_id == 0
                                     ? "(no texture)"
                                     : std::format("slot {} gen {}",

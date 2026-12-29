@@ -1,3 +1,4 @@
+#include "model/evaluation.hpp"
 #include "model/scene.hpp"
 #include "model/timeline.hpp"
 
@@ -138,6 +139,39 @@ void test_timeline_apply_is_deterministic()
     assert(nearly(third.x, first.x));
 }
 
+// 动画求值 API：不修改基础场景 结果与 track sample / scene apply 一致
+void test_evaluate_unified_and_non_mutating()
+{
+    scene::Scene base;
+    const auto node = base.create(scene::NodeType::Shape, "card");
+    base.find(node)->transform.position = {10.0f, 20.0f};
+    base.find(node)->transform.scale = {2.0f, 3.0f};
+
+    model::Timeline timeline;
+    timeline.set_duration(2.0f);
+    auto& track = timeline.add_track(node, model::prop::Position);
+    track.add_key({0.0f, glm::vec2{120.0f, 150.0f}, model::Easing::Linear});
+    track.add_key({2.0f, glm::vec2{220.0f, 190.0f}, model::Easing::Linear});
+
+    const auto sampled =
+        model::evaluate_property(base, timeline, node, model::prop::Position, 1.0f);
+    assert(sampled.has_value());
+    assert(nearly(std::get<glm::vec2>(*sampled).x, 170.0f));
+    assert(nearly(std::get<glm::vec2>(*sampled).y, 170.0f));
+
+    // 无轨道属性取基础值
+    const auto scale =
+        model::evaluate_property(base, timeline, node, model::prop::Scale, 1.0f);
+    assert(scale.has_value());
+    assert(nearly(std::get<glm::vec2>(*scale).x, 2.0f));
+
+    // 派生场景应用时间轴 基础场景保持不变
+    const scene::Scene evaluated = model::evaluate_scene(base, timeline, 1.0f);
+    assert(nearly(evaluated.find(node)->transform.position.x, 170.0f));
+    assert(nearly(evaluated.find(node)->transform.scale.y, 3.0f));
+    assert(nearly(base.find(node)->transform.position.x, 10.0f));
+}
+
 void test_timeline_time_scale()
 {
     model::Timeline timeline;
@@ -159,6 +193,7 @@ int main()
     test_timeline_advance_loop();
     test_timeline_no_loop_clamps();
     test_timeline_apply_is_deterministic();
+    test_evaluate_unified_and_non_mutating();
     test_timeline_time_scale();
     std::printf("test_anim_timeline: all passed\n");
     return 0;

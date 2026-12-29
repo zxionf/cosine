@@ -68,4 +68,7 @@ const PropertyRegistry& builtin_properties();
 
 // 类型名（调试与序列化用）
 const char* to_string(PropertyKind kind);
+
+// 属性值比较：浮点分量带容差 其余类型精确比较
+bool property_values_equal(const PropertyValue& a, const PropertyValue& b, float epsilon = 1.0e-5f);
 } // namespace xel::model

@@ -36,6 +36,9 @@ private:
 
     void add_key_at(int track, float time);
     model::TimelineOptions current_options() const;
+    void begin_options_edit();
+    void commit_options_edit();
+    void rollback_options_edit();
     void push_options(model::TimelineOptions before);
 
     Document* document_ = nullptr;
@@ -49,6 +52,9 @@ private:
     ui::DragFloat* fps_ = nullptr;
     ui::Checkbox* loop_ = nullptr;
     ui::Checkbox* snap_ = nullptr;
+    bool options_edit_active_ = false;
     model::TimelineOptions options_before_{};
+    Document::Transaction options_transaction_;
+    Document::Transaction move_transaction_;
 };
 } // namespace xel::editor

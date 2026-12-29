@@ -173,7 +173,7 @@ Editor::~Editor()
 void Editor::tick(float dt)
 {
     if (autosave_) autosave_->tick(dt, document_);
-    document_.player().tick(dt);
+    document_.tick(dt);
     shell_->sync_time(document_.player().time());
     if (gfx_ != nullptr) {
         const float ms = gfx_->stats().frame_time_ms;
@@ -195,7 +195,7 @@ void Editor::toggle_playback()
 
 void Editor::reset_time()
 {
-    document_.player().seek(0.0f);
+    document_.seek(0.0f);
     shell_->sync_time(0.0f);
     set_status("reset to 0s");
 }
@@ -213,7 +213,7 @@ void Editor::step_frame(int direction)
 
     const float target =
         std::clamp(player.time() + static_cast<float>(direction) * step, 0.0f, duration);
-    player.seek(target);
+    document_.seek(target);
     shell_->sync_time(target);
     set_status(std::format("frame {:.2f}s", target));
 }
@@ -242,7 +242,6 @@ void Editor::add_node(scene::NodeType type, const std::string& base_name)
 
     document_.push(std::make_unique<model::AddNodeCommand>(node));
     document_.select(node.id);
-    document_.touch_structure();
     set_status("added node " + std::to_string(node.id));
 }
 
@@ -258,7 +257,6 @@ void Editor::delete_selected()
         return;
     }
     document_.select(scene::kInvalidNode);
-    document_.touch_structure();
     set_status("deleted node " + std::to_string(id), ui::Tone::Success);
 }
 
@@ -280,7 +278,6 @@ void Editor::rename_selected()
         dialog_ptr->dismiss();
         if (name.empty()) return;
         document_.push(std::make_unique<model::RenameNodeCommand>(id, name));
-        document_.touch_structure();
         set_status("renamed node " + std::to_string(id));
     }, true);
     dialog->add_action("Cancel", [dialog_ptr] { dialog_ptr->dismiss(); });
@@ -294,7 +291,6 @@ void Editor::undo()
         set_status("nothing to undo", ui::Tone::Warning);
         return;
     }
-    document_.touch_structure();
     set_status("undo");
 }
 
@@ -304,7 +300,6 @@ void Editor::redo()
         set_status("nothing to redo", ui::Tone::Warning);
         return;
     }
-    document_.touch_structure();
     set_status("redo");
 }
 
@@ -340,7 +335,6 @@ bool Editor::assign_image(scene::NodeId node, const std::string& path)
         model::ensure_resource(document_.project(), model::ResourceType::Image, stored);
 
     document_.push(std::make_unique<model::SetNodeImageCommand>(node, stored, handle, resource_id));
-    document_.touch_structure();
     set_status("imported " + path, ui::Tone::Success);
     return true;
 }
