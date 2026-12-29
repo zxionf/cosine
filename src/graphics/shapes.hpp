@@ -3,6 +3,8 @@
 #pragma once
 
 #include "graphics/shapes/primitive.hpp"
+#include <algorithm>
+#include <cstddef>
 
 namespace xel::graphics
 {

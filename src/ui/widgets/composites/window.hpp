@@ -18,6 +18,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <string_view>
 
 namespace xel::ui
 {

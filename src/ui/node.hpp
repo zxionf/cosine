@@ -22,6 +22,8 @@
 #include <optional>
 #include <string_view>
 #include <vector>
+#include <cstddef>
+#include <utility>
 
 namespace xel::graphics
 {

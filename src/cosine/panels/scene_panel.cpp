@@ -1,5 +1,6 @@
 #include "scene_panel.hpp"
 
+#include "document/document.hpp"
 #include "views/preview_pane.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/label.hpp"

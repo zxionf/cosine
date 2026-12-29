@@ -8,6 +8,8 @@
 
 #include <glm/glm.hpp>
 #include <vector>
+#include <functional>
+#include <utility>
 
 namespace xel::ui
 {

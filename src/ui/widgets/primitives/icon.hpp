@@ -6,7 +6,6 @@
 #include "ui/node.hpp"
 
 #include <algorithm>
-#include <cstdio>
 #include <string>
 #include <utility>
 

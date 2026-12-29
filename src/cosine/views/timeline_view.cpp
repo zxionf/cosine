@@ -2,7 +2,11 @@
 
 #include "graphics/drawable.hpp"
 #include "graphics/shapes.hpp"
+#include "graphics/text/font_atlas.hpp"
 #include "ui/paint/paint_context.hpp"
+#include "ui/style/style.hpp"
+#include "ui/style/theme.hpp"
+#include "ui/system/uicontext.hpp"
 
 namespace xel::ui
 {

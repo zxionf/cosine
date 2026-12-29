@@ -2,8 +2,13 @@
 
 #include "model/command.hpp"
 #include "shell/metrics.hpp"
+#include "ui/node.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/checkbox.hpp"
+#include "ui/widgets/primitives/drag_float.hpp"
+#include "views/preview_pane.hpp"
+#include "views/timeline_view.hpp"
 
 #include <cmath>
 #include <utility>

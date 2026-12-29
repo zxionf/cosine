@@ -4,6 +4,9 @@
 #include "../ast/stmt.h"
 
 #include <stdexcept>
+#include <memory>
+#include <string>
+#include <utility>
 
 namespace xel
 {

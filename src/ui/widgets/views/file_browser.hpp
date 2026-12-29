@@ -15,6 +15,7 @@
 #include <system_error>
 #include <utility>
 #include <vector>
+#include <cstddef>
 
 namespace xel::ui
 {

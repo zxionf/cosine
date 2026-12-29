@@ -2,6 +2,8 @@
 
 #include "token.h"
 #include <list>
+#include <map>
+#include <string>
 
 namespace xel
 {

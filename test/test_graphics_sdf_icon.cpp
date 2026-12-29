@@ -8,9 +8,9 @@
 #include "graphics/shapes.hpp"
 #include "graphics/text/sdf_atlas.hpp"
 #include "xel_application.hpp"
+#include "platform/png_writer.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/system/ui_host.hpp"
+#include "ui/input/cursor.hpp"
 #include "ui/system/ui_system.hpp"
 
 #include "core/display_scale.hpp"

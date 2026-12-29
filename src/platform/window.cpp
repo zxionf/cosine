@@ -1,5 +1,7 @@
 #include "platform/window.hpp"
 
+#include "platform/platform.hpp"
+
 #include "platform/window_backend.hpp"
 
 #include <algorithm>

@@ -2,10 +2,18 @@
 
 #include "model/command.hpp"
 #include "shell/metrics.hpp"
+#include "ui/node.hpp"
 #include "views/preview_pane.hpp"
+#include "ui/widgets/composites/scroll_panel.hpp"
+#include "ui/widgets/composites/section.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/checkbox.hpp"
+#include "ui/widgets/primitives/color_input.hpp"
+#include "ui/widgets/primitives/drag_float.hpp"
+#include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
+#include "ui/widgets/primitives/text_input.hpp"
 
 #include <algorithm>
 #include <cmath>

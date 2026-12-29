@@ -1,10 +1,16 @@
 #include "preview_panel.hpp"
 
+#include "document/document.hpp"
 #include "shell/metrics.hpp"
+#include "ui/node.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/preview_ruler.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
+#include "views/preview_pane.hpp"
+#include "views/scene_view.hpp"
 
 #include <format>
 #include <utility>

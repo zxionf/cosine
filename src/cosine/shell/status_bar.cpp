@@ -4,6 +4,8 @@
 
 #include <cmath>
 #include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/containers/panel.hpp"
+#include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
 #include "ui/widgets/primitives/tone_dot.hpp"
 

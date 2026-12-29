@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 
 #include <memory>
+#include <cstddef>
 
 namespace xel::ui::gesture
 {

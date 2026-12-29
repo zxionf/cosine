@@ -1,7 +1,5 @@
 #pragma once
 
-#include "ui/style/theme.hpp"
-
 #include <glm/glm.hpp>
 
 #include <string>

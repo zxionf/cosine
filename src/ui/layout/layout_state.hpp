@@ -3,6 +3,7 @@
 #include "ui/layout/measure_cache.hpp"
 
 #include <glm/glm.hpp>
+#include <cstdint>
 
 namespace xel::ui
 {

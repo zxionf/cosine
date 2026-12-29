@@ -9,9 +9,11 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <optional>
 #include <string>
+#include <cstddef>
+#include <string_view>
+#include <utility>
 
 namespace xel::ui
 {

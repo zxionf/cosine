@@ -1,16 +1,25 @@
 #pragma once
 
-#include "document/document.hpp"
-#include "views/preview_pane.hpp"
-#include "views/scene_view.hpp"
-#include "ui/widgets/primitives/label.hpp"
-#include "ui/widgets/primitives/preview_ruler.hpp"
+#include "ui/node.hpp"
+
+#include <glm/glm.hpp>
 
 #include <functional>
 #include <memory>
+#include <utility>
+
+namespace xel::ui
+{
+class SceneView;
+class PreviewRuler;
+class Label;
+}
 
 namespace xel::editor
 {
+class Document;
+class PreviewPane;
+
 // 预览面板：相机工具条 + SceneView（弹性）+ 底部时间标尺
 class PreviewPanel
 {

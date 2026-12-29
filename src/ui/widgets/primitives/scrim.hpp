@@ -5,6 +5,7 @@
 #include "ui/node.hpp"
 
 #include <functional>
+#include <utility>
 
 namespace xel::ui
 {

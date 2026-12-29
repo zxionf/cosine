@@ -4,6 +4,8 @@
 #include "ui/style/theme.hpp"
 
 #include <string>
+#include <algorithm>
+#include <utility>
 
 namespace xel::ui
 {

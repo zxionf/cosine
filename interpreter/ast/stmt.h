@@ -2,6 +2,9 @@
 
 #include "expr.h"
 #include <list>
+#include <memory>
+#include <utility>
+#include <vector>
 
 namespace xel
 {

@@ -2,26 +2,23 @@
 
 #include "graphics/shapes.hpp"
 
-#include "events/event.hpp"
-#include "graphics/text/font_atlas.hpp"
+#include "events/key_code.hpp"
 #include "model/property.hpp"
 #include "model/scene.hpp"
 #include "model/timeline.hpp"
 #include "ui/layout/scroll_state.hpp"
 #include "ui/node.hpp"
-#include "ui/style/style.hpp"
-#include "ui/style/theme.hpp"
-#include "ui/system/uicontext.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
 #include <format>
 #include <functional>
 #include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
+#include <cstddef>
+#include <utility>
 
 namespace xel::ui
 {

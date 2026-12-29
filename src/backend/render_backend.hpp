@@ -7,7 +7,6 @@
 #include "graphics/texture.hpp"
 #include "graphics/texture_resource.hpp"
 #include "graphics/texture_resource.hpp"
-#include "platform/png_writer.hpp"
 
 #include <glm/glm.hpp>
 

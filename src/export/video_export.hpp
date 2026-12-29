@@ -3,15 +3,14 @@
 #include "export/audio.hpp"
 #include "export/color.hpp"
 #include "export/export.hpp"
-#include "export/frame_sink.hpp"
 #include "export/ffmpeg_sink.hpp"
+#include "export/frame_sink.hpp"
 #include "export/metadata.hpp"
-#include "export/png_sink.hpp"
-#include "export/raw_sink.hpp"
 
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <cstdint>
 
 namespace xel::exporting
 {

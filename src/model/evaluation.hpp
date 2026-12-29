@@ -1,6 +1,8 @@
 #pragma once
 
-#include "project.hpp"
+#include "property.hpp"
+#include "scene.hpp"
+#include "timeline.hpp"
 
 #include <optional>
 

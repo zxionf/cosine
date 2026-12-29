@@ -2,13 +2,13 @@
 
 #include "ui/node.hpp"
 #include "ui/paint/painters.hpp"
-#include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
 #include "graphics/text/font_atlas.hpp"
 
 #include <functional>
 #include <string>
 #include <utility>
+#include <string_view>
 
 namespace xel::ui
 {

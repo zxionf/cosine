@@ -1,15 +1,18 @@
 #pragma once
 
 #include "ui/node.hpp"
-#include "ui/widgets/containers/panel.hpp"
 #include "ui/style/style_types.hpp"
-#include "ui/widgets/primitives/label.hpp"
 
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
-namespace xel::ui { class ToneDot; }
+namespace xel::ui
+{
+class ToneDot;
+class Label;
+}
 
 namespace xel::editor
 {

@@ -7,10 +7,10 @@
 #include "ui/widgets/composites/menu_stack.hpp"
 
 #include <functional>
-#include <memory>
 #include <vector>
 
 #include <glm/glm.hpp>
+#include <utility>
 
 namespace xel::ui
 {

@@ -6,6 +6,7 @@
 #include "model/evaluation.hpp"
 #include "model/property.hpp"
 #include "ui/node.hpp"
+#include "ui/widgets/primitives/checkbox.hpp"
 #include "ui/widgets/primitives/drag_float.hpp"
 
 #include <cassert>

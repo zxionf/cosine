@@ -2,6 +2,7 @@
 // 固定 640x360 离屏渲染 Crisp / Smooth / FixedPhysical 图元 输出 FNV-1a 哈希
 // 基线环境敏感（同 GPU/驱动/字体）；无 Vulkan 时 skip
 #include "graphics/shapes.hpp"
+#include "platform/png_writer.hpp"
 #include "ui/node.hpp"
 #include "ui/paint/paint_context.hpp"
 #include "xel_application.hpp"

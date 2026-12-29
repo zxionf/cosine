@@ -7,6 +7,10 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <utility>
 
 namespace xel::ui
 {

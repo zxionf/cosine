@@ -14,6 +14,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <cstdint>
 
 namespace xel::ui
 {

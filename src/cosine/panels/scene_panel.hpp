@@ -1,13 +1,16 @@
 #pragma once
 
-#include "document/document.hpp"
+#include "model/scene.hpp"
 #include "ui/widgets/views/tree_view.hpp"
 
 #include <memory>
 #include <vector>
+#include <utility>
 
 namespace xel::editor
 {
+class Document;
+
 // 场景树面板：只读 Document 订阅结构/选中变化
 class ScenePanel
 {

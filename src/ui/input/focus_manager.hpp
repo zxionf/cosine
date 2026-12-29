@@ -3,6 +3,7 @@
 #include "ui/gesture/gesture.hpp"
 
 #include <vector>
+#include <functional>
 
 namespace xel::ui::input
 {

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <limits>
 #include <vector>
+#include <cmath>
 
 namespace xel::graphics
 {

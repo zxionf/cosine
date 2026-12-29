@@ -1,7 +1,10 @@
 #include "export/video_export.hpp"
 
 #include "export/avi_sink.hpp"
+#include "export/ffmpeg_sink.hpp"
 #include "export/mf_sink.hpp"
+#include "export/png_sink.hpp"
+#include "export/raw_sink.hpp"
 
 #include <algorithm>
 #include <atomic>

@@ -4,6 +4,8 @@
 
 #include <functional>
 #include <vector>
+#include <cstddef>
+#include <utility>
 
 namespace xel::ui
 {

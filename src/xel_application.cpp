@@ -1,6 +1,7 @@
 #include "xel_application.hpp"
 
 #include "export/ffmpeg_mux.hpp"
+#include "platform/png_writer.hpp"
 
 #include <algorithm>
 #include <cctype>

@@ -3,6 +3,8 @@ project(cosine VERSION 0.8.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 
+find_package(Threads REQUIRED)
+
 # 可选编译器缓存：环境里装了 ccache 就自动启用 未安装时行为不变
 find_program(COSINE_CCACHE ccache)
 if(COSINE_CCACHE)

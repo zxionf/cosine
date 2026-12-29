@@ -2,6 +2,7 @@
 #include "app/editor.hpp"
 #include "app/shell.hpp"
 #include "document/document.hpp"
+#include "panels/preview_panel.hpp"
 #include "panels/scene_panel.hpp"
 #include "panels/timeline_panel.hpp"
 #include "ui/widgets/composites/context_menu.hpp"

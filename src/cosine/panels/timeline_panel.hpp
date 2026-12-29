@@ -1,17 +1,25 @@
 #pragma once
 
 #include "document/document.hpp"
-#include "views/preview_pane.hpp"
-#include "views/timeline_view.hpp"
-#include "ui/widgets/primitives/checkbox.hpp"
-#include "ui/widgets/primitives/drag_float.hpp"
+#include "model/command.hpp"
+#include "ui/node.hpp"
 
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
+
+namespace xel::ui
+{
+class TimelineView;
+class DragFloat;
+class Checkbox;
+}
 
 namespace xel::editor
 {
+class PreviewPane;
+
 // 时间轴面板：工具条（缩放 / 时长 / 帧率 / 循环 / 吸附 / 增删关键帧）+ TimelineView
 class TimelinePanel
 {

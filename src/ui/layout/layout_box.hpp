@@ -4,6 +4,7 @@
 #include "ui/style/box_metrics.hpp"
 
 #include <glm/glm.hpp>
+#include <optional>
 
 namespace xel::ui
 {

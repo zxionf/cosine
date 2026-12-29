@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 #include <variant>
+#include <cstddef>
 
 namespace xel
 {

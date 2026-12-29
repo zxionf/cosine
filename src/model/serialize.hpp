@@ -1,8 +1,6 @@
 #pragma once
 
 #include "project.hpp"
-#include "scene.hpp"
-#include "timeline.hpp"
 
 #include <cstdint>
 #include <span>

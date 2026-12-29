@@ -6,6 +6,8 @@
 #include <cstdint>
 
 #include <glm/glm.hpp>
+#include <cstddef>
+#include <string_view>
 
 namespace xel::graphics
 {

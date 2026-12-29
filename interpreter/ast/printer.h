@@ -1,6 +1,9 @@
 #pragma once
 
 #include "stmt.h"
+#include <memory>
+#include <string>
+#include <variant>
 
 namespace xel
 {

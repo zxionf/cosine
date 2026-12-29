@@ -145,6 +145,14 @@ add_executable(test_ui_runtime test_ui_runtime.cpp)
 target_link_libraries(test_ui_runtime PRIVATE cosine_ui)
 
 # DisplayScale 是纯值对象：只链接 cosine_text（无 ui、无 backend）
+add_executable(test_dep_graph
+    test_dep_graph.cpp
+    ${PROJECT_SOURCE_DIR}/examples/dep_graph/analysis.cpp
+    ${PROJECT_SOURCE_DIR}/examples/dep_graph/clang_backend.cpp
+)
+target_include_directories(test_dep_graph PRIVATE ${PROJECT_SOURCE_DIR}/examples/dep_graph)
+target_link_libraries(test_dep_graph PRIVATE Threads::Threads)
+
 add_executable(test_ui_demo
     test_ui_demo.cpp
     ${PROJECT_SOURCE_DIR}/src/platform/asset_path.cpp
@@ -618,6 +626,7 @@ set(COSINE_TEST_TARGETS
     test_studio_resource_contract
     test_platform_services
     test_example_conventions
+    test_dep_graph
     test_interpreter_token
     test_intepreter_tree_structure
     test_intepreter_tree_evaluator
@@ -778,6 +787,7 @@ add_test(NAME editor_autosave COMMAND test_editor_autosave)
 add_test(NAME studio_resource_contract COMMAND test_studio_resource_contract)
 add_test(NAME platform_services COMMAND test_platform_services)
 add_test(NAME example_conventions COMMAND test_example_conventions)
+add_test(NAME dep_graph COMMAND test_dep_graph)
 add_test(NAME editor_actions COMMAND test_editor_actions)
 add_test(NAME editor_context_menu COMMAND test_editor_context_menu)
 add_test(NAME editor_inspector COMMAND test_editor_inspector)
@@ -804,6 +814,11 @@ if(TARGET markdown_viewer)
     add_test(NAME example_markdown_selftest COMMAND $<TARGET_FILE:markdown_viewer>)
     set_tests_properties(example_markdown_selftest PROPERTIES
         ENVIRONMENT "COSINE_MARKDOWN_SELFTEST=1")
+endif()
+if(TARGET dep_graph)
+    add_test(NAME example_dep_graph_selftest COMMAND $<TARGET_FILE:dep_graph>)
+    set_tests_properties(example_dep_graph_selftest PROPERTIES
+        ENVIRONMENT "COSINE_DEP_GRAPH_SELFTEST=1")
 endif()
 
 foreach(test_target IN LISTS COSINE_TEST_TARGETS)

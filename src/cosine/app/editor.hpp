@@ -16,6 +16,8 @@
 #include <vector>
 
 #include <glm/glm.hpp>
+#include <cstddef>
+#include <utility>
 
 namespace xel::ui
 {

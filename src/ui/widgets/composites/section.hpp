@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <string_view>
 
 namespace xel::ui
 {

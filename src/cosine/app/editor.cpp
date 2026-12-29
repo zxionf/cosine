@@ -4,6 +4,8 @@
 #include "app/context_menu_builder.hpp"
 #include "app/project_actions.hpp"
 #include "app/shell.hpp"
+#include "panels/inspector_panel.hpp"
+#include "panels/preview_panel.hpp"
 #include "ui/widgets/composites/debug_window.hpp"
 #include "platform/asset_path.hpp"
 #include "resource_browser.hpp"

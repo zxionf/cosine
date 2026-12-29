@@ -6,6 +6,7 @@
 //   2. 像素哈希（环境相关）：整幅离屏渲染的 FNV-1a 哈希 用于发现"挪了 1px / 换了个色"的漂移
 //      基线只在同一环境内有效（同 GPU/字体）；换环境后用 COSINE_SNAPSHOT_RECORD=1 重录
 #include "xel_application.hpp"
+#include "platform/png_writer.hpp"
 #include "ui/widgets/containers/panel.hpp"
 #include "ui/widgets/containers/vbox.hpp"
 #include "ui/widgets/primitives/button.hpp"

@@ -5,13 +5,20 @@
 #include "model/command.hpp"
 #include "xel/version.hpp"
 
+#include "ui/system/root.hpp"
+#include "ui/widgets/composites/dropdown.hpp"
+#include "ui/widgets/composites/scroll_panel.hpp"
+#include "ui/widgets/composites/tab_view.hpp"
+#include "ui/widgets/composites/window.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/containers/vbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
 #include "ui/widgets/primitives/color_input.hpp"
 #include "ui/widgets/primitives/drag_float.hpp"
+#include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
 #include "ui/widgets/primitives/text_input.hpp"
-#include "ui/widgets/composites/dropdown.hpp"
 
 #include <algorithm>
 #include <format>

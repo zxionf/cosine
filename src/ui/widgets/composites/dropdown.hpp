@@ -18,6 +18,9 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include <cstddef>
+#include <memory>
+#include <utility>
 
 namespace xel::ui
 {

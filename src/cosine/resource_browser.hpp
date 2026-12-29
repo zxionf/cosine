@@ -1,25 +1,23 @@
 #pragma once
 
-#include "util/texture_cache.hpp"
-#include "ui/widgets/containers/hbox.hpp"
-#include "ui/widgets/containers/vbox.hpp"
-#include "ui/widgets/composites/window.hpp"
-#include "ui/widgets/primitives/button.hpp"
-#include "ui/widgets/primitives/image.hpp"
-#include "ui/widgets/primitives/label.hpp"
-#include "ui/widgets/primitives/spacer.hpp"
-#include "ui/widgets/primitives/text_input.hpp"
-#include "ui/system/root.hpp"
-#include "ui/widgets/views/file_browser.hpp"
-
-#include <cstdint>
 #include <functional>
-#include <memory>
 #include <string>
 #include <vector>
 
+namespace xel::ui
+{
+class UIRoot;
+class Window;
+class FileBrowser;
+class TextInput;
+class Image;
+class Label;
+class Button;
+}
+
 namespace xel::editor
 {
+class TextureCache;
 // 资源浏览器：独立 Assets 窗口
 // 三栏：分类（固定 110）/ 文件列表（弹性）/ 预览（固定 240）
 // 顶部地址栏与搜索 底部选中摘要 + Import

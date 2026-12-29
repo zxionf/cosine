@@ -8,6 +8,8 @@
 #include <cmath>
 #include <cstring>
 #include <vector>
+#include <cstdint>
+#include <utility>
 
 namespace xel::graphics
 {

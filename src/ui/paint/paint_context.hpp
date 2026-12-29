@@ -2,7 +2,6 @@
 
 #include "graphics/drawable.hpp"
 #include "graphics/text/font_atlas.hpp"
-#include "ui/geom/rect.hpp"
 #include "ui/style/theme.hpp"
 
 #include <glm/glm.hpp>

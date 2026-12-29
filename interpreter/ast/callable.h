@@ -4,6 +4,9 @@
 #include "../xel_error.h"
 #include <ctime>
 #include <chrono>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace xel
 {

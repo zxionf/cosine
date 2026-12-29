@@ -3,13 +3,12 @@
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/layout/scroll_state.hpp"
 #include "ui/node.hpp"
-#include "ui/style/theme.hpp"
 #include "ui/widgets/composites/menu_item.hpp"
 
-#include <algorithm>
 #include <functional>
 #include <string_view>
 #include <vector>
+#include <utility>
 
 namespace xel::ui
 {

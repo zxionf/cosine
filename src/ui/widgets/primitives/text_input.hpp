@@ -17,6 +17,8 @@
 #include <limits>
 #include <string>
 #include <vector>
+#include <cstddef>
+#include <utility>
 
 namespace xel::ui
 {

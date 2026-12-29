@@ -7,6 +7,7 @@
 #include "export/mf_sink.hpp"
 #include "export/metadata.hpp"
 #include "export/png_sink.hpp"
+#include "export/raw_sink.hpp"
 #include "export/video_export.hpp"
 
 #include <chrono>

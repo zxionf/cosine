@@ -9,6 +9,7 @@
 #include "demo.hpp"
 
 #include "ui/widgets/composites/debug_window.hpp"
+#include "ui/widgets/composites/scroll_panel.hpp"
 
 #include "events/event.hpp"
 #include "ui/input/hit_test.hpp"

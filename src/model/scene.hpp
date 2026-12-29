@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <variant>
 #include <vector>
+#include <cstddef>
 
 namespace xel::scene
 {

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "ui/input/event_router.hpp"
-#include "ui/input/focus_manager.hpp"
 #include "ui/system/root.hpp"
 #include "ui/system/ui_host.hpp"
 #include "events/event.hpp"
@@ -9,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
+#include <utility>
 
 namespace xel::ui
 {

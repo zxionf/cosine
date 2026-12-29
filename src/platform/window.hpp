@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/platform.hpp"
+#include "platform/types.hpp"
 #include "events/event_source.hpp"
 #include "core/display_scale.hpp"
 #include "backend/vulkan/window_state.hpp"
@@ -9,7 +9,6 @@
 
 #include <glm/glm.hpp>
 
-#include <cstdint>
 #include <functional>
 #include <memory>
 #include <span>

@@ -3,6 +3,7 @@
 #include "vulkan_context.hpp"
 #include "vulkan_resources.hpp"
 #include "surface.hpp"
+#include <vector>
 
 namespace xel::backend::vulkan
 {

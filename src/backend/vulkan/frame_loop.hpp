@@ -1,7 +1,6 @@
 #pragma once
 
 #include "vulkan_context.hpp"
-#include "surface.hpp"
 #include "swap_chain.hpp"
 #include "render_target.hpp"
 

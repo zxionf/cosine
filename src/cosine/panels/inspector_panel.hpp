@@ -1,15 +1,9 @@
 #pragma once
 
 #include "document/document.hpp"
-#include "model/command.hpp"
 #include "model/property.hpp"
-#include "ui/widgets/composites/scroll_panel.hpp"
-#include "ui/widgets/composites/section.hpp"
-#include "ui/widgets/primitives/checkbox.hpp"
-#include "ui/widgets/primitives/color_input.hpp"
-#include "ui/widgets/primitives/drag_float.hpp"
-#include "ui/widgets/primitives/label.hpp"
-#include "ui/widgets/primitives/text_input.hpp"
+#include "model/timeline.hpp"
+#include "ui/node.hpp"
 
 #include <deque>
 #include <functional>
@@ -17,6 +11,18 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <utility>
+
+namespace xel::ui
+{
+class ScrollPanel;
+class Section;
+class Checkbox;
+class ColorInput;
+class DragFloat;
+class Label;
+class TextInput;
+}
 
 namespace xel::editor
 {

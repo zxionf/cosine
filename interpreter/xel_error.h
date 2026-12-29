@@ -2,6 +2,10 @@
 
 #include "token.h"
 #include <stdexcept>
+#include <cstdio>
+#include <exception>
+#include <string>
+#include <utility>
 
 namespace xel
 {

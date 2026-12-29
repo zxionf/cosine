@@ -2,6 +2,7 @@
 
 #include "var.h"
 #include <map>
+#include <string>
 
 namespace xel
 {

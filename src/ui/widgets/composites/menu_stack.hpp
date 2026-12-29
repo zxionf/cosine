@@ -1,19 +1,18 @@
 #pragma once
 
 #include "ui/geom/layout_metrics.hpp"
-#include "ui/node.hpp"
-#include "ui/style/theme.hpp"
 #include "ui/system/root.hpp"
 #include "ui/widgets/composites/menu_item.hpp"
 #include "ui/widgets/composites/menu_popup.hpp"
 #include "ui/widgets/composites/popup_placement.hpp"
-#include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>
+#include <functional>
+#include <memory>
 
 namespace xel::ui
 {

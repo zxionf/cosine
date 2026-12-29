@@ -1,5 +1,15 @@
 #include "resource_browser.hpp"
 
+#include "util/texture_cache.hpp"
+#include "ui/system/root.hpp"
+#include "ui/widgets/composites/window.hpp"
+#include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/primitives/button.hpp"
+#include "ui/widgets/primitives/image.hpp"
+#include "ui/widgets/primitives/label.hpp"
+#include "ui/widgets/primitives/spacer.hpp"
+#include "ui/widgets/primitives/text_input.hpp"
 #include "ui/widgets/views/file_browser.hpp"
 
 #include <stb_image.h>

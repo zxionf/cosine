@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/geom/layout_metrics.hpp"
+#include "ui/geom/rect.hpp"
 #include "ui/node.hpp"
 
 #include <algorithm>

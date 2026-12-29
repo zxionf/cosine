@@ -1,7 +1,5 @@
 #pragma once
 
-#include "graphics/shapes.hpp"
-
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/label.hpp"
@@ -19,6 +17,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <cstddef>
 
 namespace xel::ui
 {

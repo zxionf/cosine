@@ -1,7 +1,5 @@
 #pragma once
 
-#include "graphics/shapes.hpp"
-
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/widgets/primitives/tab_bar.hpp"
 #include "ui/layout/layout_utils.hpp"
@@ -15,6 +13,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <cstddef>
 
 namespace xel::ui
 {

@@ -1,17 +1,18 @@
 #pragma once
 
-#include "ui/widgets/composites/scroll_panel.hpp"
-#include "ui/widgets/composites/tab_view.hpp"
-#include "ui/widgets/composites/window.hpp"
-#include "ui/widgets/containers/vbox.hpp"
-#include "ui/widgets/primitives/checkbox.hpp"
-#include "ui/widgets/primitives/drag_float.hpp"
-#include "ui/widgets/primitives/label.hpp"
-#include "ui/system/root.hpp"
-#include "ui/system/ui_system.hpp"
-#include "ui/node.hpp"
+namespace xel::ui
+{
+class UIRoot;
+class UISystem;
+class Window;
+class ScrollPanel;
+class Vbox;
+class Node;
+class Label;
+class DragFloat;
+class Checkbox;
+}
 
-#include <memory>
 
 namespace xel::editor
 {

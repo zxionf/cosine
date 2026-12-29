@@ -1,18 +1,9 @@
 #pragma once
 
 #include "app/action.hpp"
-#include "document/document.hpp"
-#include "panels/inspector_panel.hpp"
-#include "panels/preview_panel.hpp"
-#include "panels/scene_panel.hpp"
-#include "panels/timeline_panel.hpp"
-#include "shell/status_bar.hpp"
-#include "ui/system/root.hpp"
-#include "ui/widgets/composites/menu_bar.hpp"
-#include "ui/widgets/containers/panel.hpp"
-#include "ui/widgets/containers/vbox.hpp"
-#include "ui/widgets/primitives/label.hpp"
-#include "ui/widgets/primitives/splitter.hpp"
+#include "graphics/texture.hpp"
+#include "ui/style/style_types.hpp"
+#include "ui/widgets/composites/menu_item.hpp"
 
 #include <functional>
 #include <memory>
@@ -25,9 +16,24 @@ namespace xel::graphics
 class SdfAtlas;
 }
 
+namespace xel::ui
+{
+class UIRoot;
+class MenuBar;
+class Panel;
+class Vbox;
+class Splitter;
+}
+
 namespace xel::editor
 {
+class Document;
 class ToolButton;
+class StatusBar;
+class ScenePanel;
+class InspectorPanel;
+class TimelinePanel;
+class PreviewPanel;
 
 // 可持久化的面板布局
 struct ShellLayout
