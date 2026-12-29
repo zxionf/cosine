@@ -151,6 +151,10 @@ void test_host_hooks()
     runtime.dispatch(move);
     check(!host.cursors.empty() && host.cursors.back() == ui::CursorShape::Arrow,
           "idle hover reports the arrow cursor");
+    const std::size_t cursor_calls = host.cursors.size();
+    runtime.dispatch(move);
+    check(host.cursors.size() == cursor_calls,
+          "unchanged cursor shape is not pushed to the host");
 
     runtime.set_font_atlas(nullptr);
     check(runtime.context() != nullptr && runtime.context()->font_atlas == nullptr,

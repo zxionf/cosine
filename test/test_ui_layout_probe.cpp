@@ -51,6 +51,7 @@ bool near(float a, float b)
 struct Counted : ui::Node
 {
     int measures = 0;
+    int arranges = 0;
     glm::vec2 natural{10.0f, 10.0f};
 
     glm::vec2 measure(glm::vec2) override
@@ -60,6 +61,7 @@ struct Counted : ui::Node
     }
     void arrange(ui::Rect slot) override
     {
+        ++arranges;
         set_geometry(slot);
     }
     void paint(ui::PaintContext&) const override {}
@@ -447,6 +449,29 @@ void contract_overflow_policy()
 }
 
 // 20) measure 缓存：同一轮布局内命中（UI-34）——父 measure + arrange 不再测两遍
+// 24) 局部布局：干净且 slot 未变的兄弟子树不再重复 arrange
+void contract_clean_sibling_skipped()
+{
+    auto root = std::make_unique<ui::UIRoot>(0.0f, 0.0f, 400.0f, 300.0f);
+    auto box = std::make_unique<ui::Vbox>(0.0f, 0.0f, 400.0f, 300.0f);
+    box->set_padding(0.0f);
+    box->set_spacing(4.0f);
+    auto* a = add_counted(*box, {10.0f, 10.0f});
+    auto* b = add_counted(*box, {10.0f, 10.0f});
+    auto* box_ptr = box.get();
+    root->add(std::move(box));
+    root->layout();
+
+    a->arranges = 0;
+    b->arranges = 0;
+    box_ptr->measure({400.0f, 300.0f});
+    a->request_size({20.0f, 10.0f});
+    root->layout();
+    check(a->arranges == 1 && b->arranges == 0,
+          "clean sibling subtree skips arrange when slot is unchanged",
+          std::to_string(a->arranges) + "/" + std::to_string(b->arranges));
+}
+
 void contract_measure_cache_reused_in_epoch()
 {
     ui::Vbox box(0.0f, 0.0f, 300.0f, 200.0f);
@@ -580,6 +605,7 @@ int main()
     contract_positioned_not_in_flow_but_arranged();
     contract_overflow_policy();
     contract_measure_cache_reused_in_epoch();
+    contract_clean_sibling_skipped();
     contract_theme_change_refreshes_measure();
     contract_root_fill_child();
 

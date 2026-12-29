@@ -316,7 +316,7 @@ void Grid::arrange(Rect slot)
                 size = child->clamp_size(size);
             }
 
-            child->arrange({{slot.pos.x + solved.pad_l + cx, y + cy}, size});
+            layout::arrange_child_if_needed(*child, {{slot.pos.x + solved.pad_l + cx, y + cy}, size});
         }
         y += cell_h + spacing_y_;
     }

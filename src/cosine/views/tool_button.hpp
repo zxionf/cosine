@@ -35,6 +35,7 @@ public:
 
     void set_label(std::string label)
     {
+        if (label_ == label) return;
         label_ = std::move(label);
         mark_layout_dirty();
     }

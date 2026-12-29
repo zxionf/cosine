@@ -155,8 +155,8 @@ public:
     {
         if (!input.dragging) return false;
         cursor_ = index_from_point(pos);
-        mark_layout_dirty();
-        update_ime_cursor_area();
+        // 无组合串时拖选不逐事件更新平台候选区 下一次 IME preedit 会同步
+        if (composing()) update_ime_cursor_area();
         return true;
     }
 
@@ -214,10 +214,10 @@ public:
 
     void set_enabled(bool enabled) override
     {
+        if (is_enabled() == enabled) return;
         Node::set_enabled(enabled);
         if (!enabled) preedit_.clear();
         sync_ime_active();
-        mark_layout_dirty();
     }
 
     bool on_char(char32_t codepoint) override
@@ -664,6 +664,7 @@ private:
 
     void sync_ime_active()
     {
+        ime_area_valid_ = false;
         if (auto* ctx = context()) {
             if (ctx->ime.set_active) ctx->ime.set_active(is_focused() && is_enabled());
         }
@@ -697,7 +698,12 @@ private:
             pos.x = bounds_.pos.x + pad + cursor_x + preedit_px - hscroll;
             pos.y = bounds_.pos.y + pad + static_cast<float>(row) * line - scroll_v_.offset();
         }
-        ctx->ime.set_cursor_area(pos, {1.0f, line});
+        const glm::vec2 size{1.0f, line};
+        if (ime_area_valid_ && last_ime_pos_ == pos && last_ime_size_ == size) return;
+        ime_area_valid_ = true;
+        last_ime_pos_ = pos;
+        last_ime_size_ = size;
+        ctx->ime.set_cursor_area(pos, size);
     }
 
     void notify()
@@ -718,6 +724,9 @@ private:
     mutable float scroll_offset_ = 0.0f;
     // 多行纵向滚动：clamp / 可见范围与其它容器同一实现
     mutable ScrollState scroll_v_{};
+    glm::vec2 last_ime_pos_{0.0f, 0.0f};
+    glm::vec2 last_ime_size_{0.0f, 0.0f};
+    bool ime_area_valid_ = false;
     std::function<void(const std::string&)> handler_;
 };
 } // namespace xel::ui

@@ -131,7 +131,9 @@ public:
 
     void set_pixel_scale(float scale)
     {
-        scale_ = std::max(scale, 0.001f);
+        const float next = std::max(scale, 0.001f);
+        if (std::fabs(scale_ - next) <= 1.0e-6f) return;
+        scale_ = next;
         recompute_hover();
         mark_layout_dirty();
     }
@@ -166,10 +168,8 @@ public:
     {
         mouse_pos_ = pos;
         if (!bounds_.contains(pos)) {
-            if (hovered_) {
-                hovered_ = false;
-                mark_layout_dirty();
-            }
+            hovered_ = false;
+            recompute_hover();
             return true;
         }
         hovered_ = true;
@@ -179,10 +179,7 @@ public:
 
     void on_mouse_leave() override
     {
-        if (hovered_) {
-            hovered_ = false;
-            mark_layout_dirty();
-        }
+        hovered_ = false;
     }
 
     bool hovered() const { return hovered_; }
@@ -679,7 +676,6 @@ private:
         }
         if (old_cx != cell_x_ || old_cy != cell_y_ || abs_cpx_ != new_cpx) {
             abs_cpx_ = new_cpx;
-            mark_layout_dirty();
         }
     }
 

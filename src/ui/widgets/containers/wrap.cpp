@@ -224,7 +224,7 @@ void Wrap::arrange(Rect slot)
             }
 
             // 水平位置由流式排布决定：Wrap 不按 a.x 拉伸/偏移子项
-            child->arrange({{x + ml, cy}, size});
+            layout::arrange_child_if_needed(*child, {{x + ml, cy}, size});
             x += ml + size.x + mr + gap;
         }
 

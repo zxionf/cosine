@@ -2,6 +2,7 @@
 
 #include "graphics/shapes.hpp"
 #include "ui/geom/layout_metrics.hpp"
+#include "ui/layout/layout_utils.hpp"
 #include "ui/scroll/scroll_bar_style.hpp"
 
 #include <algorithm>
@@ -253,7 +254,7 @@ glm::vec2 ScrollView::measure(glm::vec2 constraints)
 void ScrollView::place_content()
 {
     if (!content_) return;
-    content_->arrange({
+    layout::arrange_child_if_needed(*content_, {
         {bounds_.pos.x - scroll_x_.snapped_offset(),
          bounds_.pos.y - scroll_.snapped_offset()},
         content_size_
@@ -293,7 +294,6 @@ bool ScrollView::on_scroll(glm::vec2 pos, glm::vec2 delta)
         note_scroll_activity();
         if (scroll_mode_ == ScrollMode::Line) {
             place_content();
-            mark_layout_dirty();
         }
     }
     return changed;
@@ -323,7 +323,6 @@ bool ScrollView::on_mouse_down(glm::vec2 pos, int button)
             state.scroll_by(viewport * 0.9f * direction, true);
             place_content();
             note_scroll_activity();
-            mark_layout_dirty();
             return true;
         }
     }
@@ -354,7 +353,6 @@ bool ScrollView::on_mouse_move(glm::vec2 pos)
     state.jump_to(value);
     place_content();
     note_scroll_activity();
-    mark_layout_dirty();
     return true;
 }
 
@@ -436,7 +434,6 @@ bool ScrollView::on_key_down(event::KeyCode key, event::Modifier)
     }
     if (changed) {
         note_scroll_activity();
-        mark_layout_dirty();
     }
     return changed;
 }
@@ -446,14 +443,12 @@ void ScrollView::on_focus_gained()
     Node::on_focus_gained();
     note_scroll_activity();
     scrollbar_alpha_ = 1.0f;
-    mark_layout_dirty();
 }
 
 void ScrollView::on_focus_lost()
 {
     Node::on_focus_lost();
     scrollbar_idle_ = -fade_delay_;
-    mark_layout_dirty();
 }
 
 bool ScrollView::target_visible() const

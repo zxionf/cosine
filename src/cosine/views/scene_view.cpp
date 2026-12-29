@@ -106,26 +106,27 @@ SceneView::SceneView(const scene::Scene* scene) : scene_(scene) {}
 
 void SceneView::set_scene(const scene::Scene* scene)
 {
+    if (scene_ == scene) return;
     scene_ = scene;
-    mark_layout_dirty();
 }
 
 void SceneView::set_canvas_size(glm::vec2 size)
 {
-    canvas_ = {std::max(16.0f, size.x), std::max(16.0f, size.y)};
-    mark_layout_dirty();
+    const glm::vec2 next{std::max(16.0f, size.x), std::max(16.0f, size.y)};
+    if (canvas_ == next) return;
+    canvas_ = next;
 }
 
 void SceneView::set_background(glm::vec4 color)
 {
+    if (background_ == color) return;
     background_ = color;
-    mark_layout_dirty();
 }
 
 void SceneView::set_letterbox_color(glm::vec4 color)
 {
+    if (letterbox_ == color) return;
     letterbox_ = color;
-    mark_layout_dirty();
 }
 
 void SceneView::fit()
@@ -279,7 +280,6 @@ scene::NodeId SceneView::node_at(glm::vec2 view_pos) const
 void SceneView::notify_view_changed()
 {
     if (on_view_changed_) on_view_changed_();
-    mark_layout_dirty();
 }
 
 void SceneView::draw_node(graphics::DrawList& list, scene::NodeId id, const World& parent) const

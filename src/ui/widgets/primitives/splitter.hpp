@@ -3,6 +3,7 @@
 #include "graphics/shapes.hpp"
 
 #include "ui/geom/layout_metrics.hpp"
+#include "ui/layout/layout_utils.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/style/style.hpp"
 #include "ui/node.hpp"
@@ -146,7 +147,7 @@ public:
         if (child_count() == 1) {
             // 单 pane 独占整块（不含手柄） 也就没有可拖的分界
             Node::measure_child(*child_at(0), slot.size);
-            child_at(0)->arrange(slot);
+            layout::arrange_child_if_needed(*child_at(0), slot);
             set_content_extent(slot.size);
             return;
         }
@@ -158,16 +159,16 @@ public:
                                    {pair.second, slot.size.y}};
             Node::measure_child(*child_at(0), first_slot.size);
             Node::measure_child(*child_at(1), second_slot.size);
-            child_at(0)->arrange(first_slot);
-            child_at(1)->arrange(second_slot);
+            layout::arrange_child_if_needed(*child_at(0), first_slot);
+            layout::arrange_child_if_needed(*child_at(1), second_slot);
         } else {
             const Rect first_slot{{slot.pos.x, slot.pos.y}, {slot.size.x, pair.first}};
             const Rect second_slot{{slot.pos.x, slot.pos.y + pair.first + handle},
                                    {slot.size.x, pair.second}};
             Node::measure_child(*child_at(0), first_slot.size);
             Node::measure_child(*child_at(1), second_slot.size);
-            child_at(0)->arrange(first_slot);
-            child_at(1)->arrange(second_slot);
+            layout::arrange_child_if_needed(*child_at(0), first_slot);
+            layout::arrange_child_if_needed(*child_at(1), second_slot);
         }
         set_content_extent(slot.size);
     }

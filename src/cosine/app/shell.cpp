@@ -24,7 +24,6 @@ Shell::Shell(ui::UIRoot& root, Document& document, const ActionMap& actions, She
     apply_layout(layout);
     // 数据变化（含撤销）后：预览重画 + 状态栏项目名/脏标记
     document_->on_model_changed([this] {
-        if (preview_) preview_->view().mark_layout_dirty();
         if (status_bar_) status_bar_->set_project(document_->display_name(), document_->dirty());
     });
     // 订阅放在装配之后：首帧不覆盖状态栏的 "ready"
@@ -190,7 +189,6 @@ void Shell::build_panels()
     // 预览先建：Inspector 的首次 sync 会触发 on_edited（重画预览）
     auto mark_edited = [this] {
         document_->refresh_evaluation();
-        if (preview_) preview_->view().mark_layout_dirty();
     };
     preview_ = std::make_unique<PreviewPanel>(*document_, [this](float seconds) {
         document_->seek(seconds);

@@ -277,7 +277,6 @@ void DebugWindow::set_frame_stats(const graphics::FrameStats& stats)
 {
     frame_stats_ = stats;
     has_frame_stats_ = true;
-    if (visible()) update_stats();
 }
 
 void DebugWindow::refresh()
@@ -878,7 +877,10 @@ std::size_t DebugWindow::tree_signature() const
     hash *= 0x100000001b3ULL;
     hash ^= static_cast<std::size_t>(std::lround(root_->height()));
     hash *= 0x100000001b3ULL;
-    return hash_tree(*root_, hash);
+    hash ^= static_cast<std::size_t>(root_->structure_version());
+    hash *= 0x100000001b3ULL;
+    // 控件树结构变化由 Node::structure_version 沿祖先传播 O(1) 获取
+    return hash;
 }
 
 bool DebugWindow::matches_filter(const Node& node) const
@@ -988,6 +990,25 @@ void DebugWindow::reveal_target()
     if (target_ == nullptr) {
         sync_tree_selection();
         return;
+    }
+    const auto target_it = node_paths_.find(target_);
+    if (target_it != node_paths_.end() && tree_ != nullptr &&
+        tree_signature() == tree_hash_cache_) {
+        bool all_expanded = true;
+        std::vector<int> prefix;
+        const std::vector<int>& path = target_it->second;
+        for (std::size_t i = 0; i + 1 < path.size(); ++i) {
+            prefix.push_back(path[i]);
+            const TreeNode* node = tree_->node_at(prefix);
+            if (node == nullptr || !node->expanded) {
+                all_expanded = false;
+                break;
+            }
+        }
+        if (all_expanded) {
+            sync_tree_selection();
+            return;
+        }
     }
     capture_expanded();
     // 沿父链把路径上所有节点从「折叠集合」里拿出来 保证目标可见
@@ -1276,6 +1297,10 @@ void DebugWindow::update_stats()
 
 void DebugWindow::update_tree_facts()
 {
+    const std::uint64_t version = root_ != nullptr ? root_->structure_version() : 0;
+    if (tree_facts_valid_ && tree_facts_version_ == version && tree_facts_target_ == target_) {
+        return;
+    }
     node_count_ = 0;
     hidden_count_ = 0;
     leaf_count_ = 0;
@@ -1290,6 +1315,9 @@ void DebugWindow::update_tree_facts()
         max_depth_ = counts.depth;
     }
     if (target_ != nullptr) target_node_count_ = count_subtree(*target_, window_);
+    tree_facts_version_ = version;
+    tree_facts_target_ = target_;
+    tree_facts_valid_ = true;
 }
 
 void DebugWindow::apply_text_options()
@@ -1361,9 +1389,13 @@ void DebugWindow::update(UISystem& uisys, float dt)
         hover_time_ = 0.0f;
     }
 
-    update_target_info();
-    update_properties();
-    update_layout_page();
+    pages_timer_ += std::max(0.0f, dt);
+    if (pages_timer_ >= 0.1f) {
+        pages_timer_ = 0.0f;
+        update_target_info();
+        update_properties();
+        update_layout_page();
+    }
 
     stats_timer_ += std::max(0.0f, dt);
     if (stats_timer_ >= 0.25f) {

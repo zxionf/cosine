@@ -99,11 +99,21 @@ bool EventRouter::raise(Node* target, Event event) const
     });
 }
 
-void EventRouter::update_resize_cursor(glm::vec2 pos)
+void EventRouter::update_resize_cursor(glm::vec2 pos, const std::vector<Node*>& path)
 {
+    CursorShape shape = CursorShape::Arrow;
+    for (auto it = path.rbegin(); it != path.rend(); ++it) {
+        const CursorShape candidate = (*it)->cursor_at(pos);
+        if (candidate != CursorShape::Arrow) {
+            shape = candidate;
+            break;
+        }
+    }
     if (!hooks_.set_cursor) return;
-    const Node* owner = pointer_owner_at(pos);
-    hooks_.set_cursor(owner ? owner->cursor_at(pos) : CursorShape::Arrow);
+    if (cursor_initialized_ && shape == last_cursor_) return;
+    cursor_initialized_ = true;
+    last_cursor_ = shape;
+    hooks_.set_cursor(shape);
 }
 
 void EventRouter::dispatch(const event::InputEvent& event)
@@ -180,7 +190,7 @@ void EventRouter::dispatch_mouse_move(const event::InputEvent& event)
     }
 
     // 悬停时更新 resize 光标（拖动分支会提前 return 保持当前形状）
-    update_resize_cursor(event.mouse_pos);
+    update_resize_cursor(event.mouse_pos, path);
 }
 
 void EventRouter::dispatch_mouse_button(const event::InputEvent& event)

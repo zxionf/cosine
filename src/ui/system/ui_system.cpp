@@ -100,6 +100,24 @@ void UISystem::update_tree(Node* widget, float dt)
 {
     if (!widget || !widget->visible()) return;
     widget->update(dt);
+    const auto& children = widget->children();
+    if (children.size() < 2) {
+        if (!children.empty()) update_tree(children.front().get(), dt);
+        return;
+    }
+    const Node::Layer first_layer = children.front()->layer();
+    const int first_z = children.front()->z_index();
+    bool uniform = true;
+    for (const auto& child : children) {
+        if (child->layer() != first_layer || child->z_index() != first_z) {
+            uniform = false;
+            break;
+        }
+    }
+    if (uniform) {
+        for (const auto& child : children) update_tree(child.get(), dt);
+        return;
+    }
     for (xel::ui::Node* child : widget->layer_paint_order()) {
         update_tree(child, dt);
     }

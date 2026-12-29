@@ -91,10 +91,20 @@ public:
     float height() const { return bounds_.size.y; }
     Rect bounds()  const { return bounds_; }
 
-    void set_pos(float x, float y) { bounds_.pos = {x, y}; mark_layout_dirty(); }
-    void set_size(float width, float height) { bounds_.size = {width, height}; mark_layout_dirty(); }
-    void set_pos(glm::vec2 pos) { bounds_.pos = pos; mark_layout_dirty(); }
-    void set_size(glm::vec2 size) { bounds_.size = size; mark_layout_dirty(); }
+    void set_pos(float x, float y) { set_pos(glm::vec2{x, y}); }
+    void set_size(float width, float height) { set_size(glm::vec2{width, height}); }
+    void set_pos(glm::vec2 pos)
+    {
+        if (bounds_.pos == pos) return;
+        bounds_.pos = pos;
+        mark_layout_dirty();
+    }
+    void set_size(glm::vec2 size)
+    {
+        if (bounds_.size == size) return;
+        bounds_.size = size;
+        mark_layout_dirty();
+    }
 
     // 布局写入入口（只能在 arrange 内用）：只改几何 不触发脏标记
     void set_geometry(Rect slot) { bounds_ = slot; }
@@ -193,6 +203,8 @@ public:
     // 排序与命中（layer 升序 → z 升序；稳定）
     std::vector<Node*> paint_order() const;
     std::vector<Node*> layer_paint_order() const;
+    // 子树结构版本：自身和所有祖先在子项增删/替换/重排时递增
+    std::uint64_t structure_version() const { return layout_state_.structure_version(); }
 
     virtual bool hit_testable() const { return true; }
     // 是否允许命中继续深入子孙：false 时整棵子树穿透
@@ -356,6 +368,11 @@ public:
     virtual void invalidate_measure() { layout_state_.invalidate_measure(); }
     // 递归失效：主题/密度/字号切换后必须走这个
     void invalidate_measure_recursive() { layout_state_.invalidate_recursive(); }
+    void mark_layout_dirty_recursive()
+    {
+        mark_layout_dirty();
+        for_each_child([](Node& child) { child.mark_layout_dirty_recursive(); });
+    }
     // 清除脏标记与「已通知祖先」标记（必须递归）
     void clear_layout_dirty() { clear_layout_dirty_recursive(); }
     virtual void clear_layout_dirty_recursive() { layout_state_.clear_dirty_recursive(); }
@@ -475,6 +492,7 @@ protected:
     int tab_order_ = 0;
 
 private:
+    void bump_structure_version();
     float transition_duration() const;
 
     std::optional<float> radius_override_;

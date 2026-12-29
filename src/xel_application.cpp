@@ -287,11 +287,26 @@ void Application::poll_events(WindowInstance& inst)
                                         static_cast<float>(extent.height)},
                                        inst.scale.ui_scale);
     }
+    std::optional<event::InputEvent> pending_move;
+    const auto flush_move = [&]() {
+        if (!pending_move.has_value()) return;
+        inst.ui->dispatch(*pending_move);
+        pending_move.reset();
+    };
     for (const auto& event : inst.window->events()) {
-        if (inst.inspector && inst.inspector->handle_event(event)) continue;
+        if (inst.inspector && inst.inspector->handle_event(event)) {
+            if (event.type == event::InputEvent::Type::MouseMove) pending_move.reset();
+            continue;
+        }
         if (input_observer_) input_observer_(frame_index_, event);
+        if (event.type == event::InputEvent::Type::MouseMove) {
+            pending_move = event;
+            continue;
+        }
+        flush_move();
         inst.ui->dispatch(event);
     }
+    flush_move();
     if (!inst.window->has_pending_viewport()) return;
 
     sync_viewport(inst);

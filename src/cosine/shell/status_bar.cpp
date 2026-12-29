@@ -1,6 +1,8 @@
 #include "status_bar.hpp"
 
 #include "shell/metrics.hpp"
+
+#include <cmath>
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
 #include "ui/widgets/primitives/tone_dot.hpp"
@@ -77,13 +79,28 @@ void StatusBar::set_project(std::string name, bool dirty)
 }
 void StatusBar::set_time(float seconds, float duration)
 {
+    // 时间标签每帧变化会触发整树重排：限制到 20Hz 文本更新
+    if (has_time_ && duration == last_duration_ &&
+        std::fabs(seconds - last_time_) < 0.05f) {
+        return;
+    }
+    has_time_ = true;
+    last_time_ = seconds;
+    last_duration_ = duration;
     if (time_ != nullptr) time_->set_text(std::format("{:.2f} / {:.2f} s", seconds, duration));
 }
 
 void StatusBar::set_fps(float fps)
 {
+    // FPS 读数按约 15 帧节流 避免 59/60 抖动每次变化都触发重排
+    ++fps_counter_;
+    if (last_fps_ != -2 && fps_counter_ < 15) return;
+    fps_counter_ = 0;
+    const int shown = fps > 0.0f ? static_cast<int>(std::lround(fps)) : -1;
+    if (shown == last_fps_) return;
+    last_fps_ = shown;
     if (fps_ != nullptr) {
-        fps_->set_text(fps > 0.0f ? std::format("{:.0f} fps", fps) : std::string{"-- fps"});
+        fps_->set_text(shown >= 0 ? std::format("{} fps", shown) : std::string{"-- fps"});
     }
 }
 } // namespace xel::editor

@@ -35,5 +35,10 @@ private:
     ui::Label* project_ = nullptr;
     ui::Label* time_ = nullptr;
     ui::Label* fps_ = nullptr;
+    bool has_time_ = false;
+    float last_time_ = 0.0f;
+    float last_duration_ = 0.0f;
+    int fps_counter_ = 0;
+    int last_fps_ = -2;
 };
 } // namespace xel::editor

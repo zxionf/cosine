@@ -56,5 +56,7 @@ private:
     std::vector<std::unique_ptr<Node>> trash_;
     // 析构期间 remove() 不再改 children_ 浮层 owner 的析构仍可安全访问 root
     bool destroying_ = false;
+    Rect last_root_rect_{};
+    bool has_root_rect_ = false;
 };
 } // namespace xel::ui

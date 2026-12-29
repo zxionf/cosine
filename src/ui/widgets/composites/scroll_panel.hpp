@@ -135,7 +135,7 @@ public:
     {
         set_geometry(slot);
         if (scroll_ == nullptr) return;
-        scroll_->arrange(layout::content_rect(*this, slot));
+        layout::arrange_child_if_needed(*scroll_, layout::content_rect(*this, slot));
     }
 
     void paint(PaintContext& ctx) const override

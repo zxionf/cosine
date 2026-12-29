@@ -619,7 +619,6 @@ public:
     bool on_mouse_move(glm::vec2 pos) override
     {
         update_hover(pos);
-        mark_layout_dirty();
         if (!dragging_) return false;
         paint_at(pos, erasing_);
         return true;
@@ -628,7 +627,6 @@ public:
     void on_mouse_leave() override
     {
         hover_valid_ = false;
-        mark_layout_dirty();
     }
 
     bool on_mouse_up(glm::vec2, int) override

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -64,6 +65,8 @@ public:
 
     bool dirty() const { return dirty_; }
     void mark_saved() { dirty_ = false; }
+    // 文本内容版本：文本增删/撤销后递增 供宽度缓存失效
+    std::uint64_t revision() const { return revision_; }
 
 private:
     struct Snapshot
@@ -81,9 +84,10 @@ private:
     std::size_t offset_of(Cursor cursor) const;
     Cursor cursor_of(std::size_t offset) const;
     void insert_text_raw(std::string_view normalized);
-    void mark_changed() { dirty_ = true; }
+    void mark_changed() { dirty_ = true; ++revision_; }
 
     std::vector<std::string> lines_;
+    std::uint64_t revision_ = 0;
     Cursor cursor_{};
     Cursor anchor_{};
     bool dirty_ = false;

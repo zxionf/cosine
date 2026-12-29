@@ -4,6 +4,18 @@ namespace xel::ui::input
 {
 namespace
 {
+bool uniform_paint_order(const Node& widget)
+{
+    const auto& children = widget.children();
+    if (children.size() < 2) return true;
+    const Node::Layer first_layer = children.front()->layer();
+    const int first_z = children.front()->z_index();
+    for (const auto& child : children) {
+        if (child->layer() != first_layer || child->z_index() != first_z) return false;
+    }
+    return true;
+}
+
 bool collect(Node* widget, glm::vec2 pos, std::vector<Node*>& path)
 {
     if (!widget || !widget->visible()) return false;
@@ -18,9 +30,16 @@ bool collect(Node* widget, glm::vec2 pos, std::vector<Node*>& path)
     if (widget->hit_test_priority(pos)) return true;
 
     // layer 降序 → z 降序：大的先命中
-    const std::vector<Node*> order = widget->layer_paint_order();
-    for (auto it = order.rbegin(); it != order.rend(); ++it) {
-        if (collect(*it, pos, path)) return true;
+    const auto& children = widget->children();
+    if (uniform_paint_order(*widget)) {
+        for (auto it = children.rbegin(); it != children.rend(); ++it) {
+            if (collect(it->get(), pos, path)) return true;
+        }
+    } else {
+        const std::vector<Node*> order = widget->layer_paint_order();
+        for (auto it = order.rbegin(); it != order.rend(); ++it) {
+            if (collect(*it, pos, path)) return true;
+        }
     }
     // 只在自己可命中时才返回自己
     if (widget->hit_testable() && widget->bounds().contains(pos)) return true;

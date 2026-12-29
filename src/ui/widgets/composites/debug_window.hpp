@@ -141,9 +141,13 @@ private:
     bool follow_ = true;
     bool updating_ = false;
     bool subtree_debug_ = false;
+    float pages_timer_ = 0.1f;
     float stats_timer_ = 0.0f;
     float ui_scale_ = 1.0f;
     bool has_frame_stats_ = false;
+    bool tree_facts_valid_ = false;
+    std::uint64_t tree_facts_version_ = 0;
+    Node* tree_facts_target_ = nullptr;
     graphics::FrameStats frame_stats_{};
     std::size_t node_count_ = 0;
     std::size_t hidden_count_ = 0;

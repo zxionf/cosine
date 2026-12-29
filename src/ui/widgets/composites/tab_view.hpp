@@ -218,7 +218,7 @@ public:
             }
         }
 
-        tab_bar().arrange(bar_slot);
+        layout::arrange_child_if_needed(tab_bar(), bar_slot);
 
         for (std::size_t i = 1; i < child_count(); ++i) {
             auto* child = child_at(i);
@@ -227,7 +227,7 @@ public:
                 const glm::vec2 measured = Node::measure_child(*child, content.size);
                 size = {std::min(measured.x, content.size.x), std::min(measured.y, content.size.y)};
             }
-            child->arrange({content.pos, size});
+            layout::arrange_child_if_needed(*child, {content.pos, size});
         }
     }
 

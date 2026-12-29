@@ -444,10 +444,7 @@ inline void DropdownList::paint(PaintContext& ctx) const
 inline bool DropdownList::on_mouse_move(glm::vec2 pos)
 {
     const int index = index_at(pos);
-    if (index != hovered_) {
-        hovered_ = index;
-        mark_layout_dirty();
-    }
+    hovered_ = index;
     return index >= 0;
 }
 

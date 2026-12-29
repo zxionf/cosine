@@ -522,10 +522,20 @@ CodeEditor::ScrollMetrics CodeEditor::compute_scroll(const Layout& layout) const
     ScrollMetrics out;
     const float view_w = std::max(1.0f, layout.code.size.x - m.code_pad_x * 2.0f);
     const float view_h = std::max(1.0f, layout.code.size.y - m.code_pad_y * 2.0f);
-    float content_w = 0.0f;
-    for (const std::string& line : buffer().lines()) {
-        content_w = std::max(content_w, text_width(line, m.code_font_size));
+    const Tab& tab = active_tab();
+    const auto* atlas = font_atlas();
+    if (tab.width_revision != tab.buffer.revision() || tab.width_atlas != atlas ||
+        tab.width_font_size != m.code_font_size) {
+        float widest = 0.0f;
+        for (const std::string& line : tab.buffer.lines()) {
+            widest = std::max(widest, text_width(line, m.code_font_size));
+        }
+        tab.content_width = widest;
+        tab.width_revision = tab.buffer.revision();
+        tab.width_atlas = atlas;
+        tab.width_font_size = m.code_font_size;
     }
+    const float content_w = tab.content_width;
     const float content_h = static_cast<float>(buffer().line_count()) * layout.line_height;
     out.max_x = std::max(0.0f, content_w - view_w);
     out.max_y = std::max(0.0f, content_h - view_h);
@@ -663,9 +673,15 @@ xel::ui::Rect CodeEditor::button_rect(int index, const Layout& layout) const
 
 int CodeEditor::button_at(glm::vec2 pos) const
 {
-    const Layout layout = compute_layout();
+    // hover 热路径只依赖 toolbar 矩形 避免每次鼠标移动都 measure 行号宽度
+    const RectMetrics m = rect_metrics();
+    const float y = bounds_.pos.y + (m.toolbar_height - m.button_height) * 0.5f;
     for (int i = 0; i < static_cast<int>(kButtonLabels.size()); ++i) {
-        if (button_rect(i, layout).contains(pos)) return i;
+        const xel::ui::Rect rect{{bounds_.pos.x + m.toolbar_gap +
+                                     static_cast<float>(i) * (m.button_width + m.button_gap),
+                                 y},
+                                {m.button_width, m.button_height}};
+        if (rect.contains(pos)) return i;
     }
     return -1;
 }
@@ -1255,6 +1271,12 @@ void CodeEditor::paint(xel::ui::PaintContext& ctx) const
 
     // ── 代码区 ────────────────────────────────────────────────
     if (layout.code.size.x > 0.0f && layout.code.size.y > 0.0f) {
+        const Tab& tab = active_tab();
+        if (tab.highlight_revision != tab.buffer.revision()) {
+            tab.highlight_revision = tab.buffer.revision();
+            tab.highlight_spans.clear();
+            tab.highlight_ready.clear();
+        }
         list.push_clip(rect_vec(layout.code));
         const Cursor cursor = buffer().cursor();
         const bool has_selection = buffer().has_selection();
@@ -1318,7 +1340,15 @@ void CodeEditor::paint(xel::ui::PaintContext& ctx) const
             const float text_x = layout.code.left() + metrics.code_pad_x - scroll_x_;
             const float text_y = row_top + (layout.line_height - font_line_h) * 0.5f;
             if (atlas != nullptr && !content.empty()) {
-                const std::vector<TokenSpan> spans = highlight_xel_line(content);
+                if (row >= tab.highlight_spans.size()) {
+                    tab.highlight_spans.resize(row + 1);
+                    tab.highlight_ready.resize(row + 1, 0);
+                }
+                if (tab.highlight_ready[row] == 0) {
+                    tab.highlight_spans[row] = highlight_xel_line(content);
+                    tab.highlight_ready[row] = 1;
+                }
+                const std::vector<TokenSpan>& spans = tab.highlight_spans[row];
                 std::size_t pos = 0;
                 float pen_x = text_x;
                 for (const TokenSpan& span : spans) {

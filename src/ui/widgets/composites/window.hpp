@@ -2,6 +2,7 @@
 #include "graphics/shapes.hpp"
 
 #include "ui/widgets/containers/vbox.hpp"
+#include "ui/layout/layout_utils.hpp"
 #include "ui/system/root.hpp"
 #include "ui/style/style.hpp"
 #include "graphics/text/text_debug.hpp"
@@ -347,12 +348,12 @@ public:
                                                 : std::max(0.0f, bounds_.size.x - ins);
         // footer 已覆盖底部 body 不再为底部抓取带留空 避免中间 box 与 footer 之间出现缝
         const float body_ins = footer_ != nullptr ? 0.0f : ins;
-        body_->arrange({{bounds_.pos.x + body_ins, bounds_.pos.y + title},
-                        {body_w - body_ins, std::max(0.0f, body_h - body_ins)}});
+        layout::arrange_child_if_needed(*body_, {{bounds_.pos.x + body_ins, bounds_.pos.y + title},
+                                                {body_w - body_ins, std::max(0.0f, body_h - body_ins)}});
         if (footer_ != nullptr) {
             footer_->set_visible(!collapsed_ && visible());
-            footer_->arrange({{bounds_.pos.x, bounds_.pos.y + height() - footer_h},
-                              {bounds_.size.x, footer_h}});
+            layout::arrange_child_if_needed(*footer_, {{bounds_.pos.x, bounds_.pos.y + height() - footer_h},
+                                                      {bounds_.size.x, footer_h}});
         }
     }
 
@@ -559,9 +560,6 @@ public:
             set_geometry({next_pos, next_size});
         }
 
-        layout(); // body_ 跟着新的 bounds_ 重新排
-        mark_layout_dirty();
-        if (Node* p = parent()) p->mark_layout_dirty();
         return true;
     }
 

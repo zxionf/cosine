@@ -2,6 +2,9 @@
 
 #include "rect_theme.hpp"
 #include "text_buffer.hpp"
+#include "xel_highlighter.hpp"
+
+#include <cstdint>
 
 #include "ui/node.hpp"
 
@@ -9,6 +12,11 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace xel::graphics
+{
+class FontAtlas;
+}
 
 namespace code_editor
 {
@@ -84,6 +92,13 @@ private:
         std::string name = "untitled.xel";
         float scroll_x = 0.0f;
         float scroll_y = 0.0f;
+        mutable std::uint64_t width_revision = 0;
+        mutable const xel::graphics::FontAtlas* width_atlas = nullptr;
+        mutable float width_font_size = -1.0f;
+        mutable float content_width = 0.0f;
+        mutable std::uint64_t highlight_revision = ~0ull;
+        mutable std::vector<std::vector<TokenSpan>> highlight_spans;
+        mutable std::vector<char> highlight_ready;
     };
 
     struct Layout

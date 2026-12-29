@@ -81,9 +81,9 @@ void UIRoot::set_theme(const Theme& value)
     // 所有依赖主题的派生缓存（样式过渡）据此重建
     context_storage_.set_theme(value);
     set_context(&context_storage_);
-    // 度量缓存也要递归失效：主题会改变控件尺寸（行高/内边距/间距）
+    // 度量缓存也要递归失效 且所有节点标脏（局部布局早退依赖子树 dirty）
     invalidate_measure_recursive();
-    mark_layout_dirty();
+    mark_layout_dirty_recursive();
 }
 
 void UIRoot::paint(PaintContext& ctx) const
@@ -126,11 +126,18 @@ void UIRoot::layout()
     // 剔除悬空帧并归一化模态 z（窗口可能被父容器直接销毁 没走 pop_modal）
     modal_.tidy([this](const Node* node) { return input::contains(this, node); });
 
+    const bool bounds_changed = !has_root_rect_ || bounds_.pos != last_root_rect_.pos ||
+                               bounds_.size != last_root_rect_.size;
     // 整轮布局都在 LayoutPassScope 内：arrange 里的几何写入只失效缓存 不重新标记脏
-    // 轮次推进：measure 缓存以它为键 保证只在本轮内命中
-    advance_layout_epoch();
+    // 不再全局推进 layout epoch：标记脏时已沿祖先链失效测量缓存
+    // 保留未改动子树/控件在跨帧布局间的缓存命中 避免局部标脏导致全树重测
     LayoutPassScope layout_pass;
-    for (auto& child : children()) layout_child(*child);
+    for (auto& child : children()) {
+        if (!bounds_changed && !child->layout_dirty()) continue;
+        layout_child(*child);
+    }
+    last_root_rect_ = bounds_;
+    has_root_rect_ = true;
     // 收尾：清除整棵树的本轮脏标记（早退传播依赖它）
     clear_layout_dirty_recursive();
 }

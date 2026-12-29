@@ -33,7 +33,11 @@ public:
         std::function<void(CursorShape)> set_cursor;
     };
 
-    void set_hooks(Hooks hooks) { hooks_ = std::move(hooks); }
+    void set_hooks(Hooks hooks)
+    {
+        hooks_ = std::move(hooks);
+        cursor_initialized_ = false;
+    }
     void set_root(UIRoot* root) { root_ = root; }
     void set_context(UIContext* context) { context_ = context; }
 
@@ -70,7 +74,7 @@ private:
     void dispatch_char(const event::InputEvent& event);
     void dispatch_ime(const event::InputEvent& event);
     Node* ime_target() const;
-    void update_resize_cursor(glm::vec2 pos);
+    void update_resize_cursor(glm::vec2 pos, const std::vector<Node*>& path);
     void update_long_press();
     std::vector<Node*> hit_path(glm::vec2 pos) const;
     // 派发一个语义事件（带 phase）：target → 冒泡到根 遇到 consumed 停
@@ -97,6 +101,8 @@ private:
     gesture::Thresholds thresholds_{};
     float elapsed_ = 0.0f;
     glm::vec2 pointer_pos_{0.0f, 0.0f};
+    CursorShape last_cursor_ = CursorShape::Arrow;
+    bool cursor_initialized_ = false;
 };
 } // namespace input
 } // namespace xel::ui

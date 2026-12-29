@@ -22,7 +22,12 @@ public:
         : label_{std::move(label)}, handler_{std::move(handler)}
     {}
 
-    void set_label(std::string label) { label_ = std::move(label); mark_layout_dirty(); }
+    void set_label(std::string label)
+    {
+        if (label_ == label) return;
+        label_ = std::move(label);
+        mark_layout_dirty();
+    }
     const std::string& label() const { return label_; }
     void set_on_click(std::function<void()> handler) { handler_ = std::move(handler); }
     // 伪状态：用于 gallery 与测试展示 pressed 外观 不参与事件流程

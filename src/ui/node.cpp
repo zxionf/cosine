@@ -94,6 +94,7 @@ void Node::adopt(std::unique_ptr<Node> child)
     child->set_parent(this);
     child->set_context(context());
     children_.push_back(std::move(child));
+    bump_structure_version();
     mark_layout_dirty();
 }
 
@@ -103,7 +104,9 @@ void Node::clear_children()
         host->clear_children();
         return;
     }
+    if (children_.empty()) return;
     children_.clear();
+    bump_structure_version();
     mark_layout_dirty();
 }
 
@@ -113,6 +116,7 @@ std::unique_ptr<Node> Node::detach_child(std::size_t index)
     if (index >= children_.size()) return nullptr;
     auto owned = std::move(children_[index]);
     children_.erase(children_.begin() + static_cast<std::ptrdiff_t>(index));
+    bump_structure_version();
     mark_layout_dirty();
     return owned;
 }
@@ -127,6 +131,7 @@ void Node::replace_child(std::size_t index, std::unique_ptr<Node> child)
     child->set_parent(this);
     child->set_context(context());
     children_[index] = std::move(child);
+    bump_structure_version();
     mark_layout_dirty();
 }
 
@@ -143,8 +148,16 @@ void Node::raise_child(Node* child)
         auto owned = std::move(*it);
         children_.erase(it);
         children_.push_back(std::move(owned));
+        bump_structure_version();
         mark_layout_dirty();
         return;
+    }
+}
+
+void Node::bump_structure_version()
+{
+    for (Node* node = this; node != nullptr; node = node->parent()) {
+        node->layout_state_.bump_structure_version();
     }
 }
 
@@ -192,6 +205,17 @@ std::vector<Node*> Node::layer_paint_order() const
     std::vector<Node*> order;
     order.reserve(children_.size());
     for (const auto& child : children_) order.push_back(child.get());
+    if (order.size() <= 1) return order;
+    const Layer first_layer = order.front()->layer();
+    const int first_z = order.front()->z_index();
+    bool need_sort = false;
+    for (Node* node : order) {
+        if (node->layer() != first_layer || node->z_index() != first_z) {
+            need_sort = true;
+            break;
+        }
+    }
+    if (!need_sort) return order;
     std::stable_sort(order.begin(), order.end(), [](Node* a, Node* b) {
         if (a->layer() != b->layer()) return a->layer() < b->layer();
         return a->z_index() < b->z_index();
@@ -217,6 +241,7 @@ Semantics Node::semantics() const
 
 void Node::set_enabled(bool enabled)
 {
+    if (input.enabled == enabled) return;
     input.enabled = enabled;
     mark_layout_dirty();
 }

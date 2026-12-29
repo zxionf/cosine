@@ -63,6 +63,7 @@ void TextBuffer::set_text(std::string_view text)
     cursor_ = {};
     anchor_ = {};
     dirty_ = false;
+    ++revision_;
     undo_.clear();
     redo_.clear();
 }
@@ -223,6 +224,7 @@ void TextBuffer::restore(Snapshot snapshot)
     cursor_ = snapshot.cursor;
     anchor_ = snapshot.anchor;
     dirty_ = snapshot.dirty;
+    ++revision_;
 }
 
 void TextBuffer::erase_range(Cursor a, Cursor b)

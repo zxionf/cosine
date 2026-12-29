@@ -23,6 +23,8 @@ public:
     void invalidate_recursive();
     void clear_dirty_recursive();
     bool dirty() const { return dirty_; }
+    std::uint64_t structure_version() const { return structure_version_; }
+    void bump_structure_version() { ++structure_version_; }
 
     // ── 测量缓存（mutable：测量本质是 memoization const 查询路径也要写）──
     void invalidate_measure() { cache_.invalidate(); }
@@ -42,6 +44,7 @@ public:
 private:
     Node* owner_ = nullptr;
     mutable MeasureCache cache_;
+    std::uint64_t structure_version_ = 1;
     bool dirty_ = true;
     bool notified_ = false;
     glm::vec2 content_extent_{0.0f, 0.0f};

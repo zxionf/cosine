@@ -278,8 +278,9 @@ void LinearLayout::arrange(Rect slot)
                         * (horizontal ? a.y : a.x);
         const float main_pos = cursor + items[i].spec.margin_before;
 
-        child.arrange(horizontal ? Rect{{main_pos, cross_pos}, size}
-                                 : Rect{{cross_pos, main_pos}, size});
+        layout::arrange_child_if_needed(
+            child, horizontal ? Rect{{main_pos, cross_pos}, size}
+                              : Rect{{cross_pos, main_pos}, size});
         cursor += items[i].spec.margin_before + main[i] + items[i].spec.margin_after + gap;
     }
 

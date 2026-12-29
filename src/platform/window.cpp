@@ -99,6 +99,7 @@ void Window::poll()
     pending_events_.clear();
     backend_->poll();
     auto raw = backend_->take_events();
+    pending_events_.reserve(raw.size());
     for (event::InputEvent& event : raw) {
         switch (event.type) {
             case event::InputEvent::Type::MouseMove:
@@ -110,7 +111,7 @@ void Window::poll()
             default:
                 break;
         }
-        pending_events_.push_back(event);
+        pending_events_.push_back(std::move(event));
     }
 }
 
