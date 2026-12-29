@@ -1,4 +1,5 @@
 #include "ui/widgets/composites/debug_window.hpp"
+#include "ui/input/hit_test.hpp"
 
 #include "core/utf8.hpp"
 #include "graphics/text/font_atlas.hpp"
@@ -37,6 +38,7 @@ namespace
 {
 bool contains_node(const Node* root, const Node* target)
 {
+    // target 可能是已销毁指针：只做指针比较 不解引用 target
     if (root == nullptr || target == nullptr) return false;
     if (root == target) return true;
     for (const auto& child : root->children()) {
@@ -773,6 +775,7 @@ void DebugWindow::set_target_internal(Node* node, bool reveal, bool stop_follow)
         apply_text_debug_recursive(*target_, window_, off);
     }
     target_ = node;
+    target_token_ = node != nullptr ? node->alive_token() : std::weak_ptr<const bool>{};
     subtree_debug_ = false;
     if (debug_subtree_ != nullptr) debug_subtree_->set_checked(false);
     if (reveal) reveal_target();
@@ -1359,8 +1362,12 @@ void DebugWindow::update(UISystem& uisys, float dt)
     uisys_ = &uisys;
     ui_scale_ = uisys.ui_scale();
 
-    if (target_ != nullptr && (!contains_node(root_, target_) || is_own(target_))) {
-        set_target_internal(nullptr, false, false);
+    if (target_ != nullptr) {
+        const bool still_in_tree =
+            !target_token_.expired() && input::is_in_tree(root_, target_);
+        if (!still_in_tree || is_own(target_)) {
+            set_target_internal(nullptr, false, false);
+        }
     }
 
     const std::size_t signature = tree_signature();

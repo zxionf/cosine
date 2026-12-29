@@ -52,15 +52,27 @@ public:
         return false;
     }
 
+    // 目标内容变化/主题变化时丢掉自然尺寸缓存
+    void invalidate_natural() { natural_dirty_ = true; }
+
     // 用给定约束重新测量一次内容 结果记为自然尺寸
     // 自然尺寸必须受约束：否则 arrange 会拿回一个超宽值 把 place 算好的宽度覆盖掉
     glm::vec2 refresh_natural(glm::vec2 constraints)
     {
+        const std::uint64_t revision =
+            context() != nullptr ? context()->theme_revision() : 0;
+        if (!natural_dirty_ && natural_constraints_ == constraints &&
+            natural_theme_revision_ == revision) {
+            return natural_;
+        }
         invalidate_measure_recursive();
         glm::vec2 measured = clamp_size(Vbox::measure(constraints));
         if (is_bounded(constraints.x)) measured.x = std::min(measured.x, constraints.x);
         if (is_bounded(constraints.y)) measured.y = std::min(measured.y, constraints.y);
         natural_ = measured;
+        natural_constraints_ = constraints;
+        natural_theme_revision_ = revision;
+        natural_dirty_ = false;
         return natural_;
     }
 
@@ -89,6 +101,9 @@ public:
 
 private:
     glm::vec2 natural_{0.0f, 0.0f};
+    glm::vec2 natural_constraints_{0.0f, 0.0f};
+    std::uint64_t natural_theme_revision_ = 0;
+    bool natural_dirty_ = true;
     bool interactive_ = false;
 };
 
@@ -147,7 +162,11 @@ public:
     void set_delay(float seconds) { delay_ = std::max(0.0f, seconds); }
     float delay() const { return delay_; }
 
-    void set_max_width(float width) { max_width_ = std::max(80.0f, width); }
+    void set_max_width(float width)
+    {
+        max_width_ = std::max(80.0f, width);
+        if (card_ != nullptr) card_->invalidate_natural();
+    }
 
     // 改定位方式要重新摆放 否则卡片停在旧位置看起来像没生效
     void set_placement(Placement mode)
@@ -237,11 +256,12 @@ public:
         }
         if (card_ == nullptr) return;
 
-        // Live：每帧重排 Frozen：只定一次
+        // Live：跟手 Frozen：只定一次；指针未变不重复排
         // 指针前往卡片途中不重定位 否则卡片会被光标推着走 永远追不到
-        if (!on_card && !in_transit && should_reposition()) {
+        if (!on_card && !in_transit && should_reposition(cursor)) {
             card_->arrange(place(root, cursor));
             target_rect_ = target_->bounds();
+            last_cursor_ = cursor;
         }
         placed_ = true;
         card_->set_visible(true);
@@ -262,12 +282,12 @@ private:
 
     // Live 每帧重排 Frozen 只排一次
     // Anchor 位置由控件决定 控件没动就不必重排
-    bool should_reposition() const
+    bool should_reposition(glm::vec2 cursor) const
     {
         if (!placed_) return true;
         if (tracking_ == Tracking::Frozen) return false;
         if (placement_ == Placement::Anchor) return rect_changed(target_rect_, target_->bounds());
-        return true;
+        return cursor != last_cursor_;
     }
 
     static bool rect_changed(Rect a, Rect b)
@@ -310,6 +330,7 @@ private:
     void rebuild_content()
     {
         card_->clear_children();
+        card_->invalidate_natural();
         card_->set_natural_size({0.0f, 0.0f});
         if (factory_) {
             if (auto custom = factory_(*target_)) {
@@ -361,6 +382,7 @@ private:
     bool placed_ = false;
     // 锚定模式下比较控件是否移动过
     Rect target_rect_{};
+    glm::vec2 last_cursor_{0.0f, 0.0f};
     bool flip_x_ = false;
     bool flip_y_ = false;
 };

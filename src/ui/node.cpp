@@ -92,6 +92,7 @@ bool Node::on_event(input::Event& event)
 void Node::adopt(std::unique_ptr<Node> child)
 {
     child->set_parent(this);
+    child->attached_ = true;
     child->set_context(context());
     children_.push_back(std::move(child));
     bump_structure_version();
@@ -105,6 +106,7 @@ void Node::clear_children()
         return;
     }
     if (children_.empty()) return;
+    for (auto& child : children_) child->attached_ = false;
     children_.clear();
     bump_structure_version();
     mark_layout_dirty();
@@ -115,6 +117,7 @@ std::unique_ptr<Node> Node::detach_child(std::size_t index)
     if (Node* host = child_container(); host != this) return host->detach_child(index);
     if (index >= children_.size()) return nullptr;
     auto owned = std::move(children_[index]);
+    owned->attached_ = false;
     children_.erase(children_.begin() + static_cast<std::ptrdiff_t>(index));
     bump_structure_version();
     mark_layout_dirty();
@@ -128,7 +131,9 @@ void Node::replace_child(std::size_t index, std::unique_ptr<Node> child)
         return;
     }
     if (index >= children_.size() || !child) return;
+    children_[index]->attached_ = false;
     child->set_parent(this);
+    child->attached_ = true;
     child->set_context(context());
     children_[index] = std::move(child);
     bump_structure_version();

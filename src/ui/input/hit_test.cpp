@@ -58,10 +58,21 @@ std::vector<Node*> hit_path(Node* root, glm::vec2 pos)
 
 bool contains(const Node* root, const Node* target)
 {
+    // target 可能是已销毁指针：只做指针比较 绝不解引用 target
     if (!root || !target) return false;
     if (root == target) return true;
     for (const auto& child : root->children()) {
         if (contains(child.get(), target)) return true;
+    }
+    return false;
+}
+
+bool is_in_tree(const Node* root, const Node* target)
+{
+    if (!root || !target) return false;
+    for (const Node* node = target; node != nullptr; node = node->parent()) {
+        if (node == root) return true;
+        if (!node->attached()) return false;
     }
     return false;
 }

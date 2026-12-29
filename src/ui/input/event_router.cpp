@@ -39,7 +39,8 @@ void EventRouter::prune()
     // 2) 控件还在 但已从树上移除（如 overlay 被移除 layout 时才销毁）——
     //    先通知 leave/lost 再清理目标
     auto in_tree = [this](const Node* node) {
-        return node != nullptr && contains(root_, node);
+        // 调用前 Target 令牌已确认存活：沿 parent 链判定 O(depth)
+        return node != nullptr && is_in_tree(root_, node);
     };
 
     // 隐藏子树里的焦点必须释放 否则 Section 折叠 / TabView 换页后

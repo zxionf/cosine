@@ -123,6 +123,8 @@ public:
 
     Node* parent() const { return parent_; }
     void set_parent(Node* parent) { parent_ = parent; }
+    // 是否仍挂在某棵树的容器上（延后销毁的 trash 节点为 false）
+    bool attached() const { return attached_; }
 
     std::size_t child_count() const { return children_.size(); }
     Node* child_at(std::size_t index) const
@@ -476,6 +478,7 @@ protected:
     std::vector<std::unique_ptr<Node>> children_;
     Node* parent_ = nullptr;
     UIContext* context_ = nullptr;
+    bool attached_ = false;
     std::shared_ptr<const bool> alive_token_ = std::make_shared<const bool>(true);
     Display display_ = Display::Flow;
     bool visible_ = true;

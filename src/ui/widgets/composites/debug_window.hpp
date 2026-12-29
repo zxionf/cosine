@@ -135,6 +135,7 @@ private:
     Label* status_ = nullptr;
 
     Node* target_ = nullptr;
+    std::weak_ptr<const bool> target_token_;
     Node* hover_candidate_ = nullptr;
     float hover_time_ = 0.0f;
     float hover_delay_ = 0.12f;

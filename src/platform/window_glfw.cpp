@@ -365,9 +365,15 @@ private:
 
     void push_cursor_pos(double mx, double my)
     {
+        const glm::vec2 pos{static_cast<float>(mx), static_cast<float>(my)};
+        // 同一轮 poll 内连续移动只保留最新位置
+        if (!pending_.empty() && pending_.back().type == event::InputEvent::Type::MouseMove) {
+            pending_.back().mouse_pos = pos;
+            return;
+        }
         event::InputEvent event;
         event.type = event::InputEvent::Type::MouseMove;
-        event.mouse_pos = {static_cast<float>(mx), static_cast<float>(my)};
+        event.mouse_pos = pos;
         pending_.push_back(event);
     }
 

@@ -397,11 +397,19 @@ private:
 
     void push_mouse_move(WPARAM wparam, LPARAM lparam)
     {
+        const glm::vec2 pos = client_to_window(static_cast<short>(lparam & 0xFFFF),
+                                               static_cast<short>((lparam >> 16) & 0xFFFF));
+        const event::Modifier mods = modifiers_from_state(wparam, true);
+        // 同一轮 poll 内连续移动只保留最新位置 避免高频鼠标撑大事件队列
+        if (!pending_.empty() && pending_.back().type == event::InputEvent::Type::MouseMove) {
+            pending_.back().mouse_pos = pos;
+            pending_.back().mods = mods;
+            return;
+        }
         event::InputEvent input;
         input.type = event::InputEvent::Type::MouseMove;
-        input.mouse_pos = client_to_window(static_cast<short>(lparam & 0xFFFF),
-                                           static_cast<short>((lparam >> 16) & 0xFFFF));
-        input.mods = modifiers_from_state(wparam, true);
+        input.mouse_pos = pos;
+        input.mods = mods;
         pending_.push_back(input);
     }
 
