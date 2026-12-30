@@ -882,3 +882,26 @@ COSINE_MARKDOWN_SCROLL=300 COSINE_EXPORT_PNG=markdown.png ./build/examples/markd
 - 图片：`![alt](path)` 与 `<img src alt>`，相对路径按 Markdown 文件目录解析并缓存上传纹理，失败显示 alt 占位框；内建 sample 引用的 `assets/fonts/default8.png` 会走资源搜索路径
 - HTML：支持 `b/strong`、`i/em`、`code/kbd/tt`、`s/strike/del`、`a href`、`span`、`br`、`img`、`hr` 与常见实体；未知/块级标签剥离后保留内部文本
 - 自测覆盖解析、HTML/图片、布局响应、表格/任务/图片 op 计数
+
+---
+
+## dep_graph — 仓库级依赖图与 unused include 分析
+
+GUI 示例：扫描整个仓库的 C/C++ 依赖关系，绘制目录聚合/文件级依赖图，并用 clang-tidy `misc-include-cleaner` 分析未直接使用的 include。
+
+```bash
+./build/examples/dep_graph
+COSINE_DEP_GRAPH_SEMANTIC=0 COSINE_EXPORT_PNG=dep_graph.png ./build/examples/dep_graph
+COSINE_DEP_GRAPH_SELFTEST=1 ./build/examples/dep_graph
+COSINE_DEP_GRAPH_SELFTEST=1 COSINE_DEP_GRAPH_SELFTEST_SEMANTIC=1 ./build/examples/dep_graph
+COSINE_EXIT_AFTER=3 ./build/examples/dep_graph
+```
+
+- 界面：顶部 Analyze / Cancel / Run unused / Unused: Selected / Fit / File view / Search；左侧多行排除输入框、View options 复选框（All edges / Arrows / Labels / Dim unrelated）、build 目录、clang-tidy 路径与统计摘要；中央依赖图画布；右侧虚拟化文本报告
+- 默认排除 `build*`、`cmake-build-*`、`out`、`dist`、`_deps`、`third_party`、`third-party`、`external`、`vendor`、`subprojects`、`.git`、`.zed`、`.cache`、`.vs`、`node_modules`、`assets`、`docs`、`scripts`、`interpreter`、`tools`、`examples`；左侧多行输入框可任意增删/启停，Reset default excludes 恢复默认
+- 默认扫描整个仓库；排除规则只决定不进入图节点，include 解析仍会把 `_deps` 等识别为 external；外部节点不进入项目图
+- 启动默认只跑结构分析，不自动运行 clang-tidy；`Run unused` 分析全部源文件，`Unused: Selected` 只分析选中 .cpp；Cancel 会终止当前 clang-tidy 子进程，语义分析默认 2 个 worker（`COSINE_DEP_GRAPH_JOBS=1..4`）
+- 语义 unused 结果按源文件 + 其传递头文件签名缓存，重复运行与仅改无关文件时复用缓存；自动检测 PATH / `LOCALAPPDATA/Zed` / LLVM 下的 `clang-tidy`，也可左侧手动填写路径
+- 图视图：默认目录聚合；双击目录块进入文件级；文件级默认只画选中/悬停相关边和邻域高亮，`All edges` 显式显示全图边；搜索只淡化节点不截断边，跨区域边可见；`Arrows` / `Labels` / `Dim unrelated` 控制箭头、标签和邻域淡化；悬停 tooltip、箭头方向、`F` Fit、`Esc` 清空选择
+- 图分析：层级/目录边、include 方向、条件编译边、unresolved、循环依赖、orphan headers、fan-in/out、传递冗余候选、传递影响
+- 命令行环境变量：`COSINE_DEP_GRAPH_ROOT=路径` 指定扫描根目录；`COSINE_DEP_GRAPH_JOBS=1..4` 语义分析并发数；`COSINE_DEP_GRAPH_SELFTEST=1` 无窗口自测结构分析与默认排除；追加 `COSINE_DEP_GRAPH_SELFTEST_SEMANTIC=1` 同时验证 clang-tidy 语义 unused 解析；`COSINE_DEP_GRAPH_AUTOTEST=1` 自动跑选中文件语义 unused 并验证二次缓存命中
