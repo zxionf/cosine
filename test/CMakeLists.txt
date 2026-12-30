@@ -149,9 +149,10 @@ add_executable(test_dep_graph
     test_dep_graph.cpp
     ${PROJECT_SOURCE_DIR}/examples/dep_graph/analysis.cpp
     ${PROJECT_SOURCE_DIR}/examples/dep_graph/clang_backend.cpp
+    ${PROJECT_SOURCE_DIR}/examples/dep_graph/graph_view.cpp
 )
 target_include_directories(test_dep_graph PRIVATE ${PROJECT_SOURCE_DIR}/examples/dep_graph)
-target_link_libraries(test_dep_graph PRIVATE Threads::Threads)
+target_link_libraries(test_dep_graph PRIVATE cosine_ui Threads::Threads)
 
 add_executable(test_ui_demo
     test_ui_demo.cpp

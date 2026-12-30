@@ -3,7 +3,6 @@
 // 环境变量：
 //   COSINE_EXIT_AFTER=秒        Application 冒烟退出
 //   COSINE_EXPORT_PNG=路径      离屏导出一帧 PNG
-//   COSINE_DEP_GRAPH_SEMANTIC=0 关闭 clang-tidy 语义 unused 分析
 //   COSINE_DEP_GRAPH_SELFTEST=1 不创建窗口，跑一遍结构分析与排除规则自测
 #include "demo.hpp"
 
@@ -104,7 +103,7 @@ int main()
         options.height = 860;
         options.title = "dep_graph - cosine";
         xel::Application app{options};
-        auto demo = std::make_unique<dep_graph::DepGraphDemo>(app.ui().root());
+        auto demo = std::make_unique<dep_graph::DepGraphDemo>(app.ui().root(), &app.ui().uisys());
 
         if (const char* autotest = std::getenv("COSINE_DEP_GRAPH_AUTOTEST")) {
             if (autotest[0] != '\0' && autotest[0] != '0') {
@@ -136,6 +135,131 @@ int main()
                     if (hits <= 0) return 1;
                     if (run == 1 && demo->last_semantic_cache_hits() <= 0) return 1;
                 }
+                if (!demo->focus_file_by_path("src/cosine/panels/inspector_panel.cpp")) {
+                    std::fprintf(stderr, "dep_graph autotest: focus selection missing\n");
+                    return 1;
+                }
+                const auto* result = demo->result();
+                int edge_index = -1;
+                if (result != nullptr) {
+                    int selected_id = -1;
+                    for (const dep_graph::FileNode& node : result->nodes) {
+                        if (node.rel_path == "src/cosine/panels/inspector_panel.cpp") {
+                            selected_id = node.id;
+                            break;
+                        }
+                    }
+                    for (int i = 0; i < static_cast<int>(result->edges.size()); ++i) {
+                        const dep_graph::IncludeEdge& edge = result->edges[static_cast<std::size_t>(i)];
+                        if (edge.status != dep_graph::EdgeStatus::Project) continue;
+                        if (edge.from == selected_id || edge.to == selected_id) {
+                            edge_index = i;
+                            break;
+                        }
+                    }
+                }
+                if (edge_index < 0 || !demo->select_edge_by_include_index(edge_index)) {
+                    std::fprintf(stderr, "dep_graph autotest: focus edge selection failed\n");
+                    return 1;
+                }
+                for (int i = 0; i < 3; ++i) {
+                    app.ui().tick(1.0f / 60.0f);
+                    demo->update(1.0f / 60.0f);
+                }
+                if (!demo->has_edge_selection()) {
+                    std::fprintf(stderr, "dep_graph autotest: edge details missing\n");
+                    return 1;
+                }
+                if (const char* png = std::getenv("COSINE_DEP_GRAPH_AUTOTEST_PNG")) {
+                    if (png[0] != '\0') {
+                        const bool ok = app.save_png(png, 1360, 860);
+                        std::printf("%s %s\n", ok ? "exported" : "export failed", png);
+                        if (!ok) return 1;
+                    }
+                }
+                demo->show_layer_view();
+                for (int i = 0; i < 3; ++i) {
+                    app.ui().tick(1.0f / 60.0f);
+                    demo->update(1.0f / 60.0f);
+                }
+                if (const char* png = std::getenv("COSINE_DEP_GRAPH_AUTOTEST_LAYER_PNG")) {
+                    if (png[0] != '\0') {
+                        const bool ok = app.save_png(png, 1360, 860);
+                        std::printf("%s %s\n", ok ? "exported" : "export failed", png);
+                        if (!ok) return 1;
+                    }
+                }
+                demo->navigate_path("src/backend");
+                if (!demo->focus_next_search_match(true) || !demo->focus_next_search_match(true)
+                    || !demo->focus_next_search_match(false)) {
+                    std::fprintf(stderr, "dep_graph autotest: search cycle failed\n");
+                    return 1;
+                }
+                demo->fit_visible_view();
+                demo->focus_selected_file();
+                demo->reset_layout_positions();
+                demo->navigate_path("");
+                if (!demo->set_cluster_collapsed("src/ui", true)
+                    || !demo->cluster_collapsed("src/ui")) {
+                    std::fprintf(stderr, "dep_graph autotest: collapse cluster failed\n");
+                    return 1;
+                }
+                for (int i = 0; i < 3; ++i) {
+                    app.ui().tick(1.0f / 60.0f);
+                    demo->update(1.0f / 60.0f);
+                }
+                if (const char* png = std::getenv("COSINE_DEP_GRAPH_AUTOTEST_COLLAPSED_PNG")) {
+                    if (png[0] != '\0') {
+                        const bool ok = app.save_png(png, 1360, 860);
+                        std::printf("%s %s\n", ok ? "exported" : "export failed", png);
+                        if (!ok) return 1;
+                    }
+                }
+                if (!demo->set_cluster_collapsed("src/ui", false)
+                    || demo->cluster_collapsed("src/ui")) {
+                    std::fprintf(stderr, "dep_graph autotest: expand cluster failed\n");
+                    return 1;
+                }
+                demo->set_aggregate_edges(true);
+                for (int i = 0; i < 3; ++i) {
+                    app.ui().tick(1.0f / 60.0f);
+                    demo->update(1.0f / 60.0f);
+                }
+                if (const char* png = std::getenv("COSINE_DEP_GRAPH_AUTOTEST_AGGREGATE_PNG")) {
+                    if (png[0] != '\0') {
+                        const bool ok = app.save_png(png, 1360, 860);
+                        std::printf("%s %s\n", ok ? "exported" : "export failed", png);
+                        if (!ok) return 1;
+                    }
+                }
+                demo->set_aggregate_edges(false);
+                demo->set_curved_edges(false);
+                for (int i = 0; i < 3; ++i) {
+                    app.ui().tick(1.0f / 60.0f);
+                    demo->update(1.0f / 60.0f);
+                }
+                if (const char* png = std::getenv("COSINE_DEP_GRAPH_AUTOTEST_STRAIGHT_PNG")) {
+                    if (png[0] != '\0') {
+                        const bool ok = app.save_png(png, 1360, 860);
+                        std::printf("%s %s\n", ok ? "exported" : "export failed", png);
+                        if (!ok) return 1;
+                    }
+                }
+                demo->set_curved_edges(true);
+                demo->show_file_layers_view();
+                for (int i = 0; i < 3; ++i) {
+                    app.ui().tick(1.0f / 60.0f);
+                    demo->update(1.0f / 60.0f);
+                }
+                if (const char* png = std::getenv("COSINE_DEP_GRAPH_AUTOTEST_FILE_LAYERS_PNG")) {
+                    if (png[0] != '\0') {
+                        const bool ok = app.save_png(png, 1360, 860);
+                        std::printf("%s %s\n", ok ? "exported" : "export failed", png);
+                        if (!ok) return 1;
+                    }
+                }
+                std::printf("dep_graph autotest focus: edge_include_index=%d layer/collapse/aggregate/straight/file_layers ok\n",
+                            edge_index);
                 return 0;
             }
         }

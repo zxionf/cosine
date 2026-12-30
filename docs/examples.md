@@ -891,17 +891,28 @@ GUI 示例：扫描整个仓库的 C/C++ 依赖关系，绘制目录聚合/文�
 
 ```bash
 ./build/examples/dep_graph
-COSINE_DEP_GRAPH_SEMANTIC=0 COSINE_EXPORT_PNG=dep_graph.png ./build/examples/dep_graph
+COSINE_EXPORT_PNG=dep_graph.png ./build/examples/dep_graph
+COSINE_DEP_GRAPH_AUTOTEST=1 ./build/examples/dep_graph
 COSINE_DEP_GRAPH_SELFTEST=1 ./build/examples/dep_graph
 COSINE_DEP_GRAPH_SELFTEST=1 COSINE_DEP_GRAPH_SELFTEST_SEMANTIC=1 ./build/examples/dep_graph
 COSINE_EXIT_AFTER=3 ./build/examples/dep_graph
 ```
 
-- 界面：顶部 Analyze / Cancel / Run unused / Unused: Selected / Fit / File view / Search；左侧多行排除输入框、View options 复选框（All edges / Arrows / Labels / Dim unrelated）、build 目录、clang-tidy 路径与统计摘要；中央依赖图画布；右侧虚拟化文本报告
-- 默认排除 `build*`、`cmake-build-*`、`out`、`dist`、`_deps`、`third_party`、`third-party`、`external`、`vendor`、`subprojects`、`.git`、`.zed`、`.cache`、`.vs`、`node_modules`、`assets`、`docs`、`scripts`、`interpreter`、`tools`、`examples`；左侧多行输入框可任意增删/启停，Reset default excludes 恢复默认
+- 界面：顶部 Analyze / Cancel / Run unused / Unused: Selected / Fit / Search；左侧多行排除/添加输入框、Layout 复选框（File view / Dependency layers / Layer view / Focus view）、Focus selected / Fit visible / Reset layout 按钮、View options 复选框（All edges / Aggregate edges / Curved edges / Arrows / Labels / Dim unrelated）、build 目录、clang-tidy 路径与统计摘要；中央依赖图画布；右侧虚拟化文本报告
+- 默认排除 `build*`、`cmake-build-*`、`out`、`dist`、`_deps`、`third_party`、`third-party`、`external`、`vendor`、`subprojects`、`.git`、`.zed`、`.cache`、`.vs`、`node_modules`、`assets`、`docs`、`scripts`、`interpreter`、`tools`、`examples`；左侧多行输入框可任意增删，规则按顺序求值（后命中生效）：普通行=排除，`!pattern`=添加/反排除（如 `!src/backend`）；父目录被排除但存在 `!` 子规则时会继续向下遍历，Reset default excludes 恢复默认
 - 默认扫描整个仓库；排除规则只决定不进入图节点，include 解析仍会把 `_deps` 等识别为 external；外部节点不进入项目图
 - 启动默认只跑结构分析，不自动运行 clang-tidy；`Run unused` 分析全部源文件，`Unused: Selected` 只分析选中 .cpp；Cancel 会终止当前 clang-tidy 子进程，语义分析默认 2 个 worker（`COSINE_DEP_GRAPH_JOBS=1..4`）
 - 语义 unused 结果按源文件 + 其传递头文件签名缓存，重复运行与仅改无关文件时复用缓存；自动检测 PATH / `LOCALAPPDATA/Zed` / LLVM 下的 `clang-tidy`，也可左侧手动填写路径
 - 图视图：默认目录聚合；双击目录块进入文件级；文件级默认只画选中/悬停相关边和邻域高亮，`All edges` 显式显示全图边；搜索只淡化节点不截断边，跨区域边可见；`Arrows` / `Labels` / `Dim unrelated` 控制箭头、标签和邻域淡化；悬停 tooltip、箭头方向、`F` Fit、`Esc` 清空选择
+- 边绘制：目录/层聚合边用弧线，文件级跨 cluster 边经 cluster 边界锚点做 hierarchical bundling 曲线；普通边低透明度分组批绘，相关/悬停边高亮并带方向箭头，选中边最前加粗；`Aggregate edges` 把同节点对的多条边合并并显示 `xN` 数量标签（关闭可看单条 include 详情）；`Curved edges` 默认关闭（默认直线），可即时切换曲线与边界直线
+- Focus 邻域视图：选中节点居中，outgoing 在右、incoming 在左、2-hop 传递依赖在外围，无关节点隐藏；超过 64 个节点时折叠为 `其余 N 个` 聚合节点；点击边高亮并显示 include 行/flags，边详情中的 from/to 可点击跳转文件；支持悬停边预览
+- Layer 视图：按 core / graphics / model / events / ui / platform / backend / cosine / export / test 等目录层排列；卡片尺寸随文件数变化，显示文件数、in/out、unused、cycle；同层初始按 in/out 数量排序后做三轮邻层 barycenter 排序，超过最大带宽自动换行
+- 布局排列优化：Cluster / File 视图目录按层顺序排序；File 目录内文件按 degree 降序 + 路径排序，节点在网格列内居中；Focus 视图 direct 列按 cluster/degree 排序、2-hop 按父节点 barycenter 排序、mixed 按 cluster 分组并带 `2-hop in / incoming / selected / outgoing / 2-hop out` 列标题；文件节点拖动限制在所属 cluster 框内；跨 cluster 曲线边界锚点跟随实际源/目标节点位置分布
+- Dependency layers 文件级依赖分层：SCC 凝聚后按依赖最长路径分列（被依赖在左、依赖方在右），循环 SCC 同层且同列环边用弧线区分；每列多轮邻层 barycenter 排序，列背景带显示 `layer N`；节点尺寸按 degree 分级，并与 File view 一样支持边过滤、聚合边、曲线/直线、箭头、LOD、拖拽 pin、搜索、边详情和 minimap
+- 文件级视图：双击目录标题折叠 cluster、双击折叠卡片展开；面包屑显示 `All / src / ... / file`，点击路径段或按 Backspace 返回上一级；点击 `All` 回到目录聚合视图
+- 交互补全：`Ctrl+F` 聚焦搜索框，`Enter` / `Shift+Enter` 循环下一个/上一个匹配并自动居中，`Esc` 清空搜索或选择；`F` Fit、`Backspace` 返回上一级；右下角 minimap 显示视口总览框，可点击/拖拽平移；节点可拖动并 pin 在当前位置，`Reset layout` 清除全部 pin
+- 命中优先级：面包屑 > minimap > 节点（拖动/选择）> 边（选择详情）> 背景拖拽平移；双击目录标题折叠/展开，双击普通节点聚焦
+- 视觉编码与 LOD：文件节点宽度/边框厚度按 in+out 分级（节点宽度随 degree 增长，边框 1.0–1.9px）；cycle 节点有红色环，unused 节点右上角显示数量徽标；底部统一图例（header/source/cluster/cycle/unused）；缩小到阈值以下隐藏标签/箭头/徽标/边计数（只留色块与边），放大后显示文件名与完整边细节；节点/边路径/文字均按视口裁剪，布局只在结构变化、布局切换、折叠、聚合切换或 Focus 中心变化时重建
+- 大图性能与降级：仓库实测约 400 文件 / 1370 项目边；`test_dep_graph` 增加 GraphCanvas 布局/搜索跳转/边命中/边详情/拖动 pin 与 420 节点 1200 边合成压力用例；可见边 > 2000 时简化曲线采样并关闭箭头/边计数，> 3500 曲线降为 2 段，> 5000 只保留高亮/悬停/选中边（底部显示 `dense: LOD/simplified`）
 - 图分析：层级/目录边、include 方向、条件编译边、unresolved、循环依赖、orphan headers、fan-in/out、传递冗余候选、传递影响
 - 命令行环境变量：`COSINE_DEP_GRAPH_ROOT=路径` 指定扫描根目录；`COSINE_DEP_GRAPH_JOBS=1..4` 语义分析并发数；`COSINE_DEP_GRAPH_SELFTEST=1` 无窗口自测结构分析与默认排除；追加 `COSINE_DEP_GRAPH_SELFTEST_SEMANTIC=1` 同时验证 clang-tidy 语义 unused 解析；`COSINE_DEP_GRAPH_AUTOTEST=1` 自动跑选中文件语义 unused 并验证二次缓存命中

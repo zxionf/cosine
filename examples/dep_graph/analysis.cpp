@@ -95,6 +95,12 @@ std::string normalize_pattern(const fs::path& root, std::string raw)
 {
     raw = trim_copy(raw);
     if (raw.empty() || raw[0] == '#') return {};
+    bool negated = false;
+    if (raw[0] == '!') {
+        negated = true;
+        raw = trim_copy(raw.substr(1));
+        if (raw.empty()) return {};
+    }
     std::replace(raw.begin(), raw.end(), '\\', '/');
     while (raw.size() > 2 && raw[0] == '.' && raw[1] == '/') raw.erase(0, 2);
     while (!raw.empty() && raw.back() == '/') raw.pop_back();
@@ -110,7 +116,7 @@ std::string normalize_pattern(const fs::path& root, std::string raw)
             }
         }
     }
-    return raw;
+    return negated ? "!" + raw : raw;
 }
 
 std::string normalize_line_comment_safe(const std::string& line, bool& block_comment)
@@ -366,40 +372,84 @@ bool matches_exclude(const std::string& rel_path, const std::vector<std::string>
     rel = lower_copy(rel);
 #endif
     const std::vector<std::string> path_segments = split_slash(rel);
-    for (const std::string& raw : patterns) {
-        std::string p = slash_copy(trim_copy(raw));
-        if (p.empty() || p[0] == '#') continue;
-        while (p.size() > 2 && p[0] == '.' && p[1] == '/') p.erase(0, 2);
-        while (!p.empty() && p.back() == '/') p.pop_back();
-        if (p.empty()) continue;
-#if defined(_WIN32)
-        p = lower_copy(p);
-#endif
+    auto matches_one = [&](const std::string& pattern) -> bool {
+        const std::string& p = pattern;
         if (p.find('/') != std::string::npos) {
             const auto pat_segments = split_slash(p);
             bool has_wild = false;
             for (const std::string& seg : pat_segments) {
                 if (seg.find_first_of("*?") != std::string::npos) has_wild = true;
             }
-            if (has_wild) {
-                if (path_pattern_match(pat_segments, path_segments, 0, 0)) return true;
-            } else {
-                if (rel == p || rel.rfind(p + "/", 0) == 0) return true;
+            if (has_wild) return path_pattern_match(pat_segments, path_segments, 0, 0);
+            return rel == p || rel.rfind(p + "/", 0) == 0;
+        }
+        if (p.find_first_of("*?") != std::string::npos) {
+            for (const std::string& seg : path_segments) {
+                if (wildcard_segment(p, seg)) return true;
             }
-        } else {
-            if (p.find_first_of("*?") != std::string::npos) {
-                for (const std::string& seg : path_segments) {
-                    if (wildcard_segment(p, seg)) return true;
-                }
-            } else {
-                for (const std::string& seg : path_segments) {
-                    if (seg == p) return true;
-                }
-            }
+            return false;
+        }
+        for (const std::string& seg : path_segments) {
+            if (seg == p) return true;
+        }
+        return false;
+    };
+    // 按顺序求值 最后命中的规则生效；!pattern 表示添加/反排除
+    bool excluded = false;
+    for (const std::string& raw : patterns) {
+        std::string p = slash_copy(trim_copy(raw));
+        if (p.empty() || p[0] == '#') continue;
+        bool negated = false;
+        if (p[0] == '!') {
+            negated = true;
+            p = trim_copy(p.substr(1));
+            if (p.empty()) continue;
+        }
+        while (p.size() > 2 && p[0] == '.' && p[1] == '/') p.erase(0, 2);
+        while (!p.empty() && p.back() == '/') p.pop_back();
+        if (p.empty()) continue;
+#if defined(_WIN32)
+        p = lower_copy(p);
+#endif
+        if (matches_one(p)) excluded = !negated;
+    }
+    return excluded;
+}
+
+namespace
+{
+bool may_contain_negated_descendant(const std::string& rel_dir,
+                                    const std::vector<std::string>& patterns)
+{
+    std::string dir = slash_copy(trim_copy(rel_dir));
+    while (dir.size() > 2 && dir[0] == '.' && dir[1] == '/') dir.erase(0, 2);
+    while (!dir.empty() && dir.back() == '/') dir.pop_back();
+    if (dir.empty()) return false;
+#if defined(_WIN32)
+    dir = lower_copy(dir);
+#endif
+    for (const std::string& raw : patterns) {
+        std::string p = slash_copy(trim_copy(raw));
+        if (p.size() < 2 || p[0] != '!') continue;
+        p = trim_copy(p.substr(1));
+        while (p.size() > 2 && p[0] == '.' && p[1] == '/') p.erase(0, 2);
+        while (!p.empty() && p.back() == '/') p.pop_back();
+        if (p.empty()) continue;
+#if defined(_WIN32)
+        p = lower_copy(p);
+#endif
+        if (p == dir || p.rfind(dir + "/", 0) == 0) return true;
+        const std::size_t wild = p.find_first_of("*?");
+        if (wild != std::string::npos) {
+            const std::size_t slash = p.find('/');
+            if (slash == std::string::npos || wild < slash) return true;
+            const std::string prefix = p.substr(0, wild);
+            if (dir.rfind(prefix, 0) == 0 || prefix.rfind(dir + "/", 0) == 0) return true;
         }
     }
     return false;
 }
+} // namespace
 
 namespace
 {
@@ -595,7 +645,9 @@ AnalysisResult analyze(const AnalysisOptions& options,
                 const fs::path rel_path = abs.lexically_relative(root);
                 const std::string rel = slash_copy(rel_path.generic_string());
                 if (rel.empty() || rel.rfind("..", 0) == 0) continue;
-                if (matches_exclude(rel, excludes)) continue;
+                if (matches_exclude(rel, excludes)) {
+                    if (!is_dir || !may_contain_negated_descendant(rel, excludes)) continue;
+                }
                 if (is_dir) {
                     pending.push_back(abs);
                     continue;

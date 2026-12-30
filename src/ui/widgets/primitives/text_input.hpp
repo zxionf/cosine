@@ -3,7 +3,6 @@
 #include "graphics/shapes.hpp"
 
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
 #include "ui/layout/scroll_state.hpp"
 #include "ui/node.hpp"
@@ -16,7 +15,6 @@
 #include <functional>
 #include <limits>
 #include <string>
-#include <vector>
 #include <cstddef>
 #include <utility>
 
@@ -156,9 +154,26 @@ public:
     bool on_mouse_move(glm::vec2 pos) override
     {
         if (!input.dragging) return false;
+        if (multiline_) {
+            // 多行拖选：指针越过上下边界时按行滚动 让选区跟随光标
+            sync_scroll_range();
+            const auto& t = ui_theme();
+            const float pad = t.padding;
+            const float line = line_height();
+            const float top = bounds_.pos.y + pad;
+            const float bottom = bounds_.pos.y + std::max(pad, bounds_.size.y - pad);
+            float offset = scroll_v_.offset();
+            if (pos.y < top) {
+                offset -= std::min(line * 2.0f, (top - pos.y) + line * 0.5f);
+            } else if (pos.y > bottom) {
+                offset += std::min(line * 2.0f, (pos.y - bottom) + line * 0.5f);
+            }
+            scroll_v_.jump_to(offset);
+        }
         cursor_ = index_from_point(pos);
-        // 无组合串时拖选不逐事件更新平台候选区 下一次 IME preedit 会同步
-        if (composing()) update_ime_cursor_area();
+        mark_layout_dirty();
+        ensure_cursor_visible(static_cast<float>(line_of(cursor_)), line_height());
+        update_ime_cursor_area();
         return true;
     }
 

@@ -11,7 +11,9 @@
 #include "ui/node.hpp"
 #include "ui/paint/paint_context.hpp"
 #include "ui/style/theme.hpp"
+#include "events/event.hpp"
 #include "ui/system/root.hpp"
+#include "ui/system/ui_system.hpp"
 #include "ui/widgets/composites/scroll_panel.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/containers/vbox.hpp"
@@ -353,7 +355,8 @@ std::string format_flags(const IncludeEdge& edge)
 
 } // namespace
 
-DepGraphDemo::DepGraphDemo(xel::ui::UIRoot& root) : root_(&root)
+DepGraphDemo::DepGraphDemo(xel::ui::UIRoot& root, xel::ui::UISystem* uisys)
+    : root_(&root), uisys_(uisys)
 {
     auto header = std::make_unique<xel::ui::Hbox>(0.0f, 0.0f, 0.0f, 44.0f);
     header->set_padding(6.0f);
@@ -389,24 +392,12 @@ DepGraphDemo::DepGraphDemo(xel::ui::UIRoot& root) : root_(&root)
     fit_button_ = fit.get();
     header->add(std::move(fit));
 
-    auto file_view = std::make_unique<xel::ui::Checkbox>("File view", false, [this](bool on) {
-        if (graph_) {
-            graph_->set_layout_mode(on ? GraphCanvas::LayoutMode::Files
-                                       : GraphCanvas::LayoutMode::Clusters);
-        }
-        selected_file_ = -1;
-        selected_cluster_.clear();
-        details_dirty_ = true;
-        update_buttons();
-    });
-    file_view_box_ = file_view.get();
-    header->add(std::move(file_view));
-
     header->add(std::make_unique<xel::ui::Label>("Search", 13.0f));
     auto search = std::make_unique<xel::ui::TextInput>("", 190.0f);
     search_input_ = search.get();
     search_input_->set_on_change([this](const std::string& text) {
         if (!graph_) return;
+        graph_->set_context_dir(text.find('/') != std::string::npos ? text : std::string{});
         graph_->set_search(text);
         if (!text.empty()) graph_->focus_first_match();
     });
@@ -430,7 +421,7 @@ DepGraphDemo::DepGraphDemo(xel::ui::UIRoot& root) : root_(&root)
         left->add(std::move(label));
     };
 
-    left_label("Excludes（glob / 目录名，一行一条）", 13.0f);
+    left_label("Excludes / Add（排除；! 开头=添加/反排除，一行一条）", 13.0f);
     auto exclude = std::make_unique<xel::ui::TextInput>(join_lines(default_excludes()), 255.0f);
     exclude_input_ = exclude.get();
     exclude_input_->set_multiline(true);
@@ -441,12 +432,107 @@ DepGraphDemo::DepGraphDemo(xel::ui::UIRoot& root) : root_(&root)
     });
     left->add(std::move(reset));
 
+    left_label("Layout", 13.0f);
+    auto file_view = std::make_unique<xel::ui::Checkbox>("File view", false, [this](bool on) {
+        if (!graph_) return;
+        if (on) {
+            if (file_layers_box_) file_layers_box_->set_checked(false);
+            if (layer_box_) layer_box_->set_checked(false);
+            if (focus_box_) focus_box_->set_checked(false);
+            graph_->set_layout_mode(GraphCanvas::LayoutMode::Files);
+        } else if (graph_->layout_mode() == GraphCanvas::LayoutMode::Files) {
+            graph_->set_layout_mode(GraphCanvas::LayoutMode::Clusters);
+        }
+        selected_cluster_.clear();
+        selected_edge_ = {};
+        details_dirty_ = true;
+        update_buttons();
+    });
+    file_view_box_ = file_view.get();
+    left->add(std::move(file_view));
+    auto file_layers = std::make_unique<xel::ui::Checkbox>("Dependency layers", false, [this](bool on) {
+        if (!graph_) return;
+        if (on) {
+            if (file_view_box_) file_view_box_->set_checked(false);
+            if (layer_box_) layer_box_->set_checked(false);
+            if (focus_box_) focus_box_->set_checked(false);
+            graph_->set_layout_mode(GraphCanvas::LayoutMode::FileLayers);
+        } else if (graph_->layout_mode() == GraphCanvas::LayoutMode::FileLayers) {
+            graph_->set_layout_mode(GraphCanvas::LayoutMode::Clusters);
+        }
+        selected_cluster_.clear();
+        selected_edge_ = {};
+        details_dirty_ = true;
+        update_buttons();
+    });
+    file_layers_box_ = file_layers.get();
+    left->add(std::move(file_layers));
+    auto layer_view = std::make_unique<xel::ui::Checkbox>("Layer view", false, [this](bool on) {
+        if (!graph_) return;
+        if (on) {
+            if (file_view_box_) file_view_box_->set_checked(false);
+            if (file_layers_box_) file_layers_box_->set_checked(false);
+            if (focus_box_) focus_box_->set_checked(false);
+            graph_->set_layout_mode(GraphCanvas::LayoutMode::Layers);
+        } else if (graph_->layout_mode() == GraphCanvas::LayoutMode::Layers) {
+            graph_->set_layout_mode(GraphCanvas::LayoutMode::Clusters);
+        }
+        selected_cluster_.clear();
+        selected_edge_ = {};
+        details_dirty_ = true;
+        update_buttons();
+    });
+    layer_box_ = layer_view.get();
+    left->add(std::move(layer_view));
+    auto focus_view = std::make_unique<xel::ui::Checkbox>("Focus view", false, [this](bool on) {
+        if (!graph_) return;
+        if (on) {
+            if (file_view_box_) file_view_box_->set_checked(false);
+            if (file_layers_box_) file_layers_box_->set_checked(false);
+            if (layer_box_) layer_box_->set_checked(false);
+            graph_->set_layout_mode(GraphCanvas::LayoutMode::Focus);
+        } else if (graph_->layout_mode() == GraphCanvas::LayoutMode::Focus) {
+            graph_->set_layout_mode(GraphCanvas::LayoutMode::Clusters);
+        }
+        selected_cluster_.clear();
+        selected_edge_ = {};
+        details_dirty_ = true;
+        update_buttons();
+    });
+    focus_box_ = focus_view.get();
+    left->add(std::move(focus_view));
+    auto focus_selected = std::make_unique<xel::ui::Button>("Focus selected", [this] {
+        focus_selected_file();
+    });
+    focus_selected_button_ = focus_selected.get();
+    left->add(std::move(focus_selected));
+    auto fit_visible = std::make_unique<xel::ui::Button>("Fit visible", [this] {
+        fit_visible_view();
+    });
+    fit_visible_button_ = fit_visible.get();
+    left->add(std::move(fit_visible));
+    auto reset_layout = std::make_unique<xel::ui::Button>("Reset layout", [this] {
+        reset_layout_positions();
+    });
+    reset_layout_button_ = reset_layout.get();
+    left->add(std::move(reset_layout));
+
     left_label("View options", 13.0f);
     auto all_edges = std::make_unique<xel::ui::Checkbox>("All edges", false, [this](bool on) {
         if (graph_) graph_->set_show_all_edges(on);
     });
     all_edges_box_ = all_edges.get();
     left->add(std::move(all_edges));
+    auto aggregate = std::make_unique<xel::ui::Checkbox>("Aggregate edges", false, [this](bool on) {
+        if (graph_) graph_->set_show_aggregate_edges(on);
+    });
+    aggregate_box_ = aggregate.get();
+    left->add(std::move(aggregate));
+    auto curved = std::make_unique<xel::ui::Checkbox>("Curved edges", false, [this](bool on) {
+        if (graph_) graph_->set_curved_edges(on);
+    });
+    curved_box_ = curved.get();
+    left->add(std::move(curved));
     auto arrows = std::make_unique<xel::ui::Checkbox>("Arrows", true, [this](bool on) {
         if (graph_) graph_->set_show_arrows(on);
     });
@@ -489,7 +575,7 @@ DepGraphDemo::DepGraphDemo(xel::ui::UIRoot& root) : root_(&root)
     summary_label_->set_max_size({260.0f, 1.0e6f});
     left->add(std::move(summary));
 
-    left_label("提示：默认结构扫描不自动跑 clang-tidy；Run unused 分析全部源文件，Unused: Selected 只分析选中 .cpp。排除规则变化后点 Analyze 生效。", 12.0f);
+    left_label("提示：默认结构扫描不自动跑 clang-tidy；Run unused 分析全部源文件，Unused: Selected 只分析选中 .cpp。规则一行一条：普通行=排除，!pattern=添加/反排除（后命中生效）；规则变化后点 Analyze 生效。", 12.0f);
 
     // 中间图画布
     auto graph = std::make_unique<GraphCanvas>();
@@ -497,20 +583,43 @@ DepGraphDemo::DepGraphDemo(xel::ui::UIRoot& root) : root_(&root)
     graph_->set_on_select([this](int id) {
         selected_file_ = id;
         selected_cluster_.clear();
+        selected_edge_ = {};
         details_dirty_ = true;
         update_buttons();
+    });
+    graph_->set_on_edge_select([this](const GraphCanvas::EdgeSelection& sel) {
+        selected_edge_ = {};
+        selected_edge_.active = !sel.from_label.empty() || sel.from_file >= 0 || sel.to_file >= 0;
+        selected_edge_.include_index = sel.include_index;
+        selected_edge_.from_file = sel.from_file;
+        selected_edge_.to_file = sel.to_file;
+        selected_edge_.count = sel.count;
+        selected_edge_.unused = sel.unused;
+        selected_edge_.from_label = sel.from_label;
+        selected_edge_.to_label = sel.to_label;
+        details_dirty_ = true;
     });
     graph_->set_on_cluster_selected([this](const std::string& key) {
         set_selected_cluster(key);
     });
+    graph_->set_on_breadcrumb_activate([this](const std::string& path) {
+        navigate_path(path);
+    });
     graph_->set_on_cluster_activate([this](const std::string& key) {
         const std::string cluster = key;
         if (file_view_box_) file_view_box_->set_checked(true);
+        if (file_layers_box_) file_layers_box_->set_checked(false);
+        if (layer_box_) layer_box_->set_checked(false);
+        if (focus_box_) focus_box_->set_checked(false);
         if (graph_) graph_->set_layout_mode(GraphCanvas::LayoutMode::Files);
         if (search_input_) search_input_->set_text(cluster, false);
-        if (graph_) graph_->set_search(cluster);
+        if (graph_) {
+            graph_->set_context_dir(cluster);
+            graph_->set_search(cluster);
+        }
         selected_file_ = -1;
         selected_cluster_.clear();
+        selected_edge_ = {};
         details_dirty_ = true;
         update_buttons();
     });
@@ -529,12 +638,44 @@ DepGraphDemo::DepGraphDemo(xel::ui::UIRoot& root) : root_(&root)
     layout->set_preferred_size({1360.0f, 860.0f});
     root_->add(std::move(layout));
 
+    if (uisys_ != nullptr) {
+        uisys_->set_global_key_handler([this](const xel::event::InputEvent& event) {
+            if (event.type != xel::event::InputEvent::Type::KeyDown) return false;
+            const bool ctrl = xel::event::has_modifier(event.mods, xel::event::Modifier::Control);
+            if (ctrl && event.key == xel::event::KeyCode::F) {
+                if (search_input_ && uisys_) uisys_->set_focus(search_input_);
+                return true;
+            }
+            if (uisys_ && uisys_->focused() == search_input_) {
+                if (event.key == xel::event::KeyCode::Enter
+                    || event.key == xel::event::KeyCode::KeypadEnter) {
+                    const bool forward = !xel::event::has_modifier(event.mods,
+                                                                    xel::event::Modifier::Shift);
+                    if (graph_) graph_->focus_next_match(forward);
+                    return true;
+                }
+                if (event.key == xel::event::KeyCode::Escape
+                    && event.mods == xel::event::Modifier::None) {
+                    if (search_input_) search_input_->set_text("", false);
+                    if (graph_) {
+                        graph_->set_context_dir("");
+                        graph_->set_search("");
+                    }
+                    uisys_->set_focus(graph_);
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
     details_dirty_ = true;
     start_analysis();
 }
 
 DepGraphDemo::~DepGraphDemo()
 {
+    if (uisys_ != nullptr) uisys_->set_global_key_handler({});
     if (cancel_) cancel_->store(true);
     if (worker_.joinable()) worker_.join();
 }
@@ -829,6 +970,11 @@ void DepGraphDemo::update_buttons()
     if (cancel_button_) cancel_button_->set_enabled(running && !cancel_requested);
     if (run_unused_button_) run_unused_button_->set_enabled(!running && current_result_ != nullptr);
     if (run_selected_button_) run_selected_button_->set_enabled(!running && selected_is_source());
+    if (focus_selected_button_) {
+        focus_selected_button_->set_enabled(current_result_ != nullptr && selected_file_ >= 0);
+    }
+    if (fit_visible_button_) fit_visible_button_->set_enabled(current_result_ != nullptr);
+    if (reset_layout_button_) reset_layout_button_->set_enabled(current_result_ != nullptr);
     worker_was_running_ = running;
 }
 
@@ -954,6 +1100,189 @@ bool DepGraphDemo::select_file_by_path(const std::string& rel_path)
     return false;
 }
 
+void DepGraphDemo::set_aggregate_edges(bool on)
+{
+    if (aggregate_box_) aggregate_box_->set_checked(on);
+    if (graph_) graph_->set_show_aggregate_edges(on);
+    selected_edge_ = {};
+    details_dirty_ = true;
+}
+
+void DepGraphDemo::set_curved_edges(bool on)
+{
+    if (curved_box_) curved_box_->set_checked(on);
+    if (graph_) graph_->set_curved_edges(on);
+}
+
+void DepGraphDemo::show_layer_view()
+{
+    if (!graph_) return;
+    if (file_view_box_) file_view_box_->set_checked(false);
+    if (file_layers_box_) file_layers_box_->set_checked(false);
+    if (focus_box_) focus_box_->set_checked(false);
+    if (layer_box_) layer_box_->set_checked(true);
+    graph_->set_layout_mode(GraphCanvas::LayoutMode::Layers);
+    selected_cluster_.clear();
+    selected_edge_ = {};
+    details_dirty_ = true;
+    update_buttons();
+}
+
+void DepGraphDemo::show_file_layers_view()
+{
+    if (!graph_) return;
+    if (file_view_box_) file_view_box_->set_checked(false);
+    if (file_layers_box_) file_layers_box_->set_checked(true);
+    if (layer_box_) layer_box_->set_checked(false);
+    if (focus_box_) focus_box_->set_checked(false);
+    graph_->set_layout_mode(GraphCanvas::LayoutMode::FileLayers);
+    selected_cluster_.clear();
+    selected_edge_ = {};
+    details_dirty_ = true;
+    update_buttons();
+}
+
+void DepGraphDemo::navigate_path(const std::string& path)
+{
+    if (!graph_) return;
+    if (path.empty()) {
+        if (file_view_box_) file_view_box_->set_checked(false);
+        if (file_layers_box_) file_layers_box_->set_checked(false);
+        if (layer_box_) layer_box_->set_checked(false);
+        if (focus_box_) focus_box_->set_checked(false);
+        if (search_input_) search_input_->set_text("", false);
+        graph_->set_context_dir("");
+        graph_->set_search("");
+        graph_->set_layout_mode(GraphCanvas::LayoutMode::Clusters);
+        selected_file_ = -1;
+        selected_cluster_.clear();
+        selected_edge_ = {};
+        details_dirty_ = true;
+        update_buttons();
+        return;
+    }
+    int file_id = -1;
+    if (current_result_) {
+        for (const FileNode& node : current_result_->nodes) {
+            if (node.rel_path == path) {
+                file_id = node.id;
+                break;
+            }
+        }
+    }
+    if (file_id >= 0) {
+        select_file(file_id, true);
+        return;
+    }
+    const bool keep_file_layers = graph_->layout_mode() == GraphCanvas::LayoutMode::FileLayers;
+    if (file_view_box_) file_view_box_->set_checked(!keep_file_layers);
+    if (file_layers_box_) file_layers_box_->set_checked(keep_file_layers);
+    if (layer_box_) layer_box_->set_checked(false);
+    if (focus_box_) focus_box_->set_checked(false);
+    if (!keep_file_layers && graph_->layout_mode() != GraphCanvas::LayoutMode::Files) {
+        graph_->set_layout_mode(GraphCanvas::LayoutMode::Files);
+    }
+    graph_->set_context_dir(path);
+    graph_->set_selected_file(-1);
+    graph_->set_search(path);
+    if (search_input_) search_input_->set_text(path, false);
+    selected_file_ = -1;
+    selected_cluster_.clear();
+    selected_edge_ = {};
+    details_dirty_ = true;
+    update_buttons();
+}
+
+bool DepGraphDemo::set_cluster_collapsed(const std::string& key, bool collapsed)
+{
+    if (!graph_) return false;
+    if (graph_->layout_mode() != GraphCanvas::LayoutMode::Files) {
+        if (file_view_box_) file_view_box_->set_checked(true);
+        if (file_layers_box_) file_layers_box_->set_checked(false);
+        if (layer_box_) layer_box_->set_checked(false);
+        if (focus_box_) focus_box_->set_checked(false);
+        graph_->set_layout_mode(GraphCanvas::LayoutMode::Files);
+    }
+    graph_->set_cluster_collapsed(key, collapsed);
+    selected_edge_ = {};
+    details_dirty_ = true;
+    return graph_->cluster_collapsed(key) == collapsed;
+}
+
+bool DepGraphDemo::cluster_collapsed(const std::string& key) const
+{
+    return graph_ != nullptr && graph_->cluster_collapsed(key);
+}
+
+bool DepGraphDemo::focus_file_by_path(const std::string& rel_path)
+{
+    if (!current_result_) return false;
+    for (const FileNode& node : current_result_->nodes) {
+        if (node.rel_path != rel_path) continue;
+        if (file_view_box_) file_view_box_->set_checked(false);
+        if (file_layers_box_) file_layers_box_->set_checked(false);
+        if (layer_box_) layer_box_->set_checked(false);
+        if (focus_box_) focus_box_->set_checked(true);
+        selected_file_ = node.id;
+        selected_cluster_.clear();
+        selected_edge_ = {};
+        if (graph_) {
+            graph_->set_selected_file(node.id);
+            graph_->set_layout_mode(GraphCanvas::LayoutMode::Focus);
+        }
+        details_dirty_ = true;
+        update_buttons();
+        return true;
+    }
+    return false;
+}
+
+void DepGraphDemo::focus_selected_file()
+{
+    if (!graph_ || !current_result_ || selected_file_ < 0
+        || selected_file_ >= static_cast<int>(current_result_->nodes.size())) {
+        return;
+    }
+    if (file_view_box_) file_view_box_->set_checked(false);
+    if (file_layers_box_) file_layers_box_->set_checked(false);
+    if (layer_box_) layer_box_->set_checked(false);
+    if (focus_box_) focus_box_->set_checked(true);
+    selected_cluster_.clear();
+    selected_edge_ = {};
+    if (graph_->layout_mode() != GraphCanvas::LayoutMode::Focus) {
+        graph_->set_layout_mode(GraphCanvas::LayoutMode::Focus);
+    }
+    graph_->set_selected_file(selected_file_);
+    details_dirty_ = true;
+    update_buttons();
+}
+
+void DepGraphDemo::fit_visible_view()
+{
+    if (graph_) graph_->fit_visible();
+}
+
+void DepGraphDemo::reset_layout_positions()
+{
+    if (graph_) graph_->clear_pinned_positions();
+}
+
+bool DepGraphDemo::focus_next_search_match(bool forward)
+{
+    return graph_ != nullptr && graph_->focus_next_match(forward);
+}
+
+bool DepGraphDemo::select_edge_by_include_index(int include_index)
+{
+    if (!graph_ || !current_result_ || include_index < 0
+        || include_index >= static_cast<int>(current_result_->edges.size())) {
+        return false;
+    }
+    const bool ok = graph_->select_include_edge(include_index);
+    if (ok) details_dirty_ = true;
+    return ok;
+}
+
 void DepGraphDemo::update_summary()
 {
     if (!summary_label_) return;
@@ -995,13 +1324,19 @@ void DepGraphDemo::select_file(int file_id, bool focus)
 {
     selected_file_ = file_id;
     selected_cluster_.clear();
+    selected_edge_ = {};
     if (graph_) {
-        if (focus && graph_->layout_mode() == GraphCanvas::LayoutMode::Clusters) {
+        const bool focus_mode = graph_->layout_mode() == GraphCanvas::LayoutMode::Focus;
+        if (focus && !focus_mode && (graph_->layout_mode() == GraphCanvas::LayoutMode::Clusters
+                                     || graph_->layout_mode() == GraphCanvas::LayoutMode::Layers)) {
             if (file_view_box_) file_view_box_->set_checked(true);
+            if (file_layers_box_) file_layers_box_->set_checked(false);
+            if (layer_box_) layer_box_->set_checked(false);
+            if (focus_box_) focus_box_->set_checked(false);
             graph_->set_layout_mode(GraphCanvas::LayoutMode::Files);
         }
         graph_->set_selected_file(file_id);
-        if (focus && file_id >= 0) graph_->focus_file(file_id);
+        if (focus && file_id >= 0 && !focus_mode) graph_->focus_file(file_id);
     }
     details_dirty_ = true;
     update_buttons();
@@ -1011,7 +1346,11 @@ void DepGraphDemo::set_selected_cluster(const std::string& key)
 {
     selected_file_ = -1;
     selected_cluster_ = key;
-    if (graph_) graph_->set_selected_file(-1);
+    selected_edge_ = {};
+    if (graph_) {
+        graph_->clear_edge_selection();
+        graph_->set_selected_file(-1);
+    }
     details_dirty_ = true;
     update_buttons();
 }
@@ -1046,6 +1385,47 @@ void DepGraphDemo::rebuild_details()
     if (r == nullptr) {
         title("Dependency Graph");
         text("点击 Analyze 生成依赖图。");
+    } else if (selected_edge_.active) {
+        title("Edge", 24.0f);
+        const std::string from = selected_edge_.from_label.empty() ? "(unknown)"
+                                                                   : selected_edge_.from_label;
+        const std::string to = selected_edge_.to_label.empty() ? "(unknown)"
+                                                               : selected_edge_.to_label;
+        if (selected_edge_.from_file >= 0) {
+            link("from: " + truncate_label(from, 48), selected_edge_.from_file);
+        } else {
+            text("from: " + truncate_label(from, 54));
+        }
+        if (selected_edge_.to_file >= 0) {
+            link("to: " + truncate_label(to, 50), selected_edge_.to_file);
+        } else {
+            text("to: " + truncate_label(to, 56));
+        }
+        if (selected_edge_.include_index >= 0
+            && selected_edge_.include_index < static_cast<int>(r->edges.size())) {
+            const IncludeEdge& e = r->edges[static_cast<std::size_t>(selected_edge_.include_index)];
+            const std::string include_line = std::format("L{}  #include {}{}{}", e.line,
+                e.quoted ? "\"" : "<", e.raw, e.quoted ? "\"" : ">");
+            text(truncate_label(include_line, 60));
+            const std::string flags = format_flags(e);
+            if (!flags.empty()) {
+                const bool warn = e.semantic_unused || e.status == EdgeStatus::Unresolved;
+                if (warn) warning(truncate_label(flags, 56));
+                else muted(truncate_label(flags, 56));
+            }
+            muted(std::format("line {}  conditional {}  unused {}  candidate {}",
+                              e.line, e.conditional ? "yes" : "no",
+                              e.semantic_unused ? "yes" : "no",
+                              e.structural_candidate ? "yes" : "no"));
+            muted(std::format("status {}", e.status == EdgeStatus::Project ? "project"
+                                  : (e.status == EdgeStatus::External ? "external" : "unresolved")));
+        } else {
+            text(std::format("aggregate edge  includes {}  unused {}",
+                             selected_edge_.count, selected_edge_.unused));
+            muted("关闭 Aggregate edges 可查看单条 include");
+        }
+        title("提示", 22.0f);
+        muted("点击上方 from/to 链接跳转文件；点击其他边切换详情；Esc 取消选择。");
     } else if (selected_file_ >= 0 && selected_file_ < static_cast<int>(r->nodes.size())) {
         const FileNode& node = r->nodes[static_cast<std::size_t>(selected_file_)];
         title("File: " + truncate_label(node.rel_path, 46));

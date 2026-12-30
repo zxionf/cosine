@@ -148,6 +148,28 @@ void test_multiline_selection()
     assert(input.selection_end() == 11);
 }
 
+void test_multiline_drag_selection_scroll()
+{
+    xel::ui::TextInput input("a\nb\nc\nd\ne\nf\ng\nh", 200.0f);
+    input.set_multiline(true);
+    input.set_preferred_size({200.0f, 66.0f});
+    input.arrange({{0.0f, 0.0f}, {200.0f, 66.0f}});
+
+    input.on_mouse_down({0.0f, 0.0f}, 0);
+    assert(input.cursor() == 0);
+    for (int i = 0; i < 40; ++i) input.on_mouse_move({400.0f, 200.0f});
+    assert(input.cursor() == input.text().size());
+    assert(input.selection_begin() == 0);
+    assert(input.selection_end() == input.text().size());
+
+    // 向上拖回顶部：滚动跟随回 0 光标回到开头
+    for (int i = 0; i < 40; ++i) input.on_mouse_move({0.0f, -200.0f});
+    assert(input.cursor() == 0);
+    assert(input.selection_begin() == 0);
+    assert(input.selection_end() == 0);
+    input.on_mouse_up({0.0f, -200.0f}, 0);
+}
+
 void test_multiline_newline_via_enter()
 {
     xel::ui::TextInput input("", 200.0f);
@@ -245,6 +267,7 @@ int main()
     test_multiline_basics();
     test_multiline_navigation();
     test_multiline_selection();
+    test_multiline_drag_selection_scroll();
     test_multiline_newline_via_enter();
     test_height_cap();
     test_single_line_vertical_centering();
