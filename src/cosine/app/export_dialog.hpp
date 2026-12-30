@@ -12,6 +12,7 @@ class UIRoot;
 class Window;
 class Vbox;
 class ScrollPanel;
+class ScrollView;
 class Button;
 class Checkbox;
 class TextInput;
@@ -33,11 +34,13 @@ public:
     void hide();
     bool visible() const;
     void set_visible_widgets_for_tests(bool visible);
+    ui::ScrollPanel* page_for_tests() const { return page_; }
 
     void set_on_start(std::function<void(const exporting::VideoExportConfig&)> handler);
     void set_on_cancel(std::function<void()> handler);
     void set_on_open_output(std::function<void()> handler);
     void set_default_output_path(const std::string& path);
+    void set_project_defaults(float width, float height, float fps, float frames);
     void set_progress(const exporting::ExportProgress& progress, bool active,
                       const std::string& message, bool can_retry, bool can_open);
 
@@ -60,11 +63,14 @@ private:
     ui::DragFloat* duration_ = nullptr;
     ui::DragFloat* frames_ = nullptr;
     ui::DragFloat* start_frame_ = nullptr;
+    ui::DragFloat* crf_ = nullptr;
+    ui::DragFloat* bitrate_ = nullptr;
     ui::DragFloat* audio_rate_ = nullptr;
     ui::DragFloat* audio_bitrate_ = nullptr;
 
     ui::Dropdown* backend_ = nullptr;
     ui::Dropdown* codec_ = nullptr;
+    ui::Dropdown* preset_ = nullptr;
     ui::Dropdown* hardware_ = nullptr;
     ui::Dropdown* audio_format_ = nullptr;
     ui::Dropdown* audio_channels_ = nullptr;
@@ -78,6 +84,7 @@ private:
     ui::Checkbox* audio_enabled_ = nullptr;
     ui::Checkbox* resume_ = nullptr;
 
+    ui::TextInput* ffmpeg_path_ = nullptr;
     ui::TextInput* background_ = nullptr;
     ui::TextInput* meta_title_ = nullptr;
     ui::TextInput* meta_comment_ = nullptr;

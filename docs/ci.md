@@ -77,6 +77,8 @@ COSINE_EDITOR_DENSITY=2 COSINE_EDITOR_TEXT_SIZE=22 COSINE_EXPORT_PNG=/tmp/editor
 
 计数为 0 即通过。**不要用 `timeout` 强杀**——会跳过析构，掩盖资源释放问题。
 
+编辑器诊断/自动化环境变量（产品常规操作均在 UI 中完成）：`COSINE_EXPORT_PNG`/`COSINE_EXPORT_TIME` 离屏截图，`COSINE_EXPORT_PROJECT`/`COSINE_EXPORT_FRAMES` 工程 PNG/序列导出，`COSINE_EDITOR_IMAGE` 导入图片，`COSINE_EDITOR_DEBUG`/`COSINE_DEBUG_TARGET`/`COSINE_DEBUG_TAB` 打开 DebugWindow，`COSINE_EDITOR_OPEN` 启动打开对话框，`COSINE_EDITOR_DENSITY`/`COSINE_EDITOR_TEXT_SIZE`/`COSINE_EDITOR_ROUNDED` 启动覆盖外观，`COSINE_EDITOR_PERF_LOG` 退出时写帧耗时汇总，`COSINE_AUTOSAVE_FILE` 指定恢复文件路径，`COSINE_CONFIG_DIR` 指定配置目录。
+
 所有示例都由 `Application::run()` 统一处理 `COSINE_EXIT_AFTER`。
 各示例的按键与专属环境变量见 `examples.md`。
 
@@ -89,8 +91,17 @@ COSINE_UI_SCALE=2 COSINE_EXIT_AFTER=3 ./font_lab
 验证重点是界面整体放大、字形清晰（按 `字号×比例` 重新栅格化）、
 tooltip 与应用内命中位置不偏移。
 
-当前测试规模：`ctest` 共 **93** 个用例（含 ASAN 构建，同一份源码）；
-94 个测试源文件，含 `assert(` 2499 处、`static_assert(` 15 处与自写 `check()` 512 处；全部在 Release 下也真实执行。
+当前测试规模：`ctest` 共 **134** 个用例（含阶段 B 新增 editor_phaseB / export_e2e_phaseB / editor_perf_budget）；全部在 Release 下也真实执行。
+
+Windows 打包与发布冒烟：
+
+```powershell
+powershell -File scripts/package-windows.ps1 -BuildDir build -OutDir build/package -Jobs 4 -Smoke
+# 或对已有目录单独跑：
+powershell -File scripts/smoke-windows.ps1 -PackageDir build/package/cosine-0.8.0-windows-x64
+```
+
+`smoke-windows.ps1` 从临时 cwd 启动打包产物，验证 `--version`、`assets/` 路径解析、`COSINE_CONFIG_DIR` 配置读取与回写、`export_directory` 设置生效、字体加载失败显式提示（`COSINE_CJK_FONT` 无效路径）、重启设置恢复与无 Vulkan/fatal 日志。MinGW 构建会把运行库 DLL 一起复制到打包目录。
 
 ## lavapipe 冒烟
 

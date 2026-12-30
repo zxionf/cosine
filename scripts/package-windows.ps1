@@ -2,7 +2,8 @@ param(
     [string]$BuildDir = "build-release",
     [string]$OutDir = "dist",
     [int]$Jobs = 2,
-    [switch]$SkipStrip
+    [switch]$SkipStrip,
+    [switch]$Smoke
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,7 +37,22 @@ if (-not $exe) {
 }
 
 Copy-Item $exe (Join-Path $stage "cosine.exe")
+if (-not (Test-Path (Join-Path $Build "src/assets"))) {
+    throw "assets directory not found under $Build/src/assets"
+}
 Copy-Item -Recurse (Join-Path $Build "src/assets") (Join-Path $stage "assets")
+
+# MinGW 构建需要随身携带运行库 DLL；MSVC 构建跳过
+$compiler = (Select-String -Path $cache -Pattern '^CMAKE_CXX_COMPILER:\w+=(.+)$').Matches.Groups[1].Value
+if ($compiler -and ($compiler -match 'g\+\+.exe$' -or $compiler -match 'clang\+\+\.exe$')) {
+    foreach ($dll in @("libstdc++-6.dll", "libgcc_s_seh-1.dll", "libwinpthread-1.dll")) {
+        $resolved = (& $compiler "-print-file-name=$dll") 2>$null
+        if ($LASTEXITCODE -eq 0 -and $resolved -and (Test-Path $resolved)) {
+            $targetDll = Join-Path $stage $dll
+            if (-not (Test-Path $targetDll)) { Copy-Item $resolved $targetDll }
+        }
+    }
+}
 Copy-Item (Join-Path $Root "README.md") (Join-Path $stage "README.md")
 Set-Content -Path (Join-Path $stage "VERSION") -Value $version -NoNewline
 
@@ -59,3 +75,7 @@ Compress-Archive -Path $stage -DestinationPath $archive
 
 Write-Host "packaged: $stage"
 Write-Host "archive:  $archive"
+
+if ($Smoke) {
+    & (Join-Path $Root "scripts/smoke-windows.ps1") -PackageDir $stage
+}

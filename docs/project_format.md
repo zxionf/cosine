@@ -109,6 +109,7 @@ node_count u32
   child_count   u32
   child_ids     u64 × child_count     ← 保留顺序
   texture_resource u32              ← v1.3 新增：资源表引用 id 0=仅用 texture_path
+  layer u32                         ← v1.4 新增：渲染层级（越大越靠上）
 ```
 
 - **只存 `child_ids`，不存 `parent_id`**：读回时遍历一次把 `parent` 反推出来，
@@ -213,6 +214,7 @@ crc32       u32（仅当 flags.bit1 = 1）  覆盖 header 起到 end_marker（�
 | 1.1 | 节点表末尾新增 `texture_path`（图片资源路径）。`texture_id` 语义收紧为「运行时纹理句柄，0 = 未绑定」（世代 + 槽号，仅运行时有效，不跨进程稳定；槽回收后旧句柄自动失效）。读 1.0 文件时 `texture_path` 留空，由编辑器按需重新绑定。 |
 | 1.2 | 轨道表后新增项目设置（画布尺寸/底色、导出尺寸/帧率/底色）。读 1.0 / 1.1 文件时用默认值。 |
 | 1.3 | 节点表末尾新增 `texture_resource`；项目设置后新增资源引用表和编辑器选择状态 `selected_node`。读 1.0/1.1/1.2 时资源表为空、选择为 0。 |
+| 1.4 | 节点 flags 增加 `locked` 位（0x04），节点表末尾新增 `layer u32`。读旧版本时 `locked=false`、`layer=0`。 |
 - 读取器**不做「尽力解析」**：宁可报错，也不要写出损坏文件。
 
 ## 8. 错误处理

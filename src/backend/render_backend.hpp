@@ -33,6 +33,10 @@ public:
 
     virtual graphics::FontAtlas& font_atlas() = 0;
     virtual const graphics::FrameStats& stats() const = 0;
+    // 字体加载诊断：默认实现供无字体链的宿主使用
+    virtual bool font_cjk_loaded() const { return true; }
+    virtual std::string font_status() const { return {}; }
+    virtual std::string font_warning() const { return {}; }
 
     // 纹理：后端自己分配与回收槽位 返回带世代的句柄（0 = 失败）
     // 槽位回收后旧句柄会失效（渲染时落到占位棋盘） 不会画成别的图

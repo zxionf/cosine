@@ -7,6 +7,7 @@
 ## 1. 目标与选择
 
 - 字体风格：统一 TTF（A2）；`default8.png` 仅作 TTF 缺失 fallback。
+- 回退链：主字体 + 最多 3 个回退字体按 codepoint 依次尝试（`FontAtlas::add_glyph_loader`），全部失败才记 missing；编辑器启动时状态栏 + 对话框明确提示字体加载失败。
 - 来源：系统字体优先，`COSINE_CJK_FONT` 覆盖；打包阶段可选内置 OFL 字体。
 - 覆盖：ASCII + GB2312 一级汉字 3,755 + 常用标点（C2）。
 - 图集：固定 2048×2048 RGBA8，按绘制字号逐档栅格化（字形 key = 字号 + codepoint）；
@@ -19,22 +20,18 @@
 
 ## 2. 字体来源
 
-查找顺序：
+查找顺序（`graphics::find_font_candidates()`）：
 
-1. `COSINE_CJK_FONT` 环境变量
-2. `COSINE_CJK_FONT_FACE` 环境变量（TTC face index，默认 0）
-3. Linux 候选：
-   - `/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc`（SC face index 2）
-   - `/usr/share/fonts/noto-cjk/NotoSansCJK-Medium.ttc`
-   - `/usr/share/fonts/adobe-source-han-sans/SourceHanSansCN-Regular.otf`
-   - `/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc`
-4. Windows 候选：
-   - `C:/Windows/Fonts/msyh.ttc`
-   - `C:/Windows/Fonts/msyhbd.ttc`
-   - `C:/Windows/Fonts/simhei.ttf`
-   - `C:/Windows/Fonts/simsun.ttc`
+1. `COSINE_CJK_FONT` 环境变量（覆盖候选，仍参与主/回退链）
+2. `COSINE_CJK_FONT_FACE` 环境变量（TTC face index，独立生效；覆盖候选 face index）
+3. 固定预设 + 系统字体目录扫描：
+   - Linux：Noto Sans CJK / Source Han Sans / WenQuanYi / `/usr/share/fonts` 递归扫描含 CJK 名称的字体
+   - Windows：`%WINDIR%/Fonts` 预设（msyh / msyhbd / simhei / simsun / msjh / Deng）以及 `%WINDIR%/Fonts`、`%LOCALAPPDATA%/Microsoft/Windows/Fonts` 扫描
+4. 按列表依次尝试构建主图集；主字体成功后最多再挂 3 个回退字体，按 codepoint 补字
 
-全部失败时加载 `default8.png`。
+全部失败时加载 `default8.png`，并在编辑器状态栏与启动对话框明确提示回退。
+
+注意：`COSINE_CJK_FONT` 指向不存在的路径会打印 `[Font] COSINE_CJK_FONT not found: ...` 警告并继续尝试系统候选。
 
 许可证提醒：
 
@@ -49,7 +46,8 @@
 - ASCII `0x20–0x7E`
 - 常用标点：`，。！？：；“”‘’（）【】《》、…—·￥`
 
-缺失字形按需加载；字体确实不包含的字符回退到 `?`。
+缺失字形按需加载；主字体不含时依次尝试回退字体；全部不含才写入 `missing_` 并回退到 `?`。
+新增字体 loader 时清空 `missing_`，之前缺的字会重新尝试。
 
 ## 4. 图集格式
 
@@ -146,6 +144,6 @@
 - 脏矩形是单一包围盒；一帧内多处新增会合并，未做多矩形拆分
 - 多字号共存会占用图集空间，暂无字形淘汰；不足时回退基准字号缩放
 - 运行中切换 DPI 不自动重算，需重启
-- Windows 字体查找与运行尚未实测
+- 字体回退链未包含按 family/weight/italic 矩阵匹配；系统字体仅按文件名规则扫描，未接 DirectWrite/CoreText/fontconfig
 
 后续优化清单（kerning、避头尾、TextSpan、字体回退、IME、SDF、图集淘汰等）见 `docs/todo.md` 的暂停池。

@@ -12,6 +12,9 @@
 #include "model/timeline.hpp"
 #include "export/video_export.hpp"
 #include "ui/system/root.hpp"
+#include "ui/widgets/composites/scroll_panel.hpp"
+#include "ui/widgets/containers/scroll_view.hpp"
+#include "ui/layout/scroll_mode.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -247,10 +250,33 @@ void test_export_dialog_config_and_progress()
     assert(config.backend == xel::exporting::EncoderBackend::Auto);
     assert(config.hardware == xel::exporting::HardwareEncoder::None);
     assert(config.hardware_fallback);
+    assert(config.crf == 20 && config.bitrate_kbps == 0 && config.preset == "medium");
     assert(config.color.background.w == 1.0f);
     dialog.set_default_output_path("build/ui_export.mp4");
+    dialog.set_project_defaults(1280.0f, 720.0f, 24.0f, 48.0f);
     config = dialog.build_config();
     assert(config.output_path == "build/ui_export.mp4");
+    assert(config.spec.width == 1280u && config.spec.height == 720u);
+    assert(config.spec.fps == 24.0f && config.spec.frame_count == 48u);
+
+    // 导出弹窗内容超出窗口高度时必须能滚动（视口不被内容撑开）
+    dialog.show();
+    root.set_size({900.0f, 700.0f});
+    root.layout();
+    root.clear_layout_dirty();
+    ui::ScrollPanel* page = dialog.page_for_tests();
+    assert(page != nullptr);
+    ui::ScrollView* scroll = page->scroll_view();
+    assert(scroll != nullptr);
+    assert(page->bounds().size.y > 100.0f);
+    assert(scroll->content_size().y > scroll->viewport_size().y);
+    scroll->set_scroll_mode(ui::ScrollMode::Line);
+    const float before_scroll = scroll->scroll_offset();
+    const glm::vec2 center = page->bounds().pos + page->bounds().size * 0.5f;
+    assert(scroll->on_scroll(center, {0.0f, -120.0f}));
+    assert(scroll->scroll_offset() > before_scroll);
+    dialog.hide();
+    root.layout();
 
     xel::exporting::ExportProgress progress;
     progress.frames_total = 120;

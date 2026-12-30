@@ -23,11 +23,13 @@ cd build/examples && ./ui_demo
 |---|---|---|
 | `COSINE_ASSET_DIR` | 目录路径 | 覆盖 `assets/` 查找根；用于从任意 cwd 运行或指定外部资源 |
 | `COSINE_CJK_FONT` | 字体文件路径 | 指定生成图集用字体；缺省时按系统字体列表探测，全部失败则回退 `assets/fonts/default8.png` |
-| `COSINE_CJK_FONT_FACE` | 整数 | TTC/OTC 集合内的 face 索引；选错会导致字形错位或加载失败 |
+| `COSINE_CJK_FONT_FACE` | 整数 | TTC/OTC 集合内的 face 索引；独立生效（可单独设置而不设 `COSINE_CJK_FONT`）；选错时跳过不可用字体继续尝试候选 |
 | `COSINE_UI_SCALE` | `auto` 或 `0.25`–`4` | UI 逻辑像素相对 framebuffer 的缩放比。`auto` 跟随 `framebuffer/window` 比值；数值按倍数放大（2 = 界面整体放大两倍，字形按 `字号×倍数` 重新栅格化，不会糊）。默认 1.0 |
 | `COSINE_EXIT_AFTER` | 秒（浮点） | 运行到该秒数后正常关窗退出（走析构，释放 Vulkan 资源）。由 `Application::run()` 统一处理，所有示例都生效 |
 | `COSINE_EXPORT_PNG` | 输出路径 | 由示例自己实现（`app.save_png()`）：完成一次布局后离屏渲染并退出 |
 | `COSINE_WINDOW_BACKEND` | `auto` / `glfw` / `win32` | 桌面窗口后端选择 缺省 `auto`（GLFW）；Windows 可切原生 Win32 后端 |
+
+编辑器（产品）专用诊断/自动化环境变量见 `docs/ci.md`；常规编辑/导出/设置操作均在 UI 中完成。
 
 冒烟建议（正常退出，不要用 `timeout` 强杀，否则会跳过析构）：
 

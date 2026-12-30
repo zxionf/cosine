@@ -79,6 +79,18 @@ add_executable(test_editor_phaseA
 target_include_directories(test_editor_phaseA PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
 target_link_libraries(test_editor_phaseA PRIVATE cosine_ui cosine_model)
 
+add_executable(test_editor_phaseB
+    test_editor_phaseB.cpp
+)
+target_include_directories(test_editor_phaseB PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
+target_link_libraries(test_editor_phaseB PRIVATE cosine_editor)
+
+add_executable(test_editor_perf_budget
+    test_editor_perf_budget.cpp
+)
+target_include_directories(test_editor_perf_budget PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
+target_link_libraries(test_editor_perf_budget PRIVATE cosine_editor)
+
 add_executable(test_editor_settings
     test_editor_settings.cpp
     ${PROJECT_SOURCE_DIR}/src/cosine/settings/settings_io.cpp
@@ -312,6 +324,9 @@ target_link_libraries(test_export_phase4 PRIVATE cosine_export)
 
 add_executable(test_export_session test_export_session.cpp)
 target_link_libraries(test_export_session PRIVATE cosine_app)
+
+add_executable(test_export_e2e_phaseB test_export_e2e_phaseB.cpp)
+target_link_libraries(test_export_e2e_phaseB PRIVATE cosine_app)
 
 add_executable(testglfwinit testglfwinit.cpp)
 target_link_libraries(testglfwinit PRIVATE glfw)
@@ -578,6 +593,7 @@ set(COSINE_TEST_TARGETS
     test_audio_export
     test_export_phase4
     test_export_session
+    test_export_e2e_phaseB
     test_ui_context
     test_key_code
     test_asset_path
@@ -634,6 +650,8 @@ set(COSINE_TEST_TARGETS
     test_editor_inspector
     test_editor_phase53
     test_editor_phaseA
+    test_editor_phaseB
+    test_editor_perf_budget
     test_editor_settings
     test_editor_autosave
     test_studio_resource_contract
@@ -746,6 +764,7 @@ add_test(NAME input_script COMMAND test_input_script)
 add_test(NAME audio_export COMMAND test_audio_export)
 add_test(NAME export_phase4 COMMAND test_export_phase4)
 add_test(NAME export_session COMMAND test_export_session)
+add_test(NAME export_e2e_phaseB COMMAND test_export_e2e_phaseB)
 add_test(NAME ui_context COMMAND test_ui_context)
 add_test(NAME key_code COMMAND test_key_code)
 add_test(NAME asset_path COMMAND test_asset_path)
@@ -806,6 +825,8 @@ add_test(NAME editor_context_menu COMMAND test_editor_context_menu)
 add_test(NAME editor_inspector COMMAND test_editor_inspector)
 add_test(NAME editor_phase53 COMMAND test_editor_phase53)
 add_test(NAME editor_phaseA COMMAND test_editor_phaseA)
+add_test(NAME editor_phaseB COMMAND test_editor_phaseB)
+add_test(NAME editor_perf_budget COMMAND test_editor_perf_budget)
 add_test(NAME editor_settings COMMAND test_editor_settings)
 add_test(NAME text_display COMMAND test_text_display)
 add_test(NAME ui_tab_view COMMAND test_ui_tab_view)

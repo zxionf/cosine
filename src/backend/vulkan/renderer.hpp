@@ -56,6 +56,9 @@ public:
 
     graphics::FontAtlas& font_atlas() override { return fonts_.atlas(); }
     const graphics::FontAtlas& font_atlas() const { return fonts_.atlas(); }
+    bool font_cjk_loaded() const override { return fonts_.cjk_font_loaded(); }
+    std::string font_status() const override { return fonts_.font_status(); }
+    std::string font_warning() const override { return fonts_.font_warning(); }
     // 设备级共享的管线缓存（多窗口下同一个对象）
     PipelineCache& pipeline_cache() { return pipelines_; }
     PipelineId ui_pipeline_id() const { return ui_pipeline_; }

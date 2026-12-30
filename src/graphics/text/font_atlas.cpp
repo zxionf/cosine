@@ -39,7 +39,7 @@ void FontAtlas::load(int tex_width, int tex_height, const unsigned char* rgba)
     metrics_ = {};
     glyphs_.clear();
     missing_.clear();
-    glyph_loader_ = nullptr;
+    glyph_loaders_.clear();
 
     pixels_.assign(rgba, rgba + static_cast<std::size_t>(tex_width) * tex_height * 4);
 
@@ -117,7 +117,7 @@ void FontAtlas::begin_generated(int tex_size, Metrics metrics, bool smooth, int 
     metrics_ = normalize_metrics(metrics);
     glyphs_.clear();
     missing_.clear();
-    glyph_loader_ = nullptr;
+    glyph_loaders_.clear();
     pixels_.assign(static_cast<std::size_t>(tex_size) * tex_size * 4, 0);
 
     // 左上角保留一个纯白像素 供矩形/线段采样
@@ -245,11 +245,19 @@ bool FontAtlas::ensure_glyph(char32_t codepoint, int pixel_size)
     const uint64_t key = glyph_key(codepoint, pixel_size);
     if (glyphs_.find(key) != glyphs_.end()) return true;
     if (missing_.find(key) != missing_.end()) return false;
-    if (!glyph_loader_) return false;
+    if (glyph_loaders_.empty()) return false;
 
-    if (glyph_loader_(*this, codepoint, pixel_size)) return true;
-    // 空间不足可重试（图集腾出空间后）；只有真正的缺字才永久记录
-    if (!last_add_out_of_space_) missing_.insert(key);
+    for (const auto& loader : glyph_loaders_) {
+        last_add_out_of_space_ = false;
+        const bool loaded = loader(*this, codepoint, pixel_size);
+        if (loaded || glyphs_.find(key) != glyphs_.end()) {
+            last_add_out_of_space_ = false;
+            return true;
+        }
+        // 图集满：后续字体同样放不下 留待空间释放后重试 不记 missing
+        if (last_add_out_of_space_) return false;
+    }
+    missing_.insert(key);
     return false;
 }
 

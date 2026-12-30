@@ -103,6 +103,15 @@ void ExportDialog::set_default_output_path(const std::string& path)
     if (output_->text().empty() || output_->text() == "export.mp4") output_->set_text(path);
 }
 
+void ExportDialog::set_project_defaults(float width, float height, float fps, float frames)
+{
+    if (width_ != nullptr) width_->set_value(std::max(16.0f, width));
+    if (height_ != nullptr) height_->set_value(std::max(16.0f, height));
+    if (fps_ != nullptr) fps_->set_value(std::max(1.0f, fps));
+    if (frames_ != nullptr) frames_->set_value(std::max(1.0f, frames));
+    if (duration_ != nullptr) duration_->set_value(std::max(0.1f, frames / std::max(1.0f, fps)));
+}
+
 void ExportDialog::build()
 {
     ui::Vbox* stage = window_->content();
@@ -115,6 +124,9 @@ void ExportDialog::build()
     page_->set_padding(0.0f);
     page_->set_min_size({0.0f, 0.0f});
     page_->set_max_size({10000.0f, 10000.0f});
+    // 视口占满窗口内容区 内容超出时由内部 ScrollView 滚动
+    page_->set_fill(true, true);
+    page_->set_flex_grow(1.0f);
     auto content = std::make_unique<ui::Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
     content_ = content.get();
     content_->set_padding(12.0f);
@@ -251,6 +263,26 @@ void ExportDialog::build()
     codec_ = codec.get();
     add_dropdown_row("Codec", std::move(codec));
 
+    auto crf = std::make_unique<ui::DragFloat>("", 100.0f);
+    crf->set_range(0.0f, 51.0f);
+    crf->set_precision(0);
+    crf->set_value(20.0f);
+    crf_ = crf.get();
+    add_drag_row("CRF", std::move(crf));
+    auto bitrate = std::make_unique<ui::DragFloat>("", 100.0f);
+    bitrate->set_range(0.0f, 200000.0f);
+    bitrate->set_precision(0);
+    bitrate->set_suffix(" kbps");
+    bitrate->set_value(0.0f);
+    bitrate_ = bitrate.get();
+    add_drag_row("Bitrate (0=CRF)", std::move(bitrate));
+    auto preset = std::make_unique<ui::Dropdown>(
+        std::vector<std::string>{"ultrafast", "superfast", "veryfast", "faster", "fast",
+                                 "medium", "slow", "slower", "veryslow"}, 5);
+    preset->set_min_size({170.0f, 0.0f});
+    preset_ = preset.get();
+    add_dropdown_row("Preset", std::move(preset));
+
     auto hardware = std::make_unique<ui::Dropdown>(
         std::vector<std::string>{"None", "Auto", "NVENC", "AMF", "QSV"}, 0);
     hardware->set_min_size({170.0f, 0.0f});
@@ -261,7 +293,11 @@ void ExportDialog::build()
     hardware_fallback_ = hw_fallback.get();
     content_->add(std::move(hw_fallback));
 
-    auto audio = std::make_unique<ui::Checkbox>("Audio (silent WAV)", false, nullptr);
+    auto ffmpeg = std::make_unique<ui::TextInput>("", 300.0f);
+    ffmpeg_path_ = ffmpeg.get();
+    add_text_row("FFmpeg (optional)", std::move(ffmpeg));
+
+    auto audio = std::make_unique<ui::Checkbox>("Audio", false, nullptr);
     audio_enabled_ = audio.get();
     content_->add(std::move(audio));
     auto audio_format = std::make_unique<ui::Dropdown>(
@@ -404,6 +440,14 @@ exporting::VideoExportConfig ExportDialog::read_config() const
         default: config.hardware = exporting::HardwareEncoder::None; break;
     }
     config.hardware_fallback = !hardware_fallback_ || hardware_fallback_->checked();
+    config.crf = static_cast<int>(std::clamp(crf_ ? crf_->value() : 20.0f, 0.0f, 51.0f));
+    config.bitrate_kbps = static_cast<int>(
+        std::clamp(bitrate_ ? bitrate_->value() : 0.0f, 0.0f, 200000.0f));
+    static constexpr const char* kPresets[] = {
+        "ultrafast", "superfast", "veryfast", "faster", "fast",
+        "medium", "slow", "slower", "veryslow"};
+    config.preset = kPresets[std::clamp(preset_ ? preset_->selected() : 5, 0, 8)];
+    config.ffmpeg_path = ffmpeg_path_ ? ffmpeg_path_->text() : "";
     config.fallback = exporting::FallbackSink::Png;
     config.queue_capacity = 4;
     config.spec.pixel_scale = 1.0f;

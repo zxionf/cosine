@@ -18,6 +18,7 @@
 #include "model/command.hpp"
 #include "export/audio.hpp"
 #include "export/color.hpp"
+#include "export/ffmpeg_mux.hpp"
 #include "export/frame_sink.hpp"
 #include "export/video_export.hpp"
 #include "model/player.hpp"
@@ -32,6 +33,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <format>
 #include <atomic>
 #include <memory>
@@ -66,6 +68,11 @@ struct Editor::VideoExportState
     bool failed = false;
     bool can_open = false;
     std::string output_path;
+    std::string final_output_path;
+    std::string temp_video_path;
+    std::string audio_path;
+    std::string ffmpeg_executable;
+    bool mux_possible = false;
     std::string message;
 };
 
@@ -96,6 +103,9 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
     : root_(&root), uisys_(&uisys), gfx_(&gfx), texture_cache_(gfx)
 {
     load_settings(settings_path(), settings_);
+    if (const char* perf_log = std::getenv("COSINE_EDITOR_PERF_LOG"); perf_log && *perf_log) {
+        perf_log_path_ = perf_log;
+    }
     const std::filesystem::path autosave_path = default_autosave_path();
     if (autosave_path.has_parent_path()) {
         std::error_code autosave_ec;
@@ -207,6 +217,22 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
         debug_window_->set_active_tab(index);
     }
     if (const char* image = std::getenv("COSINE_EDITOR_IMAGE")) import_image(image);
+
+    // 字体加载失败明确提示：状态栏常驻警告 + 启动对话框说明回退行为
+    if (gfx_ != nullptr && (!gfx_->font_cjk_loaded() || !gfx_->font_warning().empty())) {
+        std::string message = gfx_->font_cjk_loaded()
+            ? "Font loading completed with warnings."
+            : "CJK font unavailable. Falling back to default8 ASCII bitmap font.";
+        if (!gfx_->font_warning().empty()) message += "\n\n" + gfx_->font_warning();
+        set_status("font warning: CJK font unavailable (ASCII fallback)", ui::Tone::Warning);
+        auto font_dialog = std::make_unique<ui::Dialog>("Font Loading Warning", 560.0f);
+        ui::Dialog* dialog_ptr = font_dialog.get();
+        dialog_ptr->add(std::make_unique<ui::Label>(message, 15.0f));
+        dialog_ptr->add_action("OK", [dialog_ptr] { dialog_ptr->dismiss(); }, true);
+        font_dialog_ = ui::show_dialog(*root_, std::move(font_dialog),
+                                       [this] { font_dialog_ = nullptr; });
+    }
+
     // 离屏导出冒烟：设了环境变量就导出一次（PNG 或帧序列）
     if (std::getenv("COSINE_EXPORT_PROJECT") != nullptr) export_current_png();
     if (std::getenv("COSINE_EXPORT_FRAMES") != nullptr) export_frame_sequence();
@@ -214,6 +240,18 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
 
 Editor::~Editor()
 {
+    if (!perf_log_path_.empty() && perf_frames_ > 0 && gfx_ != nullptr) {
+        std::ofstream out(perf_log_path_, std::ios::trunc);
+        if (out) {
+            const double avg = perf_total_ms_ / static_cast<double>(perf_frames_);
+            out << "frames=" << perf_frames_ << '\n'
+                << "avg_ms=" << avg << '\n'
+                << "max_ms=" << perf_max_ms_ << '\n'
+                << "fps=" << (avg > 0.0 ? 1000.0 / avg : 0.0) << '\n'
+                << "font=" << gfx_->font_status() << '\n'
+                << "draw_calls=" << gfx_->stats().draw.draw_calls << '\n';
+        }
+    }
     if (video_export_ && video_export_->active && video_export_->writer) {
         video_export_->writer->cancel();
         video_export_->active = false;
@@ -236,8 +274,13 @@ void Editor::tick(float dt)
     tick_video_export();
     shell_->sync_time(document_.player().time());
     if (gfx_ != nullptr) {
-        const float ms = gfx_->stats().frame_time_ms;
-        shell_->set_fps(ms > 0.0f ? 1000.0f / ms : 0.0f);
+        const double ms = gfx_->stats().frame_time_ms;
+        shell_->set_fps(ms > 0.0 ? static_cast<float>(1000.0 / ms) : 0.0f);
+        if (!perf_log_path_.empty() && ms > 0.0) {
+            ++perf_frames_;
+            perf_total_ms_ += ms;
+            if (ms > perf_max_ms_) perf_max_ms_ = ms;
+        }
     }
     if (debug_window_ != nullptr) {
         if (gfx_ != nullptr) debug_window_->set_frame_stats(gfx_->stats());
@@ -767,6 +810,16 @@ bool Editor::request_close()
     return false;
 }
 
+Shell& Editor::shell()
+{
+    return *shell_;
+}
+
+ProjectActions& Editor::projects()
+{
+    return *project_actions_;
+}
+
 void Editor::apply_settings()
 {
     apply_theme();
@@ -901,6 +954,11 @@ void Editor::open_export_dialog()
     const auto dir = export_directory(settings_, document_);
     const auto default_path = (dir / (export_base_name(document_) + ".mp4")).string();
     export_dialog_->set_default_output_path(default_path);
+    const model::ProjectSettings& settings = document_.project_settings();
+    const float fps = settings.export_fps > 0.0f ? settings.export_fps : 30.0f;
+    const float frames = std::max(1.0f, std::ceil(document_.timeline().duration() * fps));
+    export_dialog_->set_project_defaults(settings.export_size.x, settings.export_size.y, fps,
+                                         frames);
     export_dialog_->show();
 }
 
@@ -934,6 +992,26 @@ void Editor::start_video_export(const exporting::VideoExportConfig& input)
     state->progress.frames_total = state->config.spec.frame_count;
     state->progress.attempt = 1;
     state->progress.attempts = 1;
+    state->final_output_path = state->config.output_path;
+
+    std::string extension = std::filesystem::path(state->config.output_path).extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    state->ffmpeg_executable = exporting::find_ffmpeg_executable(state->config.ffmpeg_path);
+    const bool mux_backend = state->config.backend == exporting::EncoderBackend::Auto ||
+                             state->config.backend == exporting::EncoderBackend::Ffmpeg ||
+                             state->config.backend == exporting::EncoderBackend::MediaFoundation;
+    state->mux_possible = state->config.audio.enabled && mux_backend &&
+                          !state->ffmpeg_executable.empty() && extension != ".raw";
+    if (state->mux_possible) {
+        const std::filesystem::path final_path(state->final_output_path);
+        std::string stem = final_path.stem().string();
+        if (stem.empty()) stem = "video";
+        const std::filesystem::path temp_path =
+            final_path.parent_path() / (stem + ".video_tmp" + final_path.extension().string());
+        state->temp_video_path = temp_path.string();
+        state->config.output_path = state->temp_video_path;
+    }
 
     std::string error;
     if (!exporting::valid_color_config(state->config.color, &error)
@@ -947,7 +1025,8 @@ void Editor::start_video_export(const exporting::VideoExportConfig& input)
         video_export_ = std::move(state);
         return;
     }
-    state->output_path = state->selection.actual_output_path;
+    state->output_path = state->mux_possible ? state->final_output_path
+                                              : state->selection.actual_output_path;
     exporting::VideoMetadata metadata;
     metadata.width = state->config.spec.width;
     metadata.height = state->config.spec.height;
@@ -986,6 +1065,13 @@ void Editor::tick_video_export()
     VideoExportState& state = *video_export_;
     auto fail_export = [&](std::string message) {
         if (state.writer) state.writer->cancel();
+        std::error_code cleanup_ec;
+        if (!state.temp_video_path.empty()) {
+            std::filesystem::remove(state.temp_video_path, cleanup_ec);
+        }
+        if (!state.audio_path.empty()) {
+            std::filesystem::remove(state.audio_path, cleanup_ec);
+        }
         state.active = false;
         state.failed = true;
         state.success = false;
@@ -1005,6 +1091,10 @@ void Editor::tick_video_export()
         state.message = "export canceled";
         if (state.config.backend == exporting::EncoderBackend::PngSequence) {
             state.message += "; enable Resume to continue";
+        }
+        std::error_code cleanup_ec;
+        if (!state.temp_video_path.empty()) {
+            std::filesystem::remove(state.temp_video_path, cleanup_ec);
         }
         if (export_dialog_) {
             export_dialog_->set_progress(state.progress, false, state.message, true, false);
@@ -1066,6 +1156,7 @@ void Editor::tick_video_export()
         fail_export(state.writer->error().empty() ? "sink close failed" : state.writer->error());
         return;
     }
+    if (!state.mux_possible) state.output_path = state.selection.actual_output_path;
     std::string result_message = "exported " + state.output_path;
     if (state.resumed > 0) {
         result_message += "; resumed from frame " + std::to_string(state.resumed);
@@ -1074,13 +1165,14 @@ void Editor::tick_video_export()
     if (state.config.audio.enabled) {
         std::string audio_path = state.config.audio.output_path;
         if (audio_path.empty()) {
-            std::filesystem::path p(state.output_path);
+            std::filesystem::path p(state.final_output_path);
             const char* ext = state.config.audio.container == exporting::AudioContainer::Pcm16
                 ? ".pcm" : ".wav";
             if (p.has_extension()) p.replace_extension(ext);
             else p += ext;
             audio_path = p.string();
         }
+        state.audio_path = audio_path;
         exporting::AudioBuffer buffer;
         std::string audio_error;
         if (!exporting::render_audio_timeline(state.config.audio.format,
@@ -1090,7 +1182,31 @@ void Editor::tick_video_export()
             fail_export(audio_error.empty() ? "audio export failed" : audio_error);
             return;
         }
-        result_message += "; audio: " + audio_path;
+        if (state.mux_possible) {
+            exporting::FfmpegMuxOptions mux;
+            mux.executable = state.ffmpeg_executable;
+            mux.audio_bitrate_kbps = state.config.audio.bitrate_kbps;
+            mux.metadata = state.config.metadata;
+            std::string mux_error;
+            if (!exporting::mux_audio_video(mux, state.selection.actual_output_path, audio_path,
+                                            state.final_output_path, mux_error)) {
+                std::error_code ec;
+                std::filesystem::remove(state.selection.actual_output_path, ec);
+                fail_export(mux_error.empty() ? "audio/video mux failed" : mux_error);
+                return;
+            }
+            std::error_code ec;
+            std::filesystem::remove(state.selection.actual_output_path, ec);
+            state.output_path = state.final_output_path;
+            result_message = "exported " + state.output_path;
+            if (state.resumed > 0) {
+                result_message += "; resumed from frame " + std::to_string(state.resumed);
+            }
+            if (!state.selection.message.empty()) result_message += "; " + state.selection.message;
+            result_message += "; muxed audio: " + audio_path;
+        } else {
+            result_message += "; audio: " + audio_path;
+        }
     }
     state.progress.stage = exporting::ExportStage::Completed;
     state.progress.frames_completed = total;

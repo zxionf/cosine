@@ -7,6 +7,9 @@
 #include "../../graphics/text/font_face.hpp"
 
 #include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace xel::backend::vulkan
 {
@@ -29,6 +32,12 @@ public:
 
     void set_pixel_ratio(float ratio) { atlas_.set_pixel_ratio(ratio); }
 
+    // 字体加载状态：供编辑器启动提示与诊断使用
+    bool cjk_font_loaded() const { return cjk_font_loaded_; }
+    const std::string& font_status() const { return font_status_; }
+    const std::string& font_warning() const { return font_warning_; }
+    const std::vector<std::string>& loaded_font_paths() const { return loaded_font_paths_; }
+
     void sync_texture();
 
 private:
@@ -40,7 +49,11 @@ private:
     VulkanResources& resources_;
 
     graphics::FontAtlas atlas_;
-    graphics::FontFace face_;
+    std::vector<std::unique_ptr<graphics::FontFace>> faces_;
+    std::vector<std::string> loaded_font_paths_;
+    bool cjk_font_loaded_ = false;
+    std::string font_status_;
+    std::string font_warning_;
     uint64_t revision_ = 0;
 
     vk::raii::Image image_ = nullptr;

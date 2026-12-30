@@ -1,7 +1,10 @@
 #include "graphics/text/font_atlas.hpp"
+#include "graphics/text/font_atlas_builder.hpp"
 
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
 #include <vector>
 
 namespace
@@ -118,6 +121,77 @@ void test_empty_glyph_has_no_dirty_rect()
     assert(!atlas.take_dirty_rect(x, y, w, h));
 }
 
+void test_fallback_loader_chain()
+{
+    graphics::FontAtlas atlas;
+    graphics::FontAtlas::Metrics metrics;
+    atlas.begin_generated(64, metrics, false);
+
+    int primary_calls = 0;
+    int fallback_calls = 0;
+    atlas.set_glyph_loader([&](graphics::FontAtlas&, char32_t, int) {
+        ++primary_calls;
+        return false; // 主字体缺字
+    });
+    atlas.add_glyph_loader([&](graphics::FontAtlas& target, char32_t codepoint, int pixel_size) {
+        ++fallback_calls;
+        if (codepoint != U'\u6c49') return false;
+        std::vector<unsigned char> bitmap = make_bitmap(8);
+        return target.add_glyph(codepoint, bitmap.data(), 8, 8, 8, 0.5f, 0.0f, 0.5f,
+                                static_cast<float>(pixel_size));
+    });
+    assert(atlas.glyph_loader_count() == 2);
+    assert(atlas.ensure_glyph(U'\u6c49', 16));
+    assert(primary_calls == 1 && fallback_calls == 1);
+    assert(atlas.has_glyph(U'\u6c49', 16));
+
+    // 两个 loader 都没有的字才写入 missing 并缓存
+    primary_calls = 0;
+    fallback_calls = 0;
+    assert(!atlas.ensure_glyph(U'\u4e00', 16));
+    assert(primary_calls == 1 && fallback_calls == 1);
+    assert(!atlas.ensure_glyph(U'\u4e00', 16));
+    assert(primary_calls == 1 && fallback_calls == 1);
+
+    // 新增字体 loader 会清空 missing 缓存 之前缺的字重新尝试
+    int third_calls = 0;
+    atlas.add_glyph_loader([&](graphics::FontAtlas& target, char32_t codepoint, int pixel_size) {
+        ++third_calls;
+        if (codepoint != U'\u4e00') return false;
+        std::vector<unsigned char> bitmap = make_bitmap(8);
+        return target.add_glyph(codepoint, bitmap.data(), 8, 8, 8, 0.5f, 0.0f, 0.5f,
+                                static_cast<float>(pixel_size));
+    });
+    assert(atlas.ensure_glyph(U'\u4e00', 16));
+    assert(third_calls == 1);
+}
+
+void test_face_override_is_independent()
+{
+    auto read_env = [](const char* name) {
+        const char* value = std::getenv(name);
+        return value ? std::string(value) : std::string();
+    };
+    auto write_env = [](const char* name, const std::string& value) {
+#ifdef _WIN32
+        _putenv_s(name, value.c_str());
+#else
+        if (value.empty()) unsetenv(name);
+        else setenv(name, value.c_str(), 1);
+#endif
+    };
+    const std::string saved_font = read_env("COSINE_CJK_FONT");
+    const std::string saved_face = read_env("COSINE_CJK_FONT_FACE");
+    write_env("COSINE_CJK_FONT", "");
+    write_env("COSINE_CJK_FONT_FACE", "2");
+    const auto candidates = graphics::find_font_candidates();
+    for (const auto& candidate : candidates) {
+        assert(candidate.face_index == 2);
+    }
+    write_env("COSINE_CJK_FONT", saved_font);
+    write_env("COSINE_CJK_FONT_FACE", saved_face);
+}
+
 void test_add_glyph_resets_space_flag()
 {
     graphics::FontAtlas atlas;
@@ -143,6 +217,8 @@ int main()
     test_used_ratio_grows();
     test_out_of_space_is_retryable();
     test_missing_glyph_is_cached();
+    test_fallback_loader_chain();
+    test_face_override_is_independent();
     test_add_glyph_resets_space_flag();
     test_dirty_rect_tracks_new_glyphs();
     test_empty_glyph_has_no_dirty_rect();

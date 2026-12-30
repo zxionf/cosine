@@ -3,7 +3,10 @@
 #include "platform/asset_path.hpp"
 #include "../../graphics/text/font_atlas_builder.hpp"
 
+#include <algorithm>
+#include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 
@@ -22,32 +25,58 @@ FontAtlasOwner::FontAtlasOwner(VulkanContext& context, VulkanResources& resource
 
 void FontAtlasOwner::create_atlas()
 {
-    std::string font_error;
-    const auto font = graphics::find_cjk_font();
-    const auto coverage = find_asset("fonts/gb2312_level1.txt");
+    font_warning_.clear();
+    font_status_.clear();
+    loaded_font_paths_.clear();
+    cjk_font_loaded_ = false;
 
-    if (!font.path.empty()) {
+    if (const char* env = std::getenv("COSINE_CJK_FONT"); env && *env) {
+        std::error_code ec;
+        if (!std::filesystem::exists(env, ec)) {
+            font_warning_ = std::string("COSINE_CJK_FONT not found: ") + env;
+        }
+    }
+    std::string face_override_note;
+    if (const char* env = std::getenv("COSINE_CJK_FONT_FACE"); env && *env) {
+        // 独立生效：即使没有设置 COSINE_CJK_FONT 也用于覆盖候选 face
+        const int face = std::max(0, std::atoi(env));
+        if (face != 0) face_override_note = " (face override " + std::to_string(face) + ")";
+    }
+
+    const auto candidates = graphics::find_font_candidates();
+    const auto coverage = find_asset("fonts/gb2312_level1.txt");
+    if (!coverage.found) {
+        std::cerr << format_asset_error(coverage)
+                  << "\nwarning: continuing CJK atlas with ASCII + punctuation only\n";
+    }
+
+    graphics::FontCandidate chosen;
+    std::string build_errors;
+    for (const auto& candidate : candidates) {
         graphics::FontAtlasBuildOptions options;
-        options.font_path = font.path;
-        options.face_index = font.face_index;
+        options.font_path = candidate.path;
+        options.face_index = candidate.face_index;
         options.pixel_size = 16;
         options.atlas_size = 2048;
         options.coverage_file = coverage.path.string();
-        if (!coverage.found) {
-            std::cerr << format_asset_error(coverage)
-                      << "\nwarning: continuing CJK atlas with ASCII + punctuation only\n";
-        }
 
-        if (!graphics::build_font_atlas(options, atlas_, &font_error)) {
-            std::cerr << "[Font] CJK atlas build failed: " << font_error
-                      << "\n  font: " << font.path
-                      << "\n  face: " << font.face_index
-                      << "\n  coverage: " << coverage.path
-                      << "\nwarning: falling back to default8.png\n";
+        std::string font_error;
+        if (graphics::build_font_atlas(options, atlas_, &font_error)) {
+            chosen = candidate;
+            break;
         }
+        if (!build_errors.empty()) build_errors += "; ";
+        build_errors += candidate.path + " (face " + std::to_string(candidate.face_index) + "): "
+                        + font_error;
     }
 
     if (!atlas_.valid()) {
+        font_warning_ += (font_warning_.empty() ? "" : "; ")
+            + std::string("no usable CJK font found, falling back to default8.png");
+        if (!build_errors.empty()) font_warning_ += "; tried: " + build_errors;
+        font_status_ = "default8 fallback (ASCII only)";
+        std::cerr << "[Font] " << font_warning_ << "\n";
+
         // 走资源字节读取接口（安卓从 APK 的 assets 读 桌面走文件系统）
         std::vector<char> bytes;
         if (!read_asset("fonts/default8.png", bytes)) {
@@ -65,20 +94,46 @@ void FontAtlasOwner::create_atlas()
         }
         atlas_.load(tex_width, tex_height, pixels);
         stbi_image_free(pixels);
+        return;
     }
 
-    // 动态字形加载：图集满了或遇到新 codepoint 时按目标字号现场栅格化
-    if (atlas_.smooth() && !font.path.empty()) {
-        if (face_.load(font.path, font.face_index, 16)) {
-            atlas_.set_glyph_loader([this](graphics::FontAtlas& target, char32_t codepoint,
-                                           int pixel_size) {
-                return face_.add_glyph(target, codepoint, pixel_size);
-            });
-        } else {
-            std::cerr << "[Font] dynamic glyph loading disabled: "
-                      << font.path << " (face " << font.face_index << ")\n";
+    // 动态字形加载：主字体 + 回退字体链 按 codepoint 逐个尝试
+    std::string chain_status = "CJK font: " + chosen.family + " (" + chosen.path
+        + ", face " + std::to_string(chosen.face_index) + ")" + face_override_note;
+    auto load_face = [&](const graphics::FontCandidate& candidate, bool primary) {
+        auto face = std::make_unique<graphics::FontFace>();
+        if (!face->load(candidate.path, candidate.face_index, 16)) {
+            if (font_warning_.empty()) font_warning_ = "dynamic glyph face failed: " + candidate.path;
+            return;
         }
+        graphics::FontFace* raw = face.get();
+        faces_.push_back(std::move(face));
+        loaded_font_paths_.push_back(candidate.path);
+        atlas_.add_glyph_loader([raw](graphics::FontAtlas& target, char32_t codepoint,
+                                      int pixel_size) {
+            return raw->add_glyph(target, codepoint, pixel_size);
+        });
+        if (!primary) chain_status += "; fallback " + candidate.family;
+        cjk_font_loaded_ = true;
+    };
+
+    // 构建阶段自带的 loader 指向 builder 局部对象 先清空再安装真正的链
+    atlas_.set_glyph_loader({});
+    load_face(chosen, true);
+    int fallback_count = 0;
+    for (const auto& candidate : candidates) {
+        if (candidate.path == chosen.path && candidate.face_index == chosen.face_index) continue;
+        if (fallback_count >= 3) break;
+        const auto before = loaded_font_paths_.size();
+        load_face(candidate, false);
+        if (loaded_font_paths_.size() != before) ++fallback_count;
     }
+    if (!cjk_font_loaded_) {
+        font_warning_ += (font_warning_.empty() ? "" : "; ")
+            + std::string("dynamic glyph loading disabled");
+    }
+    font_status_ = chain_status;
+    if (!font_warning_.empty()) std::cerr << "[Font] " << font_warning_ << "\n";
 }
 
 void FontAtlasOwner::create_texture()

@@ -63,6 +63,12 @@ public:
     EditorSettings& settings() { return settings_; }
     const EditorSettings& settings() const { return settings_; }
     const std::string& project_path() const { return document_.path(); }
+    bool font_cjk_loaded() const { return gfx_ == nullptr || gfx_->font_cjk_loaded(); }
+    std::string font_status() const { return gfx_ ? gfx_->font_status() : std::string{}; }
+    // 自动化与集成测试入口：与菜单/快捷键执行同一份 Action
+    bool run_action(std::string_view id) { return actions_.run(id); }
+    Shell& shell();
+    ProjectActions& projects();
 
     void apply_settings();
     void remember_recent(const std::string& path);
@@ -151,6 +157,7 @@ private:
     ui::DialogHost* close_dialog_ = nullptr;
     ui::DialogHost* rename_dialog_ = nullptr;
     ui::DialogHost* recovery_dialog_ = nullptr;
+    ui::DialogHost* font_dialog_ = nullptr;
 
     std::vector<scene::Node> clipboard_nodes_;
     std::vector<scene::NodeId> clipboard_roots_;
@@ -160,6 +167,12 @@ private:
                                           const std::vector<scene::NodeId>& roots,
                                           scene::NodeId target_parent, float offset,
                                           const std::string& transaction_name);
+
+    // 性能诊断：COSINE_EDITOR_PERF_LOG 指定输出文件 退出时写入帧耗时汇总
+    std::string perf_log_path_;
+    std::uint64_t perf_frames_ = 0;
+    double perf_total_ms_ = 0.0;
+    double perf_max_ms_ = 0.0;
 
     int shape_counter_ = 0;
     int group_counter_ = 0;

@@ -122,4 +122,8 @@
 
 - `test_export_phase4`：色域/范围/alpha/背景、NV12/BGR24、元数据/章节/字幕参数、AVI、PNG 续渲、Media Foundation 直连、FFmpeg 元数据真实编码、后端工厂
 - `test_export_session`：进度、取消 token、分段起始帧与音频采样偏移、PNG 应用续渲、重试与 Media Foundation 应用导出
+- `test_export_e2e_phaseB`：AVI + 音频 sidecar、MP4/MOV ffmpeg 音视频混流、无 ffmpeg 时 Auto 回退 Media Foundation
+- `test_editor_phaseB`：编辑器内 Raw + 音频 sidecar、ffmpeg 混流与临时文件清理
 - `test_video_export` / `test_audio_export` 回归
+
+编辑器导出窗口（`ExportDialog`）提供输出路径、宽高/FPS/时长/帧数、Backend/Codec/CRF/Bitrate/Preset、Hardware 与 fallback、FFmpeg 可选路径、音频开关/格式/采样率/声道/码率、色彩矩阵/范围/Primaries/Transfer/Alpha/背景、标题/注释/时间码/语言、Start frame/Resume 与 Export/Cancel/Retry/Open Output。导出会话在 ffmpeg 可用时把音频与视频混流，失败/取消时清理临时视频与音频。

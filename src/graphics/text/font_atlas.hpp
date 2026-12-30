@@ -68,7 +68,20 @@ public:
                    float pixel_size);
     void add_empty_glyph(char32_t codepoint, float advance_ratio, float pixel_size = 16.0f);
 
-    void set_glyph_loader(GlyphLoader loader) { glyph_loader_ = std::move(loader); }
+    void set_glyph_loader(GlyphLoader loader)
+    {
+        glyph_loaders_.clear();
+        if (loader) glyph_loaders_.push_back(std::move(loader));
+        missing_.clear();
+    }
+    // 字体回退链：按注册顺序尝试 只在前一个字体缺字时落到下一个
+    void add_glyph_loader(GlyphLoader loader)
+    {
+        if (!loader) return;
+        glyph_loaders_.push_back(std::move(loader));
+        missing_.clear();
+    }
+    std::size_t glyph_loader_count() const { return glyph_loaders_.size(); }
 
     static int quantize_size(float size);
 
@@ -160,7 +173,7 @@ private:
     int base_pixel_size_ = 16;
     float pixel_ratio_ = 1.0f;
     bool dynamic_sizes_ = true;
-    GlyphLoader glyph_loader_;
+    std::vector<GlyphLoader> glyph_loaders_;
     uint64_t revision_ = 0;
     bool last_add_out_of_space_ = false;
     int dirty_min_x_ = std::numeric_limits<int>::max();
