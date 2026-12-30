@@ -4,6 +4,7 @@ add_library(cosine_editor STATIC
     app/editor_actions.cpp
     app/editor_context_menu.cpp
     app/export.cpp
+    app/export_dialog.cpp
     app/project_actions.cpp
     app/shell.cpp
     document/autosave.cpp

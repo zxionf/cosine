@@ -8,10 +8,20 @@
 #include <glm/glm.hpp>
 
 #include <functional>
+#include <optional>
 #include <utility>
+#include <vector>
 
 namespace xel::ui
 {
+struct CanvasNodeEdit
+{
+    scene::NodeId node = scene::kInvalidNode;
+    std::optional<glm::vec2> position;
+    std::optional<glm::vec2> size;
+    std::optional<float> rotation;
+};
+
 // 场景预览：把 scene::Scene 渲染成 DrawList 并提供相机、命中与选区叠加
 //
 // 相机：fit 模式随控件尺寸自动适配画布；一旦缩放/平移就转为手动模式
@@ -32,8 +42,43 @@ public:
     void set_letterbox_color(glm::vec4 color);
     glm::vec4 background() const { return background_; }
 
-    void set_selection(scene::NodeId id) { selection_ = id; }
+    void set_selection(scene::NodeId id)
+    {
+        selection_ = id;
+        selected_ids_.clear();
+        if (id != scene::kInvalidNode) selected_ids_.push_back(id);
+    }
+    void set_selections(std::vector<scene::NodeId> ids)
+    {
+        selected_ids_ = std::move(ids);
+        selection_ = selected_ids_.empty() ? scene::kInvalidNode : selected_ids_.back();
+    }
     scene::NodeId selection() const { return selection_; }
+    const std::vector<scene::NodeId>& selected_nodes() const { return selected_ids_; }
+
+    // 画布编辑：网格/像素吸附与变换手势回调
+    void set_snap_grid(bool enabled) { snap_grid_ = enabled; }
+    bool snap_grid() const { return snap_grid_; }
+    void set_snap_pixel(bool enabled) { snap_pixel_ = enabled; }
+    bool snap_pixel() const { return snap_pixel_; }
+    void set_grid_step(float step) { grid_step_ = std::max(1.0f, step); }
+    float grid_step() const { return grid_step_; }
+    void set_on_select_many(std::function<void(const std::vector<scene::NodeId>&)> handler)
+    {
+        on_select_many_ = std::move(handler);
+    }
+    void set_on_transform_begin(std::function<void()> handler)
+    {
+        on_transform_begin_ = std::move(handler);
+    }
+    void set_on_transform_preview(std::function<void(const std::vector<CanvasNodeEdit>&)> handler)
+    {
+        on_transform_preview_ = std::move(handler);
+    }
+    void set_on_transform_end(std::function<void(const std::vector<CanvasNodeEdit>&)> handler)
+    {
+        on_transform_end_ = std::move(handler);
+    }
 
     // ── 相机 ──
     void fit();
@@ -87,10 +132,36 @@ private:
     float fit_scale() const;
     void notify_view_changed();
 
+    enum class DragMode
+    {
+        None,
+        Move,
+        Resize,
+        Rotate,
+        Marquee,
+    };
+
+    struct DragNode
+    {
+        scene::NodeId id = scene::kInvalidNode;
+        glm::vec2 position{0.0f, 0.0f};
+        glm::vec2 size{0.0f, 0.0f};
+        float rotation = 0.0f;
+        bool locked = false;
+    };
+
     World child_world(const scene::Node& node, const World& parent) const;
+    World parent_world_of(scene::NodeId id) const;
+    std::vector<scene::NodeId> ordered_children(const scene::Node& node) const;
     Rect world_bounds(scene::NodeId id, const World& parent) const;
     scene::NodeId hit_node(scene::NodeId id, const World& parent, glm::vec2 scene_pos) const;
     void draw_node(graphics::DrawList& list, scene::NodeId id, const World& parent) const;
+    glm::vec2 snap_point(glm::vec2 point) const;
+    bool handle_positions(std::vector<glm::vec2>& out) const;
+    int handle_at(glm::vec2 view_pos) const;
+    void begin_drag(glm::vec2 view_pos, DragMode mode, int handle);
+    void emit_drag_preview(glm::vec2 view_pos);
+    void emit_selection(std::vector<scene::NodeId> ids);
 
     const scene::Scene* scene_ = nullptr;
     glm::vec2 canvas_{1280.0f, 720.0f};
@@ -112,7 +183,29 @@ private:
     glm::vec2 pan_grab_{0.0f, 0.0f};
     glm::vec2 pan_start_{0.0f, 0.0f};
 
+    std::vector<scene::NodeId> selected_ids_;
+    bool snap_grid_ = false;
+    bool snap_pixel_ = true;
+    float grid_step_ = 10.0f;
+    DragMode drag_mode_ = DragMode::None;
+    int drag_handle_ = -1;
+    glm::vec2 press_scene_{0.0f, 0.0f};
+    std::vector<DragNode> drag_nodes_;
+    float rotate_start_angle_ = 0.0f;
+    glm::vec2 rotate_center_scene_{0.0f, 0.0f};
+    glm::vec2 marquee_start_view_{0.0f, 0.0f};
+    glm::vec2 marquee_end_view_{0.0f, 0.0f};
+    glm::vec2 marquee_start_scene_{0.0f, 0.0f};
+    bool marquee_extend_ = false;
+    std::vector<scene::NodeId> marquee_base_selection_;
+    std::vector<CanvasNodeEdit> last_drag_edits_;
+    bool transform_started_ = false;
+
     std::function<void(scene::NodeId)> on_pick_;
+    std::function<void(const std::vector<scene::NodeId>&)> on_select_many_;
+    std::function<void()> on_transform_begin_;
+    std::function<void(const std::vector<CanvasNodeEdit>&)> on_transform_preview_;
+    std::function<void(const std::vector<CanvasNodeEdit>&)> on_transform_end_;
     std::function<void()> on_view_changed_;
     std::function<void(scene::NodeId, glm::vec2)> on_context_menu_;
 };

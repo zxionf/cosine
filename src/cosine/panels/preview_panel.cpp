@@ -2,7 +2,6 @@
 
 #include "document/document.hpp"
 #include "shell/metrics.hpp"
-#include "ui/node.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
@@ -29,8 +28,39 @@ PreviewPanel::PreviewPanel(Document& document, std::function<void(float)> on_see
     scene_ = scene.get();
     scene_->set_min_size({200.0f, 150.0f});
     scene_->set_canvas_size(document.canvas_size());
-    scene_->set_selection(document.selected());
+    scene_->set_selections(document.selected_nodes());
     scene_->set_on_pick([this](scene::NodeId id) { document_->select(id); });
+    scene_->set_on_select_many([this](const std::vector<scene::NodeId>& ids) {
+        document_->set_selection(ids);
+    });
+    scene_->set_on_transform_begin([this] {
+        if (transform_transaction_.active()) transform_transaction_.rollback();
+        transform_transaction_ = document_->begin_transaction("canvas transform");
+    });
+    scene_->set_on_transform_preview([this](const std::vector<ui::CanvasNodeEdit>& edits) {
+        if (!transform_transaction_.active()) return;
+        const float time = document_->player().time();
+        for (const ui::CanvasNodeEdit& edit : edits) {
+            if (edit.position.has_value()) {
+                document_->preview_property(edit.node, model::prop::Position,
+                                            model::PropertyValue{*edit.position}, time);
+            }
+            if (edit.size.has_value()) {
+                document_->preview_property(edit.node, model::prop::Size,
+                                            model::PropertyValue{*edit.size}, time);
+            }
+            if (edit.rotation.has_value()) {
+                document_->preview_property(edit.node, model::prop::Rotation,
+                                            model::PropertyValue{*edit.rotation}, time);
+            }
+        }
+    });
+    scene_->set_on_transform_end([this](const std::vector<ui::CanvasNodeEdit>& edits) {
+        (void)edits;
+        if (!transform_transaction_.active()) return;
+        transform_transaction_.commit();
+        document_->refresh_evaluation();
+    });
     scene_->set_on_view_changed([this] { update_zoom_label(); });
 
     auto ruler = std::make_unique<ui::PreviewRuler>();
@@ -72,6 +102,16 @@ void PreviewPanel::build_toolbar()
     });
     bar->add(std::move(grid));
 
+    auto snap = std::make_unique<ui::Checkbox>("Snap", false, [this](bool value) {
+        if (scene_) scene_->set_snap_grid(value);
+    });
+    bar->add(std::move(snap));
+
+    auto pixel = std::make_unique<ui::Checkbox>("Pixel", true, [this](bool value) {
+        if (scene_) scene_->set_snap_pixel(value);
+    });
+    bar->add(std::move(pixel));
+
     auto safe = std::make_unique<ui::Checkbox>("Safe", false, [this](bool value) {
         if (scene_) scene_->set_show_safe_area(value);
     });
@@ -93,7 +133,7 @@ void PreviewPanel::sync_from_document()
     if (scene_ == nullptr) return;
     scene_->set_canvas_size(document_->canvas_size());
     scene_->set_background(document_->project_settings().background);
-    scene_->set_selection(document_->selected());
+    scene_->set_selections(document_->selected_nodes());
     if (ruler_ != nullptr) {
         const float duration = document_->timeline().duration();
         if (ruler_->duration() != duration) ruler_->set_duration(duration);

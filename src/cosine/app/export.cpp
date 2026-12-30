@@ -12,7 +12,6 @@
 #include <cmath>
 #include <filesystem>
 #include <format>
-#include <vector>
 
 namespace xel::editor
 {
@@ -84,6 +83,34 @@ struct ScaleGuard
     ~ScaleGuard() { gfx.set_scale(saved); }
 };
 } // namespace
+
+graphics::FrameBuffer render_project_frame(backend::RenderBackend& gfx, const model::Project& project,
+                                           float time, std::uint32_t width, std::uint32_t height,
+                                           glm::vec4 clear_color, glm::vec4 background)
+{
+    if (width == 0 || height == 0) return {};
+    ScaleGuard guard(gfx);
+    ui::UIContext context;
+    context.font_atlas = &gfx.font_atlas();
+    context.set_theme(ui::Theme::dark());
+    scene::Scene evaluated = model::evaluate_scene(project.scene, project.timeline, time);
+    ui::SceneView view(&evaluated);
+    view.set_context(&context);
+    view.set_canvas_size(project.settings.canvas);
+    view.set_background(background);
+    view.set_letterbox_color(clear_color);
+    view.arrange({{0.0f, 0.0f}, {static_cast<float>(width), static_cast<float>(height)}});
+    const float zoom = std::min(static_cast<float>(width) / project.settings.canvas.x,
+                                static_cast<float>(height) / project.settings.canvas.y);
+    view.set_zoom(zoom);
+    backend::CaptureOptions options;
+    options.width = width;
+    options.height = height;
+    options.pixel_scale = 1.0f;
+    options.time_seconds = time;
+    options.clear_color = clear_color;
+    return gfx.capture_frame(view, options);
+}
 
 bool export_png(backend::RenderBackend& gfx, const model::Project& project, const std::string& path,
                 std::string* error)

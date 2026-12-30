@@ -14,7 +14,6 @@
 
 #include <stb_image.h>
 
-#include <algorithm>
 #include <filesystem>
 #include <format>
 #include <utility>

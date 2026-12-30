@@ -81,6 +81,7 @@ Document::Document()
 {
     demo_card_ = build_demo(project_);
     selected_ = demo_card_;
+    selection_ = {demo_card_};
     project_.selected_node = selected_;
     evaluated_scene_ = project_.scene;
     player_ = std::make_unique<model::Player>(evaluated_scene_, project_.timeline);
@@ -308,19 +309,79 @@ void Document::seek(float time)
 
 bool Document::validate_selection()
 {
-    if (selected_ != scene::kInvalidNode && project_.scene.find(selected_) == nullptr) {
-        selected_ = scene::kInvalidNode;
-        return true;
+    std::vector<scene::NodeId> filtered;
+    bool changed = false;
+    for (scene::NodeId id : selection_) {
+        if (id == scene::kInvalidNode || project_.scene.find(id) == nullptr
+            || std::find(filtered.begin(), filtered.end(), id) != filtered.end()) {
+            changed = true;
+            continue;
+        }
+        filtered.push_back(id);
     }
-    return false;
+    selection_ = std::move(filtered);
+    if (selected_ != scene::kInvalidNode && project_.scene.find(selected_) == nullptr) {
+        selected_ = selection_.empty() ? scene::kInvalidNode : selection_.back();
+        changed = true;
+    }
+    if (selected_ != scene::kInvalidNode && !is_selected(selected_)) {
+        selection_.push_back(selected_);
+        changed = true;
+    }
+    if (selected_ == scene::kInvalidNode && !selection_.empty()) {
+        selected_ = selection_.back();
+        changed = true;
+    }
+    project_.selected_node = selected_;
+    return changed;
 }
 
-void Document::select(scene::NodeId id)
+bool Document::is_selected(scene::NodeId id) const
+{
+    return std::find(selection_.begin(), selection_.end(), id) != selection_.end();
+}
+
+void Document::select(scene::NodeId id, bool additive)
 {
     if (id != scene::kInvalidNode && project_.scene.find(id) == nullptr) id = scene::kInvalidNode;
-    project_.selected_node = id;
-    if (id == selected_) return;
-    selected_ = id;
+    if (!additive) {
+        project_.selected_node = id;
+        if (id == selected_ && selection_.size() <= 1
+            && (selection_.empty() || selection_.front() == id)) {
+            return;
+        }
+        selection_.clear();
+        if (id != scene::kInvalidNode) selection_.push_back(id);
+        selected_ = id;
+        notify(selection_hooks_);
+        return;
+    }
+    if (id == scene::kInvalidNode) return;
+    const auto it = std::find(selection_.begin(), selection_.end(), id);
+    if (it != selection_.end()) {
+        selection_.erase(it);
+        if (selected_ == id) selected_ = selection_.empty() ? scene::kInvalidNode : selection_.back();
+    } else {
+        selection_.push_back(id);
+        selected_ = id;
+    }
+    project_.selected_node = selected_;
+    notify(selection_hooks_);
+}
+
+void Document::set_selection(std::vector<scene::NodeId> ids)
+{
+    std::vector<scene::NodeId> filtered;
+    for (scene::NodeId id : ids) {
+        if (id == scene::kInvalidNode || project_.scene.find(id) == nullptr) continue;
+        if (std::find(filtered.begin(), filtered.end(), id) != filtered.end()) continue;
+        filtered.push_back(id);
+    }
+    const scene::NodeId primary = filtered.empty() ? scene::kInvalidNode : filtered.back();
+    if (filtered == selection_ && primary == selected_) return;
+    selection_ = std::move(filtered);
+    selected_ = primary;
+    project_.selected_node = selected_;
     notify(selection_hooks_);
 }
 
@@ -362,7 +423,32 @@ void Document::reset()
     path_.clear();
     project_.selected_node = scene::kInvalidNode;
     selected_ = scene::kInvalidNode;
+    selection_.clear();
     demo_card_ = scene::kInvalidNode;
+    dirty_ = false;
+    evaluated_scene_ = project_.scene;
+    if (player_ == nullptr) {
+        player_ = std::make_unique<model::Player>(evaluated_scene_, project_.timeline);
+    }
+    player_->seek(0.0f);
+    player_->play();
+    refresh_evaluation();
+    notify(structure_hooks_);
+    notify(model_hooks_);
+    notify(selection_hooks_);
+}
+
+void Document::reset_demo()
+{
+    if (transaction_ != nullptr) rollback_transaction(transaction_->id);
+    project_ = model::Project{};
+    stack_.clear();
+    path_.clear();
+    demo_card_ = build_demo(project_);
+    selected_ = demo_card_;
+    selection_.clear();
+    if (selected_ != scene::kInvalidNode) selection_.push_back(selected_);
+    project_.selected_node = selected_;
     dirty_ = false;
     evaluated_scene_ = project_.scene;
     if (player_ == nullptr) {
@@ -387,6 +473,8 @@ void Document::adopt(model::Project project, std::string path)
         project_.selected_node = scene::kInvalidNode;
     }
     selected_ = project_.selected_node;
+    selection_.clear();
+    if (selected_ != scene::kInvalidNode) selection_.push_back(selected_);
     demo_card_ = scene::kInvalidNode;
     dirty_ = false;
     evaluated_scene_ = project_.scene;

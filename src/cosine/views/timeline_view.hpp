@@ -84,6 +84,8 @@ public:
     std::size_t selection_count() const { return selection_.size(); }
     std::vector<KeyRef> selected_keys() const { return selection_; }
     void clear_selection();
+    void select_keys(const std::vector<KeyRef>& refs);
+    model::Easing selected_easing() const;
 
     void set_selected_node(scene::NodeId node) { selected_node_ = node; }
     scene::NodeId selected_node() const { return selected_node_; }
@@ -92,6 +94,10 @@ public:
     void set_on_seek(std::function<void(float)> handler) { on_seek_ = std::move(handler); }
     void set_on_key_moved(std::function<void()> handler) { on_key_moved_ = std::move(handler); }
     void set_on_changed(std::function<void()> handler) { on_changed_ = std::move(handler); }
+    void set_on_selection_changed(std::function<void()> handler)
+    {
+        on_selection_changed_ = std::move(handler);
+    }
     // 拖动关键帧事务边界：开始抓取前/结束提交/无位移取消
     void set_on_move_begin(std::function<void()> handler)
     {
@@ -238,7 +244,13 @@ private:
     float drag_start_time_ = 0.0f;
     std::vector<DragOrigin> drag_origins_;
 
+    void notify_selection_changed() const
+    {
+        if (on_selection_changed_) on_selection_changed_();
+    }
+
     std::function<void(float)> on_seek_;
+    std::function<void()> on_selection_changed_;
     std::function<void()> on_key_moved_;
     std::function<void()> on_changed_;
     std::function<void()> move_begin_;

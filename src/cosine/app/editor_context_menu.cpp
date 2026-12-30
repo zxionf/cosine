@@ -41,8 +41,19 @@ std::vector<ui::MenuItem> Editor::scene_menu(scene::NodeId node)
 {
     ContextMenuBuilder builder(actions_);
     if (node != scene::kInvalidNode) {
+        builder.action("edit.copy");
+        builder.action("edit.duplicate");
         builder.action("edit.rename");
         builder.action("edit.delete");
+        builder.separator();
+        builder.action("node.hide");
+        builder.action("node.lock");
+        builder.action("node.bring_forward");
+        builder.action("node.send_backward");
+        builder.action("node.layer_up");
+        builder.action("node.layer_down");
+        builder.action("node.group");
+        builder.action("node.unparent");
         builder.separator();
     }
     // 结构动作永远可用：右键空白处就是「往这里加东西」的入口
@@ -57,8 +68,13 @@ std::vector<ui::MenuItem> Editor::preview_menu(scene::NodeId node)
     ContextMenuBuilder builder(actions_);
     if (node != scene::kInvalidNode) {
         document_.select(node);
+        builder.action("edit.copy");
+        builder.action("edit.duplicate");
         builder.action("edit.delete");
         builder.action("edit.rename");
+        builder.separator();
+        builder.action("node.hide");
+        builder.action("node.lock");
         builder.separator();
     }
     builder.action("node.add_shape");
@@ -71,6 +87,9 @@ std::vector<ui::MenuItem> Editor::timeline_menu(bool on_key, std::size_t selecte
     ContextMenuBuilder builder(actions_);
     // 时间轴的上文是「关键帧」而不是场景节点：不提供 rename/delete node
     if (on_key && selected_keys > 0) {
+        builder.raw(ui::MenuItem::make("Copy Selected Keys", [this] {
+            shell_->timeline().copy_selected_keys();
+        }));
         const std::string label =
             selected_keys > 1 ? "Delete Selected Keys" : "Delete Key";
         builder.raw(ui::MenuItem::make(label, [this] {
@@ -78,6 +97,10 @@ std::vector<ui::MenuItem> Editor::timeline_menu(bool on_key, std::size_t selecte
         }, "Delete"));
         builder.separator();
     }
+    builder.raw(ui::MenuItem::make("Paste Keys at Playhead", [this] {
+        shell_->timeline().paste_keys();
+    }));
+    builder.separator();
     builder.action("play.toggle");
     builder.action("play.reset");
     return builder.take();

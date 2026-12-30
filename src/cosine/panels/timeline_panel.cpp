@@ -1,8 +1,7 @@
 #include "timeline_panel.hpp"
 
 #include "model/command.hpp"
-#include "shell/metrics.hpp"
-#include "ui/node.hpp"
+#include "ui/widgets/composites/dropdown.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
@@ -60,6 +59,22 @@ void TimelinePanel::build_toolbar()
 
     add_button("+ Key", [this] { add_key_for_selection(); });
     add_button("- Key", [this] { delete_selected_keys(); });
+    add_button("Copy K", [this] { copy_selected_keys(); });
+    add_button("Paste K", [this] { paste_keys(); });
+    add_button("+ Track", [this] { add_track_for_selection(); });
+    add_button("- Track", [this] { remove_selected_track(); });
+
+    auto easing = std::make_unique<ui::Dropdown>(
+        std::vector<std::string>{"Linear", "EaseIn", "EaseOut", "EaseInOut", "CubicBezier"}, 0);
+    easing->set_min_size({110.0f, 0.0f});
+    easing->set_on_change([this](int index) {
+        static const model::Easing kValues[] = {
+            model::Easing::Linear, model::Easing::EaseIn, model::Easing::EaseOut,
+            model::Easing::EaseInOut, model::Easing::CubicBezier};
+        apply_easing_to_selection(kValues[std::clamp(index, 0, 4)]);
+    });
+    easing_ = easing.get();
+    bar->add(std::move(easing));
 
     auto duration = std::make_unique<ui::DragFloat>("", 90.0f);
     duration->set_range(0.1f, 3600.0f);
@@ -188,8 +203,9 @@ void TimelinePanel::bind(Document& document)
             if (status_) status_("easing changed");
         });
 
+    view_->set_on_selection_changed([this] { sync_easing_from_selection(); });
     document.on_selection_changed([this] { view_->set_selected_node(document_->selected()); });
-    document.on_model_changed([this] { sync_options(); });
+    document.on_model_changed([this] { sync_options(); sync_easing_from_selection(); });
     view_->set_selected_node(document.selected());
     sync_options();
 }
@@ -321,6 +337,158 @@ void TimelinePanel::delete_selected_keys()
     else document_->push(std::make_unique<model::CompoundCommand>(std::move(children)));
     view_->clear_selection();
     if (status_) status_("keyframe(s) removed");
+}
+
+void TimelinePanel::copy_selected_keys()
+{
+    const std::vector<ui::KeyRef> refs = view_->selected_keys();
+    if (refs.empty()) {
+        if (status_) status_("copy keys: no selection");
+        return;
+    }
+    const auto& tracks = document_->timeline().tracks();
+    float base_time = 1.0e9f;
+    for (const ui::KeyRef& ref : refs) base_time = std::min(base_time, ref.time);
+    key_clipboard_.clear();
+    for (const ui::KeyRef& ref : refs) {
+        if (ref.track < 0 || ref.track >= static_cast<int>(tracks.size())) continue;
+        const model::Track& entry = tracks[static_cast<std::size_t>(ref.track)];
+        const model::Keyframe* key = entry.find_key(ref.time);
+        if (key == nullptr) continue;
+        key_clipboard_.push_back(KeyClip{entry.node(), entry.property(), ref.time - base_time, *key});
+    }
+    if (status_) status_("copied " + std::to_string(key_clipboard_.size()) + " keyframe(s)");
+}
+
+void TimelinePanel::paste_keys()
+{
+    if (key_clipboard_.empty()) {
+        if (status_) status_("paste keys: clipboard empty");
+        return;
+    }
+    const float start = view_->time();
+    const float duration = document_->timeline().duration();
+    auto transaction = document_->begin_transaction("paste keyframes");
+    if (!transaction.active()) return;
+    int pasted = 0;
+    for (const KeyClip& clip : key_clipboard_) {
+        if (document_->scene().find(clip.node) == nullptr) continue;
+        const float target_time = std::clamp(start + clip.offset, 0.0f, duration);
+        model::Keyframe key = clip.key;
+        key.time = target_time;
+        document_->push(std::make_unique<model::SetKeyValueCommand>(
+            clip.node, clip.property, key));
+        ++pasted;
+    }
+    if (pasted > 0) {
+        transaction.commit();
+        if (status_) status_("pasted " + std::to_string(pasted) + " keyframe(s)");
+    } else {
+        transaction.rollback();
+    }
+}
+
+void TimelinePanel::add_track_for_selection()
+{
+    const scene::NodeId node = document_->selected();
+    if (node == scene::kInvalidNode) {
+        if (status_) status_("add track: no selection");
+        return;
+    }
+    const model::PropertyId candidates[] = {
+        model::prop::Position, model::prop::Rotation, model::prop::Scale,
+        model::prop::Size, model::prop::Color, model::prop::Visible,
+        model::prop::TextSize};
+    model::PropertyId property = model::kInvalidProperty;
+    for (model::PropertyId candidate : candidates) {
+        if (document_->timeline().find_track(node, candidate) == nullptr) {
+            property = candidate;
+            break;
+        }
+    }
+    if (property == model::kInvalidProperty) {
+        if (status_) status_("add track: all common properties already have tracks");
+        return;
+    }
+    const auto value = document_->evaluated_property(node, property);
+    if (!value.has_value()) {
+        if (status_) status_("add track: property unsupported for node");
+        return;
+    }
+    model::Keyframe key;
+    key.time = view_->time();
+    key.value = *value;
+    auto transaction = document_->begin_transaction("add track");
+    if (!transaction.active()) return;
+    document_->push(std::make_unique<model::SetKeyValueCommand>(node, property, key));
+    transaction.commit();
+    if (status_) status_("track added");
+}
+
+void TimelinePanel::remove_selected_track()
+{
+    const int track_index = view_->selected_track();
+    if (track_index < 0 || track_index >= static_cast<int>(document_->timeline().tracks().size())) {
+        if (status_) status_("remove track: no track selected");
+        return;
+    }
+    const model::Track& entry = document_->timeline().tracks()[static_cast<std::size_t>(track_index)];
+    const scene::NodeId node = entry.node();
+    const model::PropertyId property = entry.property();
+    auto transaction = document_->begin_transaction("remove track");
+    if (!transaction.active()) return;
+    if (!document_->timeline().remove_track(node, property)) {
+        transaction.rollback();
+        return;
+    }
+    transaction.commit();
+    view_->clear_selection();
+    if (status_) status_("track removed");
+}
+
+void TimelinePanel::apply_easing_to_selection(model::Easing easing)
+{
+    const std::vector<ui::KeyRef> refs = view_->selected_keys();
+    if (refs.empty()) {
+        if (status_) status_("easing: no keyframe selected");
+        return;
+    }
+    auto transaction = document_->begin_transaction("set easing");
+    if (!transaction.active()) return;
+    const auto& tracks = document_->timeline().tracks();
+    int changed = 0;
+    for (const ui::KeyRef& ref : refs) {
+        if (ref.track < 0 || ref.track >= static_cast<int>(tracks.size())) continue;
+        const model::Track& entry = tracks[static_cast<std::size_t>(ref.track)];
+        const model::Keyframe* key = entry.find_key(ref.time);
+        if (key == nullptr || key->easing == easing) continue;
+        document_->push(std::make_unique<model::SetKeyEasingCommand>(
+            entry.node(), entry.property(), ref.time, key->easing, easing));
+        ++changed;
+    }
+    if (changed > 0) {
+        transaction.commit();
+        if (status_) status_("easing changed");
+    } else {
+        transaction.rollback();
+    }
+    sync_easing_from_selection();
+}
+
+void TimelinePanel::sync_easing_from_selection()
+{
+    if (easing_ == nullptr || view_ == nullptr) return;
+    int index = 0;
+    if (view_->selection_count() > 0) {
+        switch (view_->selected_easing()) {
+            case model::Easing::EaseIn: index = 1; break;
+            case model::Easing::EaseOut: index = 2; break;
+            case model::Easing::EaseInOut: index = 3; break;
+            case model::Easing::CubicBezier: index = 4; break;
+            case model::Easing::Linear: default: index = 0; break;
+        }
+    }
+    easing_->set_selected(index, false);
 }
 
 void TimelinePanel::set_time(float seconds)

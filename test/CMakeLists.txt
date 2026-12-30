@@ -68,6 +68,17 @@ target_include_directories(test_editor_phase53 PRIVATE ${PROJECT_SOURCE_DIR}/src
 target_link_libraries(test_editor_phase53 PRIVATE cosine_ui cosine_model)
 
 # 编辑器设置持久化：settings_io 往返
+add_executable(test_editor_phaseA
+    test_editor_phaseA.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/document/document.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/views/scene_view.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/views/timeline_view.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/panels/timeline_panel.cpp
+    ${PROJECT_SOURCE_DIR}/src/cosine/app/export_dialog.cpp
+)
+target_include_directories(test_editor_phaseA PRIVATE ${PROJECT_SOURCE_DIR}/src/cosine)
+target_link_libraries(test_editor_phaseA PRIVATE cosine_ui cosine_model)
+
 add_executable(test_editor_settings
     test_editor_settings.cpp
     ${PROJECT_SOURCE_DIR}/src/cosine/settings/settings_io.cpp
@@ -622,6 +633,7 @@ set(COSINE_TEST_TARGETS
     test_editor_context_menu
     test_editor_inspector
     test_editor_phase53
+    test_editor_phaseA
     test_editor_settings
     test_editor_autosave
     test_studio_resource_contract
@@ -793,6 +805,7 @@ add_test(NAME editor_actions COMMAND test_editor_actions)
 add_test(NAME editor_context_menu COMMAND test_editor_context_menu)
 add_test(NAME editor_inspector COMMAND test_editor_inspector)
 add_test(NAME editor_phase53 COMMAND test_editor_phase53)
+add_test(NAME editor_phaseA COMMAND test_editor_phaseA)
 add_test(NAME editor_settings COMMAND test_editor_settings)
 add_test(NAME text_display COMMAND test_text_display)
 add_test(NAME ui_tab_view COMMAND test_ui_tab_view)

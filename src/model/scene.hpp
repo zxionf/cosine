@@ -9,7 +9,6 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
-#include <variant>
 #include <vector>
 #include <cstddef>
 
@@ -45,6 +44,8 @@ struct Node
     std::string name;
     Transform transform;
     bool visible = true;
+    bool locked = false;
+    int layer = 0;
     std::vector<NodeId> children;
 
     glm::vec2 size{0.0f, 0.0f};

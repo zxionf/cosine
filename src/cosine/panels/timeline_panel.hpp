@@ -14,6 +14,7 @@ namespace xel::ui
 class TimelineView;
 class DragFloat;
 class Checkbox;
+class Dropdown;
 }
 
 namespace xel::editor
@@ -36,6 +37,11 @@ public:
     // 右键菜单 / 工具栏共用的两个动作（不重复实现命令合成）
     void delete_selected_keys();
     void add_key_for_selection();
+    void copy_selected_keys();
+    void paste_keys();
+    void add_track_for_selection();
+    void remove_selected_track();
+    void apply_easing_to_selection(model::Easing easing);
 
 private:
     void bind(Document& document);
@@ -48,6 +54,15 @@ private:
     void commit_options_edit();
     void rollback_options_edit();
     void push_options(model::TimelineOptions before);
+    void sync_easing_from_selection();
+
+    struct KeyClip
+    {
+        scene::NodeId node = scene::kInvalidNode;
+        model::PropertyId property = model::kInvalidProperty;
+        float offset = 0.0f;
+        model::Keyframe key;
+    };
 
     Document* document_ = nullptr;
     std::function<void()> on_edited_;
@@ -60,6 +75,8 @@ private:
     ui::DragFloat* fps_ = nullptr;
     ui::Checkbox* loop_ = nullptr;
     ui::Checkbox* snap_ = nullptr;
+    ui::Dropdown* easing_ = nullptr;
+    std::vector<KeyClip> key_clipboard_;
     bool options_edit_active_ = false;
     model::TimelineOptions options_before_{};
     Document::Transaction options_transaction_;

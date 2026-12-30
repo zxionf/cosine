@@ -95,9 +95,12 @@ public:
     bool can_redo() const { return stack_.can_redo(); }
     const model::CommandStack& stack() const { return stack_; }
 
-    // 选中（唯一真值）
+    // 选中（唯一真值）：selected_ 为主选节点，selection_ 保存多选集合
     scene::NodeId selected() const { return selected_; }
-    void select(scene::NodeId id);
+    const std::vector<scene::NodeId>& selected_nodes() const { return selection_; }
+    bool is_selected(scene::NodeId id) const;
+    void select(scene::NodeId id, bool additive = false);
+    void set_selection(std::vector<scene::NodeId> ids);
     // 节点在场景树里的路径（root 恒为 0）；找不到返回空
     std::vector<int> path_of(scene::NodeId id) const;
 
@@ -120,8 +123,9 @@ public:
     void mark_saved() { dirty_ = false; notify(model_hooks_); }
     std::string display_name() const;
 
-    // 生命周期：空项目 / 载入替换
+    // 生命周期：空项目 / 演示模板 / 载入替换
     void reset();
+    void reset_demo();
     void adopt(model::Project project, std::string path);
 
     // 变更入口 touch_structure 同时触发 model 通知
@@ -150,6 +154,7 @@ private:
     std::string path_;
 
     scene::NodeId selected_ = scene::kInvalidNode;
+    std::vector<scene::NodeId> selection_;
     scene::NodeId demo_card_ = scene::kInvalidNode;
     bool dirty_ = false;
 

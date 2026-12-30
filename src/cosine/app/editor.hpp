@@ -28,6 +28,11 @@ class DebugWindow;
 class ContextMenu;
 } // namespace xel::ui
 
+namespace xel::exporting
+{
+struct VideoExportConfig;
+}
+
 namespace xel::editor
 {
 class Shell;
@@ -35,6 +40,7 @@ class ProjectActions;
 class ResourceBrowser;
 class SettingsWindow;
 class AutosaveManager;
+class ExportDialog;
 
 // 编辑器组合根：拥有文档、动作表、外壳、工具窗与纹理缓存
 class Editor
@@ -68,6 +74,14 @@ public:
     // 确认丢弃后如何真正退出（由 main 注入 Application::request_quit）
     void set_quit_callback(std::function<void()> callback) { quit_ = std::move(callback); }
 
+    // 导出 UI 与编辑器内视频导出
+    void open_export_dialog();
+    void repair_missing_resources();
+    void start_video_export(const exporting::VideoExportConfig& config);
+    void cancel_video_export();
+    bool video_export_active() const;
+    void open_export_output();
+
     // 图片导入（资源浏览器回调）
     bool import_image(const std::string& path);
     // 把指定节点绑定到一张图片（检查器改路径用）
@@ -88,6 +102,15 @@ private:
     void step_frame(int direction);
     void delete_selected();
     void rename_selected();
+    void copy_selected();
+    void paste_clipboard();
+    void duplicate_selected();
+    void toggle_locked_selected();
+    void toggle_visible_selected();
+    void adjust_layer_selected(int delta);
+    void reorder_selected(int direction);
+    void unparent_selected();
+    void group_selected();
     void add_node(scene::NodeType type, const std::string& base_name);
     void undo();
     void redo();
@@ -98,6 +121,7 @@ private:
     void rebind_textures();
     void export_current_png();
     void export_frame_sequence();
+    void tick_video_export();
 
     ui::UIRoot* root_ = nullptr;
     ui::UISystem* uisys_ = nullptr;
@@ -118,11 +142,24 @@ private:
     ui::ContextMenu* context_menu_ = nullptr;
     std::unique_ptr<ResourceBrowser> resource_browser_;
     std::unique_ptr<SettingsWindow> settings_window_;
+    std::unique_ptr<ExportDialog> export_dialog_;
+    struct VideoExportState;
+    std::unique_ptr<VideoExportState> video_export_;
     std::unique_ptr<ui::DebugWindow> debug_window_;
 
     std::function<void()> quit_;
     ui::DialogHost* close_dialog_ = nullptr;
     ui::DialogHost* rename_dialog_ = nullptr;
+    ui::DialogHost* recovery_dialog_ = nullptr;
+
+    std::vector<scene::Node> clipboard_nodes_;
+    std::vector<scene::NodeId> clipboard_roots_;
+
+    std::vector<scene::NodeId> selected_top_level() const;
+    std::vector<scene::NodeId> clone_nodes(const std::vector<scene::Node>& source,
+                                          const std::vector<scene::NodeId>& roots,
+                                          scene::NodeId target_parent, float offset,
+                                          const std::string& transaction_name);
 
     int shape_counter_ = 0;
     int group_counter_ = 0;

@@ -5,6 +5,7 @@
 #include "graphics/text/font_atlas.hpp"
 #include "ui/paint/paint_context.hpp"
 #include "ui/style/theme.hpp"
+#include "ui/system/uicontext.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -90,6 +91,13 @@ Rect union_rect(const Rect& a, const Rect& b)
     const glm::vec2 hi{std::max(a.pos.x + a.size.x, b.pos.x + b.size.x),
                        std::max(a.pos.y + a.size.y, b.pos.y + b.size.y)};
     return {lo, hi - lo};
+}
+
+glm::vec2 rotate_vec(glm::vec2 v, float angle)
+{
+    const float c = std::cos(angle);
+    const float s = std::sin(angle);
+    return {v.x * c - v.y * s, v.x * s + v.y * c};
 }
 
 float rect_scale_step(float scale)
@@ -210,6 +218,246 @@ glm::vec2 SceneView::measure(glm::vec2 constraints)
     return clamp_size(preferred_size());
 }
 
+glm::vec2 SceneView::snap_point(glm::vec2 point) const
+{
+    if (snap_grid_) {
+        return {std::round(point.x / grid_step_) * grid_step_,
+                std::round(point.y / grid_step_) * grid_step_};
+    }
+    if (snap_pixel_) return {std::round(point.x), std::round(point.y)};
+    return point;
+}
+
+SceneView::World SceneView::parent_world_of(scene::NodeId id) const
+{
+    World result;
+    const scene::Scene* scene = scene_;
+    if (scene == nullptr || id == scene::kInvalidNode) return result;
+    const scene::Node* node = scene->find(id);
+    if (node == nullptr) return result;
+    std::vector<scene::NodeId> chain;
+    scene::NodeId cur = node->parent;
+    while (cur != scene::kInvalidNode) {
+        chain.push_back(cur);
+        const scene::Node* ancestor = scene->find(cur);
+        if (ancestor == nullptr) break;
+        cur = ancestor->parent;
+    }
+    std::reverse(chain.begin(), chain.end());
+    World world;
+    for (const scene::NodeId ancestor_id : chain) {
+        const scene::Node* ancestor = scene->find(ancestor_id);
+        if (ancestor != nullptr) world = child_world(*ancestor, world);
+    }
+    return world;
+}
+
+std::vector<scene::NodeId> SceneView::ordered_children(const scene::Node& node) const
+{
+    std::vector<scene::NodeId> ids = node.children;
+    if (scene_ == nullptr) return ids;
+    std::stable_sort(ids.begin(), ids.end(), [this](scene::NodeId a, scene::NodeId b) {
+        const scene::Node* na = scene_->find(a);
+        const scene::Node* nb = scene_->find(b);
+        const int la = na != nullptr ? na->layer : 0;
+        const int lb = nb != nullptr ? nb->layer : 0;
+        return la < lb;
+    });
+    return ids;
+}
+
+bool SceneView::handle_positions(std::vector<glm::vec2>& out) const
+{
+    out.clear();
+    if (scene_ == nullptr || selected_ids_.size() != 1) return false;
+    const scene::NodeId id = selected_ids_.front();
+    const scene::Node* node = scene_->find(id);
+    if (node == nullptr || node->type == scene::NodeType::Camera || id == scene_->root()) {
+        return false;
+    }
+    const World parent = parent_world_of(id);
+    const World world = child_world(*node, parent);
+    glm::vec2 center_world{0.0f, 0.0f};
+    glm::vec2 axis_x{1.0f, 0.0f};
+    glm::vec2 axis_y{0.0f, 1.0f};
+    float half_x = 0.0f;
+    float half_y = 0.0f;
+    if (node->type == scene::NodeType::Shape || node->type == scene::NodeType::Image) {
+        const glm::vec2 half = node->size * world.scale * 0.5f;
+        center_world = world.pos + half;
+        axis_x = rotate_vec({1.0f, 0.0f}, world.rotation);
+        axis_y = rotate_vec({0.0f, 1.0f}, world.rotation);
+        half_x = half.x;
+        half_y = half.y;
+    } else {
+        const Rect bounds = world_bounds(id, parent);
+        if (bounds.size.x <= 0.0f || bounds.size.y <= 0.0f) return false;
+        center_world = bounds.pos + bounds.size * 0.5f;
+        half_x = bounds.size.x * 0.5f;
+        half_y = bounds.size.y * 0.5f;
+    }
+    auto corner = [&](float sx, float sy) {
+        return scene_to_view(center_world + axis_x * (half_x * sx) + axis_y * (half_y * sy));
+    };
+    out = {corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1),
+           corner(0, -1), corner(1, 0), corner(0, 1), corner(-1, 0)};
+    const glm::vec2 center_view = scene_to_view(center_world);
+    const glm::vec2 top_view = out[4];
+    glm::vec2 dir = top_view - center_view;
+    const float len = glm::length(dir);
+    if (len > 0.001f) dir /= len;
+    else dir = {0.0f, -1.0f};
+    out.push_back(top_view + dir * 26.0f);
+    return true;
+}
+
+int SceneView::handle_at(glm::vec2 view_pos) const
+{
+    std::vector<glm::vec2> handles;
+    if (!handle_positions(handles)) return -1;
+    for (int i = 0; i < static_cast<int>(handles.size()); ++i) {
+        if (glm::distance(handles[static_cast<std::size_t>(i)], view_pos) <= 8.0f) return i;
+    }
+    return -1;
+}
+
+void SceneView::emit_selection(std::vector<scene::NodeId> ids)
+{
+    selected_ids_ = ids;
+    selection_ = ids.empty() ? scene::kInvalidNode : ids.back();
+    if (on_select_many_) {
+        on_select_many_(ids);
+    } else if (on_pick_) {
+        on_pick_(selection_);
+    }
+}
+
+void SceneView::begin_drag(glm::vec2 view_pos, DragMode mode, int handle)
+{
+    drag_mode_ = mode;
+    drag_handle_ = handle;
+    press_scene_ = view_to_scene(view_pos);
+    drag_nodes_.clear();
+    last_drag_edits_.clear();
+    transform_started_ = false;
+    if (scene_ == nullptr) return;
+    for (const scene::NodeId id : selected_ids_) {
+        const scene::Node* node = scene_->find(id);
+        if (node == nullptr) continue;
+        drag_nodes_.push_back(DragNode{id, node->transform.position, node->size,
+                                       node->transform.rotation, node->locked});
+    }
+    if (mode == DragMode::Rotate && !drag_nodes_.empty()) {
+        const DragNode& item = drag_nodes_.front();
+        const scene::NodeId id = item.id;
+        const scene::Node* node = scene_->find(id);
+        if (node == nullptr) return;
+        const World parent = parent_world_of(id);
+        const World world = child_world(*node, parent);
+        const glm::vec2 half = node->size * world.scale * 0.5f;
+        rotate_center_scene_ = world.pos + half;
+        const glm::vec2 d = press_scene_ - rotate_center_scene_;
+        rotate_start_angle_ = std::atan2(d.y, d.x);
+    }
+}
+
+void SceneView::emit_drag_preview(glm::vec2 view_pos)
+{
+    last_drag_edits_.clear();
+    if (scene_ == nullptr || drag_nodes_.empty()) return;
+    if (!transform_started_) {
+        transform_started_ = true;
+        if (on_transform_begin_) on_transform_begin_();
+    }
+    const glm::vec2 scene_pos = view_to_scene(view_pos);
+    const glm::vec2 scene_delta = scene_pos - press_scene_;
+    if (drag_mode_ == DragMode::Move) {
+        const DragNode* primary = nullptr;
+        for (const DragNode& item : drag_nodes_) {
+            if (!item.locked) {
+                primary = &item;
+                break;
+            }
+        }
+        if (primary == nullptr) return;
+        const World primary_parent = parent_world_of(primary->id);
+        glm::vec2 primary_local = rotate_vec(scene_delta, -primary_parent.rotation);
+        if (std::fabs(primary_parent.scale.x) > 1.0e-5f) primary_local.x /= primary_parent.scale.x;
+        if (std::fabs(primary_parent.scale.y) > 1.0e-5f) primary_local.y /= primary_parent.scale.y;
+        const glm::vec2 target_primary = snap_point(primary->position + primary_local);
+        const glm::vec2 snapped_local = target_primary - primary->position;
+        const glm::vec2 world_delta = rotate_vec(
+            {snapped_local.x * primary_parent.scale.x, snapped_local.y * primary_parent.scale.y},
+            primary_parent.rotation);
+        for (const DragNode& item : drag_nodes_) {
+            if (item.locked) continue;
+            const World parent = parent_world_of(item.id);
+            glm::vec2 local = rotate_vec(world_delta, -parent.rotation);
+            if (std::fabs(parent.scale.x) > 1.0e-5f) local.x /= parent.scale.x;
+            if (std::fabs(parent.scale.y) > 1.0e-5f) local.y /= parent.scale.y;
+            CanvasNodeEdit edit;
+            edit.node = item.id;
+            edit.position = item.position + local;
+            last_drag_edits_.push_back(std::move(edit));
+        }
+    } else if (drag_mode_ == DragMode::Resize) {
+        const DragNode& item = drag_nodes_.front();
+        const scene::Node* node = scene_->find(item.id);
+        if (node == nullptr || (node->type != scene::NodeType::Shape
+                                && node->type != scene::NodeType::Image)) {
+            return;
+        }
+        const int handle = std::clamp(drag_handle_, 0, 7);
+        const World parent = parent_world_of(item.id);
+        const World world = child_world(*node, parent);
+        const glm::vec2 axis_x = rotate_vec({1.0f, 0.0f}, world.rotation);
+        const glm::vec2 axis_y = rotate_vec({0.0f, 1.0f}, world.rotation);
+        float local_dx = glm::dot(scene_delta, axis_x);
+        float local_dy = glm::dot(scene_delta, axis_y);
+        if (std::fabs(world.scale.x) > 1.0e-5f) local_dx /= world.scale.x;
+        if (std::fabs(world.scale.y) > 1.0e-5f) local_dy /= world.scale.y;
+        const float sx = (handle == 0 || handle == 3 || handle == 7) ? -1.0f
+            : (handle == 1 || handle == 2 || handle == 5) ? 1.0f : 0.0f;
+        const float sy = (handle == 0 || handle == 1 || handle == 4) ? -1.0f
+            : (handle == 2 || handle == 3 || handle == 6) ? 1.0f : 0.0f;
+        glm::vec2 next_size = item.size;
+        if (sx != 0.0f) next_size.x = std::max(4.0f, item.size.x + sx * local_dx);
+        if (sy != 0.0f) next_size.y = std::max(4.0f, item.size.y + sy * local_dy);
+        if (snap_grid_) {
+            next_size.x = std::max(4.0f, std::round(next_size.x / grid_step_) * grid_step_);
+            next_size.y = std::max(4.0f, std::round(next_size.y / grid_step_) * grid_step_);
+        } else if (snap_pixel_) {
+            next_size.x = std::max(4.0f, std::round(next_size.x));
+            next_size.y = std::max(4.0f, std::round(next_size.y));
+        }
+        glm::vec2 world_shift{0.0f, 0.0f};
+        if (sx < 0.0f) world_shift += axis_x * (-(next_size.x - item.size.x) * world.scale.x);
+        if (sy < 0.0f) world_shift += axis_y * (-(next_size.y - item.size.y) * world.scale.y);
+        glm::vec2 local_shift = rotate_vec(world_shift, -parent.rotation);
+        if (std::fabs(parent.scale.x) > 1.0e-5f) local_shift.x /= parent.scale.x;
+        if (std::fabs(parent.scale.y) > 1.0e-5f) local_shift.y /= parent.scale.y;
+        CanvasNodeEdit edit;
+        edit.node = item.id;
+        edit.size = next_size;
+        edit.position = item.position + local_shift;
+        last_drag_edits_.push_back(std::move(edit));
+    } else if (drag_mode_ == DragMode::Rotate) {
+        const DragNode& item = drag_nodes_.front();
+        const glm::vec2 d = scene_pos - rotate_center_scene_;
+        const float angle = std::atan2(d.y, d.x);
+        float rotation = item.rotation + (angle - rotate_start_angle_);
+        if (snap_grid_) {
+            constexpr float kStep = 3.14159265358979323846f / 12.0f;
+            rotation = std::round(rotation / kStep) * kStep;
+        }
+        CanvasNodeEdit edit;
+        edit.node = item.id;
+        edit.rotation = rotation;
+        last_drag_edits_.push_back(std::move(edit));
+    }
+    if (on_transform_preview_) on_transform_preview_(last_drag_edits_);
+}
+
 SceneView::World SceneView::child_world(const scene::Node& node, const World& parent) const
 {
     World world;
@@ -256,13 +504,15 @@ scene::NodeId SceneView::hit_node(scene::NodeId id, const World& parent,
 
     const World world = child_world(*node, parent);
 
-    // 子节点后绘制 → 先命中
-    for (auto it = node->children.rbegin(); it != node->children.rend(); ++it) {
+    // 子节点后绘制 → 先命中；locked 节点不可在画布上直接选中
+    const std::vector<scene::NodeId> children = ordered_children(*node);
+    for (auto it = children.rbegin(); it != children.rend(); ++it) {
         const scene::NodeId hit = hit_node(*it, world, scene_pos);
         if (hit != scene::kInvalidNode) return hit;
     }
 
-    if (node->type == scene::NodeType::Group || node->type == scene::NodeType::Camera) {
+    if (node->type == scene::NodeType::Group || node->type == scene::NodeType::Camera
+        || node->locked) {
         return scene::kInvalidNode;
     }
     const Rect bounds = world_bounds(id, parent);
@@ -342,7 +592,7 @@ void SceneView::draw_node(graphics::DrawList& list, scene::NodeId id, const Worl
             break;
     }
 
-    for (const scene::NodeId child : node->children) draw_node(list, child, world);
+    for (const scene::NodeId child : ordered_children(*node)) draw_node(list, child, world);
 }
 
 void SceneView::paint(PaintContext& ctx) const
@@ -401,18 +651,50 @@ void SceneView::paint(PaintContext& ctx) const
     graphics::draw_rect(list, {canvas.pos.x, canvas.pos.y, 1.0f, canvas.size.y}, border);
     graphics::draw_rect(list, {canvas.pos.x + canvas.size.x - 1.0f, canvas.pos.y, 1.0f, canvas.size.y}, border);
 
-    // 选区轮廓
-    if (selection_ != scene::kInvalidNode) {
-        const Rect world = world_bounds(selection_, World{});
-        if (world.size.x > 0.0f && world.size.y > 0.0f) {
-            const glm::vec2 top_left = scene_to_view(world.pos);
-            const glm::vec2 size = world.size * scale;
-            const glm::vec4 color = theme.accent;
-            graphics::draw_rect(list, {top_left.x - 1.0f, top_left.y - 1.0f, size.x + 2.0f, 1.0f}, color);
-            graphics::draw_rect(list, {top_left.x - 1.0f, top_left.y + size.y, size.x + 2.0f, 1.0f}, color);
-            graphics::draw_rect(list, {top_left.x - 1.0f, top_left.y, 1.0f, size.y}, color);
-            graphics::draw_rect(list, {top_left.x + size.x, top_left.y, 1.0f, size.y}, color);
+    // 多选轮廓
+    const glm::vec4 select_color = theme.accent;
+    for (const scene::NodeId id : selected_ids_) {
+        const scene::Node* node = scene_ != nullptr ? scene_->find(id) : nullptr;
+        if (node == nullptr) continue;
+        const Rect world = world_bounds(id, parent_world_of(id));
+        if (world.size.x <= 0.0f || world.size.y <= 0.0f) continue;
+        const glm::vec2 top_left = scene_to_view(world.pos);
+        const glm::vec2 size = world.size * scale;
+        graphics::draw_rect(list, {top_left.x - 1.0f, top_left.y - 1.0f, size.x + 2.0f, 1.0f}, select_color);
+        graphics::draw_rect(list, {top_left.x - 1.0f, top_left.y + size.y, size.x + 2.0f, 1.0f}, select_color);
+        graphics::draw_rect(list, {top_left.x - 1.0f, top_left.y, 1.0f, size.y}, select_color);
+        graphics::draw_rect(list, {top_left.x + size.x, top_left.y, 1.0f, size.y}, select_color);
+    }
+
+    // 选中控制点：8 resize + 1 rotate
+    std::vector<glm::vec2> handles;
+    if (handle_positions(handles)) {
+        if (handles.size() >= 9) {
+            graphics::draw_line(list, handles[4], handles[8], select_color, 1.0f);
+            graphics::draw_circle(list, handles[8], 5.0f, ui::srgb_hex(0x20262F, 0.95f));
+            graphics::draw_ring(list, handles[8], 5.0f, select_color, 1.5f);
         }
+        for (std::size_t i = 0; i < handles.size() && i < 8; ++i) {
+            const glm::vec2 p = handles[i];
+            graphics::draw_rect(list, {p.x - 4.0f, p.y - 4.0f, 8.0f, 8.0f},
+                                ui::srgb_hex(0xFFFFFF));
+            graphics::draw_rect(list, {p.x - 4.0f, p.y - 4.0f, 8.0f, 1.0f}, select_color);
+            graphics::draw_rect(list, {p.x - 4.0f, p.y + 3.0f, 8.0f, 1.0f}, select_color);
+            graphics::draw_rect(list, {p.x - 4.0f, p.y - 4.0f, 1.0f, 8.0f}, select_color);
+            graphics::draw_rect(list, {p.x + 3.0f, p.y - 4.0f, 1.0f, 8.0f}, select_color);
+        }
+    }
+    if (drag_mode_ == DragMode::Marquee) {
+        const float x0 = std::min(marquee_start_view_.x, marquee_end_view_.x);
+        const float x1 = std::max(marquee_start_view_.x, marquee_end_view_.x);
+        const float y0 = std::min(marquee_start_view_.y, marquee_end_view_.y);
+        const float y1 = std::max(marquee_start_view_.y, marquee_end_view_.y);
+        graphics::draw_rect(list, {x0, y0, x1 - x0, y1 - y0},
+                            glm::vec4{select_color.r, select_color.g, select_color.b, 0.12f});
+        graphics::draw_rect(list, {x0, y0, x1 - x0, 1.0f}, select_color);
+        graphics::draw_rect(list, {x0, y1 - 1.0f, x1 - x0, 1.0f}, select_color);
+        graphics::draw_rect(list, {x0, y0, 1.0f, y1 - y0}, select_color);
+        graphics::draw_rect(list, {x1 - 1.0f, y0, 1.0f, y1 - y0}, select_color);
     }
 
     list.pop_clip();
@@ -430,13 +712,62 @@ bool SceneView::on_mouse_down(glm::vec2 pos, int button)
         fitted_ = false;
         return true;
     }
-    if (button == 0) {
-        pressing_ = true;
-        moved_ = false;
-        press_pos_ = pos;
+    if (button != 0) return false;
+    pressing_ = true;
+    moved_ = false;
+    press_pos_ = pos;
+    drag_mode_ = DragMode::None;
+    last_drag_edits_.clear();
+
+    const bool extend = context() != nullptr
+        && (event::has_modifier(context()->modifiers, event::Modifier::Shift)
+            || event::has_modifier(context()->modifiers, event::Modifier::Control));
+
+    const int handle = handle_at(pos);
+    if (handle >= 0 && selected_ids_.size() == 1) {
+        const scene::Node* node = scene_ != nullptr ? scene_->find(selected_ids_.front()) : nullptr;
+        if (node != nullptr && !node->locked) {
+            if (handle == 8) {
+                begin_drag(pos, DragMode::Rotate, handle);
+                return true;
+            }
+            if (node->type == scene::NodeType::Shape || node->type == scene::NodeType::Image) {
+                begin_drag(pos, DragMode::Resize, handle);
+                return true;
+            }
+        }
+    }
+
+    const scene::NodeId hit = node_at(pos);
+    if (hit != scene::kInvalidNode) {
+        const scene::Node* node = scene_->find(hit);
+        std::vector<scene::NodeId> next = selected_ids_;
+        if (extend) {
+            const auto it = std::find(next.begin(), next.end(), hit);
+            if (it != next.end()) next.erase(it);
+            else next.push_back(hit);
+            emit_selection(next);
+        } else if (std::find(next.begin(), next.end(), hit) == next.end()) {
+            emit_selection({hit});
+        }
+        if (node != nullptr && !node->locked
+            && std::find(selected_ids_.begin(), selected_ids_.end(), hit) != selected_ids_.end()) {
+            begin_drag(pos, DragMode::Move, -1);
+        }
         return true;
     }
-    return false;
+
+    marquee_extend_ = extend;
+    marquee_base_selection_ = selected_ids_;
+    if (!extend) {
+        marquee_base_selection_.clear();
+        emit_selection({});
+    }
+    drag_mode_ = DragMode::Marquee;
+    marquee_start_view_ = pos;
+    marquee_end_view_ = pos;
+    marquee_start_scene_ = view_to_scene(pos);
+    return true;
 }
 
 bool SceneView::on_mouse_move(glm::vec2 pos)
@@ -448,6 +779,14 @@ bool SceneView::on_mouse_move(glm::vec2 pos)
         return true;
     }
     if (pressing_ && glm::distance(pos, press_pos_) > 3.0f) moved_ = true;
+    if (drag_mode_ == DragMode::Marquee) {
+        marquee_end_view_ = pos;
+        return true;
+    }
+    if (drag_mode_ != DragMode::None && glm::distance(pos, press_pos_) > 2.0f) {
+        emit_drag_preview(pos);
+        return true;
+    }
     return false;
 }
 
@@ -457,9 +796,49 @@ bool SceneView::on_mouse_up(glm::vec2 pos, int button)
         panning_ = false;
         return true;
     }
-    if (pressing_ && button == 0) {
+    if (button != 0) return false;
+    if (drag_mode_ == DragMode::Marquee) {
+        marquee_end_view_ = pos;
+        const glm::vec2 a = marquee_start_scene_;
+        const glm::vec2 b = view_to_scene(pos);
+        const Rect marquee{{std::min(a.x, b.x), std::min(a.y, b.y)},
+                           {std::fabs(b.x - a.x), std::fabs(b.y - a.y)}};
+        std::vector<scene::NodeId> result = marquee_extend_ ? marquee_base_selection_
+                                                           : std::vector<scene::NodeId>{};
+        if (scene_ != nullptr && marquee.size.x > 0.0f && marquee.size.y > 0.0f) {
+            scene_->for_each([&](const scene::Node& node) {
+                if (node.id == scene_->root() || !node.visible) return;
+                const Rect bounds = world_bounds(node.id, parent_world_of(node.id));
+                if (bounds.size.x <= 0.0f || bounds.size.y <= 0.0f) return;
+                const bool overlap = bounds.pos.x <= marquee.pos.x + marquee.size.x
+                    && bounds.pos.x + bounds.size.x >= marquee.pos.x
+                    && bounds.pos.y <= marquee.pos.y + marquee.size.y
+                    && bounds.pos.y + bounds.size.y >= marquee.pos.y;
+                if (overlap && std::find(result.begin(), result.end(), node.id) == result.end()) {
+                    result.push_back(node.id);
+                }
+            });
+        }
+        drag_mode_ = DragMode::None;
+        emit_selection(std::move(result));
         pressing_ = false;
-        if (!moved_ && on_pick_) on_pick_(node_at(pos));
+        return true;
+    }
+    if (drag_mode_ == DragMode::Move || drag_mode_ == DragMode::Resize
+        || drag_mode_ == DragMode::Rotate) {
+        if (transform_started_) emit_drag_preview(pos);
+        const std::vector<CanvasNodeEdit> edits = last_drag_edits_;
+        const bool started = transform_started_;
+        drag_mode_ = DragMode::None;
+        drag_nodes_.clear();
+        last_drag_edits_.clear();
+        transform_started_ = false;
+        pressing_ = false;
+        if (started && on_transform_end_) on_transform_end_(edits);
+        return true;
+    }
+    if (pressing_) {
+        pressing_ = false;
         return true;
     }
     return false;
@@ -478,10 +857,7 @@ bool SceneView::on_right_click(glm::vec2 pos)
     if (!on_context_menu_ || !bounds_.contains(pos)) return false;
     // 右键先选中命中的节点（与场景树一致：菜单动作必须有明确对象）
     const scene::NodeId id = node_at(pos);
-    if (id != scene::kInvalidNode) {
-        selection_ = id;
-        if (on_pick_) on_pick_(id);
-    }
+    if (id != scene::kInvalidNode) emit_selection({id});
     on_context_menu_(id, pos);
     return true;
 }
@@ -495,7 +871,15 @@ bool SceneView::on_double_click(glm::vec2 pos, int button)
 
 CursorShape SceneView::cursor_at(glm::vec2 pos) const
 {
-    (void)pos;
+    const int handle = handle_at(pos);
+    if (handle >= 0) {
+        if (handle == 8) return CursorShape::Arrow;
+        if (handle == 4 || handle == 6) return CursorShape::ResizeNS;
+        if (handle == 5 || handle == 7) return CursorShape::ResizeEW;
+        if (handle == 0 || handle == 2) return CursorShape::ResizeNWSE;
+        return CursorShape::ResizeNESW;
+    }
+    if (node_at(pos) != scene::kInvalidNode) return CursorShape::Arrow;
     return CursorShape::Arrow;
 }
 } // namespace xel::ui

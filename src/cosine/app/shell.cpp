@@ -13,7 +13,6 @@
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/containers/panel.hpp"
 #include "ui/widgets/containers/vbox.hpp"
-#include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/splitter.hpp"
 #include "views/tool_button.hpp"
 
@@ -122,6 +121,7 @@ void Shell::build_menu()
 
     menu->add_menu("File", {
         item("file.new"),
+        item("file.new_demo"),
         item("file.open"),
         recent_menu(),
         item("file.save"),
@@ -129,6 +129,8 @@ void Shell::build_menu()
         ui::MenuItem::separator_item(),
         item("file.export_png"),
         item("file.export_frames"),
+        item("file.export_video"),
+        item("file.repair_resources"),
         ui::MenuItem::separator_item(),
         item("file.quit"),
     });
@@ -137,6 +139,9 @@ void Shell::build_menu()
         item("edit.undo"),
         item("edit.redo"),
         ui::MenuItem::separator_item(),
+        item("edit.copy"),
+        item("edit.paste"),
+        item("edit.duplicate"),
         item("edit.delete"),
         item("edit.rename"),
     });
@@ -145,6 +150,19 @@ void Shell::build_menu()
         item("node.add_shape"),
         item("node.add_group"),
         item("node.add_text"),
+    });
+
+    menu->add_menu("Node", {
+        item("node.hide"),
+        item("node.lock"),
+        ui::MenuItem::separator_item(),
+        item("node.bring_forward"),
+        item("node.send_backward"),
+        item("node.layer_up"),
+        item("node.layer_down"),
+        ui::MenuItem::separator_item(),
+        item("node.group"),
+        item("node.unparent"),
     });
 
     menu->add_menu("View", {

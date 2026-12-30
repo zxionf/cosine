@@ -1,6 +1,5 @@
 #include "action.hpp"
 
-#include <algorithm>
 #include <cctype>
 
 namespace xel::editor

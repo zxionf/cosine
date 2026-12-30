@@ -30,6 +30,8 @@ public:
     ~ProjectActions();
 
     void new_project();
+    void new_project_dialog();
+    void new_demo_project();
     void open_dialog();
     void save();            // 无路径时转 save_as_dialog
     void save_as_dialog();
@@ -41,5 +43,6 @@ private:
     Document* document_ = nullptr;
     Hooks hooks_;
     ui::DialogHost* dialog_ = nullptr;
+    ui::DialogHost* new_dialog_ = nullptr;
 };
 } // namespace xel::editor

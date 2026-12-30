@@ -59,6 +59,8 @@ std::vector<ui::TreeNode> ScenePanel::build_nodes() const
             return node;
         }
         node.title = source->name.empty() ? ("node " + std::to_string(id)) : source->name;
+        if (!source->visible) node.title += " [hidden]";
+        if (source->locked) node.title += " [locked]";
         node.expanded = true;
         for (const scene::NodeId child : source->children) {
             node.children.push_back(build(child));

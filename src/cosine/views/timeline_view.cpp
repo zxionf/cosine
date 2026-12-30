@@ -4,7 +4,6 @@
 #include "graphics/shapes.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/paint/paint_context.hpp"
-#include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/uicontext.hpp"
 
@@ -22,6 +21,17 @@ model::Easing next_easing(model::Easing easing)
         case model::Easing::CubicBezier: return model::Easing::Linear;
     }
     return model::Easing::Linear;
+}
+
+glm::vec4 easing_color(model::Easing easing, const Theme& theme)
+{
+    switch (easing) {
+        case model::Easing::EaseIn: return srgb_hex(0x69A7FF);
+        case model::Easing::EaseOut: return srgb_hex(0x7BD88F);
+        case model::Easing::EaseInOut: return srgb_hex(0xFFD166);
+        case model::Easing::CubicBezier: return srgb_hex(0xD08CFF);
+        case model::Easing::Linear: default: return theme.text;
+    }
 }
 
 // 菱形关键帧
@@ -99,6 +109,30 @@ void TimelineView::clear_selection()
     selection_.clear();
     selected_track_ = -1;
     selected_time_ = 0.0f;
+    notify_selection_changed();
+}
+
+void TimelineView::select_keys(const std::vector<KeyRef>& refs)
+{
+    selection_ = refs;
+    selected_track_ = refs.empty() ? -1 : refs.front().track;
+    selected_time_ = refs.empty() ? 0.0f : refs.front().time;
+    notify_selection_changed();
+}
+
+model::Easing TimelineView::selected_easing() const
+{
+    if (selection_.empty() || timeline_ == nullptr) return model::Easing::Linear;
+    const KeyRef& ref = selection_.front();
+    const auto& tracks = timeline_->tracks();
+    if (ref.track < 0 || ref.track >= static_cast<int>(tracks.size())) {
+        return model::Easing::Linear;
+    }
+    const model::Track& track = tracks[static_cast<std::size_t>(ref.track)];
+    for (const model::Keyframe& key : track.keys()) {
+        if (std::fabs(key.time - ref.time) < 1.0e-4f) return key.easing;
+    }
+    return model::Easing::Linear;
 }
 
 float TimelineView::layout_height() const
@@ -302,7 +336,8 @@ void TimelineView::paint(PaintContext& ctx) const
                         if (x < left - 8.0f || x > left + area + 8.0f) continue;
                         const bool selected = is_selected(row.track, key.time);
                         append_diamond(list, {x, row.y + row.height * 0.5f}, 6.0f,
-                                       selected ? t.accent_text : t.text);
+                                       selected ? t.accent_text
+                                                : easing_color(key.easing, t));
                     }
                 }
             }
@@ -443,6 +478,7 @@ void TimelineView::collect_box_selection()
         selected_track_ = selection_.front().track;
         selected_time_ = selection_.front().time;
     }
+    notify_selection_changed();
 }
 
 void TimelineView::emit_remove(const std::vector<KeyRef>& refs)
@@ -501,6 +537,7 @@ bool TimelineView::on_mouse_down(glm::vec2 pos, int button)
             else selection_.push_back(KeyRef{hit.track, hit.time});
             selected_track_ = hit.track;
             selected_time_ = hit.time;
+            notify_selection_changed();
             return true;
         }
 
@@ -510,6 +547,7 @@ bool TimelineView::on_mouse_down(glm::vec2 pos, int button)
         }
         selected_track_ = hit.track;
         selected_time_ = hit.time;
+        notify_selection_changed();
         input.dragging = true;
         primary_origin_ = hit.time;
         drag_start_time_ = time_at_x(pos.x);
@@ -524,6 +562,7 @@ bool TimelineView::on_mouse_down(glm::vec2 pos, int button)
     box_end_ = pos;
     if (!extend) selection_.clear();
     selected_track_ = -1;
+    notify_selection_changed();
     return true;
 }
 
@@ -623,6 +662,7 @@ bool TimelineView::on_right_click(glm::vec2 pos)
         selection_.clear();
         selected_track_ = -1;
     }
+    notify_selection_changed();
 
     on_context_menu_(pos, hit.valid(), selection_.size());
     return true;
@@ -698,6 +738,7 @@ bool TimelineView::on_key_down(event::KeyCode key, event::Modifier)
     emit_remove(refs);
     selection_.clear();
     selected_track_ = -1;
+    notify_selection_changed();
     return true;
 }
 } // namespace xel::ui

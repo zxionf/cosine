@@ -5,7 +5,6 @@
 #include "resource_browser.hpp"
 #include "settings_window.hpp"
 
-#include "model/command.hpp"
 #include "ui/node.hpp"
 #include "ui/semantics.hpp"
 #include "ui/system/ui_system.hpp"
@@ -21,13 +20,16 @@ void Editor::build_actions()
     };
 
     // File
-    add("file.new", "New", "Ctrl+N", [this] { project_actions_->new_project(); });
+    add("file.new", "New...", "Ctrl+N", [this] { project_actions_->new_project_dialog(); });
+    add("file.new_demo", "New Demo Template", "", [this] { project_actions_->new_demo_project(); });
     add("file.open", "Open...", "Ctrl+O", [this] { project_actions_->open_dialog(); });
     add("file.save", "Save", "Ctrl+S", [this] { project_actions_->save(); });
     add("file.save_as", "Save As...", "Ctrl+Shift+S",
         [this] { project_actions_->save_as_dialog(); });
     add("file.export_png", "Export PNG", "Ctrl+E", [this] { export_current_png(); });
     add("file.export_frames", "Export Frames", "", [this] { export_frame_sequence(); });
+    add("file.export_video", "Export Video...", "Ctrl+Shift+E", [this] { open_export_dialog(); });
+    add("file.repair_resources", "Repair Missing Resources", "", [this] { repair_missing_resources(); });
     add("file.quit", "Quit", "Ctrl+Q", [this] {
         if (quit_) quit_();
         else set_status("close the window to exit");
@@ -39,8 +41,20 @@ void Editor::build_actions()
         [this] { return document_.can_undo(); });
     add("edit.redo", "Redo", "Ctrl+Y", [this] { redo(); },
         [this] { return document_.can_redo(); });
+    add("edit.copy", "Copy", "Ctrl+C", [this] { copy_selected(); }, has_selection);
+    add("edit.paste", "Paste", "Ctrl+V", [this] { paste_clipboard(); });
+    add("edit.duplicate", "Duplicate", "Ctrl+D", [this] { duplicate_selected(); }, has_selection);
     add("edit.delete", "Delete", "Delete", [this] { delete_selected(); }, has_selection);
     add("edit.rename", "Rename...", "F2", [this] { rename_selected(); }, has_selection);
+
+    add("node.lock", "Lock / Unlock", "", [this] { toggle_locked_selected(); }, has_selection);
+    add("node.hide", "Hide / Show", "", [this] { toggle_visible_selected(); }, has_selection);
+    add("node.layer_up", "Layer Up", "", [this] { adjust_layer_selected(1); }, has_selection);
+    add("node.layer_down", "Layer Down", "", [this] { adjust_layer_selected(-1); }, has_selection);
+    add("node.bring_forward", "Bring Forward", "", [this] { reorder_selected(1); }, has_selection);
+    add("node.send_backward", "Send Backward", "", [this] { reorder_selected(-1); }, has_selection);
+    add("node.unparent", "Unparent", "", [this] { unparent_selected(); }, has_selection);
+    add("node.group", "Group Selected", "", [this] { group_selected(); }, has_selection);
 
     // Add
     add("node.add_shape", "Add Shape", "Ctrl+1",

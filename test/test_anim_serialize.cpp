@@ -44,6 +44,8 @@ Project make_sample()
     snode->size = {40.0f, 30.0f};
     snode->color = {1.0f, 0.5f, 0.25f, 1.0f};
     snode->ellipse = true;
+    snode->layer = 3;
+    snode->locked = true;
 
     const auto text = p.scene.create(ns::NodeType::Text, "");
     p.scene.set_parent(text, shape);
@@ -138,6 +140,8 @@ void test_round_trip()
     assert(std::fabs(s->size.x - 40.0f) < kEps);
     assert(std::fabs(s->color.y - 0.5f) < kEps);
     assert(s->ellipse);
+    assert(s->layer == 3);
+    assert(s->locked);
     assert(s->parent == group);
 
     assert(t->text == "你好\nworld");

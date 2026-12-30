@@ -309,6 +309,33 @@ void SettingsWindow::build_preview(ui::Vbox& group)
     size_row->add(std::move(height));
     group.add(std::move(size_row));
 
+    auto preset_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
+    preset_row->set_padding(0.0f);
+    preset_row->set_spacing(8.0f);
+    preset_row->set_cross_align(ui::Align::center_left());
+    preset_row->set_fill(true, false);
+    preset_row->add(std::make_unique<ui::Label>("Canvas preset", 16.0f));
+    auto preset_push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
+    preset_push->set_flex_grow(1.0f);
+    preset_row->add(std::move(preset_push));
+    auto preset = std::make_unique<ui::Dropdown>(
+        std::vector<std::string>{"1280x720", "1920x1080", "1080x1080", "1080x1920", "Custom"}, 0);
+    preset->set_min_size({180.0f, 0.0f});
+    preset->set_on_change([this](int index) {
+        static const glm::vec2 kSizes[] = {{1280.0f, 720.0f}, {1920.0f, 1080.0f},
+                                          {1080.0f, 1080.0f}, {1080.0f, 1920.0f}};
+        if (index < 0 || index >= 4) return;
+        model::ProjectSettings before = editor_->document().project_settings();
+        model::ProjectSettings after = before;
+        after.canvas = kSizes[index];
+        if (!same_settings(before, after)) {
+            editor_->document().push(
+                std::make_unique<model::SetProjectSettingsCommand>(before, after));
+        }
+    });
+    preset_row->add(std::move(preset));
+    group.add(std::move(preset_row));
+
     auto background = std::make_unique<ui::ColorInput>("Background", 250.0f);
     background->set_value(editor_->document().project_settings().background);
     background->set_on_change([this](glm::vec4 color) {

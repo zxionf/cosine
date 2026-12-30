@@ -353,6 +353,7 @@ std::vector<std::uint8_t> serialize(const Project& project)
         std::uint8_t flags = 0;
         if (node->visible) flags |= 0x01;
         if (node->ellipse) flags |= 0x02;
+        if (node->locked) flags |= 0x04;
         put_u8(out, flags);
 
         put_vec2(out, node->transform.position);
@@ -371,6 +372,7 @@ std::vector<std::uint8_t> serialize(const Project& project)
         put_u32(out, static_cast<std::uint32_t>(node->children.size()));
         for (const scene::NodeId child : node->children) put_u64(out, child);
         if (kFormatMinor >= 3) put_u32(out, node_resource_ids[i]);
+        if (kFormatMinor >= 4) put_u32(out, static_cast<std::uint32_t>(node->layer));
     }
 
     put_f32(out, project.timeline.duration());
@@ -505,6 +507,7 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
         node.type = static_cast<scene::NodeType>(type);
         node.visible = (node_flags & 0x01) != 0;
         node.ellipse = (node_flags & 0x02) != 0;
+        node.locked = minor >= 4 && (node_flags & 0x04) != 0;
         node.parent = scene::kInvalidNode;
 
         if (!reader.u32(child_count) || child_count > node_count) {
@@ -518,6 +521,11 @@ bool deserialize(std::span<const std::uint8_t> bytes, Project& out, std::string*
             if (!reader.u64(node.children[c])) return finish(false);
         }
         if (minor >= 3 && !reader.u32(node.texture_resource)) return finish(false);
+        if (minor >= 4) {
+            std::uint32_t layer = 0;
+            if (!reader.u32(layer)) return finish(false);
+            node.layer = static_cast<int>(layer);
+        }
 
         loaded.push_back(std::move(node));
     }

@@ -2,7 +2,6 @@
 
 #include "model/command.hpp"
 #include "shell/metrics.hpp"
-#include "ui/node.hpp"
 #include "views/preview_pane.hpp"
 #include "ui/widgets/composites/scroll_panel.hpp"
 #include "ui/widgets/composites/section.hpp"
@@ -15,8 +14,6 @@
 #include "ui/widgets/primitives/spacer.hpp"
 #include "ui/widgets/primitives/text_input.hpp"
 
-#include <algorithm>
-#include <cmath>
 #include <format>
 #include <utility>
 

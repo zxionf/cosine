@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cosine/document/document.hpp"
 #include "ui/node.hpp"
 
 #include <glm/glm.hpp>
@@ -46,5 +47,6 @@ private:
     ui::SceneView* scene_ = nullptr;
     ui::PreviewRuler* ruler_ = nullptr;
     ui::Label* zoom_label_ = nullptr;
+    Document::Transaction transform_transaction_;
 };
 } // namespace xel::editor

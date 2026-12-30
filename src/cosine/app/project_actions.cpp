@@ -27,6 +27,34 @@ void ProjectActions::new_project()
     if (hooks_.status) hooks_.status("new project", std::nullopt);
 }
 
+void ProjectActions::new_demo_project()
+{
+    document_->reset_demo();
+    if (hooks_.on_reset) hooks_.on_reset();
+    if (hooks_.status) hooks_.status("new demo template", std::nullopt);
+}
+
+void ProjectActions::new_project_dialog()
+{
+    if (root_ == nullptr || new_dialog_ != nullptr) {
+        new_project();
+        return;
+    }
+    auto dialog = std::make_unique<ui::Dialog>("New Project", 360.0f);
+    ui::Dialog* dialog_ptr = dialog.get();
+    dialog->add(std::make_unique<ui::Label>("Choose a project template", 16.0f));
+    dialog->add_action("Empty Project", [this, dialog_ptr] {
+        dialog_ptr->dismiss();
+        new_project();
+    }, true);
+    dialog->add_action("Demo Template", [this, dialog_ptr] {
+        dialog_ptr->dismiss();
+        new_demo_project();
+    });
+    dialog->add_action("Cancel", [dialog_ptr] { dialog_ptr->dismiss(); });
+    new_dialog_ = ui::show_dialog(*root_, std::move(dialog), [this] { new_dialog_ = nullptr; });
+}
+
 void ProjectActions::open_dialog()
 {
     if (root_ == nullptr || dialog_ != nullptr) return;
