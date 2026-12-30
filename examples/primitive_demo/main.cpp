@@ -4,6 +4,7 @@
 // 环境变量：COSINE_EXIT_AFTER=秒；COSINE_EXPORT_PNG=路径；COSINE_EXPORT_DELAY=秒
 
 #include "graphics/scene3d.hpp"
+#include "platform/png_writer.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/node.hpp"
 #include "ui/paint/paint_context.hpp"

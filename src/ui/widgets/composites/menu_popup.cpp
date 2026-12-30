@@ -4,7 +4,6 @@
 #include "graphics/shapes.hpp"
 
 #include "ui/widgets/composites/menu_stack.hpp"
-#include "ui/style/style.hpp"
 #include "ui/paint/glyphs.hpp"
 #include "graphics/text/font_atlas.hpp"
 

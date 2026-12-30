@@ -2,7 +2,6 @@
 #include "ui/input/hit_test.hpp"
 
 #include "core/utf8.hpp"
-#include "graphics/text/font_atlas.hpp"
 #include "graphics/text/text_debug.hpp"
 #include "ui/semantics.hpp"
 #include "ui/system/root.hpp"

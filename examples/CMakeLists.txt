@@ -355,6 +355,25 @@ if(COSINE_CXX_MODULE_SCAN)
 endif()
 add_dependencies(multi_window shaders copy_assets)
 
+# dep_graph：仓库级 C/C++ 依赖图与 unused include 分析（纯结构 + clang-tidy）
+add_executable(dep_graph
+    dep_graph/main.cpp
+    dep_graph/demo.cpp
+    dep_graph/analysis.cpp
+    dep_graph/clang_backend.cpp
+    dep_graph/graph_view.cpp
+)
+target_link_libraries(dep_graph PRIVATE cosine_app Threads::Threads)
+target_include_directories(dep_graph PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/dep_graph
+)
+target_compile_definitions(dep_graph PRIVATE COSINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+if(COSINE_CXX_MODULE_SCAN)
+    set_target_properties(dep_graph PROPERTIES CXX_SCAN_FOR_MODULES ON)
+endif()
+add_dependencies(dep_graph shaders copy_assets)
+cosine_apply_sanitizers(dep_graph)
+
 # native_window：原生 Win32 窗口 + 自定义标题栏按钮 + DWM 亚克力标题栏
 # 独立示例 不包含也不修改 src 代码 只调用 Win32 / DWM / GDI 原生 API
 if(WIN32)

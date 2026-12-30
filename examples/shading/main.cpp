@@ -13,6 +13,7 @@
 //           COSINE_EXPORT_DELAY=秒；COSINE_SHADE_MODE=lambert|unlit|normal|depth|uv
 
 #include "geometry.hpp"
+#include "platform/png_writer.hpp"
 #include "shading_scene.hpp"
 
 #include "backend/render_backend.hpp"

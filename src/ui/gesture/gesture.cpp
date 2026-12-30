@@ -1,7 +1,5 @@
 #include "ui/gesture/gesture.hpp"
 
-#include <cmath>
-
 namespace xel::ui::gesture
 {
 bool DoubleClick::register_click(Target target, glm::vec2 pos, int button, float now,

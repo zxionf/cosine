@@ -2,7 +2,6 @@
 
 #include "platform/asset_path.hpp"
 
-#include <array>
 #include <stdexcept>
 #include <vector>
 

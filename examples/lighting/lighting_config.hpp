@@ -6,7 +6,6 @@
 #include <glm/glm.hpp>
 
 #include <cmath>
-#include <cstdint>
 
 namespace xlight
 {

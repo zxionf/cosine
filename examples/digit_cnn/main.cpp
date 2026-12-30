@@ -5,6 +5,7 @@
 //           COSINE_EXPORT_DELAY=秒；COSINE_CNN_SAMPLE=0..9 初始载入示例
 
 #include "cnn_model.hpp"
+#include "platform/png_writer.hpp"
 #include "cnn_view.hpp"
 #include "digit_canvas.hpp"
 

@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 
 // 噪声画布控件：噪声本身由引擎在 3D 阶段按它的 bounds 画在下面
 // 这个控件只吃交互（拖拽平移 / 滚轮缩放 / 双击重置）并叠一圈边框与提示文字

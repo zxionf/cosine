@@ -8,6 +8,7 @@
 // 环境变量：COSINE_EXIT_AFTER=秒 冒烟；COSINE_EXPORT_PNG=路径 离屏导出
 
 #include "noise_canvas.hpp"
+#include "platform/png_writer.hpp"
 #include "noise_params.hpp"
 #include "noise_presets.hpp"
 

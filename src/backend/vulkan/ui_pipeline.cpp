@@ -2,8 +2,6 @@
 
 #include "vertex_layout.hpp"
 
-#include <cstddef>
-
 namespace xel::backend::vulkan
 {
 PipelineDesc ui_pipeline_desc()

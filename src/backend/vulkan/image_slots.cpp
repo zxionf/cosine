@@ -1,10 +1,7 @@
 #include "image_slots.hpp"
 
-#include "../../graphics/drawable.hpp"
-
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstring>
 
 namespace xel::backend::vulkan

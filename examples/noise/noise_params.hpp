@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 // noise 示例的参数模型：UI 面板改的就是这里 只负责转成 shader 要的 NoisePush
 // 与 GPU 无关 可以直接写 CPU 测试

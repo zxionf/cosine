@@ -6,6 +6,7 @@
 //           COSINE_NORMALS_MODE=0..3；COSINE_NORMALS_NAIVE=1；COSINE_NORMALS_NO_MAP=1
 
 #include "normal_geometry.hpp"
+#include "platform/png_writer.hpp"
 #include "normal_map.hpp"
 #include "normals_scene.hpp"
 

@@ -10,6 +10,7 @@
 // 环境变量：COSINE_EXIT_AFTER=秒 冒烟；COSINE_EXPORT_PNG=路径 离屏导出
 
 #include "menu.hpp"
+#include "platform/png_writer.hpp"
 #include "node_canvas.hpp"
 
 #include "backend/render_backend.hpp"

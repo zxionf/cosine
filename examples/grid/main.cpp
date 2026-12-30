@@ -13,8 +13,8 @@
 #include "grid_scene.hpp"
 
 #include "backend/render_backend.hpp"
+#include "platform/png_writer.hpp"
 #include "graphics/mesh.hpp"
-#include "graphics/text/font_atlas.hpp"
 #include "xel_application.hpp"
 
 #include <algorithm>

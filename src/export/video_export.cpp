@@ -14,7 +14,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <format>
 #include <string_view>
 
 #if defined(_WIN32)
@@ -25,7 +24,6 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <signal.h>
 #else
 #include <signal.h>
 #endif

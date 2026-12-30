@@ -5,8 +5,8 @@
 #pragma once
 
 #include <cmath>
-#include <cstdint>
 #include <vector>
+#include <cstddef>
 
 namespace xnormal
 {

@@ -1,10 +1,5 @@
 #include "ui/system/ui_system.hpp"
 
-#include "ui/input/hit_test.hpp"
-#include "ui/style/theme.hpp"
-
-#include <algorithm>
-
 namespace xel::ui
 {
 UISystem::UISystem(std::unique_ptr<UIRoot> root) : root_{std::move(root)}

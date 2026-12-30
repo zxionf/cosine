@@ -9,6 +9,7 @@
 //           COSINE_EXPORT_DELAY=秒 导出前先跑多久
 
 #include "scene.hpp"
+#include "platform/png_writer.hpp"
 
 #include "backend/render_backend.hpp"
 #include "graphics/mesh.hpp"

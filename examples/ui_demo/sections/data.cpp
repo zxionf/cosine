@@ -1,7 +1,6 @@
 // 数据视图：Table 与 TreeView
 #include "sections/sections.hpp"
 
-#include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/typography.hpp"
 #include "ui/widgets/views/file_browser.hpp"
 #include "ui/widgets/views/table.hpp"

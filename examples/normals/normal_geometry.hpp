@@ -5,9 +5,9 @@
 
 #include <glm/glm.hpp>
 
-#include <cmath>
 #include <cstdint>
 #include <vector>
+#include <cstddef>
 
 namespace xnormal
 {

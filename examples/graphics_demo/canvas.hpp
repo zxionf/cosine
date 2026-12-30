@@ -6,7 +6,6 @@
 #include "graphics/text/font_atlas.hpp"
 
 #include <cstddef>
-#include <cstdint>
 #include <span>
 #include <string_view>
 #include <vector>

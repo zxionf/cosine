@@ -8,6 +8,7 @@
 //           COSINE_EXIT_AFTER=秒；COSINE_EXPORT_PNG=路径；COSINE_EXPORT_DELAY=秒
 
 #include "map_scene.hpp"
+#include "platform/png_writer.hpp"
 #include "lighting_config.hpp"
 #include "world_board.hpp"
 #include "resource_map.hpp"

@@ -2,8 +2,6 @@
 #include "ui/input/hit_test.hpp"
 #include "ui/widgets/primitives/scrim.hpp"
 
-#include <algorithm>
-
 namespace xel::ui
 {
 UIRoot::UIRoot(float x, float y, float width, float height)

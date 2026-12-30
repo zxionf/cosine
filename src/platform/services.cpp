@@ -1,6 +1,5 @@
 #include "platform/platform.hpp"
 
-#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #include <memory>

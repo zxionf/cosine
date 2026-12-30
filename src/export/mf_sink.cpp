@@ -14,7 +14,6 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <windows.h>
 #include <objbase.h>
 #include <mfapi.h>
 #include <mfidl.h>

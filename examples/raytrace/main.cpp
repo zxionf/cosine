@@ -12,6 +12,7 @@
 //           COSINE_RAYTRACE_SCENE=0..2；COSINE_RAYTRACE_DISPLAY=0..4；COSINE_RAYTRACE_PRESET=0..3
 
 #include "raytrace_presets.hpp"
+#include "platform/png_writer.hpp"
 #include "raytrace_scene.hpp"
 
 #include "backend/render_backend.hpp"

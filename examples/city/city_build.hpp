@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#include <cstddef>
 
 // 程序化体素小城：每个地块一栋楼 只生成暴露的墙面与屋顶 合并成一个网格
 // 绕序统一为「从外侧看逆时针」——3D 管线配的是 front_face = eCounterClockwise

@@ -2,7 +2,6 @@
 #include "sections/sections.hpp"
 
 #include "ui/widgets/composites/dialog.hpp"
-#include "ui/widgets/composites/dropdown.hpp"
 #include "ui/widgets/composites/window.hpp"
 #include "ui/widgets/containers/grid.hpp"
 #include "ui/widgets/primitives/button.hpp"
@@ -15,7 +14,6 @@
 
 #include <memory>
 #include <string>
-#include <vector>
 
 namespace demo::sections
 {

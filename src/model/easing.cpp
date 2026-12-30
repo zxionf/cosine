@@ -1,7 +1,6 @@
 #include "easing.hpp"
 
 #include <algorithm>
-#include <cmath>
 
 namespace xel::model
 {

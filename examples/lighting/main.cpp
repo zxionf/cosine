@@ -6,6 +6,7 @@
 //           COSINE_LIGHTING_MODEL=0..5；COSINE_LIGHTING_PRESET=0..5
 
 #include "lighting_presets.hpp"
+#include "platform/png_writer.hpp"
 #include "lighting_scene.hpp"
 
 #include "backend/render_backend.hpp"

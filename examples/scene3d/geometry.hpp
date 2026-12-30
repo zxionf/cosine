@@ -10,6 +10,8 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <cstddef>
+#include <utility>
 
 // 程序化几何：示例自己造网格 不污染 graphics/
 //

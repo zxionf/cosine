@@ -13,6 +13,8 @@
 #include <string_view>
 #include <unordered_map>
 #include <vector>
+#include <cstddef>
+#include <utility>
 
 namespace xel::ui
 {

@@ -13,6 +13,7 @@
 //           COSINE_CITY_PERSP=1 导出时用透视投影
 
 #include "city_build.hpp"
+#include "platform/png_writer.hpp"
 #include "city_scene.hpp"
 
 #include "backend/render_backend.hpp"

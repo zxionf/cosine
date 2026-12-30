@@ -2,7 +2,6 @@
 #include "font_face.hpp"
 #include "core/utf8.hpp"
 
-#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>

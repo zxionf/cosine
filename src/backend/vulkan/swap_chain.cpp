@@ -1,6 +1,5 @@
 #include "swap_chain.hpp"
 
-#include <iostream>
 #include <stdexcept>
 #include <tuple>
 

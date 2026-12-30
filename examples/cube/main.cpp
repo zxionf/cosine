@@ -9,6 +9,7 @@
 //           COSINE_EXPORT_DELAY=秒 导出前先跑多久（默认 0.8s 这样导出的图能看出旋转）
 
 #include "cube.hpp"
+#include "platform/png_writer.hpp"
 
 #include "backend/render_backend.hpp"
 #include "graphics/mesh.hpp"

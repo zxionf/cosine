@@ -4,8 +4,6 @@
 #include "ui/system/root.hpp"
 #include "ui/system/uicontext.hpp"
 
-#include <algorithm>
-
 namespace xel::ui::input
 {
 namespace

@@ -7,7 +7,6 @@
 
 #include "graphics/frame_stats.hpp"
 #include "graphics/text/sdf_atlas.hpp"
-#include "ui/widgets/composites/scroll_panel.hpp"
 #include "ui/widgets/composites/tab_view.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/containers/vbox.hpp"
@@ -28,6 +27,7 @@ class ContextMenu;
 #include <memory>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace demo
 {
