@@ -1,4 +1,5 @@
 #include "export/ffmpeg_mux.hpp"
+#include "platform/platform.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -10,21 +11,6 @@
 #include <fstream>
 #include <string_view>
 #include <system_error>
-
-#if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <fcntl.h>
-#include <signal.h>
-#include <sys/wait.h>
-#include <unistd.h>
-#endif
 
 namespace xel::exporting
 {
@@ -64,46 +50,6 @@ void cleanup_mux_files(const std::string& output_path, const std::string& log_pa
     std::filesystem::remove(log_path, ec);
 }
 
-#if defined(_WIN32)
-std::wstring utf8_to_wide(std::string_view text)
-{
-    if (text.empty()) return {};
-    const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(),
-                                           static_cast<int>(text.size()), nullptr, 0);
-    if (length <= 0) return {};
-    std::wstring out(static_cast<std::size_t>(length), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(),
-                        length);
-    return out;
-}
-
-std::wstring quote_windows_arg(const std::wstring& arg)
-{
-    if (!arg.empty() && arg.find_first_of(L" \t\n\v\"") == std::wstring::npos) return arg;
-    std::wstring out = L"\"";
-    for (auto it = arg.begin();;) {
-        std::size_t backslashes = 0;
-        while (it != arg.end() && *it == L'\\') {
-            ++it;
-            ++backslashes;
-        }
-        if (it == arg.end()) {
-            out.append(backslashes * 2, L'\\');
-            break;
-        }
-        if (*it == L'"') {
-            out.append(backslashes * 2 + 1, L'\\');
-            out.push_back(L'"');
-        } else {
-            out.append(backslashes, L'\\');
-            out.push_back(*it);
-        }
-        ++it;
-    }
-    out.push_back(L'"');
-    return out;
-}
-#endif
 } // namespace
 
 bool build_ffmpeg_mux_args(const FfmpegMuxOptions& options, const std::string& video_path,
@@ -199,95 +145,22 @@ bool mux_audio_video(const FfmpegMuxOptions& options, const std::string& video_p
     std::filesystem::remove(log_path, ec);
     std::filesystem::remove(output_path, ec);
 
-#if defined(_WIN32)
-    const std::wstring executable_w = utf8_to_wide(options.executable);
-    if (executable_w.empty()) {
-        error = "mux ffmpeg path is not valid UTF-8";
-        return false;
-    }
-    std::wstring command_line = quote_windows_arg(executable_w);
-    for (const std::string& arg : args) {
-        command_line.push_back(L' ');
-        command_line += quote_windows_arg(utf8_to_wide(arg));
-    }
-
-    SECURITY_ATTRIBUTES attributes{};
-    attributes.nLength = sizeof(attributes);
-    attributes.bInheritHandle = TRUE;
-    const std::wstring log_w = utf8_to_wide(log_path);
-    HANDLE log_handle = CreateFileW(log_w.c_str(), GENERIC_WRITE,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE, &attributes,
-                                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (log_handle == INVALID_HANDLE_VALUE) {
-        error = "cannot create mux log file";
-        return false;
-    }
-    HANDLE nul_handle = CreateFileW(L"NUL", GENERIC_READ,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE, &attributes,
-                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-
-    STARTUPINFOW startup{};
-    startup.cb = sizeof(startup);
-    startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = nul_handle;
-    startup.hStdOutput = log_handle;
-    startup.hStdError = log_handle;
-    PROCESS_INFORMATION process{};
-    const BOOL created = CreateProcessW(nullptr, command_line.data(), nullptr, nullptr, TRUE,
-                                        CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
-    CloseHandle(log_handle);
-    if (nul_handle != INVALID_HANDLE_VALUE) CloseHandle(nul_handle);
-    if (!created) {
-        const DWORD code = GetLastError();
+    platform::ProcessOptions launch;
+    launch.executable = options.executable;
+    launch.args = args;
+    launch.log_path = log_path;
+    launch.stdin_pipe = false;
+    platform::ChildProcess process;
+    std::string start_error;
+    if (!process.start(launch, start_error)) {
         cleanup_mux_files(output_path, log_path);
-        error = "failed to start ffmpeg mux: error " + std::to_string(code);
+        error = "failed to start ffmpeg mux: " + start_error;
         return false;
     }
-    CloseHandle(process.hThread);
-    WaitForSingleObject(process.hProcess, INFINITE);
-    DWORD exit_code = 1;
-    GetExitCodeProcess(process.hProcess, &exit_code);
-    CloseHandle(process.hProcess);
-    const bool exit_ok = exit_code == 0;
+    int exit_code = 1;
+    const bool waited = process.wait(exit_code);
+    const bool exit_ok = waited && exit_code == 0;
     const std::string tail = read_log_tail(log_path, 2048);
-#else
-    const int log_fd = ::open(log_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
-    if (log_fd < 0) {
-        error = "cannot create mux log file";
-        return false;
-    }
-    std::vector<char*> argv;
-    argv.push_back(const_cast<char*>(options.executable.c_str()));
-    for (std::string& arg : args) argv.push_back(arg.data());
-    argv.push_back(nullptr);
-    const pid_t pid = fork();
-    if (pid < 0) {
-        ::close(log_fd);
-        cleanup_mux_files(output_path, log_path);
-        error = "failed to fork ffmpeg mux";
-        return false;
-    }
-    if (pid == 0) {
-        const int devnull = ::open("/dev/null", O_RDONLY);
-        if (devnull >= 0) {
-            dup2(devnull, STDIN_FILENO);
-            ::close(devnull);
-        }
-        dup2(log_fd, STDOUT_FILENO);
-        dup2(log_fd, STDERR_FILENO);
-        ::close(log_fd);
-        execvp(argv[0], argv.data());
-        _exit(127);
-    }
-    ::close(log_fd);
-    int status = 0;
-    int rc = 0;
-    do {
-        rc = waitpid(pid, &status, 0);
-    } while (rc < 0 && errno == EINTR);
-    const bool exit_ok = rc >= 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
-    const std::string tail = read_log_tail(log_path, 2048);
-#endif
 
     ec.clear();
     const bool output_ok = std::filesystem::exists(output_path, ec) &&

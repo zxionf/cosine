@@ -11,21 +11,6 @@
 #include <system_error>
 #include <utility>
 
-#if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <fcntl.h>
-#include <signal.h>
-#include <sys/wait.h>
-#include <unistd.h>
-#endif
-
 namespace xel::exporting
 {
 namespace
@@ -62,46 +47,7 @@ std::string read_log_tail(const std::string& path, std::size_t max_bytes)
     return out;
 }
 
-#if defined(_WIN32)
-std::wstring utf8_to_wide(std::string_view text)
-{
-    if (text.empty()) return {};
-    const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(),
-                                           static_cast<int>(text.size()), nullptr, 0);
-    if (length <= 0) return {};
-    std::wstring out(static_cast<std::size_t>(length), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
-                        out.data(), length);
-    return out;
-}
-
-std::wstring quote_windows_arg(const std::wstring& arg)
-{
-    if (!arg.empty() && arg.find_first_of(L" \t\n\v\"") == std::wstring::npos) return arg;
-    std::wstring out = L"\"";
-    for (auto it = arg.begin();;) {
-        std::size_t backslashes = 0;
-        while (it != arg.end() && *it == L'\\') {
-            ++it;
-            ++backslashes;
-        }
-        if (it == arg.end()) {
-            out.append(backslashes * 2, L'\\');
-            break;
-        }
-        if (*it == L'"') {
-            out.append(backslashes * 2 + 1, L'\\');
-            out.push_back(L'"');
-        } else {
-            out.append(backslashes, L'\\');
-            out.push_back(*it);
-        }
-        ++it;
-    }
-    out.push_back(L'"');
-    return out;
-}
-#else
+#if !defined(_WIN32)
 std::vector<std::string> split_path(std::string_view path)
 {
     std::vector<std::string> out;
@@ -585,109 +531,19 @@ bool FfmpegSink::open(const VideoMetadata& metadata)
     std::error_code ec;
     std::filesystem::remove(log_path_, ec);
 
-#if defined(_WIN32)
-    const std::wstring executable_w = utf8_to_wide(executable);
-    if (executable_w.empty()) {
-        fail("ffmpeg path is not valid UTF-8");
-        return false;
-    }
-    std::wstring command_line = quote_windows_arg(executable_w);
-    for (const std::string& arg : args) {
-        command_line.push_back(L' ');
-        command_line += quote_windows_arg(utf8_to_wide(arg));
-    }
-
-    SECURITY_ATTRIBUTES attributes{};
-    attributes.nLength = sizeof(attributes);
-    attributes.bInheritHandle = TRUE;
-    HANDLE read_end = nullptr;
-    HANDLE write_end = nullptr;
-    if (!CreatePipe(&read_end, &write_end, &attributes, 0)) {
-        fail("cannot create ffmpeg stdin pipe");
-        return false;
-    }
-    if (!SetHandleInformation(write_end, HANDLE_FLAG_INHERIT, 0)) {
-        CloseHandle(read_end);
-        CloseHandle(write_end);
-        fail("cannot isolate ffmpeg stdin pipe");
-        return false;
-    }
-    const std::wstring log_w = utf8_to_wide(log_path_);
-    HANDLE log_handle = CreateFileW(log_w.c_str(), GENERIC_WRITE,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE, &attributes,
-                                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (log_handle == INVALID_HANDLE_VALUE) {
-        CloseHandle(read_end);
-        CloseHandle(write_end);
-        fail("cannot create ffmpeg log file");
-        return false;
-    }
-
-    STARTUPINFOW startup{};
-    startup.cb = sizeof(startup);
-    startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = read_end;
-    startup.hStdOutput = log_handle;
-    startup.hStdError = log_handle;
-    PROCESS_INFORMATION process{};
-    const BOOL created = CreateProcessW(nullptr, command_line.data(), nullptr, nullptr, TRUE,
-                                        CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
-    CloseHandle(read_end);
-    CloseHandle(log_handle);
-    if (!created) {
-        const DWORD code = GetLastError();
-        CloseHandle(write_end);
+    platform::ProcessOptions launch;
+    launch.executable = executable;
+    launch.args = args;
+    launch.log_path = log_path_;
+    launch.stdin_pipe = true;
+    std::string start_error;
+    if (!process_.start(launch, start_error)) {
         std::filesystem::remove(log_path_, ec);
-        fail("failed to start ffmpeg: error " + std::to_string(code));
+        fail("failed to start ffmpeg: " + start_error);
         return false;
     }
-    CloseHandle(process.hThread);
-    process_handle_ = process.hProcess;
-    stdin_handle_ = write_end;
     exit_code_ = 1;
     exit_ok_ = false;
-#else
-    int pipe_fds[2] = {-1, -1};
-    if (pipe(pipe_fds) != 0) {
-        fail("cannot create ffmpeg stdin pipe");
-        return false;
-    }
-    const int log_fd = ::open(log_path_.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
-    if (log_fd < 0) {
-        ::close(pipe_fds[0]);
-        ::close(pipe_fds[1]);
-        fail("cannot create ffmpeg log file");
-        return false;
-    }
-    std::vector<char*> argv;
-    argv.push_back(const_cast<char*>(executable.c_str()));
-    for (std::string& arg : args) argv.push_back(arg.data());
-    argv.push_back(nullptr);
-    const pid_t pid = fork();
-    if (pid < 0) {
-        ::close(pipe_fds[0]);
-        ::close(pipe_fds[1]);
-        ::close(log_fd);
-        std::filesystem::remove(log_path_, ec);
-        fail("failed to fork ffmpeg process");
-        return false;
-    }
-    if (pid == 0) {
-        dup2(pipe_fds[0], STDIN_FILENO);
-        dup2(log_fd, STDOUT_FILENO);
-        dup2(log_fd, STDERR_FILENO);
-        ::close(pipe_fds[0]);
-        ::close(pipe_fds[1]);
-        ::close(log_fd);
-        execvp(argv[0], argv.data());
-        _exit(127);
-    }
-    ::close(pipe_fds[0]);
-    ::close(log_fd);
-    child_pid_ = pid;
-    stdin_fd_ = pipe_fds[1];
-    exit_ok_ = false;
-#endif
 
     metadata_ = metadata;
     written_ = 0;
@@ -699,43 +555,16 @@ bool FfmpegSink::open(const VideoMetadata& metadata)
 
 bool FfmpegSink::write_all(const unsigned char* data, std::size_t bytes)
 {
-#if defined(_WIN32)
-    HANDLE pipe = static_cast<HANDLE>(stdin_handle_);
-    if (pipe == nullptr) {
-        fail("ffmpeg stdin pipe is closed");
+    std::string write_error;
+    if (!process_.write_stdin(data, bytes, write_error)) {
+        const std::string tail = read_log_tail(log_path_, 1024);
+        std::string message = "ffmpeg pipe write failed";
+        if (!write_error.empty()) message += ": " + write_error;
+        if (!tail.empty()) message += ": " + tail;
+        fail(message);
         return false;
     }
-    std::size_t offset = 0;
-    while (offset < bytes) {
-        const DWORD chunk =
-            static_cast<DWORD>(std::min<std::size_t>(bytes - offset, 1024u * 1024u));
-        DWORD written = 0;
-        if (!WriteFile(pipe, data + offset, chunk, &written, nullptr) || written == 0) {
-            const std::string tail = read_log_tail(log_path_, 1024);
-            fail("ffmpeg pipe write failed" + (tail.empty() ? std::string{} : ": " + tail));
-            return false;
-        }
-        offset += written;
-    }
     return true;
-#else
-    if (stdin_fd_ < 0) {
-        fail("ffmpeg stdin pipe is closed");
-        return false;
-    }
-    std::size_t offset = 0;
-    while (offset < bytes) {
-        const ssize_t written = ::write(stdin_fd_, data + offset, bytes - offset);
-        if (written < 0) {
-            if (errno == EINTR) continue;
-            const std::string tail = read_log_tail(log_path_, 1024);
-            fail("ffmpeg pipe write failed" + (tail.empty() ? std::string{} : ": " + tail));
-            return false;
-        }
-        offset += static_cast<std::size_t>(written);
-    }
-    return true;
-#endif
 }
 
 bool FfmpegSink::write_frame(const graphics::FrameBuffer& frame)
@@ -752,28 +581,11 @@ bool FfmpegSink::write_frame(const graphics::FrameBuffer& frame)
 
 bool FfmpegSink::wait_process()
 {
-#if defined(_WIN32)
-    HANDLE process = static_cast<HANDLE>(process_handle_);
-    if (process == nullptr) return false;
-    WaitForSingleObject(process, INFINITE);
-    DWORD code = 1;
-    GetExitCodeProcess(process, &code);
-    CloseHandle(process);
-    process_handle_ = nullptr;
+    int code = 1;
+    if (!process_.wait(code)) return false;
     exit_code_ = code;
     exit_ok_ = code == 0;
     return exit_ok_;
-#else
-    if (child_pid_ <= 0) return false;
-    int status = 0;
-    int rc = 0;
-    do {
-        rc = waitpid(child_pid_, &status, 0);
-    } while (rc < 0 && errno == EINTR);
-    child_pid_ = -1;
-    exit_ok_ = rc >= 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
-    return exit_ok_;
-#endif
 }
 
 void FfmpegSink::cleanup_output()
@@ -797,18 +609,7 @@ bool FfmpegSink::close()
     }
     closed_ = true;
     opened_ = false;
-
-#if defined(_WIN32)
-    if (stdin_handle_ != nullptr) {
-        CloseHandle(static_cast<HANDLE>(stdin_handle_));
-        stdin_handle_ = nullptr;
-    }
-#else
-    if (stdin_fd_ >= 0) {
-        ::close(stdin_fd_);
-        stdin_fd_ = -1;
-    }
-#endif
+    process_.close_stdin();
     const bool exit_ok = wait_process();
     const std::string tail = read_log_tail(log_path_, 2048);
     std::error_code ec;
@@ -831,10 +632,8 @@ bool FfmpegSink::close()
             fail("ffmpeg sink incomplete: wrote " + std::to_string(written_) + " of " +
                  std::to_string(metadata_.frame_count));
         } else if (!exit_ok) {
-            std::string message = "ffmpeg exited with failure";
-#if defined(_WIN32)
-            message += " (code " + std::to_string(exit_code_) + ")";
-#endif
+            std::string message = "ffmpeg exited with failure (code " +
+                                  std::to_string(exit_code_) + ")";
             if (!tail.empty()) message += ": " + tail;
             fail(message);
         } else {
@@ -851,29 +650,8 @@ void FfmpegSink::abort()
     aborted_ = true;
     opened_ = false;
     closed_ = true;
-#if defined(_WIN32)
-    if (stdin_handle_ != nullptr) {
-        CloseHandle(static_cast<HANDLE>(stdin_handle_));
-        stdin_handle_ = nullptr;
-    }
-    if (process_handle_ != nullptr) {
-        TerminateProcess(static_cast<HANDLE>(process_handle_), 1);
-        WaitForSingleObject(static_cast<HANDLE>(process_handle_), INFINITE);
-        CloseHandle(static_cast<HANDLE>(process_handle_));
-        process_handle_ = nullptr;
-    }
-#else
-    if (stdin_fd_ >= 0) {
-        ::close(stdin_fd_);
-        stdin_fd_ = -1;
-    }
-    if (child_pid_ > 0) {
-        kill(child_pid_, SIGTERM);
-        int status = 0;
-        while (waitpid(child_pid_, &status, 0) < 0 && errno == EINTR) {}
-        child_pid_ = -1;
-    }
-#endif
+    process_.close_stdin();
+    process_.terminate();
     cleanup_output();
     if (error_.empty()) fail("ffmpeg sink aborted");
 }

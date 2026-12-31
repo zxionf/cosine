@@ -4,7 +4,7 @@
 只需要提供 3 个注入点就能出帧。桌面平台层在 `cosine_platform`（`cosine_platform_glfw` 保留为别名）：
 窗口 facade (`platform/window.{hpp,cpp}`) + `platform::WindowBackend` 接口，
 GLFW (`platform/window_glfw.cpp`) 与可选 Win32 (`platform/window_win32.cpp`) 各自实现；
-`platform::SystemServices` 提供文件对话框 / 系统主题 / 剪贴板。`cosine_app`（`Application`）与示例 / 编辑器 / 测试也都在桌面层。
+`platform::SystemServices` 提供文件对话框 / 系统主题 / 剪贴板 / 打开路径；`cosine_services` 还提供原子文件替换 / 子进程管道 / 控制台中断。`cosine_app`（`Application`）与示例 / 编辑器 / 测试也都在桌面层。
 公共头不再包含 GLFW 或使用 `_WIN32` 条件编译；窗口属性和系统服务由平台层提供。
 
 ## 构建开关
@@ -37,7 +37,12 @@ target_link_libraries(my_app PRIVATE cosine_backend)
   - 剪贴板：`clipboard_get_text` / `clipboard_set_text`
   - 系统主题：`system_theme()`（Windows 读取 `AppsUseLightTheme`）
   - 文件对话框：`open_file_dialog` / `save_file_dialog`（Windows 原生对话框；无实现平台返回 `supported=false`，UI 可回退自绘对话框）
+  - 打开路径：`open_path`（Windows `ShellExecuteW`；无实现返回 false）
   - 测试/宿主可通过 `set_system_services()` 注入替身
+- 文件/进程服务（`cosine_services`，Windows 实现集中在 `platform/services.cpp`）
+  - 原子替换：`replace_file`（Windows `MoveFileExW`，POSIX `fs::rename`）
+  - 子进程：`ChildProcess`（stdin 管道 / 日志重定向 / 退出码）
+  - 控制台中断：`install_interrupt_handler` / `restore_interrupt_handler`
 - 示例隔离：`native_window` / `window_control` / `inject_lab` / `inject_arcade` / `pixel_lens` 仍为独立 Win32 程序，不包含 `src` 公共头
 
 Win32 后端评估结论：基础窗口、输入/字符/滚轮映射、DPI 缩放、窗口缩放刷新、Vulkan surface 已接通并可通过窗口缩放契约与导出冒烟；`Auto` 仍优先 GLFW，Win32 作为可选项用于后续主后端演进。未对齐项：透明 framebuffer、触控/笔、系统托盘/原生菜单、多显示器高级 DPI 策略，仍留待后续。

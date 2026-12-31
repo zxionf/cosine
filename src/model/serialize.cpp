@@ -3,6 +3,7 @@
 #include "easing.hpp"
 #include "property.hpp"
 #include "resources.hpp"
+#include "platform/platform.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -14,16 +15,6 @@
 #include <type_traits>
 #include <unordered_map>
 #include <variant>
-
-#if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#endif
 
 namespace xel::model
 {
@@ -784,25 +775,13 @@ bool save_project_file_for_base(const std::string& path, const Project& project,
             return false;
         }
     }
-#if defined(_WIN32)
-    if (!MoveFileExA(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        const DWORD code = GetLastError();
+    std::string replace_error;
+    if (!platform::replace_file(temp, path, replace_error)) {
         std::error_code temp_ec;
         std::filesystem::remove(temp, temp_ec);
-        if (error != nullptr) *error = "replace failed: " + path + ": error " +
-                                       std::to_string(code);
+        if (error != nullptr) *error = "replace failed: " + path + ": " + replace_error;
         return false;
     }
-#else
-    ec.clear();
-    std::filesystem::rename(temp, path, ec);
-    if (ec) {
-        std::error_code temp_ec;
-        std::filesystem::remove(temp, temp_ec);
-        if (error != nullptr) *error = "replace failed: " + path + ": " + ec.message();
-        return false;
-    }
-#endif
     if (error != nullptr) error->clear();
     return true;
 }

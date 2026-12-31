@@ -73,9 +73,10 @@
 
 ### 平台细节收口（model/cosine 不直接依赖 windows.h）
 
-- [ ] 原子文件替换移入 platform：`src/model/serialize.cpp`、`src/cosine/document/autosave.cpp` 当前在 `_WIN32` 下直接 `#include <windows.h>` 调 `MoveFileExA`
-- [ ] 打开输出路径移入 platform：`src/cosine/app/editor.cpp` 当前在 `_WIN32` 下直接 `#include <windows.h>` 调 `ShellExecuteA`
-- [ ] 清理后依赖图验收：model / cosine 不再直接依赖 `windows.h`；export 里的平台相关代码（`ffmpeg_sink.cpp` / `ffmpeg_mux.cpp` / `video_export.cpp`）按需评估是否一并迁入 platform 服务
+- [x] 原子文件替换：`platform::replace_file`（serialize / autosave）
+- [x] 打开输出路径：`platform::open_path`（editor）
+- [x] export 平台代码迁入 platform 服务：原子替换 / 子进程管道 / 控制台中断（ffmpeg_sink / ffmpeg_mux / video_export）
+- [x] 验收：`src` 非 platform 无 `windows.h`；`mf_sink.cpp` 仍直接使用 Media Foundation 头（Windows 专用编码后端 必要）
 
 ### XEL
 

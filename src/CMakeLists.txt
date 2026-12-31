@@ -27,6 +27,23 @@ target_include_directories(cosine_events INTERFACE
 )
 target_link_libraries(cosine_events INTERFACE cosine_core)
 
+# 平台服务：文件/进程/中断等 OS 封装 不依赖窗口/GPU 供 model/export/产品层共用
+add_library(cosine_services STATIC
+    platform/services.cpp
+)
+target_include_directories(cosine_services PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+if(WIN32)
+    target_link_libraries(cosine_services PRIVATE comdlg32 user32 advapi32 shell32)
+endif()
+if(MSVC)
+    target_compile_options(cosine_services PRIVATE /W4)
+else()
+    target_compile_options(cosine_services PRIVATE -Wall -Wextra -Wshadow)
+endif()
+cosine_apply_sanitizers(cosine_services)
+
 add_library(cosine_export STATIC
     platform/png_writer.cpp
     export/frame_sink.cpp
@@ -49,6 +66,7 @@ target_include_directories(cosine_export PRIVATE ${STB_INCLUDE_DIR})
 target_link_libraries(cosine_export PUBLIC
     cosine_graphics
     cosine_events
+    cosine_services
     Threads::Threads
 )
 if(WIN32)
@@ -93,7 +111,7 @@ add_library(cosine_model STATIC
 target_include_directories(cosine_model PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
-target_link_libraries(cosine_model PUBLIC cosine_core)
+target_link_libraries(cosine_model PUBLIC cosine_core cosine_services)
 
 # UI 库：布局、控件、事件、DrawList 消费端；测试和 ex4 不再各自重复编译
 add_library(cosine_ui STATIC
@@ -230,17 +248,17 @@ if(COSINE_BUILD_DESKTOP)
     add_library(cosine_platform STATIC
         platform/window.cpp
         platform/window_glfw.cpp
-        platform/services.cpp
     )
     if(WIN32)
         target_sources(cosine_platform PRIVATE platform/window_win32.cpp)
-        target_link_libraries(cosine_platform PRIVATE comdlg32 user32 gdi32 advapi32 imm32)
+        target_link_libraries(cosine_platform PRIVATE user32 gdi32 advapi32 imm32)
     endif()
     target_include_directories(cosine_platform PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
     )
     target_link_libraries(cosine_platform PUBLIC
         cosine_backend
+        cosine_services
         glfw
         Vulkan::Vulkan
     )

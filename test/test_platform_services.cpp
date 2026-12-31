@@ -2,6 +2,7 @@
 #include "platform/platform.hpp"
 #include "platform/window.hpp"
 
+#include <chrono>
 #include <cstdlib>
 #include <cstdio>
 #include <filesystem>
@@ -46,6 +47,7 @@ struct FakeServices final : xel::platform::SystemServices
     mutable xel::platform::FileDialogOptions last_save;
     xel::platform::FileDialogResult open_result{true, true, "/virtual/open.cos"};
     xel::platform::FileDialogResult save_result{true, true, "/virtual/save.cos"};
+    mutable std::string opened_path;
 
     bool clipboard_get(std::string& out) const override
     {
@@ -69,6 +71,11 @@ struct FakeServices final : xel::platform::SystemServices
     {
         last_save = options;
         return save_result;
+    }
+    bool open_path(std::string_view path) const override
+    {
+        opened_path = std::string(path);
+        return true;
     }
 };
 
@@ -102,7 +109,77 @@ void test_system_services_injection()
     check(saved.accepted && saved.path == "/virtual/save.cos" &&
               fake->last_save.default_extension == "cos",
           "fake save file dialog");
+    check(xel::platform::open_path("/virtual/out.mp4") &&
+              fake->opened_path == "/virtual/out.mp4",
+          "fake open path");
     xel::platform::reset_system_services();
+}
+
+void test_file_and_process_services()
+{
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto dir = std::filesystem::temp_directory_path() /
+                     ("cosine_platform_services_" + std::to_string(stamp));
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    check(!ec, "create platform services temp dir");
+
+    const auto from = dir / "from.txt";
+    const auto to = dir / "to.txt";
+    {
+        std::ofstream out(from, std::ios::binary | std::ios::trunc);
+        out << "replacement";
+    }
+    {
+        std::ofstream out(to, std::ios::binary | std::ios::trunc);
+        out << "old";
+    }
+    std::string error;
+    check(xel::platform::replace_file(from.string(), to.string(), error),
+          "replace_file succeeds");
+    check(read_text(to).find("replacement") != std::string::npos,
+          "replace_file overwrites target");
+    check(!std::filesystem::exists(from, ec), "replace_file removes source");
+
+    xel::platform::ProcessOptions launch;
+    launch.log_path = (dir / "child.log").string();
+    launch.stdin_pipe = false;
+#if defined(_WIN32)
+    launch.executable = "cmd.exe";
+    launch.args = {"/d", "/c", "echo platform child & exit 7"};
+#else
+    launch.executable = "/bin/sh";
+    launch.args = {"-c", "echo platform child; exit 7"};
+#endif
+    xel::platform::ChildProcess child;
+    check(child.start(launch, error), "child process starts");
+    int exit_code = 0;
+    check(child.wait(exit_code) && exit_code == 7, "child process exit code");
+    check(read_text(launch.log_path).find("platform child") != std::string::npos,
+          "child process log captured");
+
+    xel::platform::ProcessOptions pipe_launch = launch;
+    pipe_launch.log_path = (dir / "pipe.log").string();
+    pipe_launch.stdin_pipe = true;
+#if defined(_WIN32)
+    pipe_launch.executable = "cmd.exe";
+    pipe_launch.args = {"/d", "/c", "sort"};
+#else
+    pipe_launch.executable = "/bin/cat";
+    pipe_launch.args = {};
+#endif
+    xel::platform::ChildProcess pipe_child;
+    check(pipe_child.start(pipe_launch, error), "pipe child process starts");
+    const std::string payload = "platform pipe\n";
+    check(pipe_child.write_stdin(payload.data(), payload.size(), error),
+          "child stdin write");
+    pipe_child.close_stdin();
+    int pipe_code = -1;
+    check(pipe_child.wait(pipe_code) && pipe_code == 0, "pipe child process exit");
+    check(read_text(pipe_launch.log_path).find("platform pipe") != std::string::npos,
+          "pipe stdin echoed to log");
+
+    std::filesystem::remove_all(dir, ec);
 }
 
 void test_window_backends()
@@ -227,6 +304,7 @@ void test_public_headers_are_platform_neutral()
 int main()
 {
     test_system_services_injection();
+    test_file_and_process_services();
     test_window_backends();
     test_public_headers_are_platform_neutral();
     if (g_failures != 0) {

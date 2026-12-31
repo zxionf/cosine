@@ -1,20 +1,11 @@
 #include "document/autosave.hpp"
 
 #include "model/serialize.hpp"
+#include "platform/platform.hpp"
 
 #include <fstream>
 #include <system_error>
 #include <utility>
-
-#if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#endif
 
 namespace xel::editor
 {
@@ -48,25 +39,13 @@ bool write_text_atomic(const std::filesystem::path& path, const std::string& tex
             return false;
         }
     }
-#if defined(_WIN32)
-    if (!MoveFileExA(temp.string().c_str(), path.string().c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        const DWORD code = GetLastError();
+    std::string replace_error;
+    if (!platform::replace_file(temp.string(), path.string(), replace_error)) {
         std::error_code temp_ec;
         std::filesystem::remove(temp, temp_ec);
-        if (error != nullptr) *error = "autosave metadata replace failed: error " +
-                                       std::to_string(code);
+        if (error != nullptr) *error = "autosave metadata replace failed: " + replace_error;
         return false;
     }
-#else
-    ec.clear();
-    std::filesystem::rename(temp, path, ec);
-    if (ec) {
-        std::error_code temp_ec;
-        std::filesystem::remove(temp, temp_ec);
-        if (error != nullptr) *error = "autosave metadata replace failed: " + ec.message();
-        return false;
-    }
-#endif
     return true;
 }
 } // namespace

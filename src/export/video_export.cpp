@@ -5,6 +5,7 @@
 #include "export/mf_sink.hpp"
 #include "export/png_sink.hpp"
 #include "export/raw_sink.hpp"
+#include "platform/platform.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -15,18 +16,6 @@
 #include <cstring>
 #include <filesystem>
 #include <string_view>
-
-#if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <signal.h>
-#endif
 
 namespace xel::exporting
 {
@@ -276,21 +265,10 @@ bool parse_hex_color(std::string_view text, glm::vec4& out)
     return true;
 }
 
-#if defined(_WIN32)
-BOOL WINAPI console_ctrl_handler(DWORD type)
-{
-    if (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT || type == CTRL_CLOSE_EVENT) {
-        g_export_interrupt.store(true);
-        return TRUE;
-    }
-    return FALSE;
-}
-#else
-void interrupt_signal_handler(int)
+void interrupt_callback()
 {
     g_export_interrupt.store(true);
 }
-#endif
 } // namespace
 
 void request_export_cancel()
@@ -306,29 +284,12 @@ bool export_interrupted()
 ExportInterruptGuard::ExportInterruptGuard()
 {
     g_export_interrupt.store(false);
-#if defined(_WIN32)
-    installed_ = SetConsoleCtrlHandler(console_ctrl_handler, TRUE) != 0;
-#else
-    struct sigaction action {};
-    action.sa_handler = interrupt_signal_handler;
-    sigemptyset(&action.sa_mask);
-    action.sa_flags = 0;
-    installed_ = sigaction(SIGINT, &action, nullptr) == 0;
-#endif
+    installed_ = platform::install_interrupt_handler(interrupt_callback);
 }
 
 ExportInterruptGuard::~ExportInterruptGuard()
 {
-#if defined(_WIN32)
-    if (installed_) SetConsoleCtrlHandler(console_ctrl_handler, FALSE);
-#else
-    if (installed_) {
-        struct sigaction action {};
-        action.sa_handler = SIG_DFL;
-        sigemptyset(&action.sa_mask);
-        sigaction(SIGINT, &action, nullptr);
-    }
-#endif
+    if (installed_) platform::restore_interrupt_handler();
 }
 
 bool video_export_requested()

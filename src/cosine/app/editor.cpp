@@ -41,16 +41,6 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
-#if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#include <shellapi.h>
-#endif
 
 namespace xel::editor
 {
@@ -1243,10 +1233,6 @@ void Editor::open_export_output()
 {
     if (!video_export_ || !video_export_->can_open || video_export_->output_path.empty()) return;
     const std::string& path = video_export_->output_path;
-#if defined(_WIN32)
-    ShellExecuteA(nullptr, "open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-#else
-    set_status("output: " + path, ui::Tone::Success);
-#endif
+    if (!platform::open_path(path)) set_status("output: " + path, ui::Tone::Success);
 }
 } // namespace xel::editor
