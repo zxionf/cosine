@@ -467,8 +467,9 @@ bool ScrollView::target_visible() const
     }
 }
 
-void ScrollView::update_scrollbar_fade(float dt)
+bool ScrollView::update_scrollbar_fade(float dt)
 {
+    const float before = scrollbar_alpha_;
     if (!scrollbar_timer_started_) {
         scrollbar_timer_started_ = true;
         scrollbar_idle_ = -fade_delay_;
@@ -476,25 +477,27 @@ void ScrollView::update_scrollbar_fade(float dt)
     if (target_visible()) {
         scrollbar_alpha_ = 1.0f;
         scrollbar_idle_ = -fade_delay_;
-        return;
+        return scrollbar_alpha_ != before;
     }
-    if (scrollbar_alpha_ <= 0.0f) return;
+    if (scrollbar_alpha_ <= 0.0f) return false;
     scrollbar_idle_ += dt;
-    if (scrollbar_idle_ <= 0.0f) return;
+    if (scrollbar_idle_ <= 0.0f) return false;
     if (fade_duration_ <= 0.0f) {
         scrollbar_alpha_ = 0.0f;
-        return;
+        return scrollbar_alpha_ != before;
     }
     scrollbar_alpha_ = std::clamp(1.0f - scrollbar_idle_ / fade_duration_, 0.0f, 1.0f);
+    return scrollbar_alpha_ != before;
 }
 
-void ScrollView::on_update(float dt)
+bool ScrollView::on_update(float dt)
 {
-    if (dt <= 0.0f) return;
+    if (dt <= 0.0f) return false;
     const bool moved = scroll_.update(dt);
     const bool moved_x = scroll_x_.update(dt);
     if (moved || moved_x) place_content();
-    update_scrollbar_fade(dt);
+    const bool fade_changed = update_scrollbar_fade(dt);
+    return moved || moved_x || fade_changed;
 }
 
 void ScrollView::paint(PaintContext& ctx) const

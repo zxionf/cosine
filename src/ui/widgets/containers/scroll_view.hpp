@@ -128,7 +128,7 @@ public:
     bool on_key_down(event::KeyCode key, event::Modifier mods) override;
     void on_focus_gained() override;
     void on_focus_lost() override;
-    void on_update(float dt) override;
+    bool on_update(float dt) override;
 
     bool hit_testable() const override { return true; }
     bool hit_test_priority(glm::vec2 pos) const override;
@@ -149,7 +149,7 @@ private:
     void place_content();
     void sync_theme();
     void note_scroll_activity();
-    void update_scrollbar_fade(float dt);
+    bool update_scrollbar_fade(float dt);
     bool target_visible() const;
 
     Node*   content_ = nullptr;

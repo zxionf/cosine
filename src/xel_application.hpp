@@ -100,6 +100,11 @@ public:
     void set_overlay(const graphics::Drawable* overlay, WindowHandle handle = kMainWindow);
 
     void poll_events();
+    // 自动重绘开关：默认 true（所有 update 都重绘，兼容示例）
+    // 关闭后只在输入 / UI 布局 / 过渡动画 / request_redraw 时重绘
+    void set_auto_redraw(bool enabled) { auto_redraw_ = enabled; }
+    bool auto_redraw() const { return auto_redraw_; }
+    void request_redraw();
 
     // 统一离屏捕获入口：按导出视口重新 layout UI 输出 FrameBuffer
     struct CaptureRequest
@@ -173,6 +178,7 @@ private:
         std::optional<graphics::Scene3D> content_scene;
         const graphics::Drawable* content_overlay = nullptr;
         bool rendering = false; // 防重入：WM_PAINT 可能在帧中间被触发
+        bool redraw_requested = true;
         bool closed = false;
     };
 
@@ -185,12 +191,11 @@ private:
 
     void apply_display_scale(WindowInstance& inst);
     void poll_events(WindowInstance& inst);
-    float frame_dt(const WindowInstance& inst) const;
     void sync_viewport(WindowInstance& inst);
     backend::vulkan::Renderer::CaptureTicket begin_capture(const CaptureRequest& request,
                                                            WindowHandle handle);
-    // 画一帧：引擎持有全部内容 不调任何用户代码
-    void render_window(WindowInstance& inst, float dt);
+    // 画一帧：引擎持有全部内容 不调任何用户代码；返回是否真的提交了一帧
+    bool render_window(WindowInstance& inst, float dt, bool allow_skip = false);
     // WM_PAINT 入口：拖动缩放期间也能实时重画
     void refresh_window(WindowInstance& inst);
     void destroy_closed_windows();
@@ -212,6 +217,9 @@ private:
     exporting::AudioFillFn audio_fill_;
     ExportSinkFactory export_sink_factory_;
     std::uint32_t frame_index_ = 0;
+    bool auto_redraw_ = true;
+    bool in_run_loop_ = false;
+    double frame_period_seconds_ = 1.0 / 60.0;
 
     float ui_scale_seed_ = 1.0f;
 };

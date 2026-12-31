@@ -48,14 +48,14 @@ void UiRuntime::apply_render_scale()
     if (hooks_.set_render_scale) hooks_.set_render_scale(scale_.ui_scale);
 }
 
-void UiRuntime::tick()
+bool UiRuntime::tick()
 {
-    tick(1.0f / 60.0f);
+    return tick(1.0f / 60.0f);
 }
 
-void UiRuntime::tick(float dt)
+bool UiRuntime::tick(float dt)
 {
-    uisys_.tick(dt);
+    return uisys_.tick(dt);
 }
 
 void UiRuntime::tick_at_size(glm::vec2 logical_size, float dt)

@@ -21,10 +21,10 @@ public:
 
     UIRoot* root() const { return root_.get(); }
     UIContext* context() const { return root_ ? root_->context() : nullptr; }
-    void set_theme(const Theme& theme) { if (root_) root_->set_theme(theme); }
-    void tick();
-    // dt 单位为秒；UI 状态过渡用它推进 无参重载按 1/60s 处理 保持旧调用点不变
-    void tick(float dt);
+    void set_theme(const Theme& theme) { redraw_requested_ = true; if (root_) root_->set_theme(theme); }
+    bool tick();
+    // dt 单位为秒；返回 true 表示本帧需要重绘（有布局变化 / 输入 / 过渡动画）
+    bool tick(float dt);
     // 显式导出视口尺寸：不扣窗口 viewport 状态 直接布局并推进过渡
     void tick_at_size(glm::vec2 logical_size, float dt);
 
@@ -39,6 +39,7 @@ public:
     // 视图尺寸（framebuffer 物理像素）：由宿主在初始化与 resize 时推入
     // 不在 dispatch 回调里立即改 root：置脏 下一 tick 统一应用（与布局时机一致）
     void set_viewport(glm::vec2 framebuffer_size);
+    void request_redraw() { redraw_requested_ = true; }
 
     // DPI：root 以逻辑像素为尺寸 物理 extent 除以该比例 默认 1.0 行为不变
     void set_ui_scale(float scale)
@@ -47,6 +48,7 @@ public:
         if (value != ui_scale_) {
             ui_scale_ = value;
             scale_dirty_ = true;
+            redraw_requested_ = true;
         }
     }
     float ui_scale() const { return ui_scale_; }
@@ -88,7 +90,7 @@ public:
     float double_click_slop() const { return router_.thresholds().double_click_slop; }
 
 private:
-    void update_tree(Node* widget, float dt);
+    bool update_tree(Node* widget, float dt);
 
     // 移除 overlay / 子项后清理已失效的 hover、press、focus 目标
     void prune_stale_targets();
@@ -108,6 +110,7 @@ private:
     bool viewport_dirty_ = false;
     float ui_scale_ = 1.0f;
     bool scale_dirty_ = false;
+    bool redraw_requested_ = true;
     UiHost host_;
 };
 } // namespace xel::ui

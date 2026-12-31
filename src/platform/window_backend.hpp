@@ -53,6 +53,8 @@ public:
     virtual void set_ime_active(bool active) = 0;
     virtual void set_ime_cursor_area(glm::vec2 pos, glm::vec2 size) = 0;
     virtual const char* name() const = 0;
+    // 主显示器刷新率（Hz）：主循环帧率上限同步显示器用；无法查询时回退 60
+    virtual int refresh_rate_hz() const = 0;
 };
 
 std::unique_ptr<WindowBackend> create_glfw_window_backend(const WindowConfig& config,

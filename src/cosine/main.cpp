@@ -27,6 +27,8 @@ int main(int argc, char** argv)
         // 析构顺序相反 Editor 先销毁
         xel::editor::Editor editor{app.ui().root(), app.ui().uisys(), app.gfx()};
         editor.set_quit_callback([&app] { app.request_quit(); });
+        app.set_auto_redraw(false);
+        editor.set_redraw_callback([&app] { app.request_redraw(); });
         // 关窗拦截：未保存时先弹确认（返回 false 则取消关闭）
         app.set_close_handler([&editor] { return editor.request_close(); });
 

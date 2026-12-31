@@ -84,14 +84,15 @@ public:
     bool hit_testable() const override { return false; }
 
 protected:
-    void on_update(float dt) override
+    bool on_update(float dt) override
     {
-        if (!indeterminate_) return;
+        if (!indeterminate_) return false;
         constexpr float kPeriod = 1.2f;
         phase_ = std::fmod(phase_ + dt / kPeriod, 1.0f);
         if (phase_ < 0.0f) phase_ += 1.0f;
         // 浮点累积可能得到 0.9999999 归零避免相位卡在末尾
         if (phase_ >= 1.0f - 1e-4f) phase_ = 0.0f;
+        return true;
     }
 
 public:

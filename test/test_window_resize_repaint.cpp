@@ -58,6 +58,8 @@ int main()
 #endif
     try {
         Application app{{400, 300, "resize contract"}};
+        check(app.swap_chain().present_mode() == vk::PresentModeKHR::eFifo,
+              "swapchain defaults to FIFO / VSync");
         const auto mesh = app.renderer().create_mesh(graphics::make_box(glm::vec3(1.0f)));
         Overlay overlay;
 
@@ -103,6 +105,24 @@ int main()
         check(app.ui().root().bounds().size.x != root_width_before,
               "UI viewport was synced to the new window size before repainting");
         check(app.gfx().stats().draw.draw_calls > 0, "repainted frame still draws the content");
+
+        // 脏帧渲染：关闭自动重绘后 空闲 update 不提交新帧；显式 request_redraw 才画
+        app.set_auto_redraw(false);
+        app.window().cancel_quit();
+#ifdef _WIN32
+        _putenv_s("COSINE_EXIT_AFTER", "0.1");
+#else
+        setenv("COSINE_EXIT_AFTER", "0.1", 1);
+#endif
+        const std::uint64_t idle_before = app.gfx().stats().frame_count;
+        app.run([](float) {});
+        check(app.gfx().stats().frame_count == idle_before,
+              "idle frame with auto redraw off skips swapchain present");
+        app.window().cancel_quit();
+        const std::uint64_t redraw_before = app.gfx().stats().frame_count;
+        app.run([&app](float) { app.request_redraw(); });
+        check(app.gfx().stats().frame_count > redraw_before,
+              "explicit request_redraw resumes frame submission");
     } catch (const std::exception& error) {
         std::printf("skip (no window/vulkan?): %s\n", error.what());
         return 0;

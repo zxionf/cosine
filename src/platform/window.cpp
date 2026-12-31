@@ -160,6 +160,11 @@ void Window::set_ime_cursor_area(glm::vec2 logical_pos, glm::vec2 logical_size)
     backend_->set_ime_cursor_area(logical_pos * factor, logical_size * factor);
 }
 
+int Window::refresh_rate_hz() const
+{
+    return backend_->refresh_rate_hz();
+}
+
 void Window::set_cursor(Cursor cursor)
 {
     platform::Cursor platform_cursor = platform::Cursor::Arrow;

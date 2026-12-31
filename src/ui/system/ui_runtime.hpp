@@ -68,13 +68,14 @@ public:
     glm::vec2 pointer_pos() const { return uisys_.pointer_pos(); }
 
     // ── 每帧 ──────────────────────────────────────────────────────
-    void tick();
-    void tick(float dt);
+    bool tick();
+    bool tick(float dt);
     // 导出/离屏用：按显式逻辑尺寸布局并推进 UI 过渡 不消费窗口 viewport 状态
     void tick_at_size(glm::vec2 logical_size, float dt);
 
     // ── 树与调度（转发 不新增状态）─────────────────────────────────
     void dispatch(const event::InputEvent& event) { uisys_.dispatch(event); }
+    void request_redraw() { uisys_.request_redraw(); }
     UIRoot& root() { return *uisys_.root(); }
     const UIRoot& root() const { return *uisys_.root(); }
     UIContext* context() { return uisys_.context(); }

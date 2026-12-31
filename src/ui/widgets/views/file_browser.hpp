@@ -374,9 +374,9 @@ public:
     }
 
     // 平滑推进也交给 Table：否则 FileBrowser 里的滚动永运停在初始剑
-    void on_update(float dt) override
+    bool on_update(float dt) override
     {
-        if (table_ != nullptr) table_->update(dt);
+        return table_ != nullptr && table_->update(dt);
     }
 
     void paint(PaintContext& ctx) const override

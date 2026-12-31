@@ -436,10 +436,12 @@ public:
     virtual void layout() {}
 
     // 每帧钩子：推进过渡 再交给控件自己的动画钩子（NVI）
-    void update(float dt)
+    // 返回 true 表示这一帧仍有活动动画 需要继续重绘
+    bool update(float dt)
     {
         style_state_.advance(dt, transition_duration());
-        on_update(dt);
+        const bool transition_active = style_state_.transition_active();
+        return on_update(dt) || transition_active;
     }
 
     // 状态样式：按角色解析 + 过渡 替代直接 ui_theme().style(...)
@@ -469,7 +471,7 @@ public:
     void debug_rect(graphics::DrawList& list) const;
 
 protected:
-    virtual void on_update(float /*dt*/) {}
+    virtual bool on_update(float /*dt*/) { return false; }
     // 构造期的结构性默认内边距（Vbox/Hbox 的 4px）：不锁定 主题仍可接管
     void set_default_padding(float all) { layout_box_.set_default_padding(all); }
     // 容器 arrange 时记录内容实际占用尺寸

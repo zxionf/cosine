@@ -114,7 +114,7 @@ public:
         return scroll_.wheel(-delta.y);
     }
 
-    void on_update(float dt) override { scroll_.update(dt); }
+    bool on_update(float dt) override { return scroll_.update(dt); }
 
     bool on_key_down(event::KeyCode key, event::Modifier) override
     {

@@ -167,7 +167,6 @@ public:
         if (g_sessions_++ == 0) glfwInit();
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
-        glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
         glfwWindowHint(GLFW_VISIBLE, config.visible ? GLFW_TRUE : GLFW_FALSE);
         window_ = glfwCreateWindow(config.width, config.height, config.title.c_str(), nullptr,
                                    nullptr);
@@ -324,6 +323,13 @@ public:
     }
 
     const char* name() const override { return "glfw"; }
+
+    int refresh_rate_hz() const override
+    {
+        GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+        const GLFWvidmode* mode = monitor != nullptr ? glfwGetVideoMode(monitor) : nullptr;
+        return mode != nullptr && mode->refreshRate > 0 ? mode->refreshRate : 60;
+    }
 
 private:
     static GlfwWindowBackend* from_glfw(GLFWwindow* window)

@@ -1,7 +1,25 @@
 #include "swap_chain.hpp"
 
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
 #include <stdexcept>
+#include <string_view>
 #include <tuple>
+
+namespace
+{
+bool vsync_disabled_from_env()
+{
+    const char* raw = std::getenv("COSINE_VSYNC");
+    if (raw == nullptr || raw[0] == '\0') return false;
+    std::string value(raw);
+    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return value == "0" || value == "false" || value == "off";
+}
+} // namespace
 
 namespace xel::backend::vulkan
 {
@@ -53,6 +71,7 @@ void SwapChain::create_swap_chain()
 
     std::vector<vk::PresentModeKHR> available_present_modes = context_.physical_device().getSurfacePresentModesKHR(surface_.handle());
     vk::PresentModeKHR present_mode = choose_swap_chain_present_mode(available_present_modes);
+    present_mode_ = present_mode;
 
     vk::ImageUsageFlags image_usage = vk::ImageUsageFlagBits::eColorAttachment;
     if ((surface_capabilities.supportedUsageFlags & vk::ImageUsageFlagBits::eTransferSrc) !=
@@ -156,19 +175,23 @@ vk::CompositeAlphaFlagBitsKHR SwapChain::choose_composite_alpha(const vk::Surfac
 }
 
 vk::PresentModeKHR SwapChain::choose_swap_chain_present_mode(const std::vector<vk::PresentModeKHR>& available_present_modes) {
-    // assert(std::ranges::any_of(available_present_modes, [](auto presentMode) { return presentMode == vk::PresentModeKHR::eFifo; }));
-    // return std::ranges::any_of(available_present_modes, [](const vk::PresentModeKHR value) { return vk::PresentModeKHR::eMailbox == value; }) ?
-    //         vk::PresentModeKHR::eMailbox :
-    //         vk::PresentModeKHR::eFifo;
     if (available_present_modes.empty()) {
         throw std::runtime_error("[Swapchain] surface exposes no present modes");
     }
-    auto result = std::ranges::any_of(available_present_modes, [](const vk::PresentModeKHR value) { return vk::PresentModeKHR::eMailbox == value; }) ?
-            vk::PresentModeKHR::eMailbox :
-            vk::PresentModeKHR::eFifo;
-    // if (result == vk::PresentModeKHR::eMailbox) std::cout << "present mode: Mailbox" << std::endl;
-    // if (result == vk::PresentModeKHR::eFifo) std::cout << "present mode: FIFO" << std::endl;
-    return result;
+    // 默认 FIFO / VSync：帧率与显示器刷新同步 不空转占用 DWM/GPU。
+    // 诊断时可设 COSINE_VSYNC=0 切换到 mailbox/immediate。
+    if (!vsync_disabled_from_env()) return vk::PresentModeKHR::eFifo;
+    if (std::ranges::any_of(available_present_modes, [](vk::PresentModeKHR value) {
+            return value == vk::PresentModeKHR::eMailbox;
+        })) {
+        return vk::PresentModeKHR::eMailbox;
+    }
+    if (std::ranges::any_of(available_present_modes, [](vk::PresentModeKHR value) {
+            return value == vk::PresentModeKHR::eImmediate;
+        })) {
+        return vk::PresentModeKHR::eImmediate;
+    }
+    return vk::PresentModeKHR::eFifo;
 }
 
 vk::Extent2D SwapChain::choose_swap_chain_extent(const vk::SurfaceCapabilitiesKHR& capabilities)

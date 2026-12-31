@@ -79,6 +79,8 @@ public:
     bool request_close();
     // 确认丢弃后如何真正退出（由 main 注入 Application::request_quit）
     void set_quit_callback(std::function<void()> callback) { quit_ = std::move(callback); }
+    // 主动请求重绘（播放等持续动画由宿主 Application::request_redraw 驱动）
+    void set_redraw_callback(std::function<void()> callback) { request_redraw_ = std::move(callback); }
 
     // 导出 UI 与编辑器内视频导出
     void open_export_dialog();
@@ -154,6 +156,7 @@ private:
     std::unique_ptr<ui::DebugWindow> debug_window_;
 
     std::function<void()> quit_;
+    std::function<void()> request_redraw_;
     ui::DialogHost* close_dialog_ = nullptr;
     ui::DialogHost* rename_dialog_ = nullptr;
     ui::DialogHost* recovery_dialog_ = nullptr;

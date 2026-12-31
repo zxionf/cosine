@@ -20,6 +20,7 @@ public:
 
     // 深度附件与交换链图像一一对应：图像数（≥3）与 frames-in-flight（2）不等 共用会竞争
     vk::Format depth_format() const { return depth_format_; }
+    vk::PresentModeKHR present_mode() const { return present_mode_; }
     vk::Image depth_image(uint32_t index) const { return *depth_[index].image; }
     vk::ImageView depth_view(uint32_t index) const { return *depth_[index].view; }
 
@@ -50,6 +51,7 @@ private:
     std::vector<vk::Image> swap_chain_images_;
     vk::SurfaceFormatKHR   swap_chain_surface_format_;
     vk::Extent2D           swap_chain_extent_;
+    vk::PresentModeKHR     present_mode_ = vk::PresentModeKHR::eFifo;
 
     std::vector<vk::raii::ImageView> swap_chain_image_views_;
 

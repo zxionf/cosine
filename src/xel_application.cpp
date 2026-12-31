@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <thread>
 #include <string_view>
 #include <system_error>
 
@@ -282,6 +283,7 @@ void Application::sync_viewport(WindowInstance& inst)
 void Application::poll_events(WindowInstance& inst)
 {
     inst.window->poll();
+    if (!inst.window->events().empty()) inst.redraw_requested = true;
     if (inst.inspector) {
         const auto extent = inst.window->get_extent();
         inst.inspector->update_surface({static_cast<float>(extent.width),
@@ -322,29 +324,31 @@ void Application::set_scene3d(const graphics::Scene3D& scene, WindowHandle handl
 {
     if (!valid(handle)) return;
     instance(handle).content_scene = scene;
+    instance(handle).redraw_requested = true;
 }
 
 void Application::clear_scene3d(WindowHandle handle)
 {
     if (!valid(handle)) return;
     instance(handle).content_scene.reset();
+    instance(handle).redraw_requested = true;
 }
 
 void Application::set_overlay(const graphics::Drawable* overlay, WindowHandle handle)
 {
     if (!valid(handle)) return;
     instance(handle).content_overlay = overlay;
+    instance(handle).redraw_requested = true;
 }
 
-float Application::frame_dt(const WindowInstance& inst) const
+void Application::request_redraw()
 {
-    const float seconds = static_cast<float>(inst.renderer->frame_stats().frame_time_ms) / 1000.0f;
-    return std::clamp(seconds, 0.0f, 0.1f);
+    for (auto& w : windows_) w->redraw_requested = true;
 }
 
-void Application::render_window(WindowInstance& inst, float dt)
+bool Application::render_window(WindowInstance& inst, float dt, bool allow_skip)
 {
-    if (inst.closed || inst.rendering) return;
+    if (inst.closed || inst.rendering) return false;
     inst.rendering = true;
     struct Guard
     {
@@ -355,11 +359,22 @@ void Application::render_window(WindowInstance& inst, float dt)
     // 窗口尺寸可能在两次 poll 之间变了（拖动缩放期间只会走 refresh 路径）
     sync_viewport(inst);
 
+    // UI tick 只推进布局/过渡/动画 不提交 GPU；无变化时直接跳过本帧交换链
+    const bool ui_activity = inst.ui->tick(dt);
+    if (allow_skip && !inst.redraw_requested && !ui_activity) return false;
+    inst.redraw_requested = false;
+
     // 尺寸变了先跟上 否则 acquire 会直接 out-of-date 白丢一帧
-    if (!inst.frame_loop->ensure_current()) return;
+    if (!inst.frame_loop->ensure_current()) {
+        inst.redraw_requested = true;
+        return false;
+    }
 
     backend::vulkan::FrameContext frame_ctx;
-    if (!inst.frame_loop->acquire(frame_ctx)) return;
+    if (!inst.frame_loop->acquire(frame_ctx)) {
+        inst.redraw_requested = true;
+        return false;
+    }
 
     if (inst.inspector) {
         const auto extent = inst.window->get_extent();
@@ -393,17 +408,19 @@ void Application::render_window(WindowInstance& inst, float dt)
     // 绘制顺序：3D → 应用层 2D → UI（调用顺序 = 画的顺序）
     if (inst.content_scene.has_value()) inst.renderer->draw_scene3d(*inst.content_scene);
     if (inst.content_overlay != nullptr) inst.renderer->draw(*inst.content_overlay);
-    inst.ui->tick(dt);
     inst.renderer->draw(inst.ui->root());
     inst.renderer->end_frame(frame_ctx);
     inst.frame_loop->present(frame_ctx);
+    return true;
 }
 
 void Application::refresh_window(WindowInstance& inst)
 {
-    // 从 modal 循环里被调（WM_PAINT）：只重画 不跑 update 也不消费输入
-    if (inst.closed || inst.rendering) return;
-    render_window(inst, 0.0f);
+    // 从 modal 循环里被调（WM_PAINT）：只置重绘标记 不在消息泵内嵌套 present
+    if (inst.closed) return;
+    inst.redraw_requested = true;
+    if (in_run_loop_ || inst.rendering) return;
+    render_window(inst, 0.0f, false);
 }
 
 int Application::run(const FrameFn& update)
@@ -434,13 +451,34 @@ int Application::run_frames(const FrameTimeFn& update)
     const float exit_after = exit_after_from_env();
     float total_time = 0.0f;
     std::uint32_t frame_number = 0;
+    int refresh_hz = 60;
+    for (const auto& w : windows_) {
+        if (!w->closed) {
+            refresh_hz = w->window->refresh_rate_hz();
+            break;
+        }
+    }
+    frame_period_seconds_ = 1.0 / std::clamp(refresh_hz, 30, 360);
+    auto last_wall = std::chrono::steady_clock::now();
+
+    struct RunLoopGuard
+    {
+        bool& flag;
+        ~RunLoopGuard() { flag = false; }
+    } run_guard{in_run_loop_};
+    in_run_loop_ = true;
 
     while (!quit_requested()) {
+        const auto loop_start = std::chrono::steady_clock::now();
+        const float dt = std::clamp(
+            static_cast<float>(std::chrono::duration<double>(loop_start - last_wall).count()),
+            0.0f, 0.1f);
+        last_wall = loop_start;
         frame_index_ = frame_number;
         poll_events();
 
         bool updated = false;
-        float frame_dt_seconds = 0.0f;
+        bool rendered_any = false;
 
         for (auto& w : windows_) {
             if (w->closed) continue;
@@ -456,20 +494,26 @@ int Application::run_frames(const FrameTimeFn& update)
                 continue;
             }
 
-            const float dt = frame_dt(*w);
             // update 每轮只调一次（主窗口 dt）；它只改状态 不负责画
             if (!updated) {
-                frame_dt_seconds = dt;
                 const exporting::FrameTime time{frame_number, total_time, dt};
                 if (update) update(time);
                 updated = true;
             }
-            render_window(*w, dt);
+            if (render_window(*w, dt, !auto_redraw_)) rendered_any = true;
         }
 
-        total_time += frame_dt_seconds;
+        total_time += dt;
         ++frame_number;
         if (exit_after > 0.0f && total_time >= exit_after) request_quit();
+
+        // 帧率上限与显示器刷新同步：即使 FIFO 被桌面合成器跳过/关闭 VSync 也不空转
+        (void)rendered_any;
+        if (!quit_requested()) {
+            const auto period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                std::chrono::duration<double>(frame_period_seconds_));
+            std::this_thread::sleep_until(loop_start + period);
+        }
     }
 
     if (vulkan_context_ && vulkan_context_->device_ready()) {

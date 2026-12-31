@@ -373,6 +373,17 @@ public:
 
     const char* name() const override { return "win32"; }
 
+    int refresh_rate_hz() const override
+    {
+        DEVMODEW mode{};
+        mode.dmSize = sizeof(mode);
+        if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode) != 0 &&
+            mode.dmDisplayFrequency > 1) {
+            return static_cast<int>(mode.dmDisplayFrequency);
+        }
+        return 60;
+    }
+
 private:
     static void ensure_class()
     {

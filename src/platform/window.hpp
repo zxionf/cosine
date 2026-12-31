@@ -75,6 +75,7 @@ public:
     // IME 接口：逻辑 UI 坐标 -> 窗口坐标后交给平台后端
     void set_ime_active(bool active);
     void set_ime_cursor_area(glm::vec2 logical_pos, glm::vec2 logical_size);
+    int refresh_rate_hz() const;
 
     // 窗口内容需要重画（WM_PAINT）时触发
     using RefreshHandler = std::function<void()>;

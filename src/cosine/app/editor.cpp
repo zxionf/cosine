@@ -271,6 +271,7 @@ void Editor::tick(float dt)
     if (autosave_) autosave_->tick(dt, document_);
     document_.tick(dt);
     tick_video_export();
+    if (document_.player().playing() && request_redraw_) request_redraw_();
     shell_->sync_time(document_.player().time());
     if (gfx_ != nullptr) {
         const double ms = gfx_->stats().frame_time_ms;
