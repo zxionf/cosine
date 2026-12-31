@@ -3,6 +3,7 @@
 #include "graphics/drawable.hpp"
 #include "graphics/shapes.hpp"
 #include "graphics/text/font_atlas.hpp"
+#include "ui/paint/glyphs.hpp"
 #include "ui/paint/paint_context.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/uicontext.hpp"
@@ -25,12 +26,18 @@ model::Easing next_easing(model::Easing easing)
 
 glm::vec4 easing_color(model::Easing easing, const Theme& theme)
 {
+    // 浅色底上同一组色需要压暗一档 保证关键帧与轨道底可辨
+    const bool light_bg = theme.panel_bg.r + theme.panel_bg.g + theme.panel_bg.b > 1.0f;
     switch (easing) {
-        case model::Easing::EaseIn: return srgb_hex(0x69A7FF);
-        case model::Easing::EaseOut: return srgb_hex(0x7BD88F);
-        case model::Easing::EaseInOut: return srgb_hex(0xFFD166);
-        case model::Easing::CubicBezier: return srgb_hex(0xD08CFF);
-        case model::Easing::Linear: default: return theme.text;
+        case model::Easing::EaseIn:
+            return srgb_hex(light_bg ? 0x2F5FA8 : 0x7BA4E0);
+        case model::Easing::EaseOut:
+            return srgb_hex(light_bg ? 0x2E6B43 : 0x8FBF9D);
+        case model::Easing::EaseInOut:
+            return srgb_hex(light_bg ? 0x8A6526 : 0xD6B77E);
+        case model::Easing::CubicBezier:
+            return srgb_hex(light_bg ? 0x6B4FA0 : 0xB496D9);
+        case model::Easing::Linear: default: return theme.text_muted;
     }
 }
 
@@ -240,11 +247,7 @@ void TimelineView::paint(PaintContext& ctx) const
 
     const BoxStyle surface = t.style(StyleRole::Surface, ControlState::Normal);
     const float small_size = t.style(StyleRole::Tooltip, ControlState::Normal).text_size;
-    graphics::draw_rounded_rect(list, bounds, corner_radius(surface.radius), surface.fill);
-    if (surface.border_width > 0.0f) {
-        graphics::draw_frame(list, bounds, corner_radius(surface.radius),
-                                      surface.border_width, surface.border);
-    }
+    graphics::draw_rect(list, bounds, surface.fill);
 
     list.push_clip(bounds);
 
@@ -253,10 +256,10 @@ void TimelineView::paint(PaintContext& ctx) const
     const float left = track_left();
     const float area = track_area_width();
     const float duration = timeline_ != nullptr ? timeline_->duration() : 5.0f;
-    const BoxStyle track_style = t.style(StyleRole::Track, ControlState::Normal);
-
-    graphics::draw_rounded_rect(list, {left, bounds_.pos.y, area, ruler}, 3.0f,
-                                  track_style.fill);
+    // 标尺底比面板暗一档 让时间轴栏与轨道内容分出层级
+    graphics::draw_rect(list, {bounds_.pos.x, bounds_.pos.y, bounds_.size.x, ruler}, t.window_bg);
+    graphics::draw_rect(list, {bounds_.pos.x, bounds_.pos.y + ruler - 1.0f,
+                               bounds_.size.x, 1.0f}, t.panel_border);
 
     // 刻度：只画可见时间窗 且不超出时长
     const float t0 = std::max(0.0f, time_at_x(left));
@@ -266,12 +269,14 @@ void TimelineView::paint(PaintContext& ctx) const
         const float x = x_at_time(time);
         if (x < left - 0.5f || x > left + area + 0.5f) continue;
 
-        graphics::draw_rect(list, {x, bounds_.pos.y + ruler, 1.0f, bounds_.size.y - ruler}, track_style.border);
+        graphics::draw_rect(list, {x, bounds_.pos.y + ruler, 1.0f, bounds_.size.y - ruler},
+                            glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.35f});
 
         if (atlas != nullptr) {
             const std::string text =
                 step < 1.0f ? std::format("{:.2f}s", time) : std::format("{:.1f}s", time);
-            atlas->append_text(list, x + 4.0f, bounds_.pos.y + 6.0f, small_size, text, t.text);
+            atlas->append_text(list, x + 4.0f, bounds_.pos.y + 6.0f, small_size, text,
+                               t.text_muted);
         }
     }
 
@@ -285,8 +290,8 @@ void TimelineView::paint(PaintContext& ctx) const
         if (row.header) {
             const bool active = row.node == selected_node_;
             const glm::vec4 bg = active
-                ? glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.12f}
-                : t.button_disabled;
+                ? glm::vec4{t.selection_bg.r, t.selection_bg.g, t.selection_bg.b, 0.75f}
+                : glm::vec4{t.chrome_bg.r, t.chrome_bg.g, t.chrome_bg.b, 0.9f};
             graphics::draw_rect(list, {bounds_.pos.x, row.y, bounds_.size.x, row.height}, bg);
 
             // 折叠三角：展开朝下 收起朝右
@@ -308,14 +313,21 @@ void TimelineView::paint(PaintContext& ctx) const
 
             if (atlas != nullptr) {
                 atlas->append_text(list, bounds_.pos.x + 26.0f, row.y + 3.0f, small_size,
-                                   node_label(row.node), t.text);
+                                   node_label(row.node), active ? t.text : t.text_muted);
             }
         } else {
+            // 轨道行轻微交替底色 选中行用 soft accent 整行提示
+            if ((row.track & 1) == 1) {
+                graphics::draw_rect(list, {bounds_.pos.x, row.y, bounds_.size.x, row.height},
+                                    glm::vec4{t.row_stripe.r, t.row_stripe.g,
+                                              t.row_stripe.b, 0.45f});
+            }
             const bool row_active =
                 row.track == selected_track_ || row.node == selected_node_;
             if (row_active) {
                 graphics::draw_rect(list, {bounds_.pos.x, row.y, bounds_.size.x, row.height},
-                                    glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.08f});
+                                    glm::vec4{t.selection_bg.r, t.selection_bg.g,
+                                              t.selection_bg.b, 0.55f});
             }
 
             if (atlas != nullptr && timeline_ != nullptr) {
@@ -335,31 +347,49 @@ void TimelineView::paint(PaintContext& ctx) const
                         const float x = x_at_time(key.time);
                         if (x < left - 8.0f || x > left + area + 8.0f) continue;
                         const bool selected = is_selected(row.track, key.time);
-                        append_diamond(list, {x, row.y + row.height * 0.5f}, 6.0f,
-                                       selected ? t.accent_text
-                                                : easing_color(key.easing, t));
+                        const glm::vec2 key_center{x, row.y + row.height * 0.5f};
+                        if (selected) {
+                            append_diamond(list, key_center, 7.5f,
+                                           glm::vec4{t.accent.r, t.accent.g, t.accent.b, 0.30f});
+                            append_diamond(list, key_center, 5.5f, t.accent_text);
+                        } else {
+                            append_diamond(list, key_center, 5.0f, easing_color(key.easing, t));
+                        }
                     }
                 }
             }
         }
 
         // 行分隔线与标签列分隔线
-        graphics::draw_rect(list, {left, row.y + row.height - 1.0f, area, 1.0f},
-                            glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.4f});
+        graphics::draw_rect(list, {bounds_.pos.x, row.y + row.height - 1.0f,
+                                   bounds_.size.x, 1.0f},
+                            glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.40f});
     }
 
-    graphics::draw_rect(list, {left, bounds_.pos.y + ruler, 1.0f, bounds_.size.y - ruler}, t.panel_border);
+    graphics::draw_rect(list, {left - 1.0f, bounds_.pos.y, 1.0f, bounds_.size.y}, t.panel_border);
 
     if (!has_tracks && atlas != nullptr) {
         atlas->append_text(list, bounds_.pos.x + 12.0f, bounds_.pos.y + ruler + 8.0f, small_size,
                            "No tracks - select a node and add a key", t.text_muted);
     }
 
-    // 播放头
+    // 播放头：标尺区顶部 handle + 贯穿轨道区的 1px 线
     const float head = x_at_time(playhead_);
     if (head >= left - 1.0f && head <= left + area + 1.0f) {
-        graphics::draw_rect(list, {head - 1.0f, bounds_.pos.y + ruler * 0.5f, 2.0f,
-                            bounds_.size.y - ruler * 0.5f}, t.accent);
+        const float handle_top = bounds_.pos.y + 4.0f;
+        graphics::draw_rect(list, {head - 1.0f, handle_top + 8.0f, 2.0f,
+                                   std::max(0.0f, bounds_.size.y - handle_top - 8.0f)}, t.accent);
+        ::xel::ui::paint::triangle(list, {head - 5.0f, handle_top}, {head + 5.0f, handle_top},
+                            {head, handle_top + 9.0f}, t.accent);
+        if (scrubbing_ && atlas != nullptr) {
+            const std::string label = std::format("{:.2f}s", playhead_);
+            const float w = atlas->measure_width(label, small_size) + 10.0f;
+            const float x = std::clamp(head + 7.0f, left, std::max(left, left + area - w));
+            graphics::draw_rounded_rect(list, {x, bounds_.pos.y + 4.0f, w, 16.0f},
+                                        corner_radius(t.radius_small), t.accent);
+            atlas->append_text(list, x + 5.0f, bounds_.pos.y + 5.0f, small_size, label,
+                               t.accent_on);
+        }
     }
 
     if (box_selecting_) {

@@ -24,6 +24,7 @@ public:
     // Elevated / Window：浮起层 6px 圆角 + 细边框
     enum class SurfaceStyle
     {
+        None,
         Flush,
         Chrome,
         Card,
@@ -68,6 +69,11 @@ public:
         glm::vec4 border = style.border;
         float border_width = style.border_width;
         switch (surface_style_) {
+            case SurfaceStyle::None:
+                radius = 0.0f;
+                fill = glm::vec4{0.0f};
+                border_width = 0.0f;
+                break;
             case SurfaceStyle::Flush:
                 radius = 0.0f;
                 fill = t.panel_bg;
@@ -75,7 +81,7 @@ public:
                 break;
             case SurfaceStyle::Chrome:
                 radius = 0.0f;
-                fill = t.window_bg;
+                fill = t.chrome_bg;
                 border_width = 0.0f;
                 break;
             case SurfaceStyle::Window:
@@ -98,7 +104,7 @@ public:
                 break;
         }
 
-        graphics::draw_rounded_rect(list, bounds, radius, fill);
+        if (fill.a > 0.0f) graphics::draw_rounded_rect(list, bounds, radius, fill);
         if (border_width > 0.0f) {
             graphics::draw_frame(list, bounds, radius, border_width, border);
         }

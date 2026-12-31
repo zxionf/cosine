@@ -117,7 +117,10 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
             break;
 
         case StyleRole::Accent:
-            s.fill = state == ControlState::Disabled ? text_disabled : accent;
+            if (state == ControlState::Disabled) s.fill = text_disabled;
+            else if (state == ControlState::Hovered) s.fill = mix_color(accent, glm::vec4{0.0f, 0.0f, 0.0f, 1.0f}, 0.10f);
+            else if (state == ControlState::Pressed) s.fill = mix_color(accent, glm::vec4{0.0f, 0.0f, 0.0f, 1.0f}, 0.18f);
+            else s.fill = accent;
             // accent 上的文字色
             s.text = accent_on;
             s.radius = radius_small;

@@ -16,7 +16,7 @@ namespace
 {
 // 基线（NVIDIA RTX 4060 480×320） 环境敏感：换 GPU / lavapipe / 字体需重新记录
 // 重录：删掉下面的值（置 0）跑一次 把打印出的哈希填回来
-constexpr uint32_t kBaselineHash = 0xc9b6150f;
+constexpr uint32_t kBaselineHash = 0xb9ce675b;
 
 uint32_t fnv1a(const unsigned char* data, std::size_t n)
 {

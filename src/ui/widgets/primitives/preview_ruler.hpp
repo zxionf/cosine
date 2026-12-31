@@ -2,7 +2,6 @@
 
 #include "graphics/shapes.hpp"
 
-#include "ui/style/style.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
@@ -86,11 +85,9 @@ public:
         const auto& t = ui_theme();
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
         const BoxStyle track = t.style(StyleRole::Track, ControlState::Normal);
-        graphics::draw_rounded_rect(list, bounds, corner_radius(track.radius), track.fill);
-        if (track.border_width > 0.0f) {
-            graphics::draw_frame(list, bounds, corner_radius(track.radius),
-                                          track.border_width, track.border);
-        }
+        graphics::draw_rect(list, bounds, track.fill);
+        graphics::draw_rect(list, {bounds.x, bounds.y, bounds.z, 1.0f},
+                            t.panel_border);
 
         list.push_clip(bounds);
 
@@ -105,7 +102,7 @@ public:
         for (float seconds = 0.0f; seconds <= duration_ + 1.0e-4f; seconds += step) {
             const float x = x_at_time(seconds);
             graphics::draw_rect(list, {x, bounds_.pos.y + bounds_.size.y - kTickHeight, 1.0f, kTickHeight},
-                            track.border);
+                            glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.55f});
 
             // 与右侧时间文本重叠的刻度文字不画（刻度线照旧） 否则叠成一团
             if (atlas == nullptr || x + 4.0f + label_w > label_left - 8.0f) continue;
@@ -120,8 +117,7 @@ public:
         if (atlas != nullptr) {
             const glm::vec4 pill{label_left - 8.0f, bounds_.pos.y + 1.0f, label_w + 14.0f,
                                  bounds_.size.y - 2.0f};
-            const BoxStyle surface = t.style(StyleRole::Surface, ControlState::Normal);
-            graphics::draw_rounded_rect(list, pill, corner_radius(surface.radius), surface.fill);
+            graphics::draw_rounded_rect(list, pill, corner_radius(t.radius_small), t.chrome_bg);
             atlas->append_text(list, label_left, bounds_.pos.y + 3.0f, small, label, t.text);
         }
 

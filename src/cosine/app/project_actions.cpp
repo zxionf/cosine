@@ -42,7 +42,7 @@ void ProjectActions::new_project_dialog()
     }
     auto dialog = std::make_unique<ui::Dialog>("New Project", 360.0f);
     ui::Dialog* dialog_ptr = dialog.get();
-    dialog->add(std::make_unique<ui::Label>("Choose a project template", 16.0f));
+    dialog->add(std::make_unique<ui::Label>("Choose a project template"));
     dialog->add_action("Empty Project", [this, dialog_ptr] {
         dialog_ptr->dismiss();
         new_project();
@@ -105,10 +105,12 @@ void ProjectActions::open_dialog()
     });
     dialog->add(std::move(browser));
 
-    auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 600.0f, 40.0f);
+    auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 600.0f, ui::theme().property_row_height);
     row->set_spacing(8.0f);
     row->set_cross_align(ui::Align::center_left());
-    row->add(std::make_unique<ui::Label>("File", 18.0f));
+    auto file_label = std::make_unique<ui::Label>("File");
+    file_label->set_text_color(ui::theme().text_muted);
+    row->add(std::move(file_label));
     row->add(std::move(name));
     dialog->add(std::move(row));
 
@@ -217,10 +219,12 @@ void ProjectActions::save_as_dialog()
     });
     dialog->add(std::move(browser));
 
-    auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 600.0f, 40.0f);
+    auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 600.0f, ui::theme().property_row_height);
     row->set_spacing(8.0f);
     row->set_cross_align(ui::Align::center_left());
-    row->add(std::make_unique<ui::Label>("Name", 18.0f));
+    auto name_label = std::make_unique<ui::Label>("Name");
+    name_label->set_text_color(ui::theme().text_muted);
+    row->add(std::move(name_label));
     row->add(std::move(name));
     dialog->add(std::move(row));
 

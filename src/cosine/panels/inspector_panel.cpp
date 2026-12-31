@@ -2,7 +2,9 @@
 
 #include "model/command.hpp"
 #include "shell/metrics.hpp"
+#include "views/panel_header.hpp"
 #include "views/preview_pane.hpp"
+#include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/composites/scroll_panel.hpp"
 #include "ui/widgets/composites/section.hpp"
 #include "ui/widgets/containers/hbox.hpp"
@@ -258,7 +260,20 @@ void InspectorPanel::add_float(
     rows_.push_back(std::move(row));
     FloatRow* stored = &rows_.back();
 
-    auto drag = std::make_unique<ui::DragFloat>(stored->label, metrics::kPropertyRowWidth);
+    auto row_box = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f,
+                                              ui::theme().property_row_height);
+    row_box->set_padding(0.0f);
+    row_box->set_spacing(8.0f);
+    row_box->set_cross_align(ui::Align::center_left());
+    row_box->set_fill(true, false);
+    auto field_label = std::make_unique<ui::Label>(stored->label);
+    field_label->set_text_color(ui::theme().text_muted);
+    field_label->set_min_size({104.0f, 0.0f});
+    row_box->add(std::move(field_label));
+
+    auto drag = std::make_unique<ui::DragFloat>(stored->label,
+                                                metrics::kPropertyRowWidth - 112.0f);
+    drag->set_show_label(false);
     drag->set_range(stored->lo, stored->hi);
     drag->set_precision(stored->precision);
     drag->set_suffix(stored->unit);
@@ -293,13 +308,15 @@ void InspectorPanel::add_float(
     });
 
     stored->widget = drag.get();
-    section.add(std::move(drag));
+    row_box->add(std::move(drag));
+    section.add(std::move(row_box));
 }
 
 void InspectorPanel::add_reset_button(ui::Section& section)
 {
-    auto reset = std::make_unique<ui::Button>("Reset Transform", [this] { reset_transform(); });
-    reset->set_fill(true, false);
+    auto reset = std::make_unique<ui::Button>("Reset Transform", [this] { reset_transform(); },
+                                              ui::ButtonVariant::Ghost);
+    reset->set_fill(false, false);
     section.add(std::move(reset));
 }
 
@@ -367,10 +384,10 @@ void InspectorPanel::build()
     auto panel = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, metrics::kPropertyWidth, 400.0f);
     panel_ = panel.get();
     // 属性面板贴边铺满 内部内容自己留 8px 呼吸空间
-    if (panel_->content() != nullptr) panel_->content()->set_padding(8.0f);
+    if (panel_->content() != nullptr) panel_->content()->set_padding(10.0f);
 
     auto hint = std::make_unique<ui::Label>(
-        "Select a node in the Scene tree to edit its properties.", 14.0f);
+        "Select a node in the Scene tree to edit its properties.");
     hint->set_wrap(true);
     hint_ = hint.get();
     panel_->add(std::move(hint));
@@ -546,7 +563,7 @@ void InspectorPanel::build()
         }
     };
     image_section_->add(std::move(texture));
-    auto info = std::make_unique<ui::Label>("(no texture)", 14.0f);
+    auto info = std::make_unique<ui::Label>("(no texture)");
     texture_info_ = info.get();
     image_section_->add(std::move(info));
 
@@ -560,17 +577,9 @@ void InspectorPanel::build()
     panel_->set_min_size({240.0f, 200.0f});
 
     auto pane = std::make_unique<PreviewPane>(std::move(panel), nullptr, 0.0f);
-    auto header = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 28.0f);
-    header->set_padding(8.0f);
-    header->set_spacing(6.0f);
-    header->set_cross_align(ui::Align::center_left());
-    auto title = std::make_unique<ui::Label>("Properties", 14.0f);
-    title_ = title.get();
-    header->add(std::move(title));
-    auto push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
-    push->set_flex_grow(1.0f);
-    header->add(std::move(push));
-    pane->set_header(std::move(header), 28.0f);
+    auto header = std::make_unique<PanelHeader>("Properties", metrics::kPanelHeaderHeight);
+    title_ = header->title_label();
+    pane->set_header(std::move(header), metrics::kPanelHeaderHeight);
     owned_ = std::move(pane);
 }
 

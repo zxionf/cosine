@@ -299,14 +299,15 @@ void test_esc_and_close_semantics()
     f.window->layout();
     assert(destroyed);
 }
-// 标题栏高度 = 字体 line box 高度（不额外加 padding）
+// 标题栏高度 = 固定产品高度下限（line + 12 与 window_title_height 取大）
 void test_title_follows_line_height()
 {
     Fixture f;
     const auto& t = f.window->ui_theme();
     auto* atlas = f.window->font_atlas();
     const float line = atlas != nullptr ? atlas->line_height(t.text_size) : t.text_size * 1.2f;
-    assert(std::fabs(f.window->title_height() - line) < kEps);
+    const float expected = std::max(t.window_title_height, std::round(line + 12.0f));
+    assert(std::fabs(f.window->title_height() - expected) < kEps);
 
     // chrome 的三个派生几何一致：glyph = icon + 2*inset 且图标不超出标题栏
     const auto c = f.window->chrome();

@@ -94,12 +94,13 @@ void SettingsWindow::build()
     for (int i = 0; i < kGroupCount; ++i) {
         auto page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
         page->set_padding(0.0f);
+        page->set_surface_style(ui::Panel::SurfaceStyle::None);
         page->set_min_size({0.0f, 0.0f});
         page->set_max_size({10000.0f, 10000.0f});
 
         auto group = std::make_unique<ui::Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
-        group->set_padding(12.0f);
-        group->set_spacing(10.0f);
+        group->set_padding(ui::theme().page_gutter);
+        group->set_spacing(ui::theme().section_gap);
         group->set_cross_align(ui::Align::top_left());
         group->set_fill(true, false);
         group->set_min_size({0.0f, 0.0f});
@@ -124,16 +125,17 @@ void SettingsWindow::build()
 void SettingsWindow::build_general(ui::Vbox& group)
 {
     auto& settings = editor_->settings();
-    group.add(std::make_unique<ui::Label>("Appearance", 16.0f));
+    group.add(std::make_unique<ui::Label>("Appearance", ui::theme().small_text_size,
+                                         ui::theme().text_muted));
 
     auto add_row = [&group](const std::string& text, std::unique_ptr<ui::Node> control) {
-        auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
+        auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, ui::theme().property_row_height);
         row->set_padding(0.0f);
         row->set_spacing(8.0f);
         // 标签与控件按文字基线对齐：混排字号/控件高度时不会上下错位
         row->set_cross_align(ui::Align::baseline_align());
         row->set_fill(true, false);
-        row->add(std::make_unique<ui::Label>(text, 16.0f));
+        row->add(std::make_unique<ui::Label>(text));
         // 标签靠左、控件靠右：中间用可伸缩 Spacer 吃掉剩余宽度
         auto push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
         push->set_flex_grow(1.0f);
@@ -160,12 +162,12 @@ void SettingsWindow::build_general(ui::Vbox& group)
         });
     add_row("Pixel snap", std::move(pixel_snap));
 
-    auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
+    auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, ui::theme().property_row_height);
     row->set_padding(0.0f);
     row->set_spacing(8.0f);
     row->set_cross_align(ui::Align::center_left());
     row->set_fill(true, false);
-    row->add(std::make_unique<ui::Label>("UI text size", 16.0f));
+    row->add(std::make_unique<ui::Label>("UI text size"));
     auto push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
     push->set_flex_grow(1.0f);
     row->add(std::move(push));
@@ -257,7 +259,8 @@ void SettingsWindow::commit_project_settings_edit()
 void SettingsWindow::build_preview(ui::Vbox& group)
 {
     auto& settings = editor_->settings();
-    group.add(std::make_unique<ui::Label>("Preview", 16.0f));
+    group.add(std::make_unique<ui::Label>("Preview", ui::theme().small_text_size,
+                                         ui::theme().text_muted));
 
     auto wire_drag = [this](ui::DragFloat* widget,
                             std::function<void(model::ProjectSettings&, float)> write) {
@@ -279,12 +282,12 @@ void SettingsWindow::build_preview(ui::Vbox& group)
         });
     };
 
-    auto size_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
+    auto size_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, ui::theme().property_row_height);
     size_row->set_padding(0.0f);
     size_row->set_spacing(8.0f);
     size_row->set_cross_align(ui::Align::center_left());
     size_row->set_fill(true, false);
-    size_row->add(std::make_unique<ui::Label>("Canvas", 16.0f));
+    size_row->add(std::make_unique<ui::Label>("Canvas"));
     auto canvas_push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
     canvas_push->set_flex_grow(1.0f);
     size_row->add(std::move(canvas_push));
@@ -300,12 +303,12 @@ void SettingsWindow::build_preview(ui::Vbox& group)
     size_row->add(std::move(height));
     group.add(std::move(size_row));
 
-    auto preset_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
+    auto preset_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, ui::theme().property_row_height);
     preset_row->set_padding(0.0f);
     preset_row->set_spacing(8.0f);
     preset_row->set_cross_align(ui::Align::center_left());
     preset_row->set_fill(true, false);
-    preset_row->add(std::make_unique<ui::Label>("Canvas preset", 16.0f));
+    preset_row->add(std::make_unique<ui::Label>("Canvas preset"));
     auto preset_push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
     preset_push->set_flex_grow(1.0f);
     preset_row->add(std::move(preset_push));
@@ -355,7 +358,8 @@ void SettingsWindow::build_preview(ui::Vbox& group)
 void SettingsWindow::build_export(ui::Vbox& group)
 {
     auto& settings = editor_->settings();
-    group.add(std::make_unique<ui::Label>("Export", 16.0f));
+    group.add(std::make_unique<ui::Label>("Export", ui::theme().small_text_size,
+                                         ui::theme().text_muted));
 
     auto wire_drag = [this](ui::DragFloat* widget,
                             std::function<void(model::ProjectSettings&, float)> write) {
@@ -377,12 +381,12 @@ void SettingsWindow::build_export(ui::Vbox& group)
         });
     };
 
-    auto size_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
+    auto size_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, ui::theme().property_row_height);
     size_row->set_padding(0.0f);
     size_row->set_spacing(8.0f);
     size_row->set_cross_align(ui::Align::center_left());
     size_row->set_fill(true, false);
-    size_row->add(std::make_unique<ui::Label>("Size", 16.0f));
+    size_row->add(std::make_unique<ui::Label>("Size"));
     auto size_push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
     size_push->set_flex_grow(1.0f);
     size_row->add(std::move(size_push));
@@ -398,12 +402,12 @@ void SettingsWindow::build_export(ui::Vbox& group)
     size_row->add(std::move(height));
     group.add(std::move(size_row));
 
-    auto fps_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
+    auto fps_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, ui::theme().property_row_height);
     fps_row->set_padding(0.0f);
     fps_row->set_spacing(8.0f);
     fps_row->set_cross_align(ui::Align::center_left());
     fps_row->set_fill(true, false);
-    fps_row->add(std::make_unique<ui::Label>("FPS", 16.0f));
+    fps_row->add(std::make_unique<ui::Label>("FPS"));
     auto fps_push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
     fps_push->set_flex_grow(1.0f);
     fps_row->add(std::move(fps_push));
@@ -435,12 +439,12 @@ void SettingsWindow::build_export(ui::Vbox& group)
     });
     group.add(std::move(background));
 
-    auto dir_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 40.0f);
+    auto dir_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, ui::theme().property_row_height);
     dir_row->set_padding(0.0f);
     dir_row->set_spacing(8.0f);
     dir_row->set_cross_align(ui::Align::center_left());
     dir_row->set_fill(true, false);
-    dir_row->add(std::make_unique<ui::Label>("Output", 16.0f));
+    dir_row->add(std::make_unique<ui::Label>("Output"));
     auto dir_push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
     dir_push->set_flex_grow(1.0f);
     dir_row->add(std::move(dir_push));
@@ -454,9 +458,10 @@ void SettingsWindow::build_export(ui::Vbox& group)
 
 void SettingsWindow::build_about(ui::Vbox& group)
 {
-    group.add(std::make_unique<ui::Label>("About", 16.0f));
+    group.add(std::make_unique<ui::Label>("About", ui::theme().small_text_size,
+                                         ui::theme().text_muted));
     group.add(std::make_unique<ui::Label>(
-        std::format("cosine {}", xel::version_string()), 16.0f));
+        std::format("cosine {}", xel::version_string())));
 
 #if defined(_WIN32)
     constexpr const char* kPlatform = "Windows";
@@ -485,11 +490,11 @@ void SettingsWindow::build_about(ui::Vbox& group)
     constexpr const char* kBuild = "Debug";
 #endif
 
-    group.add(std::make_unique<ui::Label>(std::format("Platform: {}", kPlatform), 16.0f));
-    group.add(std::make_unique<ui::Label>("Compiler: " + compiler, 16.0f));
-    group.add(std::make_unique<ui::Label>(std::format("Build: {}", kBuild), 16.0f));
+    group.add(std::make_unique<ui::Label>(std::format("Platform: {}", kPlatform)));
+    group.add(std::make_unique<ui::Label>("Compiler: " + compiler));
+    group.add(std::make_unique<ui::Label>(std::format("Build: {}", kBuild)));
     const std::string& path = editor_->project_path();
     group.add(std::make_unique<ui::Label>(
-        "Project: " + (path.empty() ? std::string{"(unsaved)"} : path), 16.0f));
+        "Project: " + (path.empty() ? std::string{"(unsaved)"} : path)));
 }
 } // namespace xel::editor

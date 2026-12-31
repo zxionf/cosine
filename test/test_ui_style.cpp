@@ -540,49 +540,40 @@ void test_checkbox_pixel_alignment()
     list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
     checkbox.append_to(list);
 
-    // 顶点顺序：背景 4 → 边框环 4（SDF 一个 quad）→ 勾选块 4
+    // 顶点顺序：框体 4 → accent 填充 4 → 勾形折线顶点
     std::vector<glm::vec2> points;
     for (const auto& batch : list.batches()) {
         for (const auto& vertex : batch.vertices) points.push_back(vertex.pos);
     }
-    assert(points.size() == 12);
+    assert(points.size() > 8);
 
-    // 所有顶点落在整像素上
-    for (const auto& point : points) {
-        assert(point.x == std::floor(point.x));
-        assert(point.y == std::floor(point.y));
+    // 框体与填充 quad 落在整像素上且同边
+    for (std::size_t i = 0; i < 8; ++i) {
+        assert(points[i].x == std::floor(points[i].x));
+        assert(points[i].y == std::floor(points[i].y));
+    }
+    assert(points[0].x == points[4].x && points[0].y == points[4].y);
+    assert(points[2].x == points[6].x && points[2].y == points[6].y);
+    assert(points[2].x - points[0].x == points[2].y - points[0].y);
+
+    // 勾形顶点全部落在框内
+    for (std::size_t i = 8; i < points.size(); ++i) {
+        assert(points[i].x >= points[0].x && points[i].x <= points[2].x);
+        assert(points[i].y >= points[0].y && points[i].y <= points[2].y);
     }
 
-    // 外框矩形：points[0]=(x,y)、points[2]=(x+w,y+h)
-    const float box_cx = (points[0].x + points[2].x) * 0.5f;
-    const float box_cy = (points[0].y + points[2].y) * 0.5f;
-
-    float mx0 = points[8].x, mx1 = points[8].x;
-    float my0 = points[8].y, my1 = points[8].y;
-    for (std::size_t i = 8; i < 12; ++i) {
-        mx0 = std::min(mx0, points[i].x);
-        mx1 = std::max(mx1, points[i].x);
-        my0 = std::min(my0, points[i].y);
-        my1 = std::max(my1, points[i].y);
-    }
-
-    // 同心
-    assert(std::fabs((mx0 + mx1) * 0.5f - box_cx) < 1e-4f);
-    assert(std::fabs((my0 + my1) * 0.5f - box_cy) < 1e-4f);
-    // 四边留白相等
-    assert(std::fabs((mx0 - points[0].x) - (points[2].x - mx1)) < 1e-4f);
-    assert(std::fabs((my0 - points[0].y) - (points[2].y - my1)) < 1e-4f);
-
-    // 位置为半像素时也对齐到整像素（round） 且仍保持同心
+    // 位置为半像素时框体/填充 quad 仍对齐到整像素
     checkbox.arrange({{0.5f, 0.5f}, {200.0f, 25.0f}});
     graphics::DrawList half_list;
     half_list.set_full_clip({0.0f, 0.0f, 1000.0f, 1000.0f});
     checkbox.append_to(half_list);
+    std::vector<glm::vec2> half_points;
     for (const auto& batch : half_list.batches()) {
-        for (const auto& vertex : batch.vertices) {
-            assert(vertex.pos.x == std::floor(vertex.pos.x));
-            assert(vertex.pos.y == std::floor(vertex.pos.y));
-        }
+        for (const auto& vertex : batch.vertices) half_points.push_back(vertex.pos);
+    }
+    for (std::size_t i = 0; i < 8 && i < half_points.size(); ++i) {
+        assert(half_points[i].x == std::floor(half_points[i].x));
+        assert(half_points[i].y == std::floor(half_points[i].y));
     }
 }
 
@@ -765,6 +756,28 @@ void test_accent_on_contrast()
     }
 }
 
+// 表面层级与交互态可见性 按下态不得塌到 panel_bg 上
+// 选中行 / 边框也要与面板底拉开可辨的一档
+void test_surface_hierarchy()
+{
+    using ui::ControlState;
+    using ui::StyleRole;
+
+    for (const ui::Theme& theme : {ui::Theme::dark(), ui::Theme::light()}) {
+        const auto normal = theme.style(StyleRole::Control, ControlState::Normal).fill;
+        const auto pressed = theme.style(StyleRole::Control, ControlState::Pressed).fill;
+        assert(contrast_ratio(normal, theme.panel_bg) >= 1.1f);
+        assert(contrast_ratio(pressed, theme.panel_bg) >= 1.3f);
+        assert(contrast_ratio(theme.selection_bg, theme.panel_bg) >= 1.2f);
+        assert(contrast_ratio(theme.panel_border, theme.panel_bg) >= 1.3f);
+        assert(contrast_ratio(theme.chrome_bg, theme.panel_bg) >= 1.05f);
+    }
+
+    // 深色 tooltip 叠在浮层上 必须比 elevated 亮一档
+    const ui::Theme dark = ui::Theme::dark();
+    assert(contrast_ratio(dark.tooltip_bg, dark.elevated) >= 1.1f);
+}
+
 } // namespace
 
 
@@ -848,6 +861,7 @@ int main()
     test_radius_scale();
     test_widget_migration();
     test_accent_on_contrast();
+    test_surface_hierarchy();
     test_semantic_tone();
     test_tone_dot();
     test_text_size_roles();

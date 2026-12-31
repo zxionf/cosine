@@ -384,6 +384,7 @@ void DebugWindow::build()
 void DebugWindow::build_inspector_page()
 {
     auto page = std::make_unique<ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
+    page->set_surface_style(Panel::SurfaceStyle::None);
     page->set_padding({4.0f, 4.0f, 0.0f, 4.0f});
     page->set_min_size({0.0f, 0.0f});
     page->set_max_size({1.0e5f, 1.0e5f});
@@ -630,6 +631,7 @@ void DebugWindow::build_inspector_page()
 void DebugWindow::build_layout_page()
 {
     auto page = std::make_unique<ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
+    page->set_surface_style(Panel::SurfaceStyle::None);
     page->set_padding(8.0f);
     page->set_min_size({0.0f, 0.0f});
     page->set_max_size({1.0e5f, 1.0e5f});
@@ -657,6 +659,7 @@ void DebugWindow::build_layout_page()
 void DebugWindow::build_text_page()
 {
     auto page = std::make_unique<ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
+    page->set_surface_style(Panel::SurfaceStyle::None);
     page->set_padding(8.0f);
     page->set_min_size({0.0f, 0.0f});
     page->set_max_size({1.0e5f, 1.0e5f});
@@ -730,6 +733,7 @@ void DebugWindow::build_text_page()
 void DebugWindow::build_stats_page()
 {
     auto page = std::make_unique<ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
+    page->set_surface_style(Panel::SurfaceStyle::None);
     page->set_padding(8.0f);
     page->set_min_size({0.0f, 0.0f});
     page->set_max_size({1.0e5f, 1.0e5f});

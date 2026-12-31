@@ -1,8 +1,10 @@
+#include "ui/style/style.hpp"
 #include "scene_view.hpp"
 
 #include "graphics/drawable.hpp"
 #include "graphics/shapes.hpp"
 #include "graphics/text/font_atlas.hpp"
+#include "ui/paint/glyphs.hpp"
 #include "ui/paint/paint_context.hpp"
 #include "ui/style/theme.hpp"
 #include "ui/system/uicontext.hpp"
@@ -617,13 +619,26 @@ void SceneView::paint(PaintContext& ctx) const
 
     if (show_grid_) {
         const float step = rect_scale_step(scale) * scale;
-        const glm::vec4 color{theme.panel_border.r, theme.panel_border.g, theme.panel_border.b, 0.35f};
+        const glm::vec4 minor{theme.panel_border.r, theme.panel_border.g,
+                              theme.panel_border.b, 0.14f};
+        const glm::vec4 major{theme.panel_border.r, theme.panel_border.g,
+                              theme.panel_border.b, 0.36f};
         list.push_clip({canvas.pos.x, canvas.pos.y, canvas.size.x, canvas.size.y});
+        // 次网格：只在步长足够大时画 避免密网噪声
+        if (step >= 16.0f) {
+            const float half = step * 0.5f;
+            for (float x = canvas.pos.x + half; x <= canvas.pos.x + canvas.size.x + 0.5f; x += step) {
+                graphics::draw_rect(list, {x, canvas.pos.y, 1.0f, canvas.size.y}, minor);
+            }
+            for (float y = canvas.pos.y + half; y <= canvas.pos.y + canvas.size.y + 0.5f; y += step) {
+                graphics::draw_rect(list, {canvas.pos.x, y, canvas.size.x, 1.0f}, minor);
+            }
+        }
         for (float x = canvas.pos.x; x <= canvas.pos.x + canvas.size.x + 0.5f; x += step) {
-            graphics::draw_rect(list, {x, canvas.pos.y, 1.0f, canvas.size.y}, color);
+            graphics::draw_rect(list, {x, canvas.pos.y, 1.0f, canvas.size.y}, major);
         }
         for (float y = canvas.pos.y; y <= canvas.pos.y + canvas.size.y + 0.5f; y += step) {
-            graphics::draw_rect(list, {canvas.pos.x, y, canvas.size.x, 1.0f}, color);
+            graphics::draw_rect(list, {canvas.pos.x, y, canvas.size.x, 1.0f}, major);
         }
         list.pop_clip();
     }
@@ -666,18 +681,19 @@ void SceneView::paint(PaintContext& ctx) const
         graphics::draw_rect(list, {top_left.x + size.x, top_left.y, 1.0f, size.y}, select_color);
     }
 
-    // 选中控制点：8 resize + 1 rotate
+    // 选中控制点：深色填充 + accent 描边（替代白块） 旋转手柄用同语言圆点
+    const glm::vec4 handle_fill = theme.elevated;
     std::vector<glm::vec2> handles;
     if (handle_positions(handles)) {
         if (handles.size() >= 9) {
-            graphics::draw_line(list, handles[4], handles[8], select_color, 1.0f);
-            graphics::draw_circle(list, handles[8], 5.0f, ui::srgb_hex(0x20262F, 0.95f));
-            graphics::draw_ring(list, handles[8], 5.0f, select_color, 1.5f);
+            graphics::draw_line(list, handles[4], handles[8],
+                                with_alpha(select_color, 0.7f), 1.0f);
+            graphics::draw_circle(list, handles[8], 4.5f, handle_fill);
+            graphics::draw_ring(list, handles[8], 4.5f, select_color, 1.5f);
         }
         for (std::size_t i = 0; i < handles.size() && i < 8; ++i) {
             const glm::vec2 p = handles[i];
-            graphics::draw_rect(list, {p.x - 4.0f, p.y - 4.0f, 8.0f, 8.0f},
-                                ui::srgb_hex(0xFFFFFF));
+            graphics::draw_rect(list, {p.x - 4.0f, p.y - 4.0f, 8.0f, 8.0f}, handle_fill);
             graphics::draw_rect(list, {p.x - 4.0f, p.y - 4.0f, 8.0f, 1.0f}, select_color);
             graphics::draw_rect(list, {p.x - 4.0f, p.y + 3.0f, 8.0f, 1.0f}, select_color);
             graphics::draw_rect(list, {p.x - 4.0f, p.y - 4.0f, 1.0f, 8.0f}, select_color);

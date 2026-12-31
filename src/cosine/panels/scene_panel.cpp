@@ -1,10 +1,9 @@
 #include "scene_panel.hpp"
 
 #include "document/document.hpp"
+#include "shell/metrics.hpp"
+#include "views/panel_header.hpp"
 #include "views/preview_pane.hpp"
-#include "ui/widgets/containers/hbox.hpp"
-#include "ui/widgets/primitives/label.hpp"
-#include "ui/widgets/primitives/spacer.hpp"
 
 #include <functional>
 #include <utility>
@@ -14,7 +13,6 @@ namespace xel::editor
 namespace
 {
 constexpr float kTreeWidth = 280.0f;
-constexpr float kHeaderHeight = 28.0f;
 }
 
 ScenePanel::ScenePanel(Document& document) : document_(&document)
@@ -25,17 +23,11 @@ ScenePanel::ScenePanel(Document& document) : document_(&document)
     tree_->set_min_size({160.0f, 160.0f});
     tree_->set_max_size({1.0e6f, 1.0e6f});
     tree_->set_on_select([this](const std::vector<int>& path) { on_select(path); });
+    tree_->set_striped(false);
 
     auto pane = std::make_unique<PreviewPane>(std::move(tree), nullptr, 0.0f);
-    auto header = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, kHeaderHeight);
-    header->set_padding(8.0f);
-    header->set_spacing(6.0f);
-    header->set_cross_align(ui::Align::center_left());
-    header->add(std::make_unique<ui::Label>("Scene", 14.0f));
-    auto push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
-    push->set_flex_grow(1.0f);
-    header->add(std::move(push));
-    pane->set_header(std::move(header), kHeaderHeight);
+    auto header = std::make_unique<PanelHeader>("Scene", metrics::kPanelHeaderHeight);
+    pane->set_header(std::move(header), metrics::kPanelHeaderHeight);
     owned_ = std::move(pane);
 
     document_->on_structure_changed([this] {
@@ -59,8 +51,9 @@ std::vector<ui::TreeNode> ScenePanel::build_nodes() const
             return node;
         }
         node.title = source->name.empty() ? ("node " + std::to_string(id)) : source->name;
-        if (!source->visible) node.title += " [hidden]";
-        if (source->locked) node.title += " [locked]";
+        node.hidden = !source->visible;
+        node.locked = source->locked;
+        node.muted = id == document_->scene().root();
         node.expanded = true;
         for (const scene::NodeId child : source->children) {
             node.children.push_back(build(child));

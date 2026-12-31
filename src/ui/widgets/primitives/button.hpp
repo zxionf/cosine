@@ -15,13 +15,22 @@
 
 namespace xel::ui
 {
+enum class ButtonVariant
+{
+    Secondary,
+    Primary,
+    Ghost,
+    Danger,
+};
+
 class Button : public Node
 {
 public:
     NodeRole semantics_role() const override { return NodeRole::Button; }
     std::string_view semantics_label() const override { return label_; }
-    explicit Button(std::string label, std::function<void()> handler = {})
-        : label_{std::move(label)}, handler_{std::move(handler)}
+    explicit Button(std::string label, std::function<void()> handler = {},
+                    ButtonVariant variant = ButtonVariant::Secondary)
+        : label_{std::move(label)}, handler_{std::move(handler)}, variant_{variant}
     {}
 
     void set_label(std::string label)
@@ -32,6 +41,8 @@ public:
     }
     const std::string& label() const { return label_; }
     void set_on_click(std::function<void()> handler) { handler_ = std::move(handler); }
+    void set_variant(ButtonVariant variant) { variant_ = variant; }
+    ButtonVariant variant() const { return variant_; }
     // 伪状态：用于 gallery 与测试展示 pressed 外观 不参与事件流程
     void set_pressed(bool pressed) { input.pressed = pressed; }
 
@@ -64,12 +75,13 @@ public:
     void paint(PaintContext& ctx) const override
     {
         graphics::DrawList& list = ctx.list;
-        const BoxStyle style = visual_style(StyleRole::Control, input.state());
+        const auto& t = ui_theme();
+        const BoxStyle style = button_style(t);
         const float radius = corner_radius(style.radius);
         const Rect bounds{bounds_.pos, bounds_.size};
 
         // 框 + 边框 + 焦点环走绘制部件（设计 §4.7）
-        paint::box_with_focus(list, bounds, style, radius, ui_theme(), focus_visible());
+        paint::box_with_focus(list, bounds, style, radius, t, focus_visible());
 
         if (auto* atlas = font_atlas()) {
             const glm::vec2 text_pos = paint::centered_text(list, bounds, label_, style, atlas);
@@ -114,8 +126,36 @@ public:
     const graphics::TextDebugOptions& text_debug() const { return debug_; }
 
 private:
+    BoxStyle button_style(const Theme& t) const
+    {
+        const ControlState state = input.state();
+        BoxStyle style;
+        switch (variant_) {
+            case ButtonVariant::Primary:
+                style = visual_style(StyleRole::Accent, state);
+                style.radius = t.radius;
+                style.border_width = 0.0f;
+                break;
+            case ButtonVariant::Ghost:
+                style = visual_style(StyleRole::MenuItem, state);
+                style.radius = t.radius;
+                break;
+            case ButtonVariant::Danger:
+                style = t.tone_style(Tone::Danger, ToneEmphasis::Solid, state);
+                style.radius = t.radius;
+                break;
+            case ButtonVariant::Secondary:
+            default:
+                style = visual_style(StyleRole::Control, state);
+                style.radius = t.radius;
+                break;
+        }
+        return style;
+    }
+
     std::string label_;
     std::function<void()> handler_;
+    ButtonVariant variant_ = ButtonVariant::Secondary;
     graphics::TextDebugOptions debug_{};
 };
 } // namespace xel::ui

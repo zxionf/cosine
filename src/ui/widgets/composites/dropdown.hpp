@@ -4,7 +4,6 @@
 
 #include "ui/layout/scroll_state.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
 #include "ui/paint/glyphs.hpp"
 #include "ui/node.hpp"
@@ -14,7 +13,6 @@
 #include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <functional>
 #include <string>
 #include <vector>
@@ -185,13 +183,6 @@ public:
         const float radius = corner_radius(style.radius);
 
         paint::box(list, Rect{{bounds.x, bounds.y}, {bounds.z, bounds.w}}, style, radius);
-        // 只有展开或聚焦才用 Input:Checked 的强调边框 普通/悬停各用各的边框色
-        Interaction frame_input = input;
-        frame_input.hovered = is_hovered() && !emphasized;
-        const BoxStyle frame = visual_style(StyleRole::Input, frame_input.state(emphasized));
-        if (t.border > 0.0f) {
-            graphics::draw_frame(list, bounds, radius, t.border, frame.border);
-        }
         paint::focus_ring(list, Rect{{bounds.x, bounds.y}, {bounds.z, bounds.w}}, radius, t,
                           focus_visible());
         if (auto* atlas = font_atlas()) {

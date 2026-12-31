@@ -5,6 +5,7 @@
 
 #include "ui/widgets/composites/menu_stack.hpp"
 #include "ui/paint/glyphs.hpp"
+#include "ui/paint/painters.hpp"
 #include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
@@ -173,9 +174,10 @@ void MenuPopup::paint(PaintContext& ctx) const
     const BoxStyle surface = t.style(StyleRole::Surface, ControlState::Normal);
     const float radius = corner_radius(t.radius_medium);
 
-    graphics::draw_rounded_rect(list, bounds, radius, surface.fill);
+    paint::shadow(list, Rect{bounds_.pos, bounds_.size}, radius, t);
+    graphics::draw_rounded_rect(list, bounds, radius, t.elevated);
     if (surface.border_width > 0.0f) {
-        graphics::draw_frame(list, bounds, radius, surface.border_width, surface.border);
+        graphics::draw_frame(list, bounds, radius, surface.border_width, t.elevated_border);
     }
 
     auto* atlas = font_atlas();
@@ -194,7 +196,9 @@ void MenuPopup::paint(PaintContext& ctx) const
 
         if (item.separator) {
             graphics::draw_rect(list, {bounds_.pos.x + t.padding, y + row * 0.5f,
-                                bounds_.size.x - t.padding * 2.0f, 1.0f}, t.panel_border);
+                                bounds_.size.x - t.padding * 2.0f, 1.0f},
+                                glm::vec4{t.panel_border.r, t.panel_border.g,
+                                          t.panel_border.b, 0.65f});
             y += row;
             continue;
         }
@@ -222,7 +226,8 @@ void MenuPopup::paint(PaintContext& ctx) const
                 const float sc_y = y + (row - atlas->line_height(sc_size)) * 0.5f;
                 atlas->append_text(list,
                                    bounds_.pos.x + bounds_.size.x - t.padding * 2.0f - arrow_space - shortcut_w,
-                                   sc_y, sc_size, item.shortcut, t.text_disabled);
+                                   sc_y, sc_size, item.shortcut,
+                                   item.enabled ? t.text_muted : t.text_disabled);
             }
         }
 

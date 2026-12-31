@@ -152,6 +152,11 @@ public:
         glm::vec4 border = style.border;
         float border_width = style.border_width;
         switch (surface_style_) {
+            case SurfaceStyle::None:
+                radius = 0.0f;
+                fill = glm::vec4{0.0f};
+                border_width = 0.0f;
+                break;
             case SurfaceStyle::Flush:
                 radius = 0.0f;
                 fill = t.panel_bg;
@@ -159,7 +164,7 @@ public:
                 break;
             case SurfaceStyle::Chrome:
                 radius = 0.0f;
-                fill = t.window_bg;
+                fill = t.chrome_bg;
                 border_width = 0.0f;
                 break;
             case SurfaceStyle::Window:
@@ -182,7 +187,7 @@ public:
                 break;
         }
         const glm::vec4 rect{bounds.pos.x, bounds.pos.y, bounds.size.x, bounds.size.y};
-        graphics::draw_rounded_rect(list, rect, radius, fill);
+        if (fill.a > 0.0f) graphics::draw_rounded_rect(list, rect, radius, fill);
         if (border_width > 0.0f) {
             graphics::draw_frame(list, rect, radius, border_width, border);
         }

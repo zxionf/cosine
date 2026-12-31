@@ -2,9 +2,7 @@
 
 #include "graphics/shapes.hpp"
 
-#include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 
@@ -69,7 +67,6 @@ public:
     glm::vec2 measure(glm::vec2 constraints) override
     {
         (void)constraints;
-        // ImGui 的滑块就是一行标准控件高：不需要给圆手柄留额外空间
         return {preferred_width_, ui_theme().control_height};
     }
 

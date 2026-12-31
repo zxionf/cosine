@@ -32,10 +32,10 @@
 | `button_bg` / `button_hover` / `button_pressed` / `button_disabled` | `Control` | 按钮类四态（`Checked` → accent） | — |
 | `text_input_bg` / `text_input_border` / `text_input_border_hover` | `Input` | 表单框：三态 + `Checked`（编辑/展开中 → accent 边框） | Checkbox/Radio 框体也走它 |
 | `slider_track` / `track_hover` | `Track` | 槽（滑轨 / 进度底 / 滚动条轨道）：常态 / hover（`Pressed` → accent） | **不含滚动条滑块**（UI-46 拆出 `Thumb`） |
-| `thumb` / `thumb_hover` | `Thumb` | 滚动条滑块：常态 / hover（`Pressed` → accent） | 与 `Track` 槽对比度 ≥ 2.2:1（dark 2.31 / light 2.42） |
+| `thumb` / `thumb_hover` | `Thumb` | 滚动条滑块：常态 / hover（`Pressed` → accent） | 与 `Track` 槽对比度 ≥ 2.2:1（dark 4.01 / light 3.69） |
 | `slider_handle` | `Knob` | 可拖动手柄（`Hovered`/`Checked` 在主题里向 accent 混） | 当前无控件使用（Slider 改成 ImGui 形态后 grab 走 `Accent`） |
 | `accent` | `Accent` / `RowSelected` / `Chrome:Checked` / `Track:Pressed` | 强调色 | 仍有 18 处直读（焦点环/播放头/选框等 accent 语义本身） |
-| `accent_on` | `Accent` | accent 填充上的文字色（dark 6.89:1 / light 5.43:1） | 取代原硬编码 `0x0F1419` |
+| `accent_on` | `Accent` | accent 填充上的文字色（dark 6.62:1 / light 6.26:1） | 取代原硬编码 `0x0F1419` |
 | `elevated` | 窗口底 | 浮起层底色 | `Window` / `Dialog` / `Panel::Elevated` 直接读 |
 | `elevated_border` / `chrome_bg` | `Chrome` | 窗口外框 / 标题栏底色 | `Window`；活跃态仅提高边框亮度，始终 1px |
 | `tooltip_bg` | `Tooltip` | 浮层底 | — |
@@ -133,8 +133,8 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 
 | 主题 | accent | accent_on | 对比度 |
 |---|---|---|---|
-| dark | `#6C93D6` | `#0C1118` | ≥ 4.5:1 ✓ |
-| light | `#35629E` | `#FFFFFF` | ≥ 4.5:1 ✓ |
+| dark | `#6699E8` | `#0B1017` | ≥ 4.5:1 ✓ |
+| light | `#2C5FAE` | `#FFFFFF` | ≥ 4.5:1 ✓ |
 
 修复前 `Accent` 角色把文字色硬编码为 `#0F1419`，浅色主题只有 **3.74:1**（不达 WCAG AA 4.5:1）。
 
@@ -204,11 +204,25 @@ enum class ToneEmphasis { Text, Soft, Solid };
 `Tone::Warning` 点，不再只靠项目名后的 `*`。
 ## 8d. Zed-like 视觉升级（默认主题）
 
-- 中性灰黑底：`window_bg=#111214`、`panel_bg=#17181B`、`elevated=#1F2023`、`chrome_bg=#1B1C1F`
-- 低饱和蓝 accent `#6C93D6`；选中 `selection_bg=#2C3A4C`；语义色整体降饱和
-- docked 面板/ScrollPanel 默认 `SurfaceStyle::Flush`：直角、无边框、无外围 padding；Card=4px 圆角+细边框+主题 padding；Elevated/Window=6px 圆角
-- `Splitter` 从 6px 实心槽改为 1px hairline（命中区 12px）；`MenuBar`/toolbar/status 用 Chrome 贴边底
+- 中性灰黑底：`window_bg=#111214`、`panel_bg=#17191C`、`elevated=#212429`、`chrome_bg=#1C1F23`
+- 低饱和蓝 accent `#6699E8`；选中 `selection_bg=#2F4058`；语义色整体降饱和
+- docked 面板/ScrollPanel 默认 `SurfaceStyle::Flush`：直角、无边框、无外围 padding；Card=4px 圆角+细边框+主题 padding；Elevated/Window=6px 圆角；`None` 用于窗口内嵌页透明底（ExportDialog/SettingsWindow/DebugWindow）
+- `Splitter` 从 6px 实心槽改为 1px hairline（命中区 12px）；`MenuBar`/toolbar/status 与各面板头部用 `chrome_bg` 贴边底 + hairline 分隔
+- 弹出菜单/Dropdown 列表用 `elevated`/`elevated_border` 浮层底；Timeline/PreviewRuler 去掉 docked 外框 修正刻度线颜色；Scene 树关闭斑马纹
 - 已删除 `EditorSettings::rounded_style` / 设置持久化 `rounded` / Settings 的 Style 下拉 / `COSINE_EDITOR_ROUNDED`
+
+### 第二阶段（UI 基础件 → 产品）
+
+- 派生尺寸令牌：`panel_header_height=30`、`toolbar_height=32`、`status_height=24`、`property_row_height=28`、`window_title_height=32`；`shadow_color`/`shadow_offset_y`/`shadow_spread` 用多层外扩圆角矩形近似轻阴影
+- `ButtonVariant`：Secondary（默认）/ Primary（accent）/ Ghost（透明底）/ Danger（语义红 solid）；`Dialog::add_action(primary)` 自动切 Primary，危险动作显式 `Danger`
+- Checkbox 选中 = accent 整框 + 勾形；Radio 选中 = accent 圆形 + 中心点；Slider = 细轨道 + accent 进度 + 圆形 Knob（2px 端留白）；DragFloat/ColorInput 统一 Input 边框 + 1px focus ring，DragFloat 可隐藏内嵌 label 用于 property grid
+- TabBar 水平 = 透明底 + 底部 2px accent 线；竖向 = sidebar list（selected 淡 selection_bg + 左侧 accent 条）；MenuBar active 标题下方 accent 线；Menu/Dropdown/Tooltip/Window/Dialog 带轻投影，Dropdown 当前项带勾形
+- Window 标题栏固定下限 32px + 控制图标 hover 底 + 标题底部 hairline；Dialog 标题/按钮区固定 footer 分隔线；Tooltip 同投影规则
+- 统一 `PanelHeader`（标题 muted + 左右 10 padding + 30px 高）；Scene/Properties/Preview/Timeline 共用；Toolbar 分组用 1px 分隔条；StatusBar 分三段 + 1px 分隔
+- Scene 树：indent guide + hidden/locked 小标记 + root muted；Timeline：ruler 深一档底/时间轴刻度 muted/轨道交替底/selected 行 selection_bg/关键帧选中 halo + 5.5px 菱形/播放头三角 handle + 拖动时间气泡；SceneView：主次网格 + 深色填充/accent 描边控制点与旋转柄
+- Inspector property grid：左侧 104px muted label + 右侧 DragFloat，行高 `property_row_height`，Section 标题 muted + hairline，Reset Transform 改 Ghost 按钮
+- SettingsWindow/ExportDialog/ResourceBrowser 密度收敛到 13px body + 28px 行高；ExportDialog 字段分 Output/Advanced/Encoding/Audio/Color/Metadata 六组，进度/结果/按钮移入窗口固定 footer，按钮分 Primary/Secondary/Ghost
+- 回归扫描：`test_example_conventions` 禁止产品层回流旧硬编码颜色/尺寸；新快照 `ui_style_snapshot` scene `0xbb28c064` / light `0x658ec199`
 
 ## 9. 复查命令
 

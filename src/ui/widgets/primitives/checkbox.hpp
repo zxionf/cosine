@@ -3,7 +3,6 @@
 #include "graphics/shapes.hpp"
 
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"

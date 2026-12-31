@@ -179,7 +179,7 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
     if (autosave_ && autosave_->has_recovery_file()) {
         auto dialog = std::make_unique<ui::Dialog>("Recover Autosave", 460.0f);
         ui::Dialog* dialog_ptr = dialog.get();
-        dialog->add(std::make_unique<ui::Label>("An autosave recovery file was found. Recover it?", 16.0f));
+        dialog->add(std::make_unique<ui::Label>("An autosave recovery file was found. Recover it?"));
         dialog->add_action("Recover", [this, dialog_ptr] {
             dialog_ptr->dismiss();
             std::string recover_error;
@@ -191,16 +191,30 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
                 set_status("autosave recovery failed: " + recover_error, ui::Tone::Danger);
             }
         }, true);
-        dialog->add_action("Discard", [this, dialog_ptr] {
+        auto* discard = dialog->add_action("Discard", [this, dialog_ptr] {
             dialog_ptr->dismiss();
             if (autosave_) autosave_->clear();
             set_status("autosave discarded");
         });
+        discard->set_variant(ui::ButtonVariant::Danger);
         recovery_dialog_ = ui::show_dialog(*root_, std::move(dialog),
                                           [this] { recovery_dialog_ = nullptr; });
     }
 
     if (std::getenv("COSINE_EDITOR_OPEN") != nullptr) project_actions_->open_dialog();
+    // 视觉验收辅助：按需打开固定窗口/场景 配合 COSINE_EXPORT_PNG 导出
+    if (std::getenv("COSINE_EDITOR_EMPTY_PROJECT") != nullptr && project_actions_ != nullptr) {
+        project_actions_->new_project();
+    }
+    if (std::getenv("COSINE_EDITOR_SHOW_SETTINGS") != nullptr && settings_window_ != nullptr) {
+        settings_window_->show();
+    }
+    if (std::getenv("COSINE_EDITOR_SHOW_EXPORT") != nullptr && export_dialog_ != nullptr) {
+        export_dialog_->show();
+    }
+    if (std::getenv("COSINE_EDITOR_SHOW_ASSETS") != nullptr && resource_browser_ != nullptr) {
+        resource_browser_->show();
+    }
     if (std::getenv("COSINE_DEBUG_TARGET") != nullptr && debug_window_ != nullptr
         && !root_->children().empty()) {
         debug_window_->set_target(root_->children().front().get());
@@ -226,7 +240,10 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
         set_status("font warning: CJK font unavailable (ASCII fallback)", ui::Tone::Warning);
         auto font_dialog = std::make_unique<ui::Dialog>("Font Loading Warning", 560.0f);
         ui::Dialog* dialog_ptr = font_dialog.get();
-        dialog_ptr->add(std::make_unique<ui::Label>(message, 15.0f));
+        auto warning = std::make_unique<ui::Label>(message);
+        warning->set_wrap(true);
+        warning->set_max_size({520.0f, 360.0f});
+        dialog_ptr->add(std::move(warning));
         dialog_ptr->add_action("OK", [dialog_ptr] { dialog_ptr->dismiss(); }, true);
         font_dialog_ = ui::show_dialog(*root_, std::move(font_dialog),
                                        [this] { font_dialog_ = nullptr; });
@@ -784,7 +801,7 @@ bool Editor::request_close()
 
     auto dialog = std::make_unique<ui::Dialog>("Unsaved changes", 460.0f);
     ui::Dialog* dialog_ptr = dialog.get();
-    dialog->add(std::make_unique<ui::Label>("Discard unsaved changes and quit?", 16.0f));
+    dialog->add(std::make_unique<ui::Label>("Discard unsaved changes and quit?"));
     dialog->add_action("Save & Quit", [this, dialog_ptr] {
         if (project_actions_ == nullptr) return;
         if (document_.path().empty()) {
@@ -798,12 +815,13 @@ bool Editor::request_close()
             if (quit_) quit_();
         }
     }, true);
-    dialog->add_action("Discard", [this, dialog_ptr] {
+    auto* discard = dialog->add_action("Discard", [this, dialog_ptr] {
         document_.mark_saved();
         if (autosave_) autosave_->clear();
         dialog_ptr->dismiss();
         if (quit_) quit_();
     });
+    discard->set_variant(ui::ButtonVariant::Danger);
     dialog->add_action("Cancel", [dialog_ptr] { dialog_ptr->dismiss(); });
 
     close_dialog_ = ui::show_dialog(*root_, std::move(dialog), [this] { close_dialog_ = nullptr; });

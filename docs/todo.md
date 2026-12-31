@@ -117,3 +117,53 @@
   - [x] Splitter 1px 视觉线 + ScrollBar/Tooltip/Menu/Dropdown/Window 浮层圆角与边框规则
   - [x] 控件密度与状态收敛（Button/Input/Checkbox/Tab/Menu/Window chrome）
   - [x] 文档更新、snapshot 重录、全量测试与示例冒烟
+
+## UI 视觉升级第二阶段（从 UI 基础层到产品，待讨论确认后开工）
+
+判断：第一轮只完成主题令牌/表面/基础贴边规则；产品层仍有大量旧密度、硬编码尺寸、单一控件形态与浮层无阴影问题，需要从 UI 基础组件到产品窗口系统做完整收敛。
+
+### 现状问题清单
+- UI 基础层：间距/行高/工具栏高度仍散落硬编码（8/12/14/16/30/32/34/40）；控件缺少 Primary/Secondary/Ghost/Danger/Toggle/Icon 变体；Checkbox 为内缩方块而非勾形、Radio/Slider 偏旧 ImGui 观感；TabBar 仅按钮块；浮层无阴影；Dialog primary 标记无视觉差。
+- 产品 Shell：工具栏按钮无分组/分隔；MenuBar 无 active 指示；面板头部各自手拼 Hbox；StatusBar 无分段分隔。
+- ScenePanel：Tree 无类型图标/indent guide；[hidden]/[locked] 仅文本；根节点未弱化。
+- InspectorPanel：属性行用单个 DragFloat 内嵌标签，缺少标准 label+value property grid；Section 层级弱；Reset 是普通宽按钮。
+- Preview/SceneView：选中框/8 控制点/旋转手柄仍有旧硬编码颜色与白块；缺少画布/工作区层级、主次网格、拖动参考线；预览工具栏未分组。
+- Timeline：工具栏按钮无分组；Ruler/轨道/关键帧/播放头层级平；标题行用 button_disabled；关键帧仅纯菱形；缺少 hover/选中强化与时间气泡。
+- 产品窗口：SettingsWindow 仍为 16px Label/40px 行高/按钮式竖向 TabBar；ExportDialog 字段平铺且按钮在 ScrollPanel 内容内随滚动消失；ResourceBrowser 硬编码 40/110/240；DebugWindow 16px/34px 行高与主界面两套画风。
+
+### 分层实施计划
+- Phase 1 UI 基础组件（共享层，影响所有示例）：
+  - [x] Button 变体 Primary/Secondary/Ghost/Danger（Toggle/Icon 由 Ghost + 专属控件承接）；Dialog primary/danger 真正生效
+  - [x] Checkbox 勾形、Radio、Slider、ColorInput 形态收敛
+  - [x] Input/DragFloat/Dropdown 统一 inset 表单风格；TabBar 顶部下划线式 + 垂直 sidebar 式
+  - [x] MenuBar/MenuPopup/DropdownList hover/active/selected/checkmark 与轻阴影
+  - [x] Window 标题栏统一 32px 左右、控制图标/命中区、Dialog footer 分隔；浮层/菜单/Tooltip 轻量分层阴影
+  - [x] ScrollBar/Tooltip 收尾；明确 spacing 尺度与组件高度从主题派生（新增 panel_header/toolbar/status/property_row/window_title/shadow 令牌）
+- Phase 2 产品 Shell 与主面板：
+  - [x] Shell：工具栏分组+组间 hairline、菜单栏/工具栏/面板头/状态栏统一 chrome 与分隔、StatusBar 分段
+  - [x] 统一 PanelHeader 组件（标题/图标/右侧 actions/hairline），替换 Scene/Properties/Preview/Timeline 手拼头部
+  - [x] Scene 树：indent guide、hidden/locked 状态标记、hover/selected 分层、root muted
+  - [x] Inspector property grid：左 label 右 value、行高 `property_row_height`、Section 标题 muted 紧凑、Reset Ghost 按钮
+  - [x] Timeline 视觉重绘：工具条分组、ruler tick/播放头 handle+时间气泡、轨道交替底/选中叠色、关键帧菱形尺寸与选中 halo、空状态
+  - [x] Preview/SceneView：画布/工作区层级、选中框/控制点/旋转手柄重绘、网格主次层级、预览工具条分组
+- Phase 3 产品窗口与生命周期 UI：
+  - [x] SettingsWindow：sidebar list 式竖向 Tab、13px/28–32px 行高、分组标题与分隔线
+  - [x] ExportDialog：字段分组（Output/Advanced/Encoding/Audio/Color/Metadata）、固定 footer 按钮条不随滚动、Export Primary / Cancel Secondary / Retry / Open Output Ghost、进度与结果固定展示
+  - [x] ResourceBrowser：34px 顶栏/26px 控件/紧凑分类 sidebar/24px 文件行/预览信息分层
+  - [x] DebugWindow：已统一主题字号与行高（复核无需额外改动）
+  - [x] New Project / Recover / Unsaved / Rename / Missing Resource 对话框统一按钮层级、footer、错误提示与 Danger 动作
+- Phase 4 收口与回归：
+  - [x] 更新 `docs/ui_theme_tokens.md`：派生尺寸、elevation/shadow、Button variants、PanelHeader、property grid、timeline 规范
+  - [x] 重录 `ui_style_snapshot`（scene `0x0d2195a4` / light `0xfac4ff8e`）；`ui_render_snapshot` `0xb9ce675b`
+  - [x] 增加视觉约束扫描：`test_example_conventions` 禁止产品层回流旧硬编码色值/尺寸与硬编码主要 Label 字号
+  - [x] 生成固定场景导出 PNG 供人工检查：`build/ui_phase2_{editor,empty,settings,export,assets,debug}.png`
+  - [x] 全量 ctest + 示例冒烟通过
+
+### 待确认决策
+- [x] 优先级确认：UI 基础控件 → 主编辑器 Shell/主面板 → Export/Settings/Assets/Debug
+- [x] 允许修改共享 UI 组件（示例统一跟随）；产品专属视觉留在 `src/cosine`
+- [x] 风格强度：维持克制 Zed-like
+- [x] 主窗口保留系统原生标题栏，仅统一内部浮窗 chrome；自绘一体化顶栏另行评估
+- [x] 浮层阴影先做分层圆角矩形近似，后续再评估 SDF soft shadow
+- [ ] 是否有必要同步审计 SDF 图标：14/16px、统一线宽、单色 + active accent（未开始，候选）
+- [x] 默认保持 body 13 / small 11 / control 26 / row 24，并让 Settings/Export/Debug 也切同密度

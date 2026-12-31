@@ -25,9 +25,9 @@ namespace
 constexpr const char* kFilters[] = {"All", "Images", "Fonts", "Projects"};
 constexpr const char* kExtensions[] = {"", ".png", ".ttf", ".cos"};
 
-constexpr float kTopHeight = 40.0f;
-constexpr float kBottomHeight = 40.0f;
-constexpr float kLeftWidth = 110.0f;
+constexpr float kTopHeight = 34.0f;
+constexpr float kBottomHeight = 32.0f;
+constexpr float kLeftWidth = 112.0f;
 constexpr float kRightWidth = 240.0f;
 } // namespace
 
@@ -127,21 +127,21 @@ void ResourceBrowser::build()
         list_->set_directory(current.parent_path().string());
         rebuild_address();
         refresh_info();
-    });
-    up->set_min_size({48.0f, 28.0f});
-    up->set_max_size({48.0f, 28.0f});
+    }, ui::ButtonVariant::Ghost);
+    up->set_min_size({44.0f, 26.0f});
+    up->set_max_size({44.0f, 26.0f});
     top->add(std::move(up));
 
     auto path = std::make_unique<ui::TextInput>("", 460.0f);
-    path->set_min_size({0.0f, 28.0f});
-    path->set_max_size({10000.0f, 28.0f});
+    path->set_min_size({0.0f, 26.0f});
+    path->set_max_size({10000.0f, 26.0f});
     path->set_flex_grow(1.0f);
     path_input_ = path.get();
     top->add(std::move(path));
 
     auto search = std::make_unique<ui::TextInput>("", 160.0f);
-    search->set_min_size({0.0f, 28.0f});
-    search->set_max_size({10000.0f, 28.0f});
+    search->set_min_size({0.0f, 26.0f});
+    search->set_max_size({10000.0f, 26.0f});
     search->set_on_change([this](const std::string& text) {
         if (list_ != nullptr) list_->set_name_filter(text);
         refresh_info();
@@ -160,9 +160,9 @@ void ResourceBrowser::build()
         list_->set_directory(target.string());
         rebuild_address();
         refresh_info();
-    });
-    go->set_min_size({40.0f, 28.0f});
-    go->set_max_size({40.0f, 28.0f});
+    }, ui::ButtonVariant::Ghost);
+    go->set_min_size({36.0f, 26.0f});
+    go->set_max_size({36.0f, 26.0f});
     top->add(std::move(go));
 
     stage->add(std::move(top));
@@ -183,14 +183,16 @@ void ResourceBrowser::build()
     left->set_cross_align(ui::Align::top_center());
     left->set_min_size({kLeftWidth, 0.0f});
     left->set_max_size({kLeftWidth, 10000.0f});
-    left->add(std::make_unique<ui::Label>("Library", 16.0f));
+    auto library = std::make_unique<ui::Label>("Library");
+    library->set_text_color(ui::theme().text_muted);
+    left->add(std::move(library));
     for (int i = 0; i < 4; ++i) {
         auto button = std::make_unique<ui::Button>(kFilters[i], [this, i] {
             apply_filter(i);
             refresh_info();
-        });
-        button->set_min_size({100.0f, 28.0f});
-        button->set_max_size({100.0f, 28.0f});
+        }, ui::ButtonVariant::Ghost);
+        button->set_min_size({100.0f, 24.0f});
+        button->set_max_size({100.0f, 24.0f});
         if (i == 0) button->set_pressed(true);
         category_buttons_.push_back(button.get());
         left->add(std::move(button));
@@ -207,7 +209,7 @@ void ResourceBrowser::build()
 
     auto list = std::make_unique<ui::FileBrowser>(glm::vec2{430.0f, 300.0f});
     list_ = list.get();
-    list->set_header_height(28.0f);
+    list->set_header_height(ui::theme().row_height);
     list->set_auto_width(true);
     list->set_flex_grow(1.0f);
     list->set_min_size({240.0f, 0.0f});
@@ -233,16 +235,19 @@ void ResourceBrowser::build()
     auto preview = std::make_unique<ui::Image>(200.0f, 150.0f);
     preview_ = preview.get();
     right->add(std::move(preview));
-    auto name = std::make_unique<ui::Label>("-", 16.0f);
+    auto name = std::make_unique<ui::Label>("-");
     info_name_ = name.get();
     right->add(std::move(name));
-    auto extra = std::make_unique<ui::Label>("", 16.0f);
+    auto extra = std::make_unique<ui::Label>("", ui::theme().small_text_size,
+                                              ui::theme().text_muted);
     info_extra_ = extra.get();
     right->add(std::move(extra));
-    auto size = std::make_unique<ui::Label>("", 16.0f);
+    auto size = std::make_unique<ui::Label>("", ui::theme().small_text_size,
+                                             ui::theme().text_muted);
     info_size_ = size.get();
     right->add(std::move(size));
-    auto path_label = std::make_unique<ui::Label>("", 16.0f);
+    auto path_label = std::make_unique<ui::Label>("", ui::theme().small_text_size,
+                                                  ui::theme().text_muted);
     info_path_ = path_label.get();
     right->add(std::move(path_label));
     middle->add(std::move(right));
@@ -257,7 +262,8 @@ void ResourceBrowser::build()
     bottom->set_max_size({10000.0f, kBottomHeight});
     bottom->set_cross_align(ui::Align::center_left());
 
-    auto status = std::make_unique<ui::Label>("no selection", 16.0f);
+    auto status = std::make_unique<ui::Label>("no selection");
+    status->set_text_color(ui::theme().text_muted);
     status_line_ = status.get();
     bottom->add(std::move(status));
 
@@ -265,9 +271,10 @@ void ResourceBrowser::build()
     spacer->set_flex_grow(1.0f);
     bottom->add(std::move(spacer));
 
-    auto import = std::make_unique<ui::Button>("Import", [this] { import_selected(); });
-    import->set_min_size({0.0f, 28.0f});
-    import->set_max_size({1000.0f, 28.0f});
+    auto import = std::make_unique<ui::Button>("Import", [this] { import_selected(); },
+                                               ui::ButtonVariant::Primary);
+    import->set_min_size({0.0f, 26.0f});
+    import->set_max_size({1000.0f, 26.0f});
     bottom->add(std::move(import));
 
     window_->set_footer(std::move(bottom));

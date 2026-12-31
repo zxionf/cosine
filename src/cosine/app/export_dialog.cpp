@@ -7,6 +7,7 @@
 #include "ui/widgets/composites/scroll_panel.hpp"
 #include "ui/widgets/composites/window.hpp"
 #include "ui/widgets/containers/hbox.hpp"
+#include "ui/widgets/containers/panel.hpp"
 #include "ui/widgets/containers/vbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
@@ -122,6 +123,7 @@ void ExportDialog::build()
     auto page = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 0.0f, 0.0f);
     page_ = page.get();
     page_->set_padding(0.0f);
+    page_->set_surface_style(ui::Panel::SurfaceStyle::None);
     page_->set_min_size({0.0f, 0.0f});
     page_->set_max_size({10000.0f, 10000.0f});
     // 视口占满窗口内容区 内容超出时由内部 ScrollView 滚动
@@ -130,7 +132,7 @@ void ExportDialog::build()
     auto content = std::make_unique<ui::Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
     content_ = content.get();
     content_->set_padding(12.0f);
-    content_->set_spacing(7.0f);
+    content_->set_spacing(12.0f);
     content_->set_cross_align(ui::Align::top_left());
     content_->set_fill(true, false);
     content_->set_min_size({0.0f, 0.0f});
@@ -138,42 +140,69 @@ void ExportDialog::build()
     page_->add(std::move(content));
     stage->add(std::move(page));
 
-    auto add_text_row = [this](const char* label, std::unique_ptr<ui::TextInput> input) {
-        auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 32.0f);
+    ui::Vbox* target = content_;
+    const ui::Theme& t = ui::theme();
+    const float row_h = t.property_row_height;
+    auto add_section = [this, &target, &t](const char* title) {
+        auto group = std::make_unique<ui::Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
+        group->set_padding(0.0f);
+        group->set_spacing(6.0f);
+        group->set_cross_align(ui::Align::top_left());
+        group->set_fill(true, false);
+        group->set_min_size({0.0f, 0.0f});
+        group->set_max_size({10000.0f, 10000.0f});
+        auto header = std::make_unique<ui::Label>(title);
+        header->set_text_size(t.small_text_size);
+        header->set_text_color(t.text_muted);
+        group->add(std::move(header));
+        target = group.get();
+        content_->add(std::move(group));
+    };
+    auto add_text_row = [&target, row_h](const char* label, std::unique_ptr<ui::TextInput> input) {
+        auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, row_h);
         row->set_spacing(8.0f);
         row->set_cross_align(ui::Align::center_left());
         row->set_fill(true, false);
-        row->add(std::make_unique<ui::Label>(label, 14.0f));
+        auto text = std::make_unique<ui::Label>(label);
+        text->set_text_color(ui::theme().text_muted);
+        row->add(std::move(text));
         auto push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
         push->set_flex_grow(1.0f);
         row->add(std::move(push));
         row->add(std::move(input));
-        content_->add(std::move(row));
+        target->add(std::move(row));
     };
-    auto add_drag_row = [this](const char* label, std::unique_ptr<ui::DragFloat> drag) {
-        auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 32.0f);
+    auto add_drag_row = [&target, row_h](const char* label, std::unique_ptr<ui::DragFloat> drag) {
+        auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, row_h);
         row->set_spacing(8.0f);
         row->set_cross_align(ui::Align::center_left());
         row->set_fill(true, false);
-        row->add(std::make_unique<ui::Label>(label, 14.0f));
+        auto text = std::make_unique<ui::Label>(label);
+        text->set_text_color(ui::theme().text_muted);
+        row->add(std::move(text));
         auto push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
         push->set_flex_grow(1.0f);
         row->add(std::move(push));
         row->add(std::move(drag));
-        content_->add(std::move(row));
+        target->add(std::move(row));
     };
-    auto add_dropdown_row = [this](const char* label, std::unique_ptr<ui::Dropdown> dropdown) {
-        auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 32.0f);
+    auto add_dropdown_row = [&target, row_h](const char* label,
+                                             std::unique_ptr<ui::Dropdown> dropdown) {
+        auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, row_h);
         row->set_spacing(8.0f);
         row->set_cross_align(ui::Align::center_left());
         row->set_fill(true, false);
-        row->add(std::make_unique<ui::Label>(label, 14.0f));
+        auto text = std::make_unique<ui::Label>(label);
+        text->set_text_color(ui::theme().text_muted);
+        row->add(std::move(text));
         auto push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
         push->set_flex_grow(1.0f);
         row->add(std::move(push));
         row->add(std::move(dropdown));
-        content_->add(std::move(row));
+        target->add(std::move(row));
     };
+
+    add_section("Output");
 
     auto output = std::make_unique<ui::TextInput>("export.mp4", 420.0f);
     output_ = output.get();
@@ -233,6 +262,7 @@ void ExportDialog::build()
         updating_frames_ = false;
     });
 
+    add_section("Advanced");
     auto start_frame = std::make_unique<ui::DragFloat>("", 100.0f);
     start_frame->set_range(0.0f, 100000.0f);
     start_frame->set_precision(0);
@@ -241,16 +271,17 @@ void ExportDialog::build()
 
     auto resume = std::make_unique<ui::Checkbox>("Resume", false, nullptr);
     resume_ = resume.get();
-    auto resume_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 30.0f);
+    auto resume_row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, row_h);
     resume_row->set_spacing(8.0f);
     resume_row->set_cross_align(ui::Align::center_left());
-    resume_row->add(std::make_unique<ui::Label>("Existing output", 14.0f));
+    resume_row->add(std::make_unique<ui::Label>("Existing output"));
     auto resume_push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
     resume_push->set_flex_grow(1.0f);
     resume_row->add(std::move(resume_push));
     resume_row->add(std::move(resume));
-    content_->add(std::move(resume_row));
+    target->add(std::move(resume_row));
 
+    add_section("Encoding");
     auto backend = std::make_unique<ui::Dropdown>(
         std::vector<std::string>{"Auto", "FFmpeg", "Builtin AVI", "MediaFoundation", "Raw", "PNG sequence"}, 0);
     backend->set_min_size({170.0f, 0.0f});
@@ -291,15 +322,16 @@ void ExportDialog::build()
 
     auto hw_fallback = std::make_unique<ui::Checkbox>("Hardware fallback", true, nullptr);
     hardware_fallback_ = hw_fallback.get();
-    content_->add(std::move(hw_fallback));
+    target->add(std::move(hw_fallback));
 
     auto ffmpeg = std::make_unique<ui::TextInput>("", 300.0f);
     ffmpeg_path_ = ffmpeg.get();
     add_text_row("FFmpeg (optional)", std::move(ffmpeg));
 
+    add_section("Audio");
     auto audio = std::make_unique<ui::Checkbox>("Audio", false, nullptr);
     audio_enabled_ = audio.get();
-    content_->add(std::move(audio));
+    target->add(std::move(audio));
     auto audio_format = std::make_unique<ui::Dropdown>(
         std::vector<std::string>{"WAV", "PCM16"}, 0);
     audio_format->set_min_size({170.0f, 0.0f});
@@ -323,6 +355,7 @@ void ExportDialog::build()
     audio_bitrate_ = audio_bitrate.get();
     add_drag_row("Audio bitrate", std::move(audio_bitrate));
 
+    add_section("Color");
     auto matrix = std::make_unique<ui::Dropdown>(
         std::vector<std::string>{"BT.601", "BT.709", "BT.2020"}, 1);
     matrix->set_min_size({170.0f, 0.0f});
@@ -353,6 +386,7 @@ void ExportDialog::build()
     background_ = background.get();
     add_text_row("Background", std::move(background));
 
+    add_section("Metadata");
     auto title = std::make_unique<ui::TextInput>("", 300.0f);
     meta_title_ = title.get();
     add_text_row("Title", std::move(title));
@@ -366,45 +400,59 @@ void ExportDialog::build()
     meta_language_ = language.get();
     add_text_row("Language", std::move(language));
 
-    auto progress = std::make_unique<ui::Label>("idle", 14.0f);
+    // 固定 footer：进度/结果/按钮条不随字段滚动
+    auto footer = std::make_unique<ui::Panel>(0.0f, 0.0f, 0.0f, 0.0f);
+    footer->set_surface_style(ui::Panel::SurfaceStyle::Chrome);
+    footer->set_padding({12.0f, 8.0f, 12.0f, 10.0f});
+    footer->set_spacing(6.0f);
+    footer->set_cross_align(ui::Align::top_left());
+    footer->set_fill(true, false);
+
+    auto progress = std::make_unique<ui::Label>("idle");
+    progress->set_text_color(ui::theme().text_muted);
     progress->set_wrap(true);
-    progress->set_max_size({560.0f, 100.0f});
+    progress->set_max_size({616.0f, 40.0f});
     progress_label_ = progress.get();
-    content_->add(std::move(progress));
+    footer->add(std::move(progress));
 
-    auto result = std::make_unique<ui::Label>("", 14.0f);
+    auto result = std::make_unique<ui::Label>("");
     result->set_wrap(true);
-    result->set_max_size({560.0f, 120.0f});
+    result->set_max_size({616.0f, 60.0f});
     result_label_ = result.get();
-    content_->add(std::move(result));
+    footer->add(std::move(result));
 
-    auto buttons = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 36.0f);
+    auto buttons = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, 30.0f);
     buttons->set_spacing(8.0f);
     buttons->set_cross_align(ui::Align::center_left());
-    auto export_button = std::make_unique<ui::Button>("Export", [this] {
-        if (on_start_) on_start_(build_config());
-    });
-    export_button_ = export_button.get();
-    buttons->add(std::move(export_button));
-    auto cancel_button = std::make_unique<ui::Button>("Cancel", [this] {
-        if (on_cancel_) on_cancel_();
-    });
-    cancel_button_ = cancel_button.get();
-    cancel_button_->set_enabled(false);
-    buttons->add(std::move(cancel_button));
+    buttons->set_fill(true, false);
+    auto push_buttons = std::make_unique<ui::Spacer>(0.0f, 0.0f);
+    push_buttons->set_flex_grow(1.0f);
+    buttons->add(std::move(push_buttons));
+    auto open_button = std::make_unique<ui::Button>("Open Output", [this] {
+        if (on_open_output_) on_open_output_();
+    }, ui::ButtonVariant::Ghost);
+    open_button_ = open_button.get();
+    open_button_->set_enabled(false);
+    buttons->add(std::move(open_button));
     auto retry_button = std::make_unique<ui::Button>("Retry", [this] {
         if (on_start_) on_start_(build_config());
     });
     retry_button_ = retry_button.get();
     retry_button_->set_enabled(false);
     buttons->add(std::move(retry_button));
-    auto open_button = std::make_unique<ui::Button>("Open Output", [this] {
-        if (on_open_output_) on_open_output_();
+    auto cancel_button = std::make_unique<ui::Button>("Cancel", [this] {
+        if (on_cancel_) on_cancel_();
     });
-    open_button_ = open_button.get();
-    open_button_->set_enabled(false);
-    buttons->add(std::move(open_button));
-    content_->add(std::move(buttons));
+    cancel_button_ = cancel_button.get();
+    cancel_button_->set_enabled(false);
+    buttons->add(std::move(cancel_button));
+    auto export_button = std::make_unique<ui::Button>("Export", [this] {
+        if (on_start_) on_start_(build_config());
+    }, ui::ButtonVariant::Primary);
+    export_button_ = export_button.get();
+    buttons->add(std::move(export_button));
+    footer->add(std::move(buttons));
+    window_->set_footer(std::move(footer));
 }
 
 exporting::VideoExportConfig ExportDialog::read_config() const

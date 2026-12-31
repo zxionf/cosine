@@ -1,9 +1,6 @@
 #pragma once
 
-#include "graphics/shapes.hpp"
-
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
 #include "ui/paint/painters.hpp"
 #include "ui/paint/glyphs.hpp"
 #include "ui/node.hpp"

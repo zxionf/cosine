@@ -8,6 +8,7 @@
 #include "ui/widgets/primitives/scrim.hpp"
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
+#include "ui/paint/painters.hpp"
 #include "ui/widgets/containers/vbox.hpp"
 
 #include <algorithm>
@@ -73,7 +74,7 @@ public:
     void set_message(std::string message)
     {
         if (!message_) {
-            auto label = std::make_unique<Label>(std::move(message), 14.0f);
+            auto label = std::make_unique<Label>(std::move(message));
             label->set_wrap(true);
             label->set_max_size({width() - padding_left() - padding_right(),
                                  std::numeric_limits<float>::max()});
@@ -92,7 +93,9 @@ public:
     // 添加操作按钮；primary 用来标记主要动作（仅用于视觉强调位）
     Button* add_action(std::string label, std::function<void()> handler, bool primary = false)
     {
-        auto button = std::make_unique<Button>(std::move(label), std::move(handler));
+        auto button = std::make_unique<Button>(std::move(label), std::move(handler),
+                                               primary ? ButtonVariant::Primary
+                                                       : ButtonVariant::Secondary);
         auto* raw = button.get();
         if (primary) primary_ = raw;
         actions_->add(std::move(button));
@@ -127,6 +130,21 @@ public:
 
     Vbox* body() { return body_; }
     Hbox* actions() { return actions_; }
+
+    void paint(PaintContext& ctx) const override
+    {
+        Panel::paint(ctx);
+        if (actions_ == nullptr || !actions_->visible() || actions_->children().empty()) return;
+        const auto& t = ui_theme();
+        const Rect ab = actions_->bounds();
+        if (ab.size.y <= 0.0f) return;
+        const float line_y = ab.pos.y - std::max(2.0f, t.spacing * 0.5f);
+        graphics::draw_rect(ctx.list,
+                            {bounds_.pos.x + padding_left(), line_y,
+                             std::max(0.0f, bounds_.size.x - padding_left() - padding_right()), 1.0f},
+                            glm::vec4{t.elevated_border.r, t.elevated_border.g,
+                                      t.elevated_border.b, 0.55f});
+    }
 
 private:
     Label* title_ = nullptr;
@@ -218,6 +236,8 @@ public:
 
         if (!dialog_) return;
         list.push_clip({bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y});
+        const Rect db = dialog_->bounds();
+        paint::shadow(list, db, corner_radius(ui_theme().radius_medium), ui_theme());
         dialog_->append_to(list);
         list.pop_clip();
     }

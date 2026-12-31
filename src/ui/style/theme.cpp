@@ -18,6 +18,11 @@ Theme Theme::with_density(Density target) const
     theme_value.wheel_step *= metric;
     theme_value.control_height *= metric;
     theme_value.row_height *= metric;
+    theme_value.panel_header_height *= metric;
+    theme_value.toolbar_height *= metric;
+    theme_value.status_height *= metric;
+    theme_value.property_row_height *= metric;
+    theme_value.window_title_height *= metric;
     theme_value.checkbox_size *= metric;
     theme_value.slider_height *= metric;
     theme_value.scrollbar_width *= metric;
@@ -27,6 +32,8 @@ Theme Theme::with_density(Density target) const
     theme_value.scrollbar_fade_delay *= metric;
     theme_value.scrollbar_fade_duration *= metric;
     theme_value.inset_shadow_size *= metric;
+    theme_value.shadow_offset_y *= metric;
+    theme_value.shadow_spread *= metric;
     theme_value.dialog_margin *= metric;
     theme_value.splitter_handle *= metric;
     theme_value.section_inset *= metric;
@@ -93,44 +100,46 @@ Theme Theme::light()
     t.name = "light";
 
     // 浅色主题 越浮起越亮 window < panel < elevated
-    t.window_bg       = srgb_hex(0xECECEC);
+    t.window_bg       = srgb_hex(0xE9EAEC);
     t.panel_bg        = srgb_hex(0xF6F6F6);
-    t.panel_border    = srgb_hex(0xD5D6D8);
+    t.panel_border    = srgb_hex(0xD0D2D6);
     t.elevated        = srgb_hex(0xFFFFFF);
-    t.elevated_border = srgb_hex(0xBFC2C6);
-    t.chrome_bg       = srgb_hex(0xEFEFF0);
-    t.splitter        = srgb_hex(0xD0D2D4);
+    t.elevated_border = srgb_hex(0xB7BBC0);
+    t.chrome_bg       = srgb_hex(0xECEEF0);
+    t.splitter        = srgb_hex(0xCFD1D5);
     t.text            = srgb_hex(0x1B1C1E);
     t.text_disabled   = srgb_hex(0x8A8C90);
     t.text_muted      = srgb_hex(0x626469);
 
-    t.button_bg       = srgb_hex(0xE9EAEC);
-    t.button_hover    = srgb_hex(0xDCDEE1);
-    t.button_pressed  = srgb_hex(0xD0D3D7);
-    t.button_disabled = srgb_hex(0xF0F1F2);
-    t.accent          = srgb_hex(0x35629E);
-    t.accent_text     = srgb_hex(0x2B5289);
+    t.button_bg       = srgb_hex(0xE1E4E7);
+    t.button_hover    = srgb_hex(0xCCD1D6);
+    // 浅色下按下态压暗 与深色相反 避免融进 panel_bg
+    t.button_pressed  = srgb_hex(0xB8BEC5);
+    t.button_disabled = srgb_hex(0xEBEDEF);
+    t.accent          = srgb_hex(0x2C5FAE);
+    t.accent_text     = srgb_hex(0x2A538E);
     // 浅色主题的 accent 是深蓝 上面写白字才能到 4.5:1
     t.accent_on       = srgb_hex(0xFFFFFF);
 
-    t.slider_track    = srgb_hex(0xD9DBDE);
+    t.slider_track    = srgb_hex(0xD2D5D9);
     t.slider_handle   = srgb_hex(0x2A2C30);
-    t.track_hover     = srgb_hex(0xC9CCD0);
+    t.track_hover     = srgb_hex(0xBFC3C8);
     // 浅色下滑块要比槽暗
-    t.thumb           = srgb_hex(0x74787E);
-    t.thumb_hover     = srgb_hex(0x5D6167);
+    t.thumb           = srgb_hex(0x666A70);
+    t.thumb_hover     = srgb_hex(0x505459);
 
     t.text_input_bg           = srgb_hex(0xFFFFFF);
-    t.text_input_border       = srgb_hex(0xAEB2B8);
-    t.text_input_selection    = srgb_hex(0x35629E, 0.22f);
+    t.text_input_border       = srgb_hex(0x9EA3AA);
+    t.text_input_selection    = srgb_hex(0x2C5FAE, 0.22f);
     t.text_input_cursor       = srgb_hex(0x1B1C1E);
-    t.text_input_border_hover = srgb_hex(0x878C94);
+    t.text_input_border_hover = srgb_hex(0x6F747C);
 
     t.tooltip_bg      = srgb_hex(0xFFFFFF, 0.98f);
-    t.row_stripe      = srgb_hex(0xF0F1F2);
-    t.row_hover       = srgb_hex(0xE8EAEC);
-    t.selection_bg    = srgb_hex(0xD7E1F0);
+    t.row_stripe      = srgb_hex(0xEFF0F2);
+    t.row_hover       = srgb_hex(0xE1E4E7);
+    t.selection_bg    = srgb_hex(0xC9DCF2);
     t.inset_shadow    = {0.0f, 0.0f, 0.0f, 0.03f};
+    t.shadow_color    = {0.0f, 0.0f, 0.0f, 0.14f};
 
     t.success = {srgb_hex(0x2B6B40), srgb_hex(0xE8F2EB), srgb_hex(0x9CC0A8),
                  srgb_hex(0x2E6B43), srgb_hex(0xFFFFFF)};

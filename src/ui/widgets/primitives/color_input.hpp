@@ -4,9 +4,8 @@
 
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
+#include "ui/paint/painters.hpp"
 #include "ui/node.hpp"
-#include "events/event.hpp"
 #include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
@@ -77,10 +76,8 @@ public:
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
         const BoxStyle style = visual_style(StyleRole::Input, state);
         const float radius = corner_radius(style.radius);
-        graphics::draw_rounded_rect(list, bounds, radius, style.fill);
-        if (style.border_width > 0.0f) {
-            graphics::draw_frame(list, bounds, radius, style.border_width, style.border);
-        }
+        ::xel::ui::paint::box_with_focus(list, Rect{bounds_.pos, bounds_.size}, style, radius, t,
+                              focus_visible());
 
         const float pad = std::max(4.0f, t.padding * 0.5f);
 
@@ -89,7 +86,7 @@ public:
             const float line = atlas->line_height(t.text_size);
             atlas->append_text(list, bounds_.pos.x + pad,
                                bounds_.pos.y + (bounds_.size.y - line) * 0.5f, t.text_size,
-                               label_, style.text);
+                               label_, input.enabled ? t.text_muted : t.text_disabled);
         }
 
         // 色块矩形统一走 swatch_rect()：像素取整 避免 2px 环落在半像素上造成厚薄不均
@@ -99,7 +96,7 @@ public:
             const float swatch_radius = std::min(radius, rect.z * 0.5f);
             graphics::draw_rounded_rect(list, rect, swatch_radius, palette_[i]);
             if (same_color(palette_[i], color_)) {
-                graphics::draw_frame(list, rect, swatch_radius, 2.0f,
+                graphics::draw_frame(list, rect, swatch_radius, 1.5f,
                                               input.enabled ? t.accent : t.text_disabled);
             }
         }
@@ -115,7 +112,7 @@ public:
                 const float line = atlas->line_height(t.text_size);
                 atlas->append_text(list, right - text_width,
                                    bounds_.pos.y + (bounds_.size.y - line) * 0.5f, t.text_size,
-                                   text, style.text);
+                                   text, input.enabled ? t.text_muted : t.text_disabled);
             }
         }
     }

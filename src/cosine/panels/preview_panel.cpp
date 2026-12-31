@@ -5,6 +5,7 @@
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/preview_ruler.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
@@ -16,11 +17,6 @@
 
 namespace xel::editor
 {
-namespace
-{
-constexpr float kToolbarHeight = 30.0f;
-}
-
 PreviewPanel::PreviewPanel(Document& document, std::function<void(float)> on_seek)
     : document_(&document)
 {
@@ -83,19 +79,28 @@ PreviewPanel::~PreviewPanel() = default;
 
 void PreviewPanel::build_toolbar()
 {
-    auto bar = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, kToolbarHeight);
+    auto bar = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, metrics::kToolbarHeight);
     bar->set_spacing(4.0f);
-    bar->set_padding(4.0f);
+    bar->set_padding({8.0f, 0.0f, 8.0f, 0.0f});
     bar->set_cross_align(ui::Align::center_left());
+    const glm::vec4 sep_color{ui::theme().panel_border.r, ui::theme().panel_border.g,
+                              ui::theme().panel_border.b, 0.75f};
 
     auto add_button = [&bar](std::string label, std::function<void()> run) {
-        bar->add(std::make_unique<ui::Button>(std::move(label), std::move(run)));
+        bar->add(std::make_unique<ui::Button>(std::move(label), std::move(run),
+                                              ui::ButtonVariant::Ghost));
+    };
+    auto add_sep = [&bar, sep_color] {
+        auto sep = std::make_unique<ui::ColorRect>(0.0f, 0.0f, 1.0f, 16.0f, sep_color);
+        sep->set_min_size({1.0f, 16.0f});
+        bar->add(std::move(sep));
     };
 
     add_button("Fit", [this] { scene_->fit(); });
     add_button("100%", [this] { scene_->set_zoom(1.0f); });
     add_button("-", [this] { scene_->zoom_by(1.0f / 1.25f); });
     add_button("+", [this] { scene_->zoom_by(1.25f); });
+    add_sep();
 
     auto grid = std::make_unique<ui::Checkbox>("Grid", false, [this](bool value) {
         if (scene_) scene_->set_show_grid(value);
@@ -111,6 +116,7 @@ void PreviewPanel::build_toolbar()
         if (scene_) scene_->set_snap_pixel(value);
     });
     bar->add(std::move(pixel));
+    add_sep();
 
     auto safe = std::make_unique<ui::Checkbox>("Safe", false, [this](bool value) {
         if (scene_) scene_->set_show_safe_area(value);
@@ -121,11 +127,12 @@ void PreviewPanel::build_toolbar()
     push->set_flex_grow(1.0f);
     bar->add(std::move(push));
 
-    auto zoom = std::make_unique<ui::Label>("100%", 14.0f);
+    auto zoom = std::make_unique<ui::Label>("100%");
+    zoom->set_text_color(ui::theme().text_muted);
     zoom_label_ = zoom.get();
     bar->add(std::move(zoom));
 
-    pane_->set_header(std::move(bar), kToolbarHeight);
+    pane_->set_header(std::move(bar), metrics::kToolbarHeight);
 }
 
 void PreviewPanel::sync_from_document()

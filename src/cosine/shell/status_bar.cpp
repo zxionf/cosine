@@ -5,6 +5,7 @@
 #include <cmath>
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/containers/panel.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
 #include "ui/widgets/primitives/label.hpp"
 #include "ui/widgets/primitives/spacer.hpp"
 #include "ui/widgets/primitives/tone_dot.hpp"
@@ -24,8 +25,8 @@ StatusBar::StatusBar()
     panel->set_max_size({1.0e6f, metrics::kStatusHeight});
 
     auto row = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, metrics::kStatusHeight);
-    row->set_padding(8.0f);
-    row->set_spacing(16.0f);
+    row->set_padding({10.0f, 0.0f, 10.0f, 0.0f});
+    row->set_spacing(10.0f);
     row->set_cross_align(ui::Align::center_left());
     row->set_fill(true, true);
 
@@ -33,9 +34,18 @@ StatusBar::StatusBar()
     tone_dot_ = message_dot.get();
     row->add(std::move(message_dot));
 
-    auto message = std::make_unique<ui::Label>("ready", 12.0f);
+    auto message = std::make_unique<ui::Label>("ready", ui::theme().small_text_size);
     message_ = message.get();
     row->add(std::move(message));
+
+    const auto add_sep = [&row] {
+        const auto& t = ui::theme();
+        auto sep = std::make_unique<ui::ColorRect>(
+            0.0f, 0.0f, 1.0f, 12.0f,
+            glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.75f});
+        sep->set_min_size({1.0f, 12.0f});
+        row->add(std::move(sep));
+    };
 
     auto push = std::make_unique<ui::Spacer>(0.0f, 0.0f);
     push->set_flex_grow(1.0f);
@@ -45,15 +55,21 @@ StatusBar::StatusBar()
     project_dot_ = project_dot.get();
     row->add(std::move(project_dot));
 
-    auto project = std::make_unique<ui::Label>("untitled", 12.0f);
+    add_sep();
+    auto project = std::make_unique<ui::Label>("untitled", ui::theme().small_text_size);
+    project->set_text_color(ui::theme().text_muted);
     project_ = project.get();
     row->add(std::move(project));
 
-    auto time = std::make_unique<ui::Label>("0.00 / 0.00 s", 12.0f);
+    add_sep();
+    auto time = std::make_unique<ui::Label>("0.00 / 0.00 s", ui::theme().small_text_size);
+    time->set_text_color(ui::theme().text_muted);
     time_ = time.get();
     row->add(std::move(time));
 
-    auto fps = std::make_unique<ui::Label>("-- fps", 12.0f);
+    add_sep();
+    auto fps = std::make_unique<ui::Label>("-- fps", ui::theme().small_text_size);
+    fps->set_text_color(ui::theme().text_muted);
     fps_ = fps.get();
     row->add(std::move(fps));
 

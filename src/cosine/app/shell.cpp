@@ -13,6 +13,7 @@
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/containers/panel.hpp"
 #include "ui/widgets/containers/vbox.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
 #include "ui/widgets/primitives/splitter.hpp"
 #include "views/tool_button.hpp"
 
@@ -186,10 +187,13 @@ void Shell::build_menu()
 void Shell::build_toolbar()
 {
     auto toolbar = std::make_unique<ui::Hbox>(0.0f, 0.0f, 520.0f, metrics::kToolbarHeight);
-    toolbar->set_spacing(6.0f);
+    toolbar->set_spacing(4.0f);
+    toolbar->set_padding({8.0f, 0.0f, 8.0f, 0.0f});
     toolbar->set_cross_align(ui::Align::center_left());
     toolbar->set_absolute_pos({0.0f, 0.0f});
     toolbar->set_fill(true, true);
+    const glm::vec4 sep_color{ui::theme().panel_border.r, ui::theme().panel_border.g,
+                              ui::theme().panel_border.b, 0.75f};
 
     auto add = [&toolbar, this](const std::string& id, const std::string& icon) {
         const Action* action = actions_ != nullptr ? actions_->find(id) : nullptr;
@@ -202,12 +206,19 @@ void Shell::build_toolbar()
         }
         toolbar->add(std::move(button));
     };
+    auto add_sep = [&toolbar, sep_color] {
+        auto sep = std::make_unique<ui::ColorRect>(0.0f, 0.0f, 1.0f, 16.0f, sep_color);
+        sep->set_min_size({1.0f, 16.0f});
+        toolbar->add(std::move(sep));
+    };
 
     add("play.toggle", "play");
     add("play.prev", "");
     add("play.next", "");
     add("play.reset", "circle");
+    add_sep();
     add("node.add_shape", "plus");
+    add_sep();
     add("view.assets", "rounded_rect");
     add("view.settings", "gear");
     add("view.debug", "arrow");

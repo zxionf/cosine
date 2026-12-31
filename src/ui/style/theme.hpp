@@ -74,53 +74,58 @@ struct Theme
 {
     // 深色主题：中性灰黑 + 低饱和蓝强调色
     glm::vec4 window_bg{srgb_hex(0x111214)};
-    glm::vec4 panel_bg{srgb_hex(0x17181B)};
-    glm::vec4 panel_border{srgb_hex(0x2A2C30)};
+    glm::vec4 panel_bg{srgb_hex(0x17191C)};
+    glm::vec4 panel_border{srgb_hex(0x2E3239)};
     // 浮层（窗口）专用：比 panel_bg 亮一档 压在其他面板之上时能看出层次
-    glm::vec4 elevated{srgb_hex(0x1F2023)};
-    glm::vec4 elevated_border{srgb_hex(0x3B3E43)};
+    glm::vec4 elevated{srgb_hex(0x212429)};
+    glm::vec4 elevated_border{srgb_hex(0x414750)};
     // 窗口标题栏 / 顶栏 chrome 底色
-    glm::vec4 chrome_bg{srgb_hex(0x1B1C1F)};
+    glm::vec4 chrome_bg{srgb_hex(0x1C1F23)};
     // 分割条常态色：1px 细线 仅做边界提示
-    glm::vec4 splitter{srgb_hex(0x282A2E)};
+    glm::vec4 splitter{srgb_hex(0x2A2E34)};
     glm::vec4 text{srgb_hex(0xD8DADF)};
     glm::vec4 text_disabled{srgb_hex(0x5E6167)};
     glm::vec4 text_muted{srgb_hex(0x8A8D93)};
 
-    glm::vec4 button_bg{srgb_hex(0x202226)};
-    glm::vec4 button_hover{srgb_hex(0x2A2D31)};
-    glm::vec4 button_pressed{srgb_hex(0x17191C)};
-    glm::vec4 button_disabled{srgb_hex(0x161719)};
+    glm::vec4 button_bg{srgb_hex(0x262A2F)};
+    glm::vec4 button_hover{srgb_hex(0x333841)};
+    // 深色下按下态提亮 压暗会落到 panel_bg 上 按钮像消失
+    glm::vec4 button_pressed{srgb_hex(0x404750)};
+    glm::vec4 button_disabled{srgb_hex(0x1E2125)};
     // 低饱和蓝：焦点环、勾选、滑动填充、进度填充的唯一来源
-    glm::vec4 accent{srgb_hex(0x6C93D6)};
+    glm::vec4 accent{srgb_hex(0x6699E8)};
     // 强调色当文字时用更亮的一档
-    glm::vec4 accent_text{srgb_hex(0x9AB6E4)};
+    glm::vec4 accent_text{srgb_hex(0xA5C0EB)};
     // accent 填充上的文字色 对比度要求 >= 4.5:1
-    glm::vec4 accent_on{srgb_hex(0x0C1118)};
+    glm::vec4 accent_on{srgb_hex(0x0B1017)};
 
-    glm::vec4 slider_track{srgb_hex(0x2A2C30)};
+    glm::vec4 slider_track{srgb_hex(0x2E3239)};
     glm::vec4 slider_handle{srgb_hex(0xD8DADF)};
     // 滑轨 hover 态底色
-    glm::vec4 track_hover{srgb_hex(0x373A3F)};
+    glm::vec4 track_hover{srgb_hex(0x40474F)};
 
     // 滚动条滑块：与 Track 槽的对比度 >= 2.2:1
-    glm::vec4 thumb{srgb_hex(0x7C8087)};
-    glm::vec4 thumb_hover{srgb_hex(0x9A9EA5)};
+    glm::vec4 thumb{srgb_hex(0x8B9099)};
+    glm::vec4 thumb_hover{srgb_hex(0xA9AEB7)};
 
-    glm::vec4 text_input_bg{srgb_hex(0x111214)};
-    glm::vec4 text_input_border{srgb_hex(0x3A3D42)};
-    glm::vec4 text_input_selection{srgb_hex(0x6C93D6, 0.30f)};
+    glm::vec4 text_input_bg{srgb_hex(0x101215)};
+    glm::vec4 text_input_border{srgb_hex(0x464C56)};
+    glm::vec4 text_input_selection{srgb_hex(0x6699E8, 0.30f)};
     glm::vec4 text_input_cursor{srgb_hex(0xD8DADF)};
-    glm::vec4 text_input_border_hover{srgb_hex(0x565A61)};
+    glm::vec4 text_input_border_hover{srgb_hex(0x69707B)};
 
-    glm::vec4 tooltip_bg{srgb_hex(0x23252A, 0.98f)};
+    glm::vec4 tooltip_bg{srgb_hex(0x282C32, 0.98f)};
     // 数据行使用独立令牌 不再用白色低透明度叠色
-    glm::vec4 row_stripe{srgb_hex(0x1B1C1F)};
-    glm::vec4 row_hover{srgb_hex(0x222428)};
-    glm::vec4 selection_bg{srgb_hex(0x2C3A4C)};
+    glm::vec4 row_stripe{srgb_hex(0x1B1E22)};
+    glm::vec4 row_hover{srgb_hex(0x272B31)};
+    glm::vec4 selection_bg{srgb_hex(0x2F4058)};
 
     // 内阴影：只用于 Surface 上缘 多层半透明条模拟
     glm::vec4 inset_shadow{0.0f, 0.0f, 0.0f, 0.04f};
+    // 浮层投影：菜单/下拉/窗口/对话框 用多层圆角矩形近似轻阴影
+    glm::vec4 shadow_color{0.0f, 0.0f, 0.0f, 0.18f};
+    float shadow_offset_y = 2.0f;
+    float shadow_spread = 3.0f;
 
     // 语义色 Success / Warning / Danger  Info 复用 accent  Neutral 复用 text
     ToneColors success{srgb_hex(0x8FBF9D), srgb_hex(0x1E2A22), srgb_hex(0x3C5645),
@@ -144,6 +149,12 @@ struct Theme
     float border = 1.0f;
     float control_height = 26.0f;
     float row_height = 24.0f;
+    // 产品外壳与面板的派生尺寸 避免散落魔法数字
+    float panel_header_height = 30.0f;
+    float toolbar_height = 32.0f;
+    float status_height = 24.0f;
+    float property_row_height = 28.0f;
+    float window_title_height = 32.0f;
     float checkbox_size = 16.0f;
     float slider_height = 4.0f;
     float scrollbar_width = 6.0f;

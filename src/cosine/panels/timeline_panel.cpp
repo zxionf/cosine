@@ -1,10 +1,12 @@
 #include "timeline_panel.hpp"
 
 #include "model/command.hpp"
+#include "shell/metrics.hpp"
 #include "ui/widgets/composites/dropdown.hpp"
 #include "ui/widgets/containers/hbox.hpp"
 #include "ui/widgets/primitives/button.hpp"
 #include "ui/widgets/primitives/checkbox.hpp"
+#include "ui/widgets/primitives/color_rect.hpp"
 #include "ui/widgets/primitives/drag_float.hpp"
 #include "views/preview_pane.hpp"
 #include "views/timeline_view.hpp"
@@ -15,11 +17,6 @@
 
 namespace xel::editor
 {
-namespace
-{
-constexpr float kToolbarHeight = 30.0f;
-}
-
 TimelinePanel::TimelinePanel(Document& document, std::function<void()> on_edited,
                              std::function<void(std::string)> status,
                              std::function<void(float)> on_seek)
@@ -44,25 +41,36 @@ TimelinePanel::~TimelinePanel() = default;
 
 void TimelinePanel::build_toolbar()
 {
-    auto bar = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, kToolbarHeight);
+    auto bar = std::make_unique<ui::Hbox>(0.0f, 0.0f, 0.0f, metrics::kToolbarHeight);
     bar->set_spacing(4.0f);
-    bar->set_padding(4.0f);
+    bar->set_padding({8.0f, 0.0f, 8.0f, 0.0f});
     bar->set_cross_align(ui::Align::center_left());
+    const glm::vec4 sep_color{ui::theme().panel_border.r, ui::theme().panel_border.g,
+                              ui::theme().panel_border.b, 0.75f};
 
     auto add_button = [&bar](std::string label, std::function<void()> run) {
-        bar->add(std::make_unique<ui::Button>(std::move(label), std::move(run)));
+        bar->add(std::make_unique<ui::Button>(std::move(label), std::move(run),
+                                              ui::ButtonVariant::Ghost));
+    };
+    auto add_sep = [&bar, sep_color] {
+        auto sep = std::make_unique<ui::ColorRect>(0.0f, 0.0f, 1.0f, 16.0f, sep_color);
+        sep->set_min_size({1.0f, 16.0f});
+        bar->add(std::move(sep));
     };
 
     add_button("-", [this] { view_->zoom_by(1.0f / 1.25f); });
     add_button("+", [this] { view_->zoom_by(1.25f); });
     add_button("Fit", [this] { view_->fit_duration(); });
+    add_sep();
 
     add_button("+ Key", [this] { add_key_for_selection(); });
     add_button("- Key", [this] { delete_selected_keys(); });
     add_button("Copy K", [this] { copy_selected_keys(); });
     add_button("Paste K", [this] { paste_keys(); });
+    add_sep();
     add_button("+ Track", [this] { add_track_for_selection(); });
     add_button("- Track", [this] { remove_selected_track(); });
+    add_sep();
 
     auto easing = std::make_unique<ui::Dropdown>(
         std::vector<std::string>{"Linear", "EaseIn", "EaseOut", "EaseInOut", "CubicBezier"}, 0);
@@ -132,7 +140,7 @@ void TimelinePanel::build_toolbar()
     bar->add(std::move(snap));
 
     // 工具条交给 pane：此时 pane 已构造 main 子项是 TimelineView
-    if (pane_ != nullptr) pane_->set_header(std::move(bar), kToolbarHeight);
+    if (pane_ != nullptr) pane_->set_header(std::move(bar), metrics::kToolbarHeight);
 }
 
 void TimelinePanel::bind(Document& document)

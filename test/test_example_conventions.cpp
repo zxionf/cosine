@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iterator>
 #include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -95,6 +96,34 @@ int main()
                   "standard example uses Application (no direct window shell): " + name);
             check(!contains(cmake, "add_executable(" + name + " WIN32"),
                   "standard example is not forced WIN32 subsystem: " + name);
+        }
+    }
+
+    // 产品层视觉约束：旧硬编码颜色/尺寸不得回流；主要标签字号走主题
+    const fs::path product = root / "src" / "cosine";
+    const char* banned[] = {"0x69A7FF", "0x7BD88F", "0x20262F", "0xFFFFFF",
+                            "kToolbarHeight = 30", "kHeaderHeight = 28"};
+    if (fs::exists(product)) {
+        for (const auto& file : fs::recursive_directory_iterator(product)) {
+            if (!file.is_regular_file()) continue;
+            const std::string ext = file.path().extension().string();
+            if (ext != ".cpp" && ext != ".hpp") continue;
+            const std::string text = read_text(file.path());
+            for (const char* needle : banned) {
+                check(!contains(text, needle),
+                      std::string("product code avoids hardcoded visual fallback '") + needle
+                          + "': " + file.path().string());
+            }
+            std::istringstream in(text);
+            std::string line;
+            while (std::getline(in, line)) {
+                if (!contains(line, "Label>(") && !contains(line, "ui::Label ")) continue;
+                for (const char* bad_size : {", 12.0f)", ", 14.0f)", ", 15.0f)",
+                                              ", 16.0f)", ", 18.0f)", ", 20.0f)"}) {
+                    check(!contains(line, bad_size),
+                          "product label size follows theme tokens: " + file.path().string());
+                }
+            }
         }
     }
 #endif

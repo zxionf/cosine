@@ -2,7 +2,6 @@
 #include "graphics/shapes.hpp"
 
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
 #include "ui/widgets/views/list_view.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/paint/glyphs.hpp"
@@ -22,6 +21,10 @@ struct TreeNode
     std::string title;
     std::vector<TreeNode> children;
     bool expanded = false;
+    // 产品树可选的绘制提示：hidden/locked 画状态标记 root 等弱化
+    bool hidden = false;
+    bool locked = false;
+    bool muted = false;
 
     bool has_children() const { return !children.empty(); }
 };
@@ -473,6 +476,13 @@ private:
         }
 
         const float pad = t.padding;
+        // 层级缩进辅助线：低对比 仅帮助辨认 depth
+        const glm::vec4 guide = glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.35f};
+        for (int d = 1; d <= row.depth; ++d) {
+            const float gx = row_rect.pos.x + pad + static_cast<float>(d) * indent_ - indent_ * 0.5f;
+            graphics::draw_rect(list, {gx, row_rect.pos.y + 3.0f, 1.0f,
+                                       std::max(0.0f, row_rect.size.y - 6.0f)}, guide);
+        }
         const float x = row_rect.pos.x + pad + static_cast<float>(row.depth) * indent_;
         const float arrow = arrow_width();
         if (row.node && row.node->has_children()) {
@@ -487,9 +497,25 @@ private:
         const float text_y = atlas->centered_text_y(t.text_size, row_rect.pos.y, row_rect.size.y);
         const float clip_right = std::max(text_x, row_rect.pos.x + row_rect.size.x - pad * 0.5f);
         list.push_clip({text_x, row_rect.pos.y, std::max(0.0f, clip_right - text_x), row_rect.size.y});
-        // 行文字色取 Row 角色
-        atlas->append_text(list, text_x, text_y, t.text_size, row.node->title,
-                           t.style(StyleRole::Row, ControlState::Normal).text);
+        const glm::vec4 row_text = row.node->muted
+            ? t.text_muted : t.style(StyleRole::Row, ControlState::Normal).text;
+        atlas->append_text(list, text_x, text_y, t.text_size, row.node->title, row_text);
+        // 状态标记：hidden 空心小圆 / locked 小方框 画在文字右侧不占标题文本
+        if (row.node->hidden || row.node->locked) {
+            const float label_w = atlas->measure_width(row.node->title, t.text_size);
+            const float marker_x = text_x + label_w + 6.0f;
+            const float marker_y = row_rect.pos.y + row_rect.size.y * 0.5f;
+            if (row.node->hidden) {
+                graphics::draw_ring(list, {marker_x + 3.0f, marker_y}, 3.0f, t.text_muted, 1.0f);
+            }
+            const float lock_x = marker_x + (row.node->hidden ? 10.0f : 0.0f);
+            if (row.node->locked && atlas != nullptr) {
+                graphics::draw_rect(list, {lock_x, marker_y - 2.0f, 6.0f, 1.0f}, t.text_muted);
+                graphics::draw_rect(list, {lock_x, marker_y + 2.0f, 6.0f, 1.0f}, t.text_muted);
+                graphics::draw_rect(list, {lock_x, marker_y - 2.0f, 1.0f, 5.0f}, t.text_muted);
+                graphics::draw_rect(list, {lock_x + 5.0f, marker_y - 2.0f, 1.0f, 5.0f}, t.text_muted);
+            }
+        }
         list.pop_clip();
     }
 

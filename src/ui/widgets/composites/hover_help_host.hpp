@@ -90,6 +90,7 @@ public:
         const BoxStyle style = ui_theme().style(StyleRole::Tooltip, ControlState::Normal);
         const float radius = corner_radius(style.radius);
 
+        ::xel::ui::paint::shadow(list, Rect{bounds_.pos, bounds_.size}, radius, ui_theme());
         graphics::draw_rounded_rect(list, rect, radius, style.fill);
         if (style.border_width > 0.0f) {
             graphics::draw_frame(list, rect, radius, style.border_width, style.border);

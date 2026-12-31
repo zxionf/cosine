@@ -1,12 +1,9 @@
 #pragma once
 
-#include "graphics/shapes.hpp"
-
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
+#include "ui/paint/painters.hpp"
 #include "ui/node.hpp"
-#include "events/event.hpp"
 #include "graphics/text/font_atlas.hpp"
 
 #include <algorithm>
@@ -29,7 +26,9 @@ public:
     std::string_view semantics_label() const override { return label_; }
     explicit DragFloat(std::string label = {}, float width = 150.0f)
         : label_(std::move(label)), preferred_width_(width)
-    {}
+    {
+        set_step(0.5f);
+    }
 
     void set_range(float min_value, float max_value)
     {
@@ -40,6 +39,10 @@ public:
 
     // 拖动灵敏度：每像素改变多少 <= 0 时按「200 像素走完全程」自动推导
     void set_step(float step) { step_ = std::max(0.0f, step); }
+
+    // 属性网格使用独立左侧标签时隐藏内嵌 label（semantics_label 仍保留）
+    void set_show_label(bool show) { show_label_ = show; }
+    bool show_label() const { return show_label_; }
 
     void set_precision(int digits) { precision_ = std::clamp(digits, 0, 6); }
     void set_suffix(std::string suffix) { suffix_ = std::move(suffix); }
@@ -78,10 +81,8 @@ public:
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
         const BoxStyle style = visual_style(StyleRole::Input, state);
         const float radius = corner_radius(style.radius);
-        graphics::draw_rounded_rect(list, bounds, radius, style.fill);
-        if (style.border_width > 0.0f) {
-            graphics::draw_frame(list, bounds, radius, style.border_width, style.border);
-        }
+        ::xel::ui::paint::box_with_focus(list, Rect{bounds_.pos, bounds_.size}, style, radius, t,
+                              focus_visible());
 
         auto* atlas = font_atlas();
         if (atlas == nullptr) return;
@@ -91,11 +92,11 @@ public:
         const float text_y = bounds_.pos.y + (bounds_.size.y - line) * 0.5f;
         const float pad = std::max(4.0f, t.padding * 0.5f);
         // 文字色取 style.text（已按 Disabled 切换）
-        const glm::vec4 label_color = style.text;
+        const glm::vec4 label_color = input.enabled ? t.text_muted : t.text_disabled;
         const glm::vec4 value_color = input.dragging && is_enabled() ? t.accent_text : style.text;
 
         float x = bounds_.pos.x + pad;
-        if (!label_.empty()) {
+        if (show_label_ && !label_.empty()) {
             atlas->append_text(list, x, text_y, size, label_, label_color);
             x += atlas->measure_width(label_, size) + pad;
         }
@@ -197,6 +198,7 @@ private:
 
     std::string label_;
     std::string suffix_;
+    bool show_label_ = true;
     float preferred_width_ = 150.0f;
     float min_value_ = 0.0f;
     float max_value_ = 1.0f;

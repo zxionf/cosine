@@ -7,6 +7,7 @@
 #include "ui/widgets/composites/menu_stack.hpp"
 #include "ui/system/root.hpp"
 #include "ui/style/theme.hpp"
+#include "ui/style/style.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 
@@ -133,17 +134,22 @@ public:
             const bool hovered = static_cast<int>(i) == hovered_ && !active;
 
             if (active || hovered) {
-                const BoxStyle style = t.style(StyleRole::MenuItem,
-                                               active ? ControlState::Pressed : ControlState::Hovered);
-                graphics::draw_rounded_rect(list, {x, bounds_.pos.y, width, bounds_.size.y},
-                                              corner_radius(style.radius), style.fill);
+                const glm::vec4 fill = active ? with_alpha(t.button_pressed, 0.75f)
+                                              : with_alpha(t.button_hover, 0.65f);
+                graphics::draw_rounded_rect(list, {x + 1.0f, bounds_.pos.y + 2.0f,
+                                                   width - 2.0f, bounds_.size.y - 4.0f},
+                                              corner_radius(t.radius_small), fill);
+            }
+            if (active) {
+                graphics::draw_rect(list, {x + 3.0f, bounds_.pos.y + bounds_.size.y - 2.0f,
+                                           width - 6.0f, 2.0f}, t.accent);
             }
 
             if (auto* atlas = font_atlas()) {
                 const glm::vec2 size = atlas->measure(titles_[i], t.text_size);
                 atlas->append_text(list, x + (width - size.x) * 0.5f,
                                    bounds_.pos.y + (bounds_.size.y - size.y) * 0.5f,
-                                   t.text_size, titles_[i], t.text);
+                                   t.text_size, titles_[i], active ? t.text : t.text_muted);
             }
             x += width + t.spacing;
         }

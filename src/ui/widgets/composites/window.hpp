@@ -7,6 +7,7 @@
 #include "ui/style/style.hpp"
 #include "graphics/text/text_debug.hpp"
 #include "ui/style/theme.hpp"
+#include "ui/paint/painters.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 #include "ui/paint/glyphs.hpp"
@@ -140,13 +141,12 @@ public:
     {
         const auto& t = ui_theme();
         auto* atlas = font_atlas();
-        // 标题高 = 字体 line box 高度（不额外加 padding）
         const float line = atlas != nullptr ? atlas->line_height(t.text_size) : t.text_size * 1.2f;
         Chrome c;
-        c.inset = std::max(2.0f, std::round(line * 0.15f));
-        c.title = line;
-        // 图标方块在标题栏内垂直居中：高度 = 标题高 − 上下 inset
-        c.icon = std::max(8.0f, c.title - c.inset * 2.0f);
+        // 标题栏取固定产品高度下限（32px 级别）并随大字号继续增长
+        c.title = std::max(t.window_title_height, std::round(line + 12.0f));
+        c.inset = std::max(4.0f, std::round((c.title - line) * 0.35f));
+        c.icon = std::max(16.0f, c.title - c.inset * 2.0f);
         c.glyph = c.icon + c.inset * 2.0f;
         c.resize_margin = t.resize_margin;
         c.keep_visible = t.window_keep_visible;
@@ -367,6 +367,8 @@ public:
         const float radius = corner_radius(t.radius_medium);
         const bool active = mode_ != Mode::None;
 
+        // 浮层投影先画 再画窗口底（否则阴影会压暗窗口内部）
+        paint::shadow(list, Rect{bounds_.pos, bounds_.size}, radius, t);
         // 窗口底：比面板更亮的一档 否则窗口会与父面板融成一片
         graphics::draw_rounded_rect(list, bounds, radius, t.elevated);
         // 浮层边框统一 1px 细线 活跃态仅提高亮度
@@ -383,6 +385,23 @@ public:
         if (title > 0.0f) {
             const glm::vec4 bar{bounds.x, bounds.y, bounds.z, title};
             graphics::draw_rounded_rect(list, bar, radius, frame.fill);
+            graphics::draw_rect(list, {bounds.x + 1.0f, bounds.y + title - 1.0f,
+                                       bounds.z - 2.0f, 1.0f},
+                                with_alpha(t.panel_border, 0.7f));
+            if (hover_control_ == 1 && collapsible_) {
+                const Rect box = collapse_rect();
+                graphics::draw_rounded_rect(list, {box.pos.x - 2.0f, box.pos.y - 2.0f,
+                                                   box.size.x + 4.0f, box.size.y + 4.0f},
+                                             corner_radius(t.radius_small),
+                                             with_alpha(t.button_hover, 0.7f));
+            }
+            if (hover_control_ == 2 && closable()) {
+                const Rect box = close_rect();
+                graphics::draw_rounded_rect(list, {box.pos.x - 2.0f, box.pos.y - 2.0f,
+                                                   box.size.x + 4.0f, box.size.y + 4.0f},
+                                             corner_radius(t.radius_small),
+                                             with_alpha(t.button_hover, 0.7f));
+            }
 
             if (atlas != nullptr) {
                 // 用字体行高而不是字号：行框通常比字号高 按字号算文字会整体偏下
@@ -396,7 +415,8 @@ public:
             }
 
             // 折叠/展开箭头 左 与 Section / TreeView 共用同一 45° 绘制
-            const glm::vec4 glyph_color = t.text_muted;
+            const glm::vec4 glyph_color =
+                hover_control_ > 0 ? t.text : t.text_muted;
             if (collapsible_) {
                 paint::chevron(list, collapse_rect(), !collapsed_, 1.5f, glyph_color);
             }
@@ -460,9 +480,18 @@ public:
     }
     void on_focus_lost() override
     {
+        hover_control_ = 0;
         Node::on_focus_lost();
         mark_layout_dirty();
     }
+    void on_hover(glm::vec2 pos) override
+    {
+        int next = 0;
+        if (hit_close(pos)) next = 2;
+        else if (collapsible_ && hit_collapse(pos)) next = 1;
+        hover_control_ = next;
+    }
+    void on_mouse_leave() override { hover_control_ = 0; }
 
     // 双击标题栏最大化/还原（点在关闭/折叠图标上不算）
     bool on_double_click(glm::vec2 pos, int) override
@@ -662,6 +691,7 @@ private:
     bool esc_closable_ = false;
     bool pending_destroy_ = false;
     bool maximized_ = false;
+    int hover_control_ = 0;
     graphics::TextDebugOptions debug_{};
     float expanded_height_ = 0.0f;
     glm::vec2 resize_start_pos_{0.0f, 0.0f};

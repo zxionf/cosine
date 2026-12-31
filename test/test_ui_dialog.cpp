@@ -63,6 +63,8 @@ int main()
     assert(dialog->action_count() == 2);
     assert(dialog->action(0) == cancel);
     assert(dialog->action(1) == confirm);
+    assert(cancel->variant() == xel::ui::ButtonVariant::Secondary);
+    assert(confirm->variant() == xel::ui::ButtonVariant::Primary);
     assert(dialog->preferred_focus() == confirm);
     assert(dialog->message().find("keyframes") != std::string::npos);
 

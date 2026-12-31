@@ -10,6 +10,25 @@
 
 namespace xel::ui::paint
 {
+// 轻量浮层投影：无 SDF blur 时用多层外扩圆角矩形近似 只在窗口/菜单/对话框外侧绘制
+inline void shadow(graphics::DrawList& list, Rect bounds, float radius, const Theme& theme)
+{
+    if (theme.shadow_color.a <= 0.0f) return;
+    constexpr int kLayers = 3;
+    for (int i = kLayers; i >= 1; --i) {
+        const float k = static_cast<float>(i) / static_cast<float>(kLayers);
+        const float grow = theme.shadow_spread * k;
+        const glm::vec4 layer{bounds.pos.x - grow,
+                              bounds.pos.y - grow * 0.35f + theme.shadow_offset_y,
+                              bounds.size.x + grow * 2.0f,
+                              bounds.size.y + grow * 2.0f};
+        const float alpha = theme.shadow_color.a * (0.22f + 0.18f * (1.0f - k));
+        glm::vec4 color = theme.shadow_color;
+        color.a = alpha;
+        graphics::draw_rounded_rect(list, layer, radius + grow, color);
+    }
+}
+
 inline void box(graphics::DrawList& list, Rect bounds, const BoxStyle& style, float radius)
 {
     const glm::vec4 rect{bounds.pos.x, bounds.pos.y, bounds.size.x, bounds.size.y};

@@ -87,8 +87,11 @@ public:
             const float text_y = atlas->centered_text_y(t.text_size, bounds_.pos.y, hh);
             // 标题文字色取 Surface 角色
             atlas->append_text(list, bounds_.pos.x + 30.0f, text_y, t.text_size, title_,
-                               t.style(StyleRole::Surface, ControlState::Normal).text);
+                               t.text_muted);
         }
+        graphics::draw_rect(list, {bounds_.pos.x, bounds_.pos.y + hh - 1.0f,
+                                   bounds_.size.x, 1.0f},
+                            glm::vec4{t.panel_border.r, t.panel_border.g, t.panel_border.b, 0.55f});
     }
 
 private:

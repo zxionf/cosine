@@ -36,9 +36,11 @@ using namespace xel;
 //   8982dc5d  Slider 改成 ImGui 形态（外框 + 竖 grab + 数值常显居中）
 //   4f35aff0  grab 两端留内边距（margin = border+1 与上下一致，不再贴框边）
 //   31501042  Zed-like 中性灰黑 + 低饱和蓝 + 紧凑密度首版
-constexpr uint32_t kSceneBaselineHash = 0x31501042;
+//   bb28c064  第二阶段：Slider 细轨道/圆形 thumb（带 2px 端留白）+ Checkbox 勾形填充
+//   0d2195a4 / fac4ff8e  配色调整：表面分档 + 控件状态色 + 强调色提亮
+constexpr uint32_t kSceneBaselineHash = 0x0d2195a4;
 // 深色场景同一套控件 + Theme::light()（盯住 accent_on 与浅色调色板）
-constexpr uint32_t kLightBaselineHash = 0xb4fab19f;
+constexpr uint32_t kLightBaselineHash = 0xfac4ff8e;
 
 uint32_t fnv1a(const unsigned char* data, std::size_t n)
 {
@@ -177,11 +179,11 @@ int check_pixels()
         const auto left = at(bounds.pos.x + bounds.size.x * 0.25f, cy);
         const auto right = at(bounds.pos.x + bounds.size.x * 0.85f, cy);
         if (near_color(grab_px, left, 0.03f) || near_color(grab_px, right, 0.03f)) {
-            std::printf("FAIL  slider pixels: grab does not stand out from the frame\n");
+            std::printf("FAIL  slider pixels: thumb does not stand out from track/fill\n");
             ++failures;
         }
-        if (!near_color(left, right, 0.03f)) {
-            std::printf("FAIL  slider pixels: frame is not uniform on both sides of the grab\n");
+        if (near_color(left, right, 0.03f)) {
+            std::printf("FAIL  slider pixels: fill and track should differ\n");
             ++failures;
         }
 

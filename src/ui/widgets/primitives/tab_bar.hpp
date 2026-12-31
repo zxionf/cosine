@@ -107,22 +107,22 @@ public:
                 const float height = t.control_height;
                 const bool active = static_cast<int>(i) == selected_;
                 const bool hovered = static_cast<int>(i) == hovered_ && !active;
-                const BoxStyle style = t.style(StyleRole::Control,
-                                               active ? ControlState::Pressed
-                                                      : hovered ? ControlState::Hovered
-                                                                : ControlState::Normal);
-
-                graphics::draw_rounded_rect(list, {left, y, width, height}, radius, style.fill);
                 if (active) {
-                    graphics::draw_rounded_rect(list, {left, y, 2.0f, height}, radius, t.accent);
+                    graphics::draw_rounded_rect(list, {left, y, width, height}, radius,
+                                                with_alpha(t.selection_bg, 0.85f));
+                    graphics::draw_rounded_rect(list, {left, y, 2.0f, height}, 1.0f, t.accent);
+                } else if (hovered) {
+                    graphics::draw_rounded_rect(list, {left, y, width, height}, radius,
+                                                with_alpha(t.button_hover, 0.6f));
                 }
 
                 if (auto* atlas = font_atlas()) {
-                    const glm::vec2 text_size = atlas->measure(tabs_[i], style.text_size);
+                    const float text_size = t.text_size;
+                    const glm::vec2 extent = atlas->measure(tabs_[i], text_size);
                     atlas->append_text(list,
-                                       left + t.padding,
-                                       y + (height - text_size.y) * 0.5f,
-                                       style.text_size, tabs_[i], style.text);
+                                       left + t.padding + 2.0f,
+                                       y + (height - extent.y) * 0.5f,
+                                       text_size, tabs_[i], active ? t.text : t.text_muted);
                 }
 
                 y += height + t.spacing;
@@ -139,29 +139,29 @@ public:
 
         const float top = bounds_.pos.y;
         const float height = bounds_.size.y;
+        // 顶部标签栏：不活跃项无底色 active 用底部 2px accent 线提示
 
         float x = bounds_.pos.x;
         for (std::size_t i = 0; i < tabs_.size(); ++i) {
             const float width = tab_width(tabs_[i]);
             const bool active = static_cast<int>(i) == selected_;
             const bool hovered = static_cast<int>(i) == hovered_ && !active;
-            const BoxStyle style = t.style(StyleRole::Control,
-                                           active ? ControlState::Pressed
-                                                  : hovered ? ControlState::Hovered
-                                                            : ControlState::Normal);
-
-            graphics::draw_rounded_rect(list, {x, top, width, height}, radius, style.fill);
+            if (hovered) {
+                graphics::draw_rounded_rect(list, {x + 1.0f, top + 2.0f, width - 2.0f, height - 4.0f},
+                                            radius, with_alpha(t.button_hover, 0.45f));
+            }
 
             if (active) {
-                graphics::draw_rounded_rect(list, {x, top + height - 2.0f, width, 2.0f}, radius, t.accent);
+                graphics::draw_rect(list, {x + 2.0f, top + height - 2.0f, width - 4.0f, 2.0f}, t.accent);
             }
 
             if (auto* atlas = font_atlas()) {
-                const glm::vec2 text_size = atlas->measure(tabs_[i], style.text_size);
+                const float text_size = t.text_size;
+                const glm::vec2 extent = atlas->measure(tabs_[i], text_size);
                 atlas->append_text(list,
-                                   x + (width - text_size.x) * 0.5f,
-                                   top + (height - text_size.y) * 0.5f,
-                                   style.text_size, tabs_[i], style.text);
+                                   x + (width - extent.x) * 0.5f,
+                                   top + (height - extent.y) * 0.5f,
+                                   text_size, tabs_[i], active ? t.text : t.text_muted);
             }
 
             x += width + t.spacing;

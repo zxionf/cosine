@@ -35,13 +35,12 @@ struct TrackProbe
 
 TrackProbe probe_track(const xel::ui::Slider& slider, float width)
 {
-    const float border = slider.ui_theme().border;
-    const float margin = std::max(1.0f, border + 1.0f);
-    const float grab_w = std::min(slider.ui_theme().control_height * 0.35f,
-                                  std::max(1.0f, width - margin * 2.0f));
+    const auto& t = slider.ui_theme();
+    const float knob = std::max(8.0f, std::min(12.0f, t.checkbox_size - 4.0f));
+    const float margin = knob * 0.5f + 2.0f;
     TrackProbe out;
-    out.start = margin + grab_w * 0.5f;
-    out.travel = std::max(1.0f, width - margin * 2.0f - grab_w);
+    out.start = margin;
+    out.travel = std::max(1.0f, width - margin * 2.0f);
     return out;
 }
 
@@ -86,10 +85,11 @@ void test_grab_keeps_margin_at_ends()
     slider.arrange({{0.0f, 0.0f}, {200.0f, 30.0f}});
     const TrackProbe track = probe_track(slider, 200.0f);
 
-    // 行程两端就是 grab 中心能到达的极限（命中区间外都夹在 0/1）
-    const float grab_w = 30.0f * 0.35f;
-    const float left_edge = track.start - grab_w * 0.5f;
-    const float right_edge = track.start + track.travel + grab_w * 0.5f;
+    // 行程两端就是 thumb 中心能到达的极限（命中区间外都夹在 0/1）
+    const auto& th = slider.ui_theme();
+    const float knob = std::max(8.0f, std::min(12.0f, th.checkbox_size - 4.0f));
+    const float left_edge = track.start - knob * 0.5f;
+    const float right_edge = track.start + track.travel + knob * 0.5f;
     assert(left_edge > 0.5f);
     assert(right_edge < 200.0f - 0.5f);
 

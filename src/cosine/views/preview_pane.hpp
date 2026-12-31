@@ -1,5 +1,6 @@
 #pragma once
 
+#include "graphics/shapes.hpp"
 #include "ui/geom/rect.hpp"
 #include "ui/node.hpp"
 #include "ui/paint/paint_context.hpp"
@@ -86,7 +87,14 @@ public:
     void paint(ui::PaintContext& ctx) const override
     {
         graphics::DrawList& list = ctx.list;
-        if (header_ != nullptr && header_->visible()) header_->append_to(list);
+        if (header_ != nullptr && header_->visible()) {
+            const ui::Rect hb = header_->bounds();
+            graphics::draw_rect(list, {hb.pos.x, hb.pos.y, hb.size.x, hb.size.y},
+                                ctx.theme.chrome_bg);
+            graphics::draw_rect(list, {hb.pos.x, hb.pos.y + hb.size.y - 1.0f, hb.size.x, 1.0f},
+                                ctx.theme.panel_border);
+            header_->append_to(list);
+        }
         main_->append_to(list);
         if (footer_ != nullptr && footer_visible_) footer_->append_to(list);
     }
