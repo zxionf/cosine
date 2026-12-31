@@ -49,8 +49,7 @@ bool load_settings(const std::filesystem::path& path, EditorSettings& settings)
         const std::string key = line.substr(0, eq);
         const std::string value = line.substr(eq + 1);
 
-        if (key == "rounded") settings.rounded_style = read_bool(value);
-        else if (key == "light") settings.light_theme = read_bool(value);
+        if (key == "light") settings.light_theme = read_bool(value);
         else if (key == "text_size") settings.ui_text_size = read_float(value);
         else if (key == "focus_policy") settings.focus_policy = read_int(value);
         else if (key == "density") settings.density = read_int(value);
@@ -79,7 +78,6 @@ bool save_settings(const std::filesystem::path& path, const EditorSettings& sett
     if (!out) return false;
 
     out << "# cosine editor settings\n";
-    out << "rounded=" << (settings.rounded_style ? 1 : 0) << '\n';
     out << "light=" << (settings.light_theme ? 1 : 0) << '\n';
     out << "text_size=" << settings.ui_text_size << '\n';
     out << "focus_policy=" << settings.focus_policy << '\n';

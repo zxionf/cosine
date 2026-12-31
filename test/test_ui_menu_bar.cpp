@@ -155,7 +155,9 @@ int main()
     assert(save_calls == 1);
     assert(!bar_ptr->is_open());
     // 悬停切换到另一个菜单：模拟点击 Edit 标题打开
-    click(ui, {bar_bounds.pos.x + 90.0f, bar_bounds.pos.y + bar_bounds.size.y * 0.5f});
+    const auto edit_title = bar_ptr->title_rect(1);
+    click(ui, {edit_title.pos.x + edit_title.size.x * 0.5f,
+               edit_title.pos.y + edit_title.size.y * 0.5f});
     ui.tick();
     const int opened = bar_ptr->open_menu();
     assert(opened >= 0);

@@ -114,7 +114,6 @@ Editor::Editor(ui::UIRoot& root, ui::UISystem& uisys, backend::RenderBackend& gf
     autosave_ = std::make_unique<AutosaveManager>(autosave_path, 30.0f);
 
     // 验证用环境变量：启动即套用设置 便于离屏核对
-    if (std::getenv("COSINE_EDITOR_ROUNDED") != nullptr) settings_.rounded_style = true;
     if (const char* density = std::getenv("COSINE_EDITOR_DENSITY")) {
         settings_.density = std::clamp(std::atoi(density), 0, 2);
     }

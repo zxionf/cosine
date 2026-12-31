@@ -3,7 +3,7 @@
 namespace xel::editor::metrics
 {
 // 外壳与面板的固定度量 P5 会把它们变成可持久化的布局状态
-inline constexpr float kMenuHeight = 24.0f;
+inline constexpr float kMenuHeight = 28.0f;
 inline constexpr float kToolbarHeight = 32.0f;
 inline constexpr float kStatusHeight = 24.0f;
 inline constexpr float kTreeWidth = 280.0f;

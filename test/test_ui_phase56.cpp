@@ -48,7 +48,9 @@ void test_scroll_panel_padding_follows_padding_token()
 {
     auto root = std::make_unique<ui::UIRoot>(0.0f, 0.0f, 300.0f, 300.0f);
     auto panel = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 200.0f, 200.0f);
+    panel->set_surface_style(ui::ScrollPanel::SurfaceStyle::Card);
     auto explicit_panel = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, 200.0f, 200.0f);
+    explicit_panel->set_surface_style(ui::ScrollPanel::SurfaceStyle::Card);
     explicit_panel->set_padding(3.0f);
     ui::ScrollPanel* panel_ptr = panel.get();
     ui::ScrollPanel* explicit_ptr = explicit_panel.get();

@@ -10,7 +10,6 @@ int main()
     using namespace xel;
 
     editor::EditorSettings original;
-    original.rounded_style = false;
     original.light_theme = true;
     original.ui_text_size = 18.0f;
     original.focus_policy = 2;
@@ -32,7 +31,6 @@ int main()
     editor::EditorSettings loaded;
     assert(editor::load_settings(path, loaded));
 
-    assert(loaded.rounded_style == original.rounded_style);
     assert(loaded.light_theme == original.light_theme);
     assert(loaded.ui_text_size == original.ui_text_size);
     assert(loaded.focus_policy == original.focus_policy);
@@ -53,7 +51,7 @@ int main()
     std::filesystem::remove(path, ec);
     editor::EditorSettings untouched;
     assert(!editor::load_settings(path, untouched));
-    assert(untouched.rounded_style);
+    assert(!untouched.light_theme);
 
     std::printf("test_editor_settings: all passed\n");
     return 0;

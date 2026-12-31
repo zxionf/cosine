@@ -139,7 +139,8 @@ void test_collapse_and_close()
     bool destroyed = false;
     f.window->set_on_destroy([&destroyed] { destroyed = true; });
     const auto bounds = f.window->bounds();
-    const glm::vec2 close_point{bounds.pos.x + bounds.size.x - 16.0f, bounds.pos.y + 16.0f};
+    const glm::vec2 close_point{bounds.pos.x + bounds.size.x - 8.0f,
+                                bounds.pos.y + f.window->title_height() * 0.5f};
     assert(f.window->on_mouse_down(close_point, 0));
     // 销毁延迟到下一次布局（避免事件派发期间销毁自身）
     assert(!destroyed);
@@ -245,7 +246,8 @@ void test_collapsed_close_disabled()
     assert(f.window->collapsed());
 
     const auto bounds = f.window->bounds();
-    const glm::vec2 close_point{bounds.pos.x + bounds.size.x - 16.0f, bounds.pos.y + 16.0f};
+    const glm::vec2 close_point{bounds.pos.x + bounds.size.x - 8.0f,
+                                bounds.pos.y + f.window->title_height() * 0.5f};
     f.window->on_mouse_down(close_point, 0);
     // 折叠态下关闭被禁用：窗口仍在、仍折叠（既没销毁也没隐藏）
     assert(f.window->collapsed());

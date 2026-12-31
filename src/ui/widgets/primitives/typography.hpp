@@ -42,7 +42,7 @@ inline TextStyle text_style(TextRole role, const Theme& theme)
             style.line_spacing = base * 0.15f;
             break;
         case TextRole::Heading:
-            style.size = base * 1.35f;
+            style.size = theme.heading_text_size;
             style.line_spacing = base * 0.10f;
             break;
         case TextRole::Subheading:

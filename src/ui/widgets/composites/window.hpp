@@ -364,18 +364,17 @@ public:
         if (!visible()) return;
         const auto& t = ui_theme();
         const glm::vec4 bounds{bounds_.pos.x, bounds_.pos.y, bounds_.size.x, bounds_.size.y};
-        const float radius = corner_radius(t.radius_panel);
+        const float radius = corner_radius(t.radius_medium);
         const bool active = mode_ != Mode::None;
 
         // 窗口底：比面板更亮的一档 否则窗口会与父面板融成一片
         graphics::draw_rounded_rect(list, bounds, radius, t.elevated);
-        // 边框统一走圆角 ring：classic 下 radius = 0 时自动退化为直边
-        // 不再额外画直角矩形 避免圆角模式下露出尖角
-        // 边框与标题栏底色走 Chrome 角色（用 Checked 表示「强调/活跃」）
+        // 浮层边框统一 1px 细线 活跃态仅提高亮度
         const bool emphasized = is_focused() || active;
         const BoxStyle frame = visual_style(StyleRole::Chrome,
                                             emphasized ? ControlState::Checked : ControlState::Normal);
-        graphics::draw_frame(list, bounds, radius, emphasized ? 2.0f : 1.0f, frame.border);
+        graphics::draw_frame(list, bounds, radius, t.border,
+                              emphasized ? with_alpha(t.accent, 0.75f) : frame.border);
 
         // 标题栏（无标题栏窗口跳过）
         const float title = title_height();

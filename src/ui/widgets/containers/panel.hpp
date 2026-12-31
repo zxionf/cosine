@@ -14,18 +14,31 @@ public:
     Panel(float x, float y, float width, float height)
         : Vbox(x, y, width, height)
     {
-        apply_theme_padding(ui_theme().padding);
+        set_default_padding(0.0f);
         apply_theme_spacing(ui_theme().spacing);
     }
 
+    // Flush：docked / 贴边表面 直角无边框无外围 padding
+    // Chrome：菜单栏/工具栏/状态栏 贴边但换 chrome 底色
+    // Card：卡片 4px 圆角 + 细边框 + 主题内边距
+    // Elevated / Window：浮起层 6px 圆角 + 细边框
     enum class SurfaceStyle
     {
-        Panel,
+        Flush,
+        Chrome,
+        Card,
+        Panel = Card,
         Elevated,
         Window,
     };
 
-    void set_surface_style(SurfaceStyle style) { surface_style_ = style; }
+    void set_surface_style(SurfaceStyle style)
+    {
+        if (style == surface_style_) return;
+        surface_style_ = style;
+        apply_surface_padding(ui_theme());
+        mark_layout_dirty();
+    }
     SurfaceStyle surface_style() const { return surface_style_; }
     explicit Panel(glm::vec2 size) : Panel(0.0f, 0.0f, size.x, size.y) {}
 
@@ -33,9 +46,7 @@ public:
     {
         Node::set_context(context);
         if (context) {
-            // 只对没显式设过 padding 的面板套主题值：贴满父容器的页面（例如窗口里的
-            // ScrollPanel 页）用 set_padding(0) 锁住 主题切换后不会再长回 8px
-            apply_theme_padding(context->theme().padding);
+            apply_surface_padding(context->theme());
             apply_theme_spacing(context->theme().spacing);
         }
     }
@@ -52,26 +63,61 @@ public:
         // hover 统一走 Interaction + Surface:Hovered
         const BoxStyle style = visual_style(StyleRole::Surface,
                                             Interaction{true, is_hovered(), false}.state());
-        const float radius = corner_radius(style.radius);
+        float radius = corner_radius(style.radius);
         glm::vec4 fill = style.fill;
         glm::vec4 border = style.border;
-        if (surface_style_ == SurfaceStyle::Elevated) {
-            fill = t.elevated;
-            border = t.elevated_border;
-        } else if (surface_style_ == SurfaceStyle::Window) {
-            fill = t.window_bg;
-            border = t.panel_border;
+        float border_width = style.border_width;
+        switch (surface_style_) {
+            case SurfaceStyle::Flush:
+                radius = 0.0f;
+                fill = t.panel_bg;
+                border_width = 0.0f;
+                break;
+            case SurfaceStyle::Chrome:
+                radius = 0.0f;
+                fill = t.window_bg;
+                border_width = 0.0f;
+                break;
+            case SurfaceStyle::Window:
+                radius = corner_radius(t.radius_medium);
+                fill = t.window_bg;
+                border = t.elevated_border;
+                border_width = t.border;
+                break;
+            case SurfaceStyle::Elevated:
+                radius = corner_radius(t.radius_medium);
+                fill = t.elevated;
+                border = t.elevated_border;
+                border_width = t.border;
+                break;
+            case SurfaceStyle::Card:
+                radius = corner_radius(t.radius);
+                fill = t.panel_bg;
+                border = is_hovered() ? style.border : t.panel_border;
+                border_width = t.border;
+                break;
         }
 
         graphics::draw_rounded_rect(list, bounds, radius, fill);
-        if (style.border_width > 0.0f) {
-            graphics::draw_frame(list, bounds, radius, style.border_width, border);
+        if (border_width > 0.0f) {
+            graphics::draw_frame(list, bounds, radius, border_width, border);
         }
 
         list.push_clip(bounds);
         Vbox::paint(ctx);
         list.pop_clip();
     }
-    SurfaceStyle surface_style_ = SurfaceStyle::Panel;
+private:
+    void apply_surface_padding(const Theme& t)
+    {
+        if (padding_override()) return;
+        const bool inset = surface_style_ == SurfaceStyle::Card
+            || surface_style_ == SurfaceStyle::Panel
+            || surface_style_ == SurfaceStyle::Elevated
+            || surface_style_ == SurfaceStyle::Window;
+        apply_theme_padding(inset ? t.padding : 0.0f);
+    }
+
+    SurfaceStyle surface_style_ = SurfaceStyle::Flush;
 };
 } // namespace xel::ui

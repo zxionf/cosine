@@ -5,13 +5,11 @@
 #include "ui/geom/layout_metrics.hpp"
 #include "ui/layout/layout_utils.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
 #include "ui/node.hpp"
 
 #include <algorithm>
 #include <memory>
 #include <utility>
-#include <vector>
 
 namespace xel::ui
 {
@@ -182,20 +180,13 @@ public:
         if (child_count() >= 2) {
             const Rect bar = handle_rect();
             const ControlState bar_state = Interaction{true, is_hovered(), input.dragging}.state();
-            const BoxStyle bar_style = visual_style(StyleRole::Control, bar_state);
-            glm::vec4 bar_color = t.splitter;
+            // 1px hairline：可抓区仍由 handle_hit_rect 的 kMinHitThickness 扩大
+            // 1px hairline：常态细线 悬停/拖动时叠加强调色细线
+            graphics::draw_rect(list, {bar.pos.x, bar.pos.y, bar.size.x, bar.size.y}, t.splitter);
             if (bar_state == ControlState::Pressed) {
-                bar_color = with_alpha(t.accent, 0.28f);
+                graphics::draw_rect(list, {bar.pos.x, bar.pos.y, bar.size.x, bar.size.y}, t.accent);
             } else if (bar_state == ControlState::Hovered) {
-                bar_color = bar_style.fill;
-            }
-            const float bar_radius = corner_radius(t.radius_small);
-            graphics::draw_rounded_rect(list, {bar.pos.x, bar.pos.y, bar.size.x, bar.size.y},
-                                          bar_radius, bar_color);
-            // 拖动反馈：描边强调色细环
-            if (input.dragging) {
-                graphics::draw_frame(list, {bar.pos.x, bar.pos.y, bar.size.x, bar.size.y},
-                                              bar_radius, 1.0f, t.accent);
+                graphics::draw_rect(list, {bar.pos.x, bar.pos.y, bar.size.x, bar.size.y}, t.accent_text);
             }
         }
 

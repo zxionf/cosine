@@ -87,7 +87,8 @@ void test_splitter_drag_feedback_and_limits()
     splitter.set_panes(std::move(left), std::move(right));
     splitter.arrange({{0.0f, 0.0f}, {620.0f, 140.0f}});
 
-    const float usable = 620.0f - 6.0f;
+    const float handle = xel::ui::Theme::dark().splitter_handle;
+    const float usable = 620.0f - handle;
     const float expected_lower = 180.0f / usable;
     const float expected_upper = 1.0f - 180.0f / usable;
 
@@ -98,7 +99,7 @@ void test_splitter_drag_feedback_and_limits()
     assert(std::fabs(limits.first - expected_lower) < 1e-3f);
     assert(std::fabs(limits.second - expected_upper) < 1e-3f);
 
-    const float handle_x = (620.0f - 6.0f) * splitter.ratio();
+    const float handle_x = (620.0f - handle) * splitter.ratio();
     assert(splitter.on_mouse_down({handle_x + 3.0f, 70.0f}, 0));
 
     // 拖动中多出强调色描边环

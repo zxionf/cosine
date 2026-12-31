@@ -25,6 +25,7 @@ int main()
 
     auto vbox = std::make_unique<xel::ui::Vbox>(0.0f, 0.0f, 300.0f, 200.0f);
     auto panel = std::make_unique<xel::ui::Panel>(0.0f, 0.0f, 200.0f, 100.0f);
+    panel->set_surface_style(xel::ui::Panel::SurfaceStyle::Card);
     auto label = std::make_unique<xel::ui::Label>("Hello");
 
     auto* vbox_ptr = vbox.get();

@@ -366,6 +366,8 @@ void InspectorPanel::build()
 {
     auto panel = std::make_unique<ui::ScrollPanel>(0.0f, 0.0f, metrics::kPropertyWidth, 400.0f);
     panel_ = panel.get();
+    // 属性面板贴边铺满 内部内容自己留 8px 呼吸空间
+    if (panel_->content() != nullptr) panel_->content()->set_padding(8.0f);
 
     auto hint = std::make_unique<ui::Label>(
         "Select a node in the Scene tree to edit its properties.", 14.0f);

@@ -39,7 +39,9 @@ public:
 
     void set_surface_style(SurfaceStyle style)
     {
+        if (style == surface_style_) return;
         surface_style_ = style;
+        apply_surface_padding(ui_theme());
         mark_layout_dirty();
     }
     SurfaceStyle surface_style() const { return surface_style_; }
@@ -92,7 +94,7 @@ public:
     void set_context(UIContext* context) override
     {
         Node::set_context(context);
-        if (context) apply_theme_padding(context->theme().padding);
+        if (context) apply_surface_padding(context->theme());
     }
 
     glm::vec2 measure(glm::vec2 constraints) override
@@ -145,20 +147,44 @@ public:
         const Rect bounds{bounds_.pos, bounds_.size};
         const auto& t = ui_theme();
         const BoxStyle style = visual_style(StyleRole::Surface, Interaction{true, is_hovered(), false}.state());
-        const float radius = corner_radius(style.radius);
+        float radius = corner_radius(style.radius);
         glm::vec4 fill = style.fill;
         glm::vec4 border = style.border;
-        if (surface_style_ == SurfaceStyle::Elevated) {
-            fill = t.elevated;
-            border = t.elevated_border;
-        } else if (surface_style_ == SurfaceStyle::Window) {
-            fill = t.window_bg;
-            border = t.panel_border;
+        float border_width = style.border_width;
+        switch (surface_style_) {
+            case SurfaceStyle::Flush:
+                radius = 0.0f;
+                fill = t.panel_bg;
+                border_width = 0.0f;
+                break;
+            case SurfaceStyle::Chrome:
+                radius = 0.0f;
+                fill = t.window_bg;
+                border_width = 0.0f;
+                break;
+            case SurfaceStyle::Window:
+                radius = corner_radius(t.radius_medium);
+                fill = t.window_bg;
+                border = t.elevated_border;
+                border_width = t.border;
+                break;
+            case SurfaceStyle::Elevated:
+                radius = corner_radius(t.radius_medium);
+                fill = t.elevated;
+                border = t.elevated_border;
+                border_width = t.border;
+                break;
+            case SurfaceStyle::Card:
+                radius = corner_radius(t.radius);
+                fill = t.panel_bg;
+                border = is_hovered() ? style.border : t.panel_border;
+                border_width = t.border;
+                break;
         }
         const glm::vec4 rect{bounds.pos.x, bounds.pos.y, bounds.size.x, bounds.size.y};
         graphics::draw_rounded_rect(list, rect, radius, fill);
-        if (style.border_width > 0.0f) {
-            graphics::draw_frame(list, rect, radius, style.border_width, border);
+        if (border_width > 0.0f) {
+            graphics::draw_frame(list, rect, radius, border_width, border);
         }
         list.push_clip(rect);
         if (scroll_ != nullptr) scroll_->append_to(list);
@@ -173,7 +199,7 @@ public:
 private:
     void init()
     {
-        apply_theme_padding(ui_theme().padding);
+        set_default_padding(0.0f);
 
         auto box = std::make_unique<Vbox>(0.0f, 0.0f, 0.0f, 0.0f);
         box->set_cross_align(Align::top_left());
@@ -191,8 +217,18 @@ private:
         Node::add(std::move(scroll));
     }
 
+    void apply_surface_padding(const Theme& t)
+    {
+        if (padding_override()) return;
+        const bool inset = surface_style_ == SurfaceStyle::Card
+            || surface_style_ == SurfaceStyle::Panel
+            || surface_style_ == SurfaceStyle::Elevated
+            || surface_style_ == SurfaceStyle::Window;
+        apply_theme_padding(inset ? t.padding : 0.0f);
+    }
+
     ScrollView* scroll_ = nullptr;
     Vbox* content_ = nullptr;
-    SurfaceStyle surface_style_ = SurfaceStyle::Panel;
+    SurfaceStyle surface_style_ = SurfaceStyle::Flush;
 };
 } // namespace xel::ui

@@ -523,8 +523,10 @@ void ScrollView::paint(PaintContext& ctx) const
         const BoxStyle track_style = t.style(
             StyleRole::Track,
             scrollbar_hovered_ ? ControlState::Hovered : ControlState::Normal);
+        // 极淡轨道：Overlay 滚动条只留必要存在感
         graphics::draw_rounded_rect(list, {track.pos.x, track.pos.y, track.size.x, track.size.y},
-                                    bar_radius, track_style.fill);
+                                    bar_radius, with_alpha(track_style.fill,
+                                                           scrollbar_hovered_ ? 0.55f : 0.28f));
         const BoxStyle thumb_style = visual_style(
             StyleRole::Thumb,
             drag_.active() ? ControlState::Pressed

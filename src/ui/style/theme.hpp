@@ -72,79 +72,81 @@ struct ToneColors
 };
 struct Theme
 {
-    // 深色主题：石墨中性色 + 清透蓝强调色
-    glm::vec4 window_bg{srgb_hex(0x0F1115)};
-    glm::vec4 panel_bg{srgb_hex(0x161A20)};
-    glm::vec4 panel_border{srgb_hex(0x2E3540)};
+    // 深色主题：中性灰黑 + 低饱和蓝强调色
+    glm::vec4 window_bg{srgb_hex(0x111214)};
+    glm::vec4 panel_bg{srgb_hex(0x17181B)};
+    glm::vec4 panel_border{srgb_hex(0x2A2C30)};
     // 浮层（窗口）专用：比 panel_bg 亮一档 压在其他面板之上时能看出层次
-    glm::vec4 elevated{srgb_hex(0x1D222A)};
-    glm::vec4 elevated_border{srgb_hex(0x3D4654)};
-    // 分割条常态色：比表面亮一档 让三栅之间能看到可抓的边界
-    glm::vec4 splitter{srgb_hex(0x252C36)};
-    glm::vec4 text{srgb_hex(0xE7EAEF)};
-    glm::vec4 text_disabled{srgb_hex(0x6B7585)};
-    glm::vec4 text_muted{srgb_hex(0x98A3B3)};
+    glm::vec4 elevated{srgb_hex(0x1F2023)};
+    glm::vec4 elevated_border{srgb_hex(0x3B3E43)};
+    // 窗口标题栏 / 顶栏 chrome 底色
+    glm::vec4 chrome_bg{srgb_hex(0x1B1C1F)};
+    // 分割条常态色：1px 细线 仅做边界提示
+    glm::vec4 splitter{srgb_hex(0x282A2E)};
+    glm::vec4 text{srgb_hex(0xD8DADF)};
+    glm::vec4 text_disabled{srgb_hex(0x5E6167)};
+    glm::vec4 text_muted{srgb_hex(0x8A8D93)};
 
-    glm::vec4 button_bg{srgb_hex(0x2B333E)};
-    glm::vec4 button_hover{srgb_hex(0x36414F)};
-    glm::vec4 button_pressed{srgb_hex(0x20262F)};
-    glm::vec4 button_disabled{srgb_hex(0x1A1F26)};
-    // 强调色：焦点环、勾选、滑动填充、进度填充的唯一来源
-    glm::vec4 accent{srgb_hex(0x5A9CFF)};
+    glm::vec4 button_bg{srgb_hex(0x202226)};
+    glm::vec4 button_hover{srgb_hex(0x2A2D31)};
+    glm::vec4 button_pressed{srgb_hex(0x17191C)};
+    glm::vec4 button_disabled{srgb_hex(0x161719)};
+    // 低饱和蓝：焦点环、勾选、滑动填充、进度填充的唯一来源
+    glm::vec4 accent{srgb_hex(0x6C93D6)};
     // 强调色当文字时用更亮的一档
-    glm::vec4 accent_text{srgb_hex(0x8DC1FF)};
+    glm::vec4 accent_text{srgb_hex(0x9AB6E4)};
     // accent 填充上的文字色 对比度要求 >= 4.5:1
-    glm::vec4 accent_on{srgb_hex(0x08111D)};
+    glm::vec4 accent_on{srgb_hex(0x0C1118)};
 
-    glm::vec4 slider_track{srgb_hex(0x2A313C)};
-    glm::vec4 slider_handle{srgb_hex(0xE2E6EC)};
+    glm::vec4 slider_track{srgb_hex(0x2A2C30)};
+    glm::vec4 slider_handle{srgb_hex(0xD8DADF)};
     // 滑轨 hover 态底色
-    glm::vec4 track_hover{srgb_hex(0x3A4452)};
+    glm::vec4 track_hover{srgb_hex(0x373A3F)};
 
     // 滚动条滑块：与 Track 槽的对比度 >= 2.2:1
-    glm::vec4 thumb{srgb_hex(0x7C899B)};
-    glm::vec4 thumb_hover{srgb_hex(0x9AA7B9)};
+    glm::vec4 thumb{srgb_hex(0x7C8087)};
+    glm::vec4 thumb_hover{srgb_hex(0x9A9EA5)};
 
-    glm::vec4 text_input_bg{srgb_hex(0x101419)};
-    glm::vec4 text_input_border{srgb_hex(0x53637A)};
-    glm::vec4 text_input_selection{srgb_hex(0x5A9CFF, 0.32f)};
-    glm::vec4 text_input_cursor{srgb_hex(0xE7EAEF)};
-    glm::vec4 text_input_border_hover{srgb_hex(0x6B7D95)};
+    glm::vec4 text_input_bg{srgb_hex(0x111214)};
+    glm::vec4 text_input_border{srgb_hex(0x3A3D42)};
+    glm::vec4 text_input_selection{srgb_hex(0x6C93D6, 0.30f)};
+    glm::vec4 text_input_cursor{srgb_hex(0xD8DADF)};
+    glm::vec4 text_input_border_hover{srgb_hex(0x565A61)};
 
-    glm::vec4 tooltip_bg{srgb_hex(0x222831, 0.98f)};
+    glm::vec4 tooltip_bg{srgb_hex(0x23252A, 0.98f)};
     // 数据行使用独立令牌 不再用白色低透明度叠色
-    glm::vec4 row_stripe{srgb_hex(0x1A1F26)};
-    glm::vec4 row_hover{srgb_hex(0x1F262F)};
-    glm::vec4 selection_bg{srgb_hex(0x244B78)};
+    glm::vec4 row_stripe{srgb_hex(0x1B1C1F)};
+    glm::vec4 row_hover{srgb_hex(0x222428)};
+    glm::vec4 selection_bg{srgb_hex(0x2C3A4C)};
 
-    // 内阴影：只用于 Surface 上缘（Panel） 多层半透明条模拟
-    glm::vec4 inset_shadow{0.0f, 0.0f, 0.0f, 0.06f};
+    // 内阴影：只用于 Surface 上缘 多层半透明条模拟
+    glm::vec4 inset_shadow{0.0f, 0.0f, 0.0f, 0.04f};
 
     // 语义色 Success / Warning / Danger  Info 复用 accent  Neutral 复用 text
-    ToneColors success{srgb_hex(0x7ED99A), srgb_hex(0x17301F), srgb_hex(0x3E8A57),
-                       srgb_hex(0x2F9E57), srgb_hex(0x06120A)};
-    ToneColors warning{srgb_hex(0xF0C36A), srgb_hex(0x342711), srgb_hex(0x8A6A2A),
-                       srgb_hex(0xB87912), srgb_hex(0x1A1204)};
-    ToneColors danger{srgb_hex(0xFF8F8A), srgb_hex(0x351B1D), srgb_hex(0x8C3A40),
-                      srgb_hex(0xC9484F), srgb_hex(0xFFFFFF)};
-    float inset_shadow_size = 6.0f;
+    ToneColors success{srgb_hex(0x8FBF9D), srgb_hex(0x1E2A22), srgb_hex(0x3C5645),
+                       srgb_hex(0x2E6B43), srgb_hex(0xF2F7F3)};
+    ToneColors warning{srgb_hex(0xD6B77E), srgb_hex(0x2A2418), srgb_hex(0x5C4C2E),
+                       srgb_hex(0x8A6526), srgb_hex(0xFFF8EA)};
+    ToneColors danger{srgb_hex(0xD99292), srgb_hex(0x2E1E20), srgb_hex(0x6A3D40),
+                      srgb_hex(0x9C4046), srgb_hex(0xFFF5F5)};
+    float inset_shadow_size = 0.0f;
 
-    float text_size = 16.0f;
-    float small_text_size = 12.0f;
-    float heading_text_size = 22.0f;
+    float text_size = 13.0f;
+    float small_text_size = 11.0f;
+    float heading_text_size = 15.0f;
     float padding = 8.0f;
-    float spacing = 6.0f;
+    float spacing = 5.0f;
     float page_gutter = 12.0f;
     float section_gap = 10.0f;
     float card_padding = 10.0f;
-    float control_gap = 8.0f;
+    float control_gap = 6.0f;
     float wheel_step = 40.0f;
     float border = 1.0f;
-    float control_height = 30.0f;
-    float row_height = 26.0f;
-    float checkbox_size = 18.0f;
-    float slider_height = 6.0f;
-    float scrollbar_width = 8.0f;
+    float control_height = 26.0f;
+    float row_height = 24.0f;
+    float checkbox_size = 16.0f;
+    float slider_height = 4.0f;
+    float scrollbar_width = 6.0f;
     float scrollbar_min_thumb = 20.0f;
     float scrollbar_margin = 0.0f;
     float scrollbar_hit_width = 12.0f;
@@ -165,22 +167,23 @@ struct Theme
     float window_min_width = 160.0f;
     float window_min_extra_height = 48.0f;
     float window_keep_visible = 48.0f;
-    float splitter_handle = 6.0f;
-    float section_inset = 12.0f;
+    float splitter_handle = 1.0f;
+    float section_inset = 10.0f;
     // 全局默认滚动模式；ScrollView 未显式覆盖时采用
     ScrollMode scroll_mode = ScrollMode::Smooth;
 
-    // 圆角档位：radius 是控件默认圆角 radius_panel 是面板/卡片
-    float radius = 6.0f;
+    // 圆角档位：radius 是控件默认圆角 radius_panel 是 docked 面板(直角)
+    // radius_small 用于行/菜单项/card，radius_medium 用于窗口/浮层/tooltip
+    float radius = 4.0f;
     float radius_small = 3.0f;
     float radius_medium = 6.0f;
-    float radius_panel = 8.0f;
+    float radius_panel = 0.0f;
     // 胶囊/圆形圆角：取值故意很大 绘制时 clamp 到短边一半；classic 样式归零后变直角
     // Slider 轨道与手柄、Progress、Radio 用它 保证「圆形控件」也随圆角开关变化
     float radius_pill = 1000.0f;
     // 焦点环：画在控件外扩 focus_offset 的矩形上 厚度 focus_thickness
-    float focus_thickness = 2.0f;
-    float focus_offset = 2.0f;
+    float focus_thickness = 1.0f;
+    float focus_offset = 1.0f;
     // 经典焦点框贴边、不外扩 因此不使用 focus_offset
     FocusStyle focus_style = FocusStyle::Outline;
     // 何时显示焦点框；与几何风格独立 由 with_focus_policy 设置

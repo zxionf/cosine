@@ -7,7 +7,6 @@
 #include "ui/widgets/composites/menu_stack.hpp"
 #include "ui/system/root.hpp"
 #include "ui/style/theme.hpp"
-#include "ui/style/style.hpp"
 #include "ui/node.hpp"
 #include "graphics/text/font_atlas.hpp"
 
@@ -58,6 +57,17 @@ public:
 
     bool is_open() const { return open_ >= 0; }
     int open_menu() const { return open_; }
+    Rect title_rect(int index) const
+    {
+        if (index < 0 || index >= menu_count()) return {};
+        const auto& t = ui_theme();
+        float x = bounds_.pos.x;
+        for (int i = 0; i < index; ++i) {
+            x += title_width(titles_[static_cast<std::size_t>(i)]) + t.spacing;
+        }
+        return {{x, bounds_.pos.y},
+                {title_width(titles_[static_cast<std::size_t>(index)]), bounds_.size.y}};
+    }
     // 当前打开的子菜单层数（0 = 只有顶层菜单）
     int submenu_depth() const { return stack_.submenu_depth(); }
 

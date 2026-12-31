@@ -71,6 +71,12 @@
   - 缺口：`default8.png` 仅 256 个 ASCII 位图格且无动态 glyph loader
   - 缺口：无 DirectWrite/CoreText/fontconfig 字体矩阵与系统字体枚举 API
 
+### 平台细节收口（model/cosine 不直接依赖 windows.h）
+
+- [ ] 原子文件替换移入 platform：`src/model/serialize.cpp`、`src/cosine/document/autosave.cpp` 当前在 `_WIN32` 下直接 `#include <windows.h>` 调 `MoveFileExA`
+- [ ] 打开输出路径移入 platform：`src/cosine/app/editor.cpp` 当前在 `_WIN32` 下直接 `#include <windows.h>` 调 `ShellExecuteA`
+- [ ] 清理后依赖图验收：model / cosine 不再直接依赖 `windows.h`；export 里的平台相关代码（`ffmpeg_sink.cpp` / `ffmpeg_mux.cpp` / `video_export.cpp`）按需评估是否一并迁入 platform 服务
+
 ### XEL
 
 - [ ] XEL 新语法定稿后收敛正式 BNF 并重写解释器
@@ -88,7 +94,26 @@
 ### 验收与基线
 
 - [x] 每次架构改动保持全量 ctest 通过
-- [x] 图形/UI 行为变化同步重录对应 snapshot 基线（本次无像素基线变化）
+- [x] 图形/UI 行为变化同步重录对应 snapshot 基线（Zed-like 视觉升级后已重录 ui_style_snapshot / ui_render_snapshot）
 - [x] 导出链路验证帧数、时间、尺寸、颜色格式、字体和恢复状态一致
 - [x] 示例冒烟无 Vulkan validation error
 - [x] 构建命令保持 `-j4`，不引入 Python/Node 依赖
+
+## UI 视觉升级（Zed-like 风格）
+
+目标：借鉴 Zed 视觉美学提升默认主题与控件观感，不做功能/布局升级；常规操作不变。
+
+- 色调：默认中性灰黑，强调色使用低饱和蓝；降低语义色饱和度；选中/悬停用轻微叠色而非高饱和实块
+- 圆角：docked 面板默认直角 `radius_panel=0`；card/row 4；控件 4；浮层/窗口/tooltip 6；仅 pill 保持胶囊
+- 密度：默认 body 13 / small 11 / heading 15 / control_height 26 / row_height 24；保留三档 density
+- 删除 `rounded_style` 设置：移除字段、设置持久化、Settings 下拉、`COSINE_EDITOR_ROUNDED` 诊断覆盖与相关测试/文档引用
+- Panel / ScrollPanel / Splitter：Flush 贴边表面默认无圆角无边框无外围 padding；1px hairline splitter + 较宽透明 hit 区；Card/Elevated/Window 与浮层保留圆角
+- 控件：Button/Input/Dropdown/Checkbox/Tab/Menu/ScrollBar/Tooltip/Window 收敛边框、高度、状态叠色与 1px focus
+- 文档与验收：更新 `docs/ui_theme_tokens.md` / `docs/ci.md`；重录 UI snapshots；全量 ctest 与示例冒烟通过
+- 实施进度（按顺序）：
+  - [x] 主题令牌、中性灰黑+低饱和蓝、字号/密度/圆角默认值
+  - [x] 删除 `rounded_style` 设置及相关持久化/UI/环境变量/测试
+  - [x] Panel / ScrollPanel Flush 贴边规则、Dialog/Card/Overlay padding 显式化
+  - [x] Splitter 1px 视觉线 + ScrollBar/Tooltip/Menu/Dropdown/Window 浮层圆角与边框规则
+  - [x] 控件密度与状态收敛（Button/Input/Checkbox/Tab/Menu/Window chrome）
+  - [x] 文档更新、snapshot 重录、全量测试与示例冒烟

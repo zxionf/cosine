@@ -144,15 +144,6 @@ void SettingsWindow::build_general(ui::Vbox& group)
         group.add(std::move(row));
     };
 
-    auto style = std::make_unique<ui::Dropdown>(
-        std::vector<std::string>{"Classic", "Rounded (ex)"}, settings.rounded_style ? 1 : 0);
-    style->set_min_size({180.0f, 0.0f});
-    style->set_on_change([this](int index) {
-        editor_->settings().rounded_style = index == 1;
-        editor_->apply_settings();
-    });
-    add_row("Style", std::move(style));
-
     auto theme = std::make_unique<ui::Dropdown>(
         std::vector<std::string>{"Dark", "Light"}, settings.light_theme ? 1 : 0);
     theme->set_min_size({180.0f, 0.0f});
@@ -179,7 +170,7 @@ void SettingsWindow::build_general(ui::Vbox& group)
     push->set_flex_grow(1.0f);
     row->add(std::move(push));
     auto drag = std::make_unique<ui::DragFloat>("", 120.0f);
-    drag->set_range(14.0f, 36.0f);
+    drag->set_range(11.0f, 32.0f);
     drag->set_value(settings.ui_text_size);
     drag->set_on_change([this](float value) {
         editor_->settings().ui_text_size = value;

@@ -40,11 +40,13 @@ void test_ratio_mode()
     f.splitter->set_ratio(0.30f);
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
 
-    // usable = 1000 - 6 = 994；first = 298.2；手柄在 298.2..304.2
-    assert(f.splitter->on_mouse_down({300.0f, 100.0f}, 0));
+    const float handle = xel::ui::Theme::dark().splitter_handle;
+    const float usable = 1000.0f - handle;
+    const float handle_x = usable * 0.30f;
+    assert(f.splitter->on_mouse_down({handle_x + 1.0f, 100.0f}, 0));
     assert(f.splitter->on_mouse_move({500.0f, 100.0f}));
     assert(f.splitter->on_mouse_up({500.0f, 100.0f}, 0));
-    assert(std::fabs(f.splitter->ratio() - 500.0f / 994.0f) < kEps);
+    assert(std::fabs(f.splitter->ratio() - 500.0f / usable) < kEps);
 }
 
 // 固定第一块：命中区在 280 附近（不是 ratio 默认的中间） 拖动改第一块宽度
@@ -54,7 +56,8 @@ void test_fixed_first()
     f.splitter->set_fixed_first(280.0f);
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
     assert(std::fabs(f.first->width() - 280.0f) < kEps);
-    assert(std::fabs(f.second->width() - (994.0f - 280.0f)) < kEps);
+    const float usable = 1000.0f - xel::ui::Theme::dark().splitter_handle;
+    assert(std::fabs(f.second->width() - (usable - 280.0f)) < kEps);
 
     // 中间（ratio 默认 0.5）不应命中——这正是「拖不动」的根因
     assert(!f.splitter->on_mouse_down({500.0f, 100.0f}, 0));
@@ -74,12 +77,12 @@ void test_fixed_second()
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
     assert(std::fabs(f.second->width() - 380.0f) < kEps);
 
-    // 手柄在 994 - 380 = 614 附近
-    assert(f.splitter->on_mouse_down({617.0f, 100.0f}, 0));
+    const float usable = 1000.0f - xel::ui::Theme::dark().splitter_handle;
+    assert(f.splitter->on_mouse_down({usable - 380.0f + 1.0f, 100.0f}, 0));
     assert(f.splitter->on_mouse_move({500.0f, 100.0f}));
     assert(f.splitter->on_mouse_up({500.0f, 100.0f}, 0));
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
-    assert(std::fabs(f.second->width() - (994.0f - 500.0f)) < kEps);
+    assert(std::fabs(f.second->width() - (usable - 500.0f)) < kEps);
 }
 
 // 上下分割：固定第一块也走同一套逻辑
@@ -105,10 +108,10 @@ void test_min_size_is_respected()
     f.first->set_min_size({300.0f, 0.0f});
     f.second->set_min_size({500.0f, 0.0f});
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
-    // usable = 994；first 至少 300 second 至少 500
+    const float usable = 1000.0f - xel::ui::Theme::dark().splitter_handle;
     assert(f.first->width() >= 300.0f - kEps);
     assert(f.second->width() >= 500.0f - kEps);
-    assert(std::fabs(f.first->width() + f.second->width() - 994.0f) < kEps);
+    assert(std::fabs(f.first->width() + f.second->width() - usable) < kEps);
 
     // 固定像素超出可用空间时被 min_size 夹住 不把另一侧挤成负数
     f.splitter->set_fixed_first(900.0f);
@@ -221,8 +224,8 @@ void test_drag_writes_clamped_intent()
     f.splitter->on_mouse_up({800.0f, 100.0f}, 0);
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}});
 
-    // 意图被夹到 994 - 500 = 494 与实际分界一致
-    assert(std::fabs(f.splitter->fixed_first() - 494.0f) < kEps);
+    const float usable = 1000.0f - xel::ui::Theme::dark().splitter_handle;
+    assert(std::fabs(f.splitter->fixed_first() - (usable - 500.0f)) < kEps);
     assert(std::fabs(f.first->width() - f.splitter->fixed_first()) < kEps);
 }
 
@@ -236,8 +239,9 @@ void test_ratio_intent_survives_shrink()
 
     f.splitter->arrange({{0.0f, 0.0f}, {600.0f, 200.0f}});  // 装不下
     f.splitter->arrange({{0.0f, 0.0f}, {1000.0f, 200.0f}}); // 恢复
+    const float usable = 1000.0f - xel::ui::Theme::dark().splitter_handle;
     assert(std::fabs(f.splitter->ratio() - 0.5f) < 1e-4f);
-    assert(std::fabs(f.first->width() - 494.0f) < kEps);
+    assert(std::fabs(f.first->width() - (usable - 500.0f)) < kEps);
 }
 
 // 两侧最小值之和超过可用长度：不溢出、不出现负数
@@ -251,7 +255,8 @@ void test_over_constrained_panes()
     assert(f.first->width() >= 0.0f);
     assert(f.second->width() >= 0.0f);
     // 总和严格等于 usable 不把溢出传给父级
-    assert(std::fabs(f.first->width() + f.second->width() - 994.0f) < kEps);
+    assert(std::fabs(f.first->width() + f.second->width()
+                     - (1000.0f - xel::ui::Theme::dark().splitter_handle)) < kEps);
 }
 
 // 单 pane：没有分界也就没有手柄（不能画一条悬空的条）
@@ -280,7 +285,7 @@ void test_handle_hit_area_is_widened()
     // 视觉手柄 6px（boundary..boundary+6） 命中区至少 12px
     assert(f.splitter->on_mouse_down({boundary - 2.0f, 100.0f}, 0));
     f.splitter->on_mouse_up({0.0f, 0.0f}, 0);
-    assert(f.splitter->on_mouse_down({boundary + 7.0f, 100.0f}, 0));
+    assert(f.splitter->on_mouse_down({boundary + 5.0f, 100.0f}, 0));
     f.splitter->on_mouse_up({0.0f, 0.0f}, 0);
     // 更远处仍是 Arrow
     assert(f.splitter->cursor_at({boundary + 40.0f, 100.0f}) == xel::ui::CursorShape::Arrow);

@@ -25,10 +25,10 @@
 
 | 令牌 | 角色 | 语义 | 备注 |
 |---|---|---|---|
-| `panel_bg` | `Surface` | 面板 / 卡片底 | — |
-| `panel_border` | `Surface` | 面板描边（`Hovered` → accent） | 表格/弹层等仍借用它作描边 |
-| `border` | 全角色 | 描边宽度（度量型样式） | 控件普遍读它画 1px 边框 |
-| `radius*` | 全角色 | 圆角档位（`radius`/`_small`/`_medium`/`_panel`/`_pill`） | 控件按用途挑档位 |
+| `panel_bg` | `Surface` | 面板 / 卡片底（Flush docked 面） | 默认中性灰黑；Card 带 4px 圆角+细边框 |
+| `panel_border` | `Surface` | 面板 / 卡片描边（`Hovered` → accent） | 表格/弹层等仍借用它作描边 |
+| `border` | 全角色 | 描边宽度（度量型样式） | 1px |
+| `radius*` | 全角色 | 圆角档位 | docked `radius_panel=0`；`radius=4` 控件/card；`radius_small=3` 行/菜单项；`radius_medium=6` 浮层/窗口/tooltip；`radius_pill=1000` |
 | `button_bg` / `button_hover` / `button_pressed` / `button_disabled` | `Control` | 按钮类四态（`Checked` → accent） | — |
 | `text_input_bg` / `text_input_border` / `text_input_border_hover` | `Input` | 表单框：三态 + `Checked`（编辑/展开中 → accent 边框） | Checkbox/Radio 框体也走它 |
 | `slider_track` / `track_hover` | `Track` | 槽（滑轨 / 进度底 / 滚动条轨道）：常态 / hover（`Pressed` → accent） | **不含滚动条滑块**（UI-46 拆出 `Thumb`） |
@@ -36,8 +36,8 @@
 | `slider_handle` | `Knob` | 可拖动手柄（`Hovered`/`Checked` 在主题里向 accent 混） | 当前无控件使用（Slider 改成 ImGui 形态后 grab 走 `Accent`） |
 | `accent` | `Accent` / `RowSelected` / `Chrome:Checked` / `Track:Pressed` | 强调色 | 仍有 18 处直读（焦点环/播放头/选框等 accent 语义本身） |
 | `accent_on` | `Accent` | accent 填充上的文字色（dark 6.89:1 / light 5.43:1） | 取代原硬编码 `0x0F1419` |
-| `elevated` | 窗口底 | 浮起层底色 | `Window` 直接读（窗口整体不是角色） |
-| `elevated_border` / `button_hover` | `Chrome` | 窗口外框 / 标题栏底色（`Checked` → accent 外框） | `Window` |
+| `elevated` | 窗口底 | 浮起层底色 | `Window` / `Dialog` / `Panel::Elevated` 直接读 |
+| `elevated_border` / `chrome_bg` | `Chrome` | 窗口外框 / 标题栏底色 | `Window`；活跃态仅提高边框亮度，始终 1px |
 | `tooltip_bg` | `Tooltip` | 浮层底 | — |
 | `row_stripe` | `Row` | 斑马纹行底色 | Table / TreeView |
 | `row_hover` | `Row` | 数据行 hover 底色 | Table / TreeView |
@@ -73,19 +73,19 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 
 | 令牌 | 值（dark） | 主要消费方 |
 |---|---|---|
-| `text_size` | 16 | 几乎所有控件（99 处） |
-| `small_text_size` | 12 | 经 `TextSize::Small` 取：Tooltip / PreviewRuler / TimelineView / Image 占位 / MenuItem 快捷键 |
-| `heading_text_size` | 22 | 经 `TextSize::Heading`：`Editor` 面板标题 |
-| `control_height` | 30 | 按钮 / 输入 / 下拉 / 滑块 / TabBar / 折叠头 |
+| `text_size` | 13 | 几乎所有控件；Editor 默认 `ui_text_size=13` |
+| `small_text_size` | 11 | Tooltip / 状态栏 / 快捷键 / 小号说明 |
+| `heading_text_size` | 15 | Heading 角色 / 窗口/对话框标题 |
+| `control_height` | 26 | 按钮 / 输入 / 下拉 / 滑块 / TabBar / 菜单行 |
 | `wheel_step` | 40 | `ScrollView` / `ListView` 默认滚轮步长 |
-| `row_height` | 26 | 列表行 / 菜单行 / 时间轴行 |
-| `checkbox_size` | 18 | `Checkbox` / `Radio` |
-| `slider_height` | 6 | `Progress` 默认高度（`Slider` 改用 `control_height` 的整块外框） |
-| `scrollbar_width` / `scrollbar_min_thumb` / `scrollbar_margin` / `scrollbar_hit_width` | 8 / 20 / 0 / 12 | `ScrollView` / `ListView` / `Table` / `TreeView`；`make_scrollbar_style` 统一收敛（非负、`hit_width >= width`），margin 同时作用于轨道内缩与 Reserve/stable-gutter 让位宽度 `width + margin` |
-| `padding` | 8 | 面板 / 按钮 / 输入 / 密集（59 处）；Panel/ScrollPanel 构造与 set_context 共用，不再有 `panel_padding` 双令牌 |
-| `page_gutter` / `section_gap` / `card_padding` / `control_gap` | 12 / 10 / 10 / 8 | `ui_demo` 页面与卡片布局 |
-| `spacing` | 6 | 容器间距 / 控件内元素间距（50 处） |
-| `inset_shadow_size` | 6 | `Panel` 内阴影 |
+| `row_height` | 24 | 列表行 / 时间轴行 |
+| `checkbox_size` | 16 | `Checkbox` / `Radio` |
+| `slider_height` | 4 | `Progress` 默认高度（`Slider` 改用 `control_height` 的整块外框） |
+| `scrollbar_width` / `scrollbar_min_thumb` / `scrollbar_margin` / `scrollbar_hit_width` | 6 / 20 / 0 / 12 | Overlay 细滚动条；`make_scrollbar_style` 统一约束；轨道用低透明底 |
+| `padding` | 8 | 按钮 / 输入 / Card 面板内边距；**Panel/ScrollPanel 默认 Flush 不套外围 padding**，Card/Elevated/Window 或显式 set_padding 才 inset |
+| `page_gutter` / `section_gap` / `card_padding` / `control_gap` | 12 / 10 / 10 / 6 | 页面、卡片与控件组间距 |
+| `spacing` | 5 | 容器间距 / 控件内元素间距 |
+| `inset_shadow_size` | 0 | 默认关闭内阴影 |
 | `resize_margin` | 4 | `Window` resize 命中带（`UISystem`） |
 
 ## 5. 布局度量（UI-35 引入，非样式）
@@ -96,7 +96,7 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 |---|---|
 | `dialog_margin` / `dialog_min_width` / `dialog_min_height` | `DialogHost` |
 | `window_min_width` / `window_min_extra_height` / `window_keep_visible` | `Window` |
-| `splitter_handle` | `Splitter` |
+| `splitter_handle` | 1（布局/视觉 1px hairline；`Splitter` 命中区由 `kMinHitThickness=12` 扩大） |
 | `section_inset` | `Section` |
 
 ## 6. 策略令牌
@@ -106,7 +106,7 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 | `scroll_mode` | Smooth / Fast / Line | `ScrollView`（未显式覆盖时）、`ScrollState`、`Table` |
 | `focus_style` | Outline / Border | `Node::append_focus_ring` |
 | `focus_policy` | Keyboard / Always / Never | `Node::focus_visible`、`Dropdown`、`Editor` |
-| `focus_thickness` / `focus_offset` | 2 / 2 | `Node::append_focus_ring` |
+| `focus_thickness` / `focus_offset` | 1 / 1 | `Node::append_focus_ring` |
 | `transition_ms` | 120 | `Node::transition_duration` |
 | `pixel_snap` | true | `Label`、`Editor` |
 | `density` | Compact / Normal / Spacious | `Theme::with_density`（**唯一密度机制**，UI-43） |
@@ -133,8 +133,8 @@ theme.text_size_of(TextSize::Small);    // 控件需要单点小字号时用这�
 
 | 主题 | accent | accent_on | 对比度 |
 |---|---|---|---|
-| dark | `#5A9CFF` | `#08111D` | **6.89:1** ✓ |
-| light | `#1E66D0` | `#FFFFFF` | **5.43:1** ✓ |
+| dark | `#6C93D6` | `#0C1118` | ≥ 4.5:1 ✓ |
+| light | `#35629E` | `#FFFFFF` | ≥ 4.5:1 ✓ |
 
 修复前 `Accent` 角色把文字色硬编码为 `#0F1419`，浅色主题只有 **3.74:1**（不达 WCAG AA 4.5:1）。
 
@@ -202,6 +202,14 @@ enum class ToneEmphasis { Text, Soft, Solid };
 
 状态栏通过 `ToneDot` + `Label::set_text_tone()` 使用语义色；项目脏标记使用
 `Tone::Warning` 点，不再只靠项目名后的 `*`。
+## 8d. Zed-like 视觉升级（默认主题）
+
+- 中性灰黑底：`window_bg=#111214`、`panel_bg=#17181B`、`elevated=#1F2023`、`chrome_bg=#1B1C1F`
+- 低饱和蓝 accent `#6C93D6`；选中 `selection_bg=#2C3A4C`；语义色整体降饱和
+- docked 面板/ScrollPanel 默认 `SurfaceStyle::Flush`：直角、无边框、无外围 padding；Card=4px 圆角+细边框+主题 padding；Elevated/Window=6px 圆角
+- `Splitter` 从 6px 实心槽改为 1px hairline（命中区 12px）；`MenuBar`/toolbar/status 用 Chrome 贴边底
+- 已删除 `EditorSettings::rounded_style` / 设置持久化 `rounded` / Settings 的 Style 下拉 / `COSINE_EDITOR_ROUNDED`
+
 ## 9. 复查命令
 
 ```bash

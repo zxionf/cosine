@@ -31,12 +31,14 @@ public:
     explicit Dialog(std::string title = "Dialog", float width = 420.0f)
         : Panel(0.0f, 0.0f, width, 0.0f)
     {
+        set_surface_style(SurfaceStyle::Elevated);
+        set_padding(ui_theme().page_gutter);
         set_min_size({width, 0.0f});
         // 高度不设上限：用 max 而不是 1e9 哨兵（set_max_size 语义就是钳制上限）
         set_max_size({width, std::numeric_limits<float>::max()});
         set_cross_align(Align::top_left());
 
-        auto title_label = std::make_unique<Label>(std::move(title), 20.0f);
+        auto title_label = std::make_unique<Label>(std::move(title), ui_theme().heading_text_size);
         title_ = title_label.get();
         Panel::add(std::move(title_label));
 

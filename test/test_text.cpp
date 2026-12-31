@@ -97,7 +97,8 @@ void test_font_atlas_and_wrap()
     label.set_max_lines(2);
     label.set_ellipsis(true);
     const glm::vec2 label_size = label.measure({48.0f, 200.0f});
-    assert(label_size.y == 32.0f);
+    assert(std::fabs(label_size.y - atlas.line_height(xel::ui::Theme::dark().text_size) * 2.0f)
+           < 0.01f);
     label.arrange({{0.0f, 0.0f}, label_size});
 
     xel::graphics::DrawList label_list;

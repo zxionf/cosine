@@ -18,14 +18,15 @@ int main()
         int last = -1;
         tabs.set_on_change([&](int index) { ++changes; last = index; });
         tabs.set_tabs({"One", "Two", "Three"});
-        tabs.arrange({{0.0f, 0.0f}, {400.0f, 30.0f}});
+        const float tab_height = xel::ui::Theme::dark().control_height;
+        tabs.arrange({{0.0f, 0.0f}, {400.0f, tab_height}});
 
         assert(tabs.selected() == 0);
-        assert(tabs.measure({400.0f, 30.0f}).y == tabs.height());
+        assert(tabs.measure({400.0f, tab_height}).y == tabs.height());
 
         // 点击第二个标签
         const float second_x = tabs.bounds().pos.x + 60.0f;
-        assert(tabs.on_click({second_x, 10.0f}, 0));
+        assert(tabs.on_click({second_x, tab_height * 0.5f}, 0));
         assert(tabs.selected() == 1);
         assert(changes >= 1);
         assert(last == 1);

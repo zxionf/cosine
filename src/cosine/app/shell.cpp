@@ -93,6 +93,7 @@ void Shell::build()
 
     // 菜单 / 工具栏的底色就是它们所在的行
     auto menu_bg = std::make_unique<ui::Panel>(0.0f, 0.0f, 1280.0f, metrics::kMenuHeight);
+    menu_bg->set_surface_style(ui::Panel::SurfaceStyle::Chrome);
     menu_bg->set_padding(0.0f);
     menu_bg->set_spacing(0.0f);
     menu_bg->set_min_size({0.0f, metrics::kMenuHeight});
@@ -101,6 +102,7 @@ void Shell::build()
     chrome_->add(std::move(menu_bg));
 
     auto toolbar_bg = std::make_unique<ui::Panel>(0.0f, 0.0f, 1280.0f, metrics::kToolbarHeight);
+    toolbar_bg->set_surface_style(ui::Panel::SurfaceStyle::Chrome);
     toolbar_bg->set_padding(0.0f);
     toolbar_bg->set_spacing(0.0f);
     toolbar_bg->set_min_size({0.0f, metrics::kToolbarHeight});

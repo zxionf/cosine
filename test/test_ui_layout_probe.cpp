@@ -510,8 +510,9 @@ void contract_theme_change_refreshes_measure()
     const float after = outer_ptr->measure({400.0f, 300.0f}).y;
 
     root->layout();
-    check(near(before, 30.0f) && near(after, 60.0f) && near(button_ptr->height(), 60.0f),
-          "theme change refreshes measure (30 -> 60, no stale cache)",
+    const float initial_height = xel::ui::Theme::dark().control_height;
+    check(near(before, initial_height) && near(after, 60.0f) && near(button_ptr->height(), 60.0f),
+          "theme change refreshes measure (initial -> 60, no stale cache)",
           std::to_string(before) + " -> " + std::to_string(after));
 }
 

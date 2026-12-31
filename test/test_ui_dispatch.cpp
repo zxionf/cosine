@@ -83,7 +83,8 @@ void test_click_button()
     f.add(std::move(button));
     f.layout();
 
-    f.click({50.0f, 40.0f});
+    const auto button_bounds = f.root->children().back()->bounds();
+    f.click(button_bounds.pos + button_bounds.size * 0.5f);
     assert(clicks == 1);
     std::printf("click button ok\n");
 }
@@ -146,17 +147,19 @@ void test_modal_blocks_outside()
     f.add(std::move(window));
     f.layout();
 
-    f.click({50.0f, 40.0f});
+    const auto button_bounds = f.root->children().front()->bounds();
+    const glm::vec2 button_center = button_bounds.pos + button_bounds.size * 0.5f;
+    f.click(button_center);
     assert(clicks == 1);
 
     win->set_modal(true);
     f.layout();
-    f.click({50.0f, 40.0f});
+    f.click(button_center);
     assert(clicks == 1); // 被遮罩挡住
 
     win->set_modal(false);
     f.layout();
-    f.click({50.0f, 40.0f});
+    f.click(button_center);
     if (clicks != 2) {
         std::fprintf(stderr, "after unblock: clicks = %d (expected 2), root children = %zu\n",
                      clicks, f.root->children().size());

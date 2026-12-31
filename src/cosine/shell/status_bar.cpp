@@ -17,6 +17,7 @@ namespace xel::editor
 StatusBar::StatusBar()
 {
     auto panel = std::make_unique<ui::Panel>(0.0f, 0.0f, 1280.0f, metrics::kStatusHeight);
+    panel->set_surface_style(ui::Panel::SurfaceStyle::Chrome);
     panel->set_padding(0.0f);
     panel->set_spacing(0.0f);
     panel->set_min_size({0.0f, metrics::kStatusHeight});
@@ -32,7 +33,7 @@ StatusBar::StatusBar()
     tone_dot_ = message_dot.get();
     row->add(std::move(message_dot));
 
-    auto message = std::make_unique<ui::Label>("ready", 14.0f);
+    auto message = std::make_unique<ui::Label>("ready", 12.0f);
     message_ = message.get();
     row->add(std::move(message));
 
@@ -44,15 +45,15 @@ StatusBar::StatusBar()
     project_dot_ = project_dot.get();
     row->add(std::move(project_dot));
 
-    auto project = std::make_unique<ui::Label>("untitled", 14.0f);
+    auto project = std::make_unique<ui::Label>("untitled", 12.0f);
     project_ = project.get();
     row->add(std::move(project));
 
-    auto time = std::make_unique<ui::Label>("0.00 / 0.00 s", 14.0f);
+    auto time = std::make_unique<ui::Label>("0.00 / 0.00 s", 12.0f);
     time_ = time.get();
     row->add(std::move(time));
 
-    auto fps = std::make_unique<ui::Label>("-- fps", 14.0f);
+    auto fps = std::make_unique<ui::Label>("-- fps", 12.0f);
     fps_ = fps.get();
     row->add(std::move(fps));
 

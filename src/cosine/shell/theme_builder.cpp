@@ -16,10 +16,7 @@ ui::Theme build_theme(const EditorSettings& settings)
     else if (settings.focus_policy == 2) focus = ui::FocusPolicy::Never;
 
     ui::Theme base = settings.light_theme ? ui::Theme::light() : ui::Theme::dark();
-    base = base.with_rounding(settings.rounded_style)
-               .with_radius_scale(settings.rounded_style ? 1.0f : 0.0f)
-               .with_focus_policy(focus)
-               .with_transition_ms(transition_ms);
+    base = base.with_focus_policy(focus).with_transition_ms(transition_ms);
 
     // 密度只走 with_density（单一机制） 字号最后覆盖 避免双重缩放
     const ui::Density density = settings.density == 0 ? ui::Density::Compact
@@ -29,8 +26,8 @@ ui::Theme build_theme(const EditorSettings& settings)
     ui::Theme theme = base.with_density(density);
     const float text_size = settings.ui_text_size;
     theme.text_size = text_size;
-    theme.small_text_size = text_size * 0.75f;
-    theme.heading_text_size = text_size * 1.333f;
+    theme.small_text_size = text_size * 0.85f;
+    theme.heading_text_size = text_size * 1.15f;
     theme.scroll_mode = static_cast<ui::ScrollMode>(std::clamp(settings.scroll_mode, 0, 2));
     theme.pixel_snap = settings.pixel_snap;
     return theme;

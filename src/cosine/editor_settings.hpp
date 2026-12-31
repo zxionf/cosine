@@ -10,10 +10,8 @@ namespace xel::editor
 // 编辑器设置：内存态 + settings_io 持久化（用户配置目录）
 struct EditorSettings
 {
-    // 默认圆角主题（P5 起不再用直角经典样式）
-    bool rounded_style = true;
     bool light_theme = false;
-    float ui_text_size = 16.0f;
+    float ui_text_size = 13.0f;
     // 0 = keyboard only, 1 = always, 2 = never
     int focus_policy = 1;
     // 0 = compact, 1 = normal, 2 = spacious

@@ -157,12 +157,12 @@ inline BoxStyle Theme::style(StyleRole role, ControlState state) const
             switch (state) {
                 case ControlState::Disabled: s.fill = panel_bg; s.border = elevated_border; break;
                 case ControlState::Checked:
-                case ControlState::Pressed:  s.fill = button_hover; s.border = accent; break;
+                case ControlState::Pressed:  s.fill = chrome_bg; s.border = elevated_border; break;
                 case ControlState::Hovered:
-                case ControlState::Normal:   s.fill = button_hover; s.border = elevated_border; break;
+                case ControlState::Normal:   s.fill = chrome_bg; s.border = elevated_border; break;
             }
             s.border_width = border;
-            s.radius = radius_panel;
+            s.radius = radius_medium;
             break;
 
         case StyleRole::Knob:
